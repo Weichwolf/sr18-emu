@@ -28,6 +28,7 @@ def fixture():
     pack_into("<I", image, 0x80034, 0x300)
     pack_into("<I", image, 0x80334, 1)
     pack_into("<II8s", image, 0x80338, 0xAFCC8, 504, b"testkit")
+    pack_into("<BB", image, 0x130000, 95, 78)
     pack_into("<BBBB", image, 0x130012, 0, 0, 62, 24)
     pack_into("<9sBBBBBbBBBBB", image, 0x130018, b"velocity", 92, 50, 0, 99, 11, -3, 99, 4, 0, 1, 25)
     pack_into("<9s", image, 0x130108, b"missing")
@@ -81,6 +82,7 @@ class SoundRomTest(unittest.TestCase):
         kit, = tables["drum_percussion"]["programs"]
         self.assertEqual(kit["offset"], 0x130000)
         self.assertEqual(kit["index"], 0)
+        self.assertEqual((kit["drum_bass_level"], kit["percussion_level"]), (95, 78))
         self.assertEqual(kit["midi_program_number"], 62)
         self.assertEqual(kit["pad_count"], 24)
         drum = kit["pads"][0]

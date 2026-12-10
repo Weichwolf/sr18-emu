@@ -76,7 +76,7 @@ checks their limits at `0x14d54`–`0x14d80`.
 | --- | --- |
 | `0x00`–`0x07` | Sample name |
 | `0x08` | Unidentified, skipped when the loader copies the slot to RAM |
-| `0x09` | Level, 0–100 |
+| `0x09` | Layer level. The loader accepts 0–100. Playback uses 0–99. |
 | `0x0a`–`0x0b` | Inclusive low and high velocity bounds, 0–127 |
 | `0x0c`–`0x0d` | Inclusive low and high MIDI note bounds |
 | `0x0e`–`0x0f` | Signed 16-bit tuning in cents, absolute value at most 3600 |
@@ -87,6 +87,9 @@ The voice engine at `0x1bac0`–`0x1baf6` and `0x1bcb2`–`0x1bcd2` counts
 the channels from each sample whose note and velocity both fall within the
 slot's ranges. The drum and percussion caller supplies note 64 for this
 selection. The bass caller supplies the played key (`0x1bd74`–`0x1bdac`).
+Voice initialization passes the layer level to the gain lookup at
+`0xffa1218c`. The lookup returns its highest level for 99 and reaches a
+firmware assertion for 100. Use 0–99 for reconstructed layers intended to play.
 The pitched branch computes `100 * (played_key - root_key)` at
 `0x1bbc0`–`0x1bbdc`. Slot tuning contributes at `0x1b5aa`–`0x1b5c0`.
 
@@ -100,9 +103,13 @@ meaning remains open.
 
 ## Factory programs and pad assignments
 
-The program reader at `0x13fac` loads 504 bytes. There is a 24-byte header with
-`MonoPoly` at `0x12`, `PercSynth` at `0x13`, MIDI program number at `0x14` and
-active pad count at `0x15`. `0x142d6`–`0x1434e` passes each entry's table index
+The program reader at `0x13fac` loads 504 bytes. The 24-byte header begins with
+the drum or bass level at `0x00` and the percussion level at `0x01`.
+The loader copies these into the runtime program at `0xa48c`–`0xa49c`, and
+voice initialization selects one at `0x1b572`–`0x1b588`. The program name comes
+from its directory entry. The header also contains `MonoPoly` at `0x12`,
+`PercSynth` at `0x13`, the MIDI program number at `0x14` and the active pad
+count at `0x15`. `0x142d6`–`0x1434e` passes each entry's table index
 to the preset program manager. `0x14286`–`0x142ac` passes the first record from
 the special table with program ID −1 for the metronome.
 

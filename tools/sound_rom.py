@@ -181,6 +181,8 @@ def read_program(image, group, index, entry, multisamples_by_name):
         "directory_word_04": word,
         **describe_name(name),
         "offset": offset,
+        "drum_bass_level": record[0x00],
+        "percussion_level": record[0x01],
         "mono_poly": mono_poly,
         "perc_synth": perc_synth,
         "midi_program_number": midi_program,
