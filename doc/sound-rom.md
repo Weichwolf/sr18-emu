@@ -50,9 +50,20 @@ requires an enabled loop to lie strictly before the end of its plane. The mixer
 loads the halfwords and interpolates them with signed arithmetic at
 `0xffa0be1c`–`0xffa0be2c`. The sample player stores
 `(source_rate_hz << 15) / 43403` at `0x14fbe`–`0x14fcc`.
-**43,403 Hz** is the firmware's playback reference for that calculation. The
-physical DAC frame clock remains to be confirmed. Acquisition and hardware
-qualification through OCTA-CAPTURE both use **44,100 Hz**.
+**43,403 Hz** is the firmware's integer playback reference for that calculation.
+
+## Output sample clock
+
+The LD32 parts list specifies an 8 MHz crystal. Startup writes `PLL_DIV = 3`
+and `PLL_CTL = 0x6400` at `0x674`–`0x68e`, giving a multiplier of 50 and an
+`SCLK` divisor of three. The SPORT0 setup at `0x12dc4`–`0x12dec` sets
+`TCLKDIV = 23`, `TFSDIV = 31` and stereo framing. `0x12f88`–`0x12f94` enables
+transmission. Each left/right frame takes two sets of 32 serial clock cycles.
+This gives a nominal output rate of `8000000 × 50 / (3 × 48 × 64)`, or
+**43,402.777… frames/s**, consistent with the integer sample-player reference.
+This is derived from the configured clock, pending a measurement on the
+physical unit. Acquisition and hardware qualification through OCTA-CAPTURE both
+use **44,100 Hz**. [Alesis LD32 parts list, p. 74](https://www.manualslib.com/manual/2857290/Alesis-Sr-18.html?page=74) · [Blackfin hardware reference, clock and stereo serial operation](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=550)
 
 ## Multisample record
 
