@@ -168,10 +168,10 @@ BootResult execute(Board &board, blackfin::Core &core, const BootOptions &option
               .detail = result.error().detail};
     }
     auto result = core.run(board.instruction_budget(instruction_budget));
-    board.advance_audio();
+    board.advance_peripherals();
     while (result.execution == ExecutionState::yielded) {
       result = core.run(board.instruction_budget(instruction_budget));
-      board.advance_audio();
+      board.advance_peripherals();
     }
     if (result.execution == ExecutionState::waiting) {
       if (board.wake_from_idle()) {

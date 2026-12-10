@@ -23,7 +23,8 @@ add_executable(sr18-emu
   src/vi/dma2.cpp
   src/vi/sound_rom.cpp
   src/vi/spi.cpp
-  src/vi/sport.cpp)
+  src/vi/sport.cpp
+  src/vi/timers.cpp)
 set_target_properties(sr18-emu PROPERTIES
   CXX_STANDARD 23
   CXX_STANDARD_REQUIRED ON
@@ -49,6 +50,12 @@ if(BUILD_TESTING)
   set_tests_properties(cli.invalid_option PROPERTIES WILL_FAIL TRUE)
   add_test(NAME boot.loader COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/boot.py" "$<TARGET_FILE:sr18-emu>")
   set_tests_properties(boot.loader PROPERTIES TIMEOUT 30)
+
+  add_executable(sr18-timers-test test/timers.cpp src/vi/timers.cpp)
+  target_include_directories(sr18-timers-test PRIVATE src)
+  target_link_libraries(sr18-timers-test PRIVATE blackfin::core)
+  target_compile_options(sr18-timers-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  add_test(NAME vi.timers COMMAND sr18-timers-test)
 
   set(SR18_TEST_FIRMWARE "" CACHE FILEPATH "Optional local SR-18 v1.02 application loader for the boot regression")
   if(SR18_TEST_FIRMWARE)

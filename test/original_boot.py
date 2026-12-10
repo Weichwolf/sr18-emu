@@ -45,6 +45,7 @@ class OriginalStartupTest(unittest.TestCase):
             dma_setup = []
             dma_bus = re.compile(r"^W (?:[24] ffc00c[0-9a-f]{2}|2 ffc00800) ")
             dma_reads = []
+            panel_tick = []
             vectors = {}
             last = ""
             for line in trace:
@@ -66,6 +67,8 @@ class OriginalStartupTest(unittest.TestCase):
                     dma_setup.append(last)
                 if line.startswith("D 4 "):
                     dma_reads.append(last)
+                if line.startswith(("W 2 ffc00648 ", "R 1 2030c000 ", "W 4 42f0b0 ")):
+                    panel_tick.append(last)
                 if line.startswith("EVT "):
                     _, index, address = last.split()
                     vectors[int(index)] = int(address, 16)
@@ -82,6 +85,15 @@ class OriginalStartupTest(unittest.TestCase):
             "W 4 ffc0062c 208d5",
             "W 2 ffc00704 1",
             "W 2 ffc0041c 1",
+            "W 1 20306000 ff",
+            "W 1 2030a000 4",
+            "W 1 2030a000 8",
+            "W 1 20306000 3f",
+        ])
+        self.assertEqual(panel_tick, [
+            "W 2 ffc00648 44",
+            "R 1 2030c000 0",
+            "W 4 42f0b0 1",
         ])
         self.assertEqual(flash_accesses, [
             "W 2 20100000 0",
@@ -145,7 +157,8 @@ class OriginalStartupTest(unittest.TestCase):
         ])
         self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 7)
         setup_write = re.compile(r"^W [24] ffc00(?:[45689][0-9a-f]{2}|c88) ")
-        peripherals = [line for line in lines if setup_write.match(line)]
+        peripherals = [line for line in lines
+                       if setup_write.match(line) and not line.startswith("W 2 ffc00648 ")]
         self.assertEqual(peripherals, [
             "W 2 ffc00500 400",
             "W 4 ffc00628 208d5",
