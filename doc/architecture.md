@@ -29,6 +29,9 @@ call resumes the same native block and retains the CPU and device state.
 `Application::run_until` advances to an instruction boundary at or after an
 absolute core-cycle deadline. Hosts can queue ordered future MIDI serial
 completions and receive timestamped SPORT0 words through a typed callback.
+The board supplies the earliest UART, SPORT0, timer, memory DMA or host
+deadline to `Core::run_until`. Native execution retires the instruction
+that crosses the deadline before the board advances the devices.
 `Application::restart` loads a fresh board and CPU from the supplied inputs
 and retains the native block cache when the stop address stays the same.
 Prepared-only execution returns the missing PC and current cycle before
