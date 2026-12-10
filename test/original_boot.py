@@ -146,9 +146,10 @@ class OriginalStartupTest(unittest.TestCase):
             "W 1 2030a000 8",
             "W 1 20306000 3f",
         ])
+        # The open matrix is the firmware's active-low release baseline.
         self.assertEqual(panel_tick, [
             "W 2 ffc00648 44",
-            "R 1 2030c000 0",
+            "R 1 2030c000 ff",
             "W 4 42f0b0 1",
         ])
         self.assertEqual(flash_accesses, [

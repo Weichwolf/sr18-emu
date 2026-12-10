@@ -172,14 +172,14 @@ class ApplicationBootTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.splitlines(), [
             "W 1 2030a000 2",
-            "R 1 2030c000 0",
+            "R 1 2030c000 ff",
             "W 1 2030a000 14",
-            "R 1 2030c000 82",
+            "R 1 2030c000 7d",
             "W 1 2030a000 10",
-            "R 1 2030c000 80",
-            "R 1 2030c000 0",
+            "R 1 2030c000 7f",
+            "R 1 2030c000 ff",
             "W 1 2030a000 4",
-            "R 1 2030c000 2",
+            "R 1 2030c000 fd",
             f"Reached {checkpoint}",
         ])
 

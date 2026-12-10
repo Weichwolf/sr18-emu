@@ -224,10 +224,12 @@ std::uint8_t Board::read_panel_columns() noexcept {
                          : static_cast<std::uint8_t>(row & ~column);
     panel_input_ = panel_input_.subspan(1);
   }
-  // The scan latch drives rows on bits 2 through 7. Open contacts leave columns low.
-  std::uint8_t columns{};
+  // The scan latch selects rows on bits 2 through 7. Closed contacts pull columns low.
+  std::uint8_t columns = 0xff;
   for (std::size_t row = 0; row < panel_contacts_.size(); ++row) {
-    if ((panel_scan_ & (1U << (row + 2))) != 0) { columns |= panel_contacts_[row]; }
+    if ((panel_scan_ & (1U << (row + 2))) != 0) {
+      columns = static_cast<std::uint8_t>(columns & ~panel_contacts_[row]);
+    }
   }
   return columns;
 }
