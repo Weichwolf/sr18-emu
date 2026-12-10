@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Round-trip independently constructed local PCM and program fixtures."""
+
+from hashlib import sha256
+from pathlib import Path
+from struct import pack, pack_into
+from tempfile import TemporaryDirectory
+import unittest
+import wave
+
+from build_sound_rom import build
+from sound_rom import inspect
+
+
+def wave_fixture(directory, name, rate, channels, width, payload):
+    path = directory / name
+    with wave.open(str(path), "wb") as wav:
+        wav.setparams((channels, width, rate, 0, "NONE", "uncompressed"))
+        wav.writeframes(payload)
+    return {"wav": name, "sha256": sha256(path.read_bytes()).hexdigest()}
+
+
+def plan_fixture(directory):
+    stereo = b"".join(value.to_bytes(3, "little", signed=True)
+                      for value in (99, 99, -256, 0x456688, 511, -257))
+    return {
+        "samples": [
+            {"name": "ZSTEREO", "frames": [1, 3], "loop_frame": 2,
+             **wave_fixture(directory, "stereo.wav", 44100, 2, 3, stereo)},
+            {"name": "AMONO", "frames": [0, 2],
+             **wave_fixture(directory, "mono.wav", 32000, 1, 2, pack("<2h", -19, 21))},
+        ],
+        "multisamples": [
+            {"name": "GAP", "kind": "drum", "layers": []},
+            {"name": "TWO", "kind": "drum", "velocity_to_start": 7, "layers": [
+                {"sample": "ZSTEREO", "velocity": [1, 100], "keys": [64, 64], "root": 64},
+                {"sample": "AMONO", "velocity": [101, 127], "keys": [64, 64], "root": 64,
+                 "tuning_cents": -25, "velocity_to_tune": 12},
+            ]},
+            {"name": "BASS", "kind": "bass", "layers": [
+                {"sample": "ZSTEREO", "velocity": [1, 127], "keys": [40, 45], "root": 43},
+            ]},
+        ],
+        "programs": {"drum_percussion": [{"name": "CHECK", "record": "kit.bin"}]},
+    }
+
+
+class BuildSoundRomTest(unittest.TestCase):
+    def test_wave_planes_loop_velocity_boundary_and_table_indices(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            kit = bytearray(504)
+            kit[:2] = bytes((84, 69))
+            kit[21] = 1
+            pack_into("<9s", kit, 24, b"TWO")
+            (root / "kit.bin").write_bytes(kit)
+            image, used = build(plan, root)
+
+        self.assertEqual(len(image), 32 * 1024 * 1024)
+        self.assertTrue(not any(image[used:]))
+        decoded = inspect(image)
+        mono, stereo = decoded["samples"]
+        self.assertEqual((mono["name"], mono["sample_rate_hz"], mono["loop_index"]),
+                         ("AMONO", 32000, None))
+        self.assertEqual((stereo["name"], stereo["frames_per_channel"], stereo["loop_index"]),
+                         ("ZSTEREO", 2, 1))
+        left, right = stereo["channel_offsets"]
+        self.assertEqual(right, left + 4)
+        self.assertEqual(image[left:right + 4], pack("<4h", -1, 1, 0x4566, -2))
+
+        gap, drum, bass = decoded["multisamples"]
+        self.assertEqual((gap["name"], drum["index"], bass["instrument_type"]), ("GAP", 1, 1))
+        self.assertEqual(drum["velocity_to_start"], 7)
+        self.assertEqual([(row["sample_index"], row["velocity_low"], row["velocity_high"])
+                          for row in drum["layers"][:2]], [(1, 1, 100), (0, 101, 127)])
+        self.assertEqual(drum["layers"][1]["velocity_to_tune"], 12)
+        kit, = decoded["program_tables"]["drum_percussion"]["programs"]
+        self.assertEqual((kit["drum_bass_level"], kit["pads"][0]["multisample_index"]), (84, 1))
+
+    def test_rejects_changed_source_bad_loop_and_reordered_bass(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan["multisamples"].reverse()
+            with self.assertRaisesRegex(ValueError, "before the bass"):
+                build(plan, root)
+            plan["multisamples"].reverse()
+
+            stereo = plan["samples"][0]
+            stereo["loop_frame"] = 3
+            with self.assertRaisesRegex(ValueError, "loop must be within"):
+                build(plan, root)
+            stereo["loop_frame"] = 2
+
+            (root / "mono.wav").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "WAV hash changed"):
+                build(plan, root)
+
+
+if __name__ == "__main__":
+    unittest.main()

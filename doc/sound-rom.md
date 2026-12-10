@@ -131,6 +131,43 @@ adds 12 for percussion or uses slot zero for bass at `0xa6c0`–`0xa734`.
 program number in the header and the program table index, and preserves the
 raw header and slots for fields that need further tracing.
 
+## Build a local bank
+
+```sh
+python3 tools/build_sound_rom.py build/local/bank-plan.json build/local/sr18-sound.rom
+```
+
+The JSON plan has a `samples` list, a `multisamples` list and a `programs`
+object. Paths are relative to the plan. The output is a new 32 MiB file.
+
+- Each sample has a `name`, a `wav` path and a `sha256` of the complete WAV.
+  Use mono or stereo 16-bit or 24-bit PCM. `frames` gives the first frame and
+  the exclusive end frame in the WAV. `loop_frame`, if supplied, is a frame
+  index in the same WAV. The writer stores the original rate, puts each
+  channel into a contiguous plane and keeps the upper 16 bits of 24-bit PCM.
+- Each multisample has a `name`, a `kind` of `drum` or `bass`, and a `layers`
+  list. The list of multisamples is in firmware index order, with bass after
+  drums. An entry with empty `layers` reserves an unmeasured index. Each layer
+  names a `sample` and sets inclusive `velocity` and `keys` pairs and a `root`
+  key. Optional `level`, `tuning_cents` and `velocity_to_tune` default to 99,
+  0 and 0. `velocity_to_start` and `velocity_to_filter` apply to the entire
+  multisample and default to 0.
+- Under `programs`, each of `drum_percussion`, `bass` and `metronome` accepts
+  an ordered list of objects with `name` and `record`. `record` points to the
+  complete 504-byte program including the header and pad fields described
+  above. The writer preserves those bytes and checks the active pad links.
+
+The writer checks the table counts, source hashes, loop bounds, flash size
+and directory links. Capture alignment, velocity boundaries, channel count,
+sample rate and loop choices come from the reconstruction evidence. Inspect
+the generated layout with `python3 tools/sound_rom.py FILE.rom`.
+
+At one velocity (80) per sampled drum and percussion index, the 583 dry
+stereo takes total about 60.7 MiB of 16-bit sample records at 44.1 kHz after
+the provisional lead-in trim. This excludes bass, additional layers and the
+directory. The 32 MiB image therefore requires measured choices for source
+rates, channel counts, shared samples or other aspects of the reconstruction.
+
 ## Local verification
 
 `python3 tools/sound_rom.py build/local/sr18-sound.rom` inventories a flat ROM
@@ -192,6 +229,24 @@ The [offline SPORT0 export](quickstart.md#application-startup) reproduced all
 run over their common interval. The 44.1 kHz listening copies use sample-rate
 conversion and peak normalization. A calibrated hardware comparison is still
 needed to determine attack and release error, stereo assignment and levels.
+
+### Multi-instrument test bank
+
+A larger local image contains 26 stereo PCM records for drum indices 1–24 and
+bass index 585. The unfilled multisample entries preserve the firmware indices.
+The test program assigns the captured sounds to known pads. The original
+voice initializer at `0x1b4d4` created two voices per note and selected the
+expected PCM addresses for the drum indices 6, 1 and 5, percussion pad 1
+assigned index 13, and bass index 585. At velocities 100 and 101 on note 36,
+index 6 selected the two respective PCM records.
+
+Applying one fixed polarity and channel order to the primary SPORT stream,
+the early waveform of each layer matches an unused repeat from the same dry
+hardware sweep with correlation above 0.9999 after timing alignment. This
+checks the selected attack waveform. The waveform scores for indices 1 and 13
+in the combined run were 0.72 and 0.83. Isolated runs are needed to assess the
+effects of overlapping decays. Gain, full decays and the original factory kit
+assignments still need independent comparison.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
