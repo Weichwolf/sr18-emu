@@ -38,6 +38,13 @@ constexpr auto overwrite_receive = 1U << 3U;
 
 }
 
+Spi::Spi(std::span<const std::byte> flash_image) : flash_(flash_image) {}
+
+std::span<const std::byte> Spi::flash_image(PeripheralClock clock) noexcept {
+  advance(clock);
+  return flash_.image(clock.cycles);
+}
+
 bool Spi::contains(std::uint32_t address) noexcept {
   return address >= control && address <= shadow && (address - control) % register_stride == 0;
 }

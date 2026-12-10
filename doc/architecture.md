@@ -42,7 +42,10 @@ Reading the receive buffer can queue the next transfer while a word is in
 flight. PF2 selects an M25PE80 with an initially erased 1 MiB array. It returns
 its JEDEC ID and supports reads, page program and write, and page and sector
 erase. Program and erase operations report busy for the nominal data sheet
-intervals. The flash contents are held in memory for the current run.
+intervals. An optional 1 MiB file supplies the raw array at power-on. A
+requested stop can export the array after advancing flash timing to the
+current core cycle. The new instance starts with reset SPI and flash control
+state and the bytes from the supplied image.
 [BF533 hardware reference, SPI flags and transfer modes](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=442) · [M25PE80 data sheet, timing](https://media.digikey.com/pdf/Data%20Sheets/ST%20Microelectronics%20PDFS/M25PE80.pdf#page=51)
 
 Each SPORT port has an eight-halfword transmit FIFO. A word wider than 16 bits

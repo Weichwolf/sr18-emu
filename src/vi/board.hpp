@@ -32,7 +32,8 @@ public:
   Board(std::ostream *trace,
         std::span<const std::byte> sound_rom,
         std::span<const MidiByte> midi_input,
-        std::ostream *sport_out);
+        std::ostream *sport_out,
+        std::span<const std::byte> flash_image);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
   [[nodiscard]] blackfin::Memory memory_binding() const;
@@ -42,6 +43,7 @@ public:
                                    std::optional<std::uint64_t> stop_cycle) noexcept;
   void advance_peripherals();
   bool wake_from_idle();
+  [[nodiscard]] std::span<const std::byte> flash_image() noexcept;
 
 private:
   struct Region {

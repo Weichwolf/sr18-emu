@@ -6,14 +6,17 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace sr18 {
 
 class Spi {
 public:
+  explicit Spi(std::span<const std::byte> flash_image = {});
   [[nodiscard]] static bool contains(std::uint32_t address) noexcept;
   [[nodiscard]] std::uint16_t read(std::uint32_t address, PeripheralClock clock) noexcept;
   void write(std::uint32_t address, PeripheralClock clock, std::uint16_t value) noexcept;
+  [[nodiscard]] std::span<const std::byte> flash_image(PeripheralClock clock) noexcept;
 
 private:
   void begin_word(PeripheralClock clock) noexcept;

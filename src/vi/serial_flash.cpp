@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace sr18 {
 namespace {
@@ -21,6 +22,15 @@ constexpr auto page_write_cycles = 11'000ULL * cycles_per_microsecond;
 constexpr auto page_erase_cycles = 10'000ULL * cycles_per_microsecond;
 constexpr auto sector_erase_cycles = 1'000'000ULL * cycles_per_microsecond;
 
+}
+
+SerialFlash::SerialFlash(std::span<const std::byte> image) {
+  if (image.size() == size_bytes) { std::ranges::copy(image, bytes_.begin()); }
+}
+
+std::span<const std::byte> SerialFlash::image(std::uint64_t cycles) noexcept {
+  advance(cycles);
+  return bytes_;
 }
 
 void SerialFlash::select(bool selected, std::uint64_t cycles) noexcept {
@@ -71,7 +81,7 @@ std::uint8_t SerialFlash::read(std::uint8_t transmitted) noexcept {
     ++phase_;
     return erased;
   }
-  const auto value = bytes_[address_];
+  const auto value = std::to_integer<std::uint8_t>(bytes_[address_]);
   address_ = (address_ + 1U) & (size_bytes - 1U);
   return value;
 }
@@ -115,13 +125,13 @@ void SerialFlash::advance(std::uint64_t cycles) noexcept {
   if (command == Command::erase_page || command == Command::erase_sector) {
     const auto size = command == Command::erase_page ? page_size : sector_size;
     const auto start = address & ~(size - 1U);
-    std::fill_n(bytes_.begin() + static_cast<std::ptrdiff_t>(start), size, erased);
+    std::fill_n(bytes_.begin() + static_cast<std::ptrdiff_t>(start), size, std::byte{erased});
   } else {
     const auto start = address & ~(page_size - 1U);
     for (std::size_t index = 0; index < page_data_.size(); ++index) {
       if (const auto data = page_data_[index]) {
         auto &stored = bytes_[start + index];
-        stored = command == Command::write_page ? *data : static_cast<std::uint8_t>(stored & *data);
+        stored = command == Command::write_page ? std::byte{*data} : stored & std::byte{*data};
       }
     }
   }
