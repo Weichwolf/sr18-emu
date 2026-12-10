@@ -14,6 +14,8 @@ import wave
 from sound_rom import (
     DIRECTORY_BYTES, DIRECTORY_OFFSET, ENTRY, LAYER, LAYER_COUNT,
     MULTISAMPLE_BYTES, MULTISAMPLE_SECTION, NO_LOOP, PROGRAM_BYTES,
+    PATTERN_CAPACITY, PATTERN_EVENT, PATTERN_HEADER_BYTES, PATTERN_LENGTH_OFFSET,
+    PATTERN_SECTION, PATTERN_TRACK, PATTERN_TRACK_COUNT,
     PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, PROGRAM_PAD_CAPACITY,
     PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_SECTION, U32, inspect,
 )
@@ -220,6 +222,30 @@ def program_record(spec, directory):
     return data
 
 
+def pattern_record(spec):
+    data = bytearray.fromhex(spec["header_hex"])
+    if len(data) != PATTERN_HEADER_BYTES:
+        raise ValueError(f"pattern {spec['name']} needs a {PATTERN_HEADER_BYTES}-byte header")
+    tracks = spec["tracks"]
+    if len(tracks) != PATTERN_TRACK_COUNT:
+        raise ValueError(f"pattern {spec['name']} needs {PATTERN_TRACK_COUNT} tracks")
+    for track in tracks:
+        events = track["events"]
+        data.extend(PATTERN_TRACK.pack(track["header_word"], len(events)))
+        previous = 0
+        for event in events:
+            tick = event["tick"]
+            payload = bytes.fromhex(event["payload_hex"])
+            if len(payload) != 4:
+                raise ValueError(f"expected four event payload bytes in pattern {spec['name']}")
+            if tick < previous:
+                raise ValueError(f"out-of-order events in pattern {spec['name']}")
+            data.extend(PATTERN_EVENT.pack(tick, payload))
+            previous = tick
+    U32.pack_into(data, PATTERN_LENGTH_OFFSET, len(data))
+    return data
+
+
 def table_specs(specs, capacity, *, unique=False):
     named = [(name_bytes(spec["name"]), spec) for spec in specs]
     if len(named) > capacity:
@@ -246,6 +272,9 @@ def build(plan, directory):
     for group, section in PROGRAM_SECTIONS.items():
         tables.append((section, table_specs(programs.get(group, []), 200),
                        lambda spec: program_record(spec, directory), PROGRAM_BYTES))
+    if "patterns" in plan:
+        tables.append((PATTERN_SECTION, table_specs(plan["patterns"], PATTERN_CAPACITY),
+                       pattern_record, None))
 
     image = bytearray(ROM_BYTES)
     table_at = DIRECTORY_OFFSET + DIRECTORY_BYTES
@@ -260,7 +289,7 @@ def build(plan, directory):
             end = data_at + len(data)
             if end > ROM_BYTES:
                 raise ValueError(f"sound ROM exceeds {ROM_BYTES} bytes at {spec['name']} (needs {end})")
-            ENTRY.pack_into(image, table_at, data_at - table_at, word, name)
+            ENTRY.pack_into(image, table_at, data_at - table_at, len(data) if word is None else word, name)
             image[data_at:end] = data
             data_at = end
             table_at += ENTRY.size

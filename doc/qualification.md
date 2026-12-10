@@ -329,6 +329,14 @@ comparisons remain pending.
   A/B transitions, fills, song changes, swing, mute, note-off/gating and choke
   groups. Apply the audio onset tolerance to comparable event and gate timings.
 
+An OCTA-CAPTURE probe recorded both MIDI directions and stereo audio at
+44.1 kHz. The SR-18 played the MIDI control note, and the capture reported
+zero xruns and zero dropped MIDI events. The external MIDI Start and Clock
+portion yielded no audible pattern and no MIDI return under the unit's
+current settings. Check the selected preset pattern, CLOCK IN and MIDI OUT
+on the unit before using this probe to qualify pattern playback.
+[Alesis reference manual, pp. 45–47](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
 ## Audio limits
 
 Use matched dry and stock-effect passes. Measure stereo level and channel routing

@@ -188,6 +188,39 @@ class BuildSoundRomTest(unittest.TestCase):
                 with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, message):
                     program_record(spec | edit, root)
 
+    def test_pattern_table_round_trip_preserves_track_and_event_bytes(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            (root / "kit.bin").write_bytes(bytes(504))
+            header = bytearray(48)
+            header[16:24] = bytes.fromhex("b004040480010000")
+            header[28:37] = b"CHECK\0\0\0\0"
+            tracks = [{"header_word": 0, "events": []} for _ in range(12)]
+            tracks[0] = {"header_word": 0x4321, "events": [
+                {"tick": 0, "payload_hex": "00500c00"},
+                {"tick": 96, "payload_hex": "015a1800"},
+            ]}
+            tracks[11]["events"] = [{"tick": 72, "payload_hex": "b9020304"}]
+            plan["patterns"] = [{"name": "TIMING", "header_hex": header.hex(), "tracks": tracks}]
+            image, _ = build(plan, root)
+            tracks[0]["events"].reverse()
+            with self.assertRaisesRegex(ValueError, "out-of-order events"):
+                build(plan, root)
+
+        pattern, = inspect(image)["patterns"]
+        start = pattern["offset"]
+        self.assertEqual((pattern["name"], pattern["length"], pattern["directory_word_04"]),
+                         ("TIMING", 114, 114))
+        self.assertEqual(image[start + 24:start + 28], b"\x72\0\0\0")
+        self.assertEqual(image[start + 48:start + 64], bytes.fromhex("21430200000000500c006000015a1800"))
+        self.assertEqual(image[start + 104:start + 114], bytes.fromhex("000001004800b9020304"))
+        self.assertEqual(pattern["tracks"][0]["events"][1]["tick"], 96)
+        self.assertEqual(pattern["tracks"][11]["events"][0]["payload_hex"], "b9020304")
+        pack_into("<I", image, start + 24, 116)
+        with self.assertRaisesRegex(ValueError, "pattern length mismatch"):
+            inspect(image)
+
     def test_rejects_changed_source_bad_loop_and_reordered_bass(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
