@@ -10,7 +10,7 @@ import wave
 
 import numpy as np
 
-from capture_audio import FULL_SCALE, PCM_WIDTH, PRE_ROLL, file_hash, stereo_pcm
+from capture_audio import FULL_SCALE, PCM_WIDTH, PRE_ROLL, file_hash, stereo_pcm, validate_manifest
 from sample_capture import RATE
 
 WINDOW = RATE * 60 // 1000
@@ -22,13 +22,6 @@ FLOOR = 10 ** (-80 / 20)
 
 class MissingAttack(ValueError):
     """The take has insufficient isolated audio for alignment."""
-
-
-def validate_manifest(path, manifest):
-    if (manifest["sample_rate_hz"] != RATE or manifest["octa_inputs"] != [5, 6]
-            or manifest["channels"] != 2 or manifest["pcm_bits"] != 24
-            or manifest["xruns"] != 0 or manifest["dropped_midi_events"] != 0):
-        raise ValueError(f"expected an intact 44.1 kHz stereo OCTA-CAPTURE manifest in {path}")
 
 
 def comparison_key(manifest, take):

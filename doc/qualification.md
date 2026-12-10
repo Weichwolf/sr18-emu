@@ -140,6 +140,32 @@ retain audible decays at the end of the recording window. A silent main
 output at an expected pad remains unresolved until routing and assignment
 are checked on the reference unit.
 
+Audit the stock recordings against the 8,100 factory capture targets after
+each batch. This includes 24 pad notes and three bass notes per kit at each
+of the three velocities.
+
+```sh
+python3 tools/preset_coverage.py build/local/captures \
+    > build/local/factory-capture-coverage.json
+```
+
+The coverage report links usable takes to their manifests and WAV hashes. It
+checks the event hash and the bank-zero program selection on the channel of
+each note. Its pending targets list the missing or unusable combinations for
+retakes. Use `--program` or `--velocity` to restrict the report to a capture
+batch. The report measures acquisition coverage. The comparison against
+the emulator and the device's response to program selection have separate
+evidence.
+
+The stock reference now includes all 27 targets at velocity 80 for each of
+programs `00`–`03`. The first pass recorded all 81 attacks for programs
+`01`–`03`. Nine drum pads needed 7-second retakes to preserve their tails.
+Two bass notes in program `00` were retaken with explicit bank and program
+selection on the bass channel. Both sessions ran at 44.1 kHz with a 512-frame
+JACK period and recorded zero xruns and zero dropped MIDI events. The bass
+note 52 attacks differed across the four programs, with pairwise waveform
+correlation below 0.72 after timing alignment.
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
