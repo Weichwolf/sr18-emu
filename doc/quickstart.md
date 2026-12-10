@@ -61,6 +61,12 @@ with a local 32 MiB sound image to continue through the flash probe at
 startup through the probe, interrupt setup and DMA enable at `0x000038fe`
 with a generated test image.
 
+For offline MIDI replay, use `--midi-in FILE`. Each line contains a decimal
+core-cycle timestamp followed by a decimal byte from 0 to 255. The timestamp
+marks the end of that byte's serial frame. Keep timestamps in ascending order.
+With `--trace`, each `MIDI-TX` line contains a decimal core-cycle timestamp
+and a hexadecimal byte.
+
 ```sh
 cmake --preset strict -DSR18_TEST_FIRMWARE="$PWD/build/local/firmware/sr18-v1.02.ldr"
 cmake --build --preset strict

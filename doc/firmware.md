@@ -70,7 +70,7 @@ because its packed subtract updates `R0` before the memory slot reads it.
 Through `0x0001563a` the traces agree on all other transactions, including
 1,183 reads, 574 writes and 14 event vectors. The firmware has configured SPI
 select and baud registers and set the UART divisor access bit at this point.
-Timer events, SPI transfers and MIDI UART data are still pending. [BF533 family hardware reference, timer registers](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=623) · [UART register aliases](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=579)
+[BF533 family hardware reference, timer registers](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=623) · [UART register aliases](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=579)
 
 The original startup continues through the DAG-backed copy routines, disables
 the SPORT0 transmit DMA channel by writing zero to `DMA2_CONFIG`, and programs

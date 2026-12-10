@@ -399,3 +399,75 @@ mdma_leave_reset:
   RTI;
 mdma_finished:
   NOP;
+
+.section .text.original_uart,"ax",@progbits
+  SP.L = 0;
+  SP.H = 0x3f;
+  SP += -12;
+  CALL midi_setup;
+midi_supervisor:
+  [--SP] = RETI;
+  SP += -12;
+midi_receive:
+  P1.L = 0xf2c4;
+  P1.H = 0x42;
+  R0 = [P1];
+  CC = R0 == 3;
+  IF CC JUMP midi_send;
+  P1 = 200 (Z);
+  LSETUP(midi_poll_wait, midi_poll_wait) LC0 = P1;
+midi_poll_wait:
+  NOP;
+  JUMP.S midi_receive;
+midi_send:
+  P5.L = 0x569c;
+  P5.H = 1;
+  R0 = 0x90 (Z);
+  CALL (P5);
+  R0 = 0x24 (Z);
+  CALL (P5);
+  R0 = 0x64 (Z);
+  CALL (P5);
+midi_poll_tx:
+  P0.L = 0x0414;
+  P0.H = 0xffc0;
+  R0 = W[P0] (Z);
+  CC = BITTST(R0, 6);
+  IF !CC JUMP midi_poll_tx;
+  JUMP midi_finished;
+midi_setup:
+  P0.L = 0x2034;
+  P0.H = 0xffe0;
+  R0 = RETS;
+  [P0 + 8] = R0;
+  R0.L = 0x5718;
+  R0.H = 1;
+  [P0] = R0;
+  R0.L = 0x5826;
+  R0.H = 1;
+  [P0 + 4] = R0;
+  P0.L = 0x010c;
+  P0.H = 0xffc0;
+  R0.L = 0x0300;
+  R0.H = 0x6700;
+  [P0 + 8] = R0;
+  R0 = 0xc000 (Z);
+  [P0] = R0;
+  R0 = 0xe000 (Z);
+  STI R0;
+  P0.L = 4;
+  R0 = 3;
+  W[P0] = R0;
+  P0.L = 0x5618;
+  P0.H = 1;
+  CALL (P0);
+  RAISE 15;
+  CALL midi_leave_reset;
+midi_reset_fallback:
+  JUMP.S midi_reset_fallback;
+midi_leave_reset:
+  R0 = RETS;
+  RETI = R0;
+  RTI;
+midi_finished:
+  NOP;

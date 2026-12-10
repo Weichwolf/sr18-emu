@@ -8,12 +8,14 @@
 #include "spi.hpp"
 #include "sport.hpp"
 #include "timers.hpp"
+#include "uart.hpp"
 
 #include <array>
 #include <blackfin/memory.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <iosfwd>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -27,7 +29,9 @@ inline constexpr std::uint32_t application_entry = 0xffa08000;
 
 class Board {
 public:
-  Board(std::ostream *trace, std::span<const std::byte> sound_rom);
+  Board(std::ostream *trace,
+        std::span<const std::byte> sound_rom,
+        std::span<const MidiByte> midi_input);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
   [[nodiscard]] blackfin::Memory memory_binding() const;
@@ -56,20 +60,12 @@ private:
     std::size_t size;
   };
 
-  struct Uart {
-    std::uint8_t divisor_low{1};
-    std::uint8_t divisor_high{};
-    std::uint8_t interrupt_enable{};
-    std::uint8_t line_control{};
-    std::uint8_t scratch{};
-    std::uint8_t global_control{};
-  };
-
   std::span<std::byte> memory(AccessRange range, bool loader);
   std::span<std::byte> dma_memory(std::uint32_t address, blackfin::MemoryWidth width);
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
-  std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
+  [[nodiscard]] std::optional<std::uint64_t> midi_deadline() const noexcept;
+  void advance_uart();
   void advance_audio();
   void advance_mdma();
   void advance_timers();
@@ -80,6 +76,8 @@ private:
   bool write_audio(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool write_mdma(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool read_mdma(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
+  bool write_uart(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
+  bool read_uart(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -97,6 +95,7 @@ private:
   std::uint8_t panel_data_{};
   std::uint8_t panel_scan_{};
   Uart uart_;
+  std::span<const MidiByte> midi_input_;
   Spi spi_;
   Dma2 dma2_;
   Mdma mdma_;
