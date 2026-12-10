@@ -28,3 +28,12 @@ The tool stores all references under `build/local/downloads/` and extracts
 `ld32-app-1.02.syx` from the verified update archive. `--verify` works offline.
 The reference manual includes the MIDI implementation chart. Alesis also
 documents [transfer of song and pattern data](https://support.alesis.com/support/solutions/articles/69000856472-alesis-sr18-how-to-transfer-song-pattern-data-between-two-sr18-s).
+
+Inspect the update and extract the original loader stream for offline analysis.
+
+```sh
+python3 tools/firmware.py --extract
+```
+
+The LDR file is written to `build/local/firmware/`. See [firmware.md](firmware.md)
+for the update's address range, entry point and hardware evidence.
