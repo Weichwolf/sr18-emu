@@ -39,8 +39,8 @@ public:
   [[nodiscard]] blackfin::Io io() noexcept;
   void set_core(blackfin::Core &core) noexcept;
   [[nodiscard]] bool queue_midi(std::span<const MidiByte> bytes);
-  std::uint64_t instruction_budget(std::uint64_t maximum,
-                                   std::optional<std::uint64_t> stop_cycle) noexcept;
+  [[nodiscard]] std::optional<std::uint64_t>
+  execution_deadline(std::optional<std::uint64_t> stop_cycle) noexcept;
   void advance_peripherals();
   bool wake_from_idle();
   [[nodiscard]] std::span<const std::byte> flash_image() noexcept;

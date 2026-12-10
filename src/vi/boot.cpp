@@ -199,6 +199,7 @@ struct Application::Impl {
 
   BootResult run_until(std::optional<std::uint64_t> stop_cycle, CodePreparation preparation);
   std::optional<BootResult> install_block(CodePreparation preparation);
+  blackfin::RunResult run_slice(std::optional<std::uint64_t> stop_cycle);
 
   Board board;
   const blackfin::Io io;
@@ -256,6 +257,18 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
   return std::nullopt;
 }
 
+blackfin::RunResult Application::Impl::run_slice(std::optional<std::uint64_t> stop_cycle) {
+  blackfin::RunResult result;
+  if (const auto deadline = board.execution_deadline(stop_cycle)) {
+    result = *deadline > core.progress().cycles ? core.run_until(*deadline, instruction_budget)
+                                                : core.run(1);
+  } else {
+    result = core.run(instruction_budget);
+  }
+  board.advance_peripherals();
+  return result;
+}
+
 BootResult Application::Impl::run_until(std::optional<std::uint64_t> stop_cycle,
                                         CodePreparation preparation) {
   using blackfin::ExecutionState;
@@ -268,8 +281,7 @@ BootResult Application::Impl::run_until(std::optional<std::uint64_t> stop_cycle,
     }
     blackfin::RunResult result;
     do {
-      result = core.run(board.instruction_budget(instruction_budget, stop_cycle));
-      board.advance_peripherals();
+      result = run_slice(stop_cycle);
     } while (result.execution == ExecutionState::yielded && !reached_cycle_limit());
     resume_block = result.execution == ExecutionState::yielded;
     if (result.execution == ExecutionState::fault) {

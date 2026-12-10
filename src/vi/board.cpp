@@ -253,8 +253,8 @@ std::optional<std::uint64_t> Board::midi_deadline() const noexcept {
   return transmit;
 }
 
-std::uint64_t Board::instruction_budget(std::uint64_t maximum,
-                                        std::optional<std::uint64_t> stop_cycle) noexcept {
+std::optional<std::uint64_t>
+Board::execution_deadline(std::optional<std::uint64_t> stop_cycle) noexcept {
   auto next = sport_.front().transmit_deadline();
   if (const auto timer = timers_.deadline(); timer && (!next || *timer < *next)) { next = timer; }
   if (const auto dma = mdma_.deadline(peripheral_clock()); dma && (!next || *dma < *next)) {
@@ -262,12 +262,7 @@ std::uint64_t Board::instruction_budget(std::uint64_t maximum,
   }
   if (const auto midi = midi_deadline(); midi && (!next || *midi < *next)) { next = midi; }
   if (stop_cycle && (!next || *stop_cycle < *next)) { next = stop_cycle; }
-  if (!next) { return maximum; }
-  // The current core's longest nominal instruction takes fourteen cycles.
-  constexpr auto nominal_cycle_bound = 16U;
-  const auto current = core_->progress().cycles;
-  if (*next <= current) { return 1; }
-  return std::clamp((*next - current) / nominal_cycle_bound, std::uint64_t{1}, maximum);
+  return next;
 }
 
 std::uint32_t Board::peripheral_interrupts() const noexcept {
