@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "board.hpp"
 
+#include "spi.hpp"
+
 #include <algorithm>
 #include <array>
+#include <blackfin/core.hpp>
 #include <blackfin/memory.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -33,10 +36,6 @@ constexpr std::uint32_t uart_lcr = 0xffc0040c;
 constexpr std::uint32_t uart_scratch = 0xffc0041c;
 constexpr std::uint32_t uart_gctl = 0xffc00424;
 constexpr std::uint8_t uart_dlab = 0x80;
-constexpr std::uint32_t spi_control = 0xffc00500;
-constexpr std::uint32_t spi_flag = 0xffc00504;
-constexpr std::uint32_t spi_baud = 0xffc00514;
-constexpr std::uint32_t spi_flag_reset = 0xff00;
 constexpr std::uint32_t timer2_configuration = 0xffc00620;
 constexpr std::uint32_t timer2_period = 0xffc00628;
 constexpr std::uint32_t timer_enable = 0xffc00640;
@@ -130,9 +129,6 @@ Board::Board(std::ostream *trace)
           Register{.address = pll_control, .width = MemoryWidth::halfword, .value = pll_ctl_reset},
           Register{.address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
           Register{.address = sic_wakeup, .width = MemoryWidth::word, .value = sic_wakeup_reset},
-          Register{.address = spi_control, .width = MemoryWidth::halfword},
-          Register{.address = spi_flag, .width = MemoryWidth::halfword, .value = spi_flag_reset},
-          Register{.address = spi_baud, .width = MemoryWidth::halfword},
           Register{.address = timer2_configuration, .width = MemoryWidth::halfword},
           Register{.address = timer2_period, .width = MemoryWidth::word},
           Register{.address = gpio_direction, .width = MemoryWidth::halfword},
@@ -222,6 +218,11 @@ std::uint16_t *Board::sport_register(std::uint32_t address, MemoryWidth width) n
   return &sport_configuration_[port][static_cast<std::size_t>(reg - sport_offsets.begin())];
 }
 
+Spi::Clock Board::spi_clock() noexcept {
+  return {.cycles = core_->progress().cycles,
+          .pll_divider = find_register(pll_divider, MemoryWidth::halfword)->value};
+}
+
 void Board::trace_access(char direction,
                          MemoryWidth width,
                          std::uint32_t address,
@@ -244,6 +245,8 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     value = enabled_timers_;
   } else if (const auto *uart = uart_register(address, width)) {
     value = *uart;
+  } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
+    value = spi_.read(address, spi_clock());
   } else if (const auto *sport = sport_register(address, width)) {
     value = *sport;
   } else if (const auto *reg = find_register(address, width)) {
@@ -270,6 +273,8 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     enabled_timers_ = address == timer_enable ? enabled_timers_ | mask : enabled_timers_ & ~mask;
   } else if (auto *uart = uart_register(address, width)) {
     *uart = static_cast<std::uint8_t>(value);
+  } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
+    spi_.write(address, spi_clock(), static_cast<std::uint16_t>(value));
   } else if (auto *sport = sport_register(address, width)) {
     *sport = static_cast<std::uint16_t>(value);
   } else if (auto *reg = find_register(address, width)) {
@@ -309,6 +314,10 @@ blackfin::Io Board::io() noexcept {
               [](void *owner, auto kind) noexcept {
                 return static_cast<Board *>(owner)->synchronize(kind);
               }};
+}
+
+void Board::set_core(const blackfin::Core &core) noexcept {
+  core_ = &core;
 }
 
 bool Board::wake_from_idle() {

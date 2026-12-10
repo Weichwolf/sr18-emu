@@ -191,6 +191,7 @@ std::expected<BootResult, std::string> run_application(std::span<const std::byte
   if (auto result = load(board, loader); !result) { return std::unexpected(result.error()); }
   const auto io = board.io();
   blackfin::Core core(board.memory_binding(), &io);
+  board.set_core(core);
   core.reset(application_entry);
   auto result = execute(board, core, options);
   const auto &state = core.state();

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "spi.hpp"
+
 #include <array>
 #include <blackfin/memory.hpp>
 #include <cstddef>
@@ -8,6 +10,10 @@
 #include <iosfwd>
 #include <span>
 #include <vector>
+
+namespace blackfin {
+class Core;
+}
 
 namespace sr18 {
 
@@ -20,6 +26,7 @@ public:
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
   [[nodiscard]] blackfin::Memory memory_binding() const;
   [[nodiscard]] blackfin::Io io() noexcept;
+  void set_core(const blackfin::Core &core) noexcept;
   bool wake_from_idle();
 
 private:
@@ -54,6 +61,7 @@ private:
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
   std::uint16_t *sport_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
+  [[nodiscard]] Spi::Clock spi_clock() noexcept;
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -62,15 +70,17 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 23;
+  static constexpr std::size_t register_count = 20;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
   std::array<std::uint16_t, 3> gpio_flags_{};
   std::uint32_t enabled_timers_{};
   Uart uart_;
+  Spi spi_;
   std::array<std::array<std::uint16_t, 8>, 2> sport_configuration_{};
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
+  const blackfin::Core *core_{};
   bool pll_pending_{};
 };
 

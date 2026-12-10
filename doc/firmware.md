@@ -86,6 +86,14 @@ native probe wakes immediately from the PLL `IDLE` and GNU charges 3,908
 cycles for it. SPORT clock events and DMA payload delivery still need to be
 modeled. [BF533 family hardware reference, DMA configuration](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=369) · [DMA peripheral mapping](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=386)
 
+The firmware proceeds to the SPI readiness routine and reads `SPI_STAT` at
+`0x00012bec`. Both the native and GNU runners read `0x0001` for the idle port.
+The native runner tests the completion bit and reaches `0x0001adc0` in the
+next delay routine, where the firmware clears an accumulator in a parallel
+instruction. Assembled fixtures also exercise buffer status and nominal
+transfer timing for both polled trigger modes.
+[BF533 hardware reference, SPI status](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=447)
+
 ## Factory samples
 
 Alesis specifies a 32 MB sound set. The device identifies its sound ROM

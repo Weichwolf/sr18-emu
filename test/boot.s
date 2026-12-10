@@ -108,3 +108,54 @@ cached_target:
   JUMP.S cached_target;
 cache_done:
   NOP;
+
+.section .text.spi,"ax",@progbits
+  P0.L = 0x0004;
+  P0.H = 0xffc0;
+  R0 = 3;
+  W[P0] = R0.L;
+  P0.L = 0x0500;
+  R1 = W[P0 + 0x08] (Z);
+  R0 = 2;
+  W[P0 + 0x14] = R0;
+  R0 = 0x5000 (Z);
+  W[P0] = R0.L;
+  R0 = 0x2a;
+  W[P0 + 0x0c] = R0;
+  R1 = W[P0 + 0x08] (Z);
+  R1 = W[P0 + 0x10] (Z);
+  R1 = W[P0 + 0x08] (Z);
+  P1 = 63;
+  LSETUP(spi_wait_short, spi_wait_short) LC0 = P1;
+spi_wait_short:
+  NOP;
+  R1 = W[P0 + 0x08] (Z);
+  P1 = 31;
+  LSETUP(spi_wait_more, spi_wait_more) LC0 = P1;
+spi_wait_more:
+  NOP;
+  R1 = W[P0 + 0x08] (Z);
+  R1 = W[P0 + 0x18] (Z);
+  R1 = W[P0 + 0x08] (Z);
+  R0 = 0;
+  W[P0] = R0.L;
+  R1 = W[P0 + 0x10] (Z);
+  R1 = W[P0 + 0x08] (Z);
+  R0 = 0x5101 (Z);
+  W[P0] = R0.L;
+  R0 = 0x2b;
+  W[P0 + 0x0c] = R0;
+  R0 = 0x2c;
+  W[P0 + 0x0c] = R0;
+  R1 = W[P0 + 0x08] (Z);
+  P1 = 0x180 (Z);
+  LSETUP(spi_wait_queue, spi_wait_queue) LC0 = P1;
+spi_wait_queue:
+  NOP;
+  R1 = W[P0 + 0x08] (Z);
+  R0 = 0x10;
+  W[P0 + 0x08] = R0;
+  R1 = W[P0 + 0x08] (Z);
+  R1 = W[P0 + 0x10] (Z);
+  R1 = W[P0 + 0x08] (Z);
+  NOP;
