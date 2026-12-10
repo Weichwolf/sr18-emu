@@ -101,6 +101,12 @@ application loader and sound ROM as usual. A run without `--flash-in`
 starts with erased serial flash. Each export uses a new path and includes
 only operations that completed by the stop cycle.
 
+Use `--panel-in FILE` for timestamped switch contacts. Each line lists the
+core cycle, row (0–5), column (0–7) and contact state (1 for closed or 0 for
+open), in decimal. Contacts start open. List the
+changes in ascending cycle order. A line `0 2 7 1` holds SAVE/COPY from
+power-on. A later line with state 0 releases it.
+
 ```sh
 cmake --preset strict -DSR18_TEST_FIRMWARE="$PWD/build/local/firmware/sr18-v1.02.ldr"
 cmake --build --preset strict

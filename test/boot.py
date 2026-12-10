@@ -22,6 +22,11 @@ GPIO_CODE = bytes.fromhex(
     "01 95 20 e1 40 00 00 b7 01 a6 41 e4 10 00 80 e1 e0 c3 40 e6 20 00 41 e4 20 00 "
     "08 e1 14 00 00 93 01 91 00 00"
 )
+PANEL_CONTACT_CODE = bytes.fromhex(
+    "08 e1 00 a0 48 e1 30 20 09 e1 00 c0 49 e1 30 20 10 60 00 9b 09 99 a0 60 "
+    "00 9b 09 99 80 60 00 9b 09 99 8a e1 c8 00 a2 e0 02 20 00 00 09 99 20 60 "
+    "00 9b 09 99 00 00"
+)
 TIMER_UART_CODE = bytes.fromhex(
     "08 e1 00 04 48 e1 c0 ff 18 60 80 b4 80 e1 83 00 80 b5 01 95 08 60 80 b4 50 60 00 8a "
     "81 a4 18 60 80 b5 81 a4 08 e1 40 06 28 60 00 8a 00 60 00 8a 01 91 20 60 40 b0 81 a4 00 00"
@@ -156,6 +161,38 @@ class ApplicationBootTest(unittest.TestCase):
             "R 4 ffc00014 27a50cb",
             f"Reached {checkpoint}",
         ])
+
+    def test_timed_panel_contacts_follow_the_scan_rows(self):
+        image = loader_fixture(PANEL_CONTACT_CODE)
+        checkpoint = f"{ENTRY + len(PANEL_CONTACT_CODE) - 2:#010x}"
+        with TemporaryDirectory() as directory:
+            schedule = Path(directory) / "panel contacts.txt"
+            schedule.write_text("0 0 1 1\n0 2 7 1\n100 2 7 0\n")
+            proc = self.launch(image, "--panel-in", str(schedule), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "W 1 2030a000 2",
+            "R 1 2030c000 ff",
+            "W 1 2030a000 14",
+            "R 1 2030c000 7d",
+            "W 1 2030a000 10",
+            "R 1 2030c000 7f",
+            "R 1 2030c000 ff",
+            "W 1 2030a000 4",
+            "R 1 2030c000 fd",
+            f"Reached {checkpoint}",
+        ])
+
+    def test_panel_input_rejects_bad_coordinates_states_and_order(self):
+        image = loader_fixture(PANEL_CONTACT_CODE)
+        with TemporaryDirectory() as directory:
+            schedule = Path(directory) / "panel contacts.txt"
+            for contents in ("0 6 0 1\n", "0 0 8 1\n", "0 0 0 2\n", "5 0 0 1\n3 0 0 0\n"):
+                with self.subTest(contents=contents):
+                    schedule.write_text(contents)
+                    proc = self.launch(image, "--panel-in", str(schedule), "--stop-cycle", "0")
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn("Invalid panel input", proc.stderr)
 
     def test_timer_mask_and_uart_divisor_aliases(self):
         checkpoint = f"{ENTRY + len(TIMER_UART_CODE) - 2:#010x}"

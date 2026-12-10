@@ -236,8 +236,13 @@ std::expected<BootResult, std::string> run_application(std::span<const std::byte
   if (!std::ranges::is_sorted(options.midi_input, {}, &MidiByte::cycle)) {
     return std::unexpected("MIDI input must be ordered by core cycle");
   }
-  Board board(
-      options.trace, options.sound_rom, options.midi_input, options.sport_out, options.flash_image);
+  if (!std::ranges::is_sorted(options.panel_input, {}, &PanelContact::cycle) ||
+      std::ranges::any_of(options.panel_input, [](const PanelContact &contact) {
+        return contact.row >= panel_rows || contact.column >= panel_columns;
+      })) {
+    return std::unexpected("Panel input must have valid coordinates and be ordered by core cycle");
+  }
+  Board board(options);
   if (auto result = load(board, loader); !result) { return std::unexpected(result.error()); }
   const auto io = board.io();
   blackfin::Core core(board.memory_binding(), &io);

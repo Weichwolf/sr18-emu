@@ -81,8 +81,10 @@ The panel data and scan latches accept byte writes at `0x20306000` and
 before writing the 32-bit Timer 2 pulse width at `0xffc0062c`. Timer 2 runs
 from SCLK and raises a period interrupt through SIC source 18. The firmware
 acknowledges the interrupt and rollover error in `TIMER_STATUS` and reads the
-panel columns at `0x2030c000`. The current idle panel supplies low columns with
-the firmware's active-high row drive. Physical switch polarity and edges,
-external timer capture, and changes to SCLK while a timer runs still need
-hardware verification and integration.
+panel columns at `0x2030c000`. Bits 2–7 of the scan latch select six rows.
+Closed contacts on selected rows pull their column bits low. A timestamped
+schedule supplies switch edges, and firmware sees the current levels each
+time it reads the panel inputs. Physical switch bounce, external timer
+capture and changes to SCLK while a timer runs still need hardware
+verification and integration.
 [BF533 hardware reference, timer registers](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=625)

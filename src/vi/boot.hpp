@@ -2,6 +2,7 @@
 #pragma once
 
 #include "midi.hpp"
+#include "panel.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +37,7 @@ struct BootOptions {
   std::span<const MidiByte> midi_input;
   // Seed the serial flash and receive its contents at a requested stop.
   std::span<std::byte> flash_image;
+  std::span<const PanelContact> panel_input;
 };
 
 std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,

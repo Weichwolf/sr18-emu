@@ -214,7 +214,14 @@ v1.02 read the kit name and first pad sound over SPI and reached the kit
 reader's post-load path at `0x0000b1c0`. The exported flash was byte-for-byte
 identical to the input. A separate fixture wrote a byte through SPI, waited
 for programming to complete, and read that byte after a fresh emulator start.
-Firmware-driven import still needs the documented boot with SAVE/COPY held.
+
+Holding SAVE/COPY at row 2, column 7 through power-on took the v1.02 startup
+branch at `0x00003b06`. The display SPI writes contained `RESTORE` and
+`MIDI`. A paced 552-byte MIDI transfer of the synthetic Kit 07 backup
+then programmed flash through the original restore handler. The exported
+1 MiB matched the previously boot-tested image byte for byte. This probe
+covers a synthetic User kit in the emulator. Hardware backup and recall
+comparisons remain pending.
 [Alesis reference manual, pp. 52–53](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
 
 ## Observable behavior

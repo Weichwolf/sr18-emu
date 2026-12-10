@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
+#include "vi/panel.hpp"
 #include "vi/serial_flash.hpp"
 #include "vi/sound_rom.hpp"
 
@@ -69,6 +70,37 @@ std::expected<std::vector<sr18::MidiByte>, std::string> load_midi_input(const ch
   return result;
 }
 
+std::expected<std::vector<sr18::PanelContact>, std::string> load_panel_input(const char *path) {
+  std::ifstream file(path);
+  if (!file) { return std::unexpected(std::format("Cannot open panel input {}", path)); }
+  std::vector<sr18::PanelContact> result;
+  std::string line;
+  std::size_t line_number = 0;
+  while (std::getline(file, line)) {
+    ++line_number;
+    std::istringstream fields(line);
+    std::string time;
+    std::string row_text;
+    std::string column_text;
+    std::string state;
+    std::string extra;
+    if (!(fields >> time)) { continue; }
+    if ((fields >> row_text >> column_text >> state) && !(fields >> extra)) {
+      const auto cycle = integer<std::uint64_t>(time);
+      const auto row = integer<std::uint8_t>(row_text);
+      const auto column = integer<std::uint8_t>(column_text);
+      if (cycle && row && *row < sr18::panel_rows && column && *column < sr18::panel_columns &&
+          (state == "0" || state == "1") && (result.empty() || *cycle >= result.back().cycle)) {
+        result.push_back({.cycle = *cycle, .row = *row, .column = *column, .closed = state == "1"});
+        continue;
+      }
+    }
+    return std::unexpected(std::format("Invalid panel input at {}:{}", path, line_number));
+  }
+  if (file.bad()) { return std::unexpected(std::format("Cannot read panel input {}", path)); }
+  return result;
+}
+
 std::expected<std::vector<std::byte>, std::string>
 load_image(const char *path, std::size_t bytes, std::string_view name, std::string_view capacity) {
   std::ifstream file(path, std::ios::binary | std::ios::ate);
@@ -100,6 +132,7 @@ bool save_flash_image(const char *path, std::span<const std::byte> image) {
 struct FilePaths {
   const char *sound_rom{};
   const char *midi_input{};
+  const char *panel_input{};
   const char *sport_output{};
   const char *flash_input{};
   const char *flash_output{};
@@ -138,6 +171,16 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
     }
     midi_input = std::move(*events);
     options.midi_input = midi_input;
+  }
+  std::vector<sr18::PanelContact> panel_input;
+  if (files.panel_input != nullptr) {
+    auto events = load_panel_input(files.panel_input);
+    if (!events) {
+      std::cerr << events.error() << '\n';
+      return EXIT_FAILURE;
+    }
+    panel_input = std::move(*events);
+    options.panel_input = panel_input;
   }
 
   constexpr auto flash_capacity = static_cast<std::streamsize>(sr18::SerialFlash::size_bytes);
@@ -215,6 +258,9 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
       files.sound_rom = args[++index];
     } else if (argument == "--midi-in" && files.midi_input == nullptr && index + 1 < args.size()) {
       files.midi_input = args[++index];
+    } else if (argument == "--panel-in" && files.panel_input == nullptr &&
+               index + 1 < args.size()) {
+      files.panel_input = args[++index];
     } else if (argument == "--flash-in" && files.flash_input == nullptr &&
                index + 1 < args.size()) {
       files.flash_input = args[++index];
@@ -245,7 +291,7 @@ int main(int argc, char *argv[]) {
     std::cout << "Usage: sr18-emu [--help | --version]\n"
                  "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
                  "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--midi-in FILE]\n"
-                 "                [--flash-in FILE] [--flash-out NEW_FILE]\n"
+                 "                [--panel-in FILE] [--flash-in FILE] [--flash-out NEW_FILE]\n"
                  "                [--sport-out NEW_FILE] [--trace]\n"
                  "Load and run the original SR-18 application.\n";
     return EXIT_SUCCESS;
