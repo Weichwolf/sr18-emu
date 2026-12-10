@@ -3,6 +3,7 @@
 """Plan isolated factory-kit captures using the SR-18 factory MIDI note map."""
 
 import argparse
+import json
 from pathlib import Path
 
 from sample_capture import (
@@ -19,8 +20,19 @@ BASS_NOTES = (43, 52, 60)
 VELOCITIES = (48, 80, 112)
 
 
+def pending_targets(path):
+    report = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        if not isinstance(report["pending"], list):
+            raise TypeError("pending targets must be a list")
+        return {tuple(row[field] for field in ("program", "layer", "pad", "note", "velocity"))
+                for row in report["pending"]}
+    except (KeyError, TypeError) as error:
+        raise ValueError("expected a factory coverage report with pending capture targets") from error
+
+
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
-                bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False):
+                bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False, pending=None):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -33,14 +45,16 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         raise ValueError("expected velocities from 1 through 127 and at least one repeat")
     if not 0 <= restore <= 99:
         raise ValueError("expected a restore preset from 0 through 99")
+    if pending is not None and (dry or bypass_effects):
+        raise ValueError("factory coverage tracks stock captures")
     targets = []
     for layer in layers:
         if layer == "bass":
             targets.extend((layer, None, note, bass_gate_ms) for note in bass_notes)
         else:
             targets.extend((layer, pad, PAD_NOTES[layer][pad - 1], 250) for pad in pads)
-    if not targets or not velocities or any(not 0 < gate <= window_ms - 750 for _, _, _, gate in targets):
-        raise ValueError("capture window must retain 750 ms after every note-off")
+    if not targets or not velocities:
+        raise ValueError("expected capture targets and velocities")
 
     events = []
     takes = []
@@ -58,7 +72,21 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
             emit(ms + delay, message)
 
     time_ms = 1000
+    scheduled_programs = []
     for program in programs:
+        selected_targets = []
+        for layer, pad, note, gate in targets:
+            selected_velocities = [
+                velocity for velocity in velocities
+                if pending is None or (program, layer, pad, note, velocity) in pending
+            ]
+            if selected_velocities:
+                selected_targets.append((layer, pad, note, gate, selected_velocities))
+        if not selected_targets:
+            continue
+        if any(not 0 < gate <= window_ms - 750 for _, _, _, gate, _ in selected_targets):
+            raise ValueError("capture window must retain 750 ms after every note-off")
+        scheduled_programs.append(program)
         if disable_effects:
             select(time_ms, 0 if program else 10)
             time_ms += 300
@@ -67,13 +95,13 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         if disable_effects:
             emit(time_ms, property_message(DRY_EFFECT_PROPERTIES))
             time_ms += 150
-        for layer, pad, note, gate in targets:
+        for layer, pad, note, gate, selected_velocities in selected_targets:
             if dry:
                 emit(time_ms, property_message(pad_selection(layer, pad or 1)))
                 emit(time_ms + 90, property_message(pad_properties[layer]))
                 time_ms += 320
             channel = channels[layer]
-            for velocity in velocities:
+            for velocity in selected_velocities:
                 for repeat in range(1, repeats + 1):
                     on = emit(time_ms, bytes((0x90 + channel - 1, note, velocity)))
                     off = emit(time_ms + gate, bytes((0x80 + channel - 1, note, 0)))
@@ -83,6 +111,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
                         "note_off_frame": off, "window_frames": window_ms * RATE // 1000,
                     })
                     time_ms += window_ms + 100
+    if not takes:
+        raise ValueError("no pending factory capture targets match the selection")
     select(time_ms, 0 if restore else 10)
     select(time_ms + 300, restore)
     profile = "preset-bypass" if bypass_effects else "stock"
@@ -90,7 +120,7 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         profile = "preset-dry"
     return events, {
         "sample_rate_hz": RATE, "inputs": [5, 6], "seconds": (time_ms + 1999) // 1000,
-        "kit": restore, "profile": profile, "programs": programs, "takes": takes,
+        "kit": restore, "profile": profile, "programs": scheduled_programs, "takes": takes,
         "program_change_channels": list(dict.fromkeys((channels["drum"], *other_channels))),
         "pad_properties": pad_properties, "effect_properties": DRY_EFFECT_PROPERTIES if disable_effects else {},
     }
@@ -109,6 +139,8 @@ def main():
     parser.add_argument("--bass-gate-ms", type=int, default=650)
     parser.add_argument("--profile", choices=("stock", "dry", "bypass"), default="stock",
                         help="Use stock controls, neutralize the pads, or bypass only the master effects")
+    parser.add_argument("--pending-from", type=Path, metavar="REPORT",
+                        help="Capture only matching pending targets in a factory coverage report")
     parser.add_argument("--drum-channel", type=int, default=10, help="Drum kit selection and note channel")
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
@@ -116,11 +148,12 @@ def main():
     args = parser.parse_args()
     channels = {"drum": args.drum_channel, "percussion": args.percussion_channel, "bass": args.bass_channel}
     try:
+        pending = pending_targets(args.pending_from) if args.pending_from else None
         events, plan = acquisition(
             args.programs, channels, args.pad or range(1, 13), args.bass_note or BASS_NOTES,
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
-            bypass_effects=args.profile == "bypass",
+            bypass_effects=args.profile == "bypass", pending=pending,
         )
         write_plan(args.output, events, plan, args.drum_channel, args.restore, plan["program_change_channels"])
     except (OSError, ValueError) as error:

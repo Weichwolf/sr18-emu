@@ -157,14 +157,32 @@ batch. The report measures acquisition coverage. The comparison against
 the emulator and the device's response to program selection have separate
 evidence.
 
+To record just the pending targets in a batch, pass the audit report to
+`--pending-from`. Select the same programs and velocities as the batch.
+For takes with unfinished tails, give the retake a longer window.
+
+```sh
+python3 tools/preset_capture.py build/local/captures/retake-04-06 04 05 06 \
+    --velocity 80 --window-ms 7000 \
+    --pending-from build/local/factory-capture-coverage.json
+```
+
 The stock reference now includes all 27 targets at velocity 80 for each of
-programs `00`–`03`. The first pass recorded all 81 attacks for programs
+programs `00`–`06`. The first pass recorded all 81 attacks for programs
 `01`–`03`. Nine drum pads needed 7-second retakes to preserve their tails.
 Two bass notes in program `00` were retaken with explicit bank and program
 selection on the bass channel. Both sessions ran at 44.1 kHz with a 512-frame
 JACK period and recorded zero xruns and zero dropped MIDI events. The bass
 note 52 attacks differed across the four programs, with pairwise waveform
 correlation below 0.72 after timing alignment.
+
+For programs `04`–`06`, all 81 attacks were detected and three cymbal takes
+required 7-second retakes. The retake attacks aligned with the original
+attacks at correlations above 0.9997, and all three tails fell below the
+measurement threshold within three seconds. The three programs' snare
+attacks differed at pairwise correlations below 0.32. Both new sessions
+recorded zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames.
+The capture audit covers 190 of the 8,100 stock targets.
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
