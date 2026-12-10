@@ -35,6 +35,12 @@ CACHE_CODE = bytes.fromhex(
     "08 e1 18 02 48 e1 00 00 09 e1 00 01 49 e1 00 00 81 e1 10 60 02 60 01 20 "
     "08 60 08 92 02 0c 04 10 40 8a 0a 60 fa 2f 00 00"
 )
+SPI_CODE = bytes.fromhex(
+    "08 e1 04 00 48 e1 c0 ff 18 60 00 8a 08 e1 00 05 01 a5 10 60 80 b6 80 e1 00 50 00 8a "
+    "50 61 80 b5 01 a5 01 a6 01 a5 f9 69 a2 e0 02 10 00 00 01 a5 f9 68 a2 e0 02 10 00 00 "
+    "01 a5 01 a7 01 a5 00 60 00 8a 01 a6 01 a5 80 e1 01 51 00 8a 58 61 80 b5 60 61 80 b5 "
+    "01 a5 89 e1 80 01 a2 e0 02 10 00 00 01 a5 80 60 00 b5 01 a5 01 a6 01 a5 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -144,6 +150,38 @@ class ApplicationBootTest(unittest.TestCase):
             "W 2 218 6010",
             "W 4 104 2",
             "Reached 0x00000226",
+        ])
+
+    def test_polled_spi_word_completion(self):
+        checkpoint = f"{ENTRY + len(SPI_CODE) - 2:#010x}"
+        proc = self.launch(loader_fixture(SPI_CODE), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "W 2 ffc00004 3",
+            "R 2 ffc00508 1",
+            "W 2 ffc00514 2",
+            "W 2 ffc00500 5000",
+            "W 2 ffc0050c 2a",
+            "R 2 ffc00508 9",
+            "R 2 ffc00510 0",
+            "R 2 ffc00508 0",
+            "R 2 ffc00508 0",
+            "R 2 ffc00508 21",
+            "R 2 ffc00518 0",
+            "R 2 ffc00508 21",
+            "W 2 ffc00500 0",
+            "R 2 ffc00510 0",
+            "R 2 ffc00508 1",
+            "W 2 ffc00500 5101",
+            "W 2 ffc0050c 2b",
+            "W 2 ffc0050c 2c",
+            "R 2 ffc00508 8",
+            "R 2 ffc00508 31",
+            "W 2 ffc00508 10",
+            "R 2 ffc00508 21",
+            "R 2 ffc00510 0",
+            "R 2 ffc00508 1",
+            f"Reached {checkpoint}",
         ])
 
     def test_exact_diagnostic_pc(self):

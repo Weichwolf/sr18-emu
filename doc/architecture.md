@@ -26,3 +26,9 @@ when execution returns to an entry, including in writable SDRAM. A PLL
 control change arms the wakeup. When the core executes `IDLE`, the board
 checks `SIC_IWR` and advances directly to the enabled PLL lock event in one step.
 The core owns interrupt vector accesses. [BF533 hardware reference, PLL programming](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=343)
+
+The SPI controller uses the core's nominal cycle progress and `PLL_DIV` to
+time polled master transfers from the configured baud rate and word width.
+The receive data and its shadow currently read as zero. SPI slave responses,
+pin timing, interrupts and DMA transfers require wiring to the board model.
+[BF533 hardware reference, SPI baud and transfer modes](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=438)
