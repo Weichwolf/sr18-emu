@@ -40,16 +40,23 @@ contiguous offset were verified. [Alesis firmware archive](https://www.alesis.co
 `python3 tools/firmware.py --extract` reproduces the image from the pinned SysEx
 file. In an offline GNU Blackfin 14.2 probe, preloading the LDR blocks and
 starting at `0xffa08000` executed the original startup code in L1 and reached
-application code in SDRAM. The native application runner loads this LDR and
-reaches the reset-to-IVG15 transition, PLL wake and external bus setup. It
-then executes the original 720-byte buffer initialization and reaches the
-allocator's first parallel DSP instruction at `0x0001e066`. The native and GNU
-BF531 traces matched 202 reads and 236 writes in order, plus 14 event vector
-writes. The GNU probe maps the loaded L1 data at `0xff804000`, the start of
-the BF531 data window used by this application. Separate calls to the original
-fill routine confirmed 99 stores across 24 zero-length and nonzero-fill
-cases, with all four destination alignments. Cold boot through the Alesis
-loader remains unverified.
+application code in SDRAM. The native runner reaches the reset-to-IVG15
+transition, PLL wake and external bus setup. It then executes the original
+720-byte buffer initialization and the first heap allocations, including a
+write of `0x200` to `0x00800000` from the parallel instruction at `0x0001e098`.
+The native and GNU BF531 traces matched 1,138 reads and 535 writes in order,
+plus 14 event vector writes up to the first access to `0xffc00740` in the board
+initialization at `0x00002344`. The GNU probe loads the two L1 instruction
+windows independently and places L1 data at `0xff804000`. Separate calls to the
+original fill routine confirmed 99 stores across 24 zero-length and nonzero-fill
+cases, with all four destination alignments. Cold boot through the Alesis loader
+remains unverified.
+
+The application writes `0x0001` to `EBIU_SDBCTL`, enabling a 16 MiB SDRAM
+address window from `0x00000000` through `0x00ffffff`. The heap table at
+`0x00405140` declares pools starting at `0x00800000` and `0x00c00000`. The
+emulated board backs the application-visible window. The capacity of the fitted
+SDRAM in the reference unit is still unverified. [BF533 family hardware reference, table 17-6](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=744)
 
 ## Factory samples
 
