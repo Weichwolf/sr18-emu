@@ -15,8 +15,8 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_system_interrupt_setup(self):
-        checkpoint = "0x000038fa"
+    def test_startup_through_sound_dma_enable(self):
+        checkpoint = "0x000038fe"
         with TemporaryDirectory() as directory, TemporaryFile(mode="w+t") as trace:
             image = Path(directory) / "empty sound bank.rom"
             with image.open("wb") as stream:
@@ -42,6 +42,9 @@ class OriginalStartupTest(unittest.TestCase):
             flash_bus = re.compile(r"^[RW] [124] (?:200[0-9a-f]{5}|20100000) ")
             sic_accesses = []
             sic_bus = re.compile(r"^[RW] 4 ffc001(?:0c|10|14|18|24) ")
+            dma_setup = []
+            dma_bus = re.compile(r"^W (?:[24] ffc00c[0-9a-f]{2}|2 ffc00800) ")
+            dma_reads = []
             vectors = {}
             last = ""
             for line in trace:
@@ -59,6 +62,10 @@ class OriginalStartupTest(unittest.TestCase):
                     flash_accesses.append(last)
                 if line.startswith("W 4 ffc00110 ") or (sic_accesses and sic_bus.match(line)):
                     sic_accesses.append(last)
+                if line.startswith("W 4 ffc00c84 ") or (dma_setup and dma_bus.match(line)):
+                    dma_setup.append(last)
+                if line.startswith("D 4 "):
+                    dma_reads.append(last)
                 if line.startswith("EVT "):
                     _, index, address = last.split()
                     vectors[int(index)] = int(address, 16)
@@ -104,6 +111,21 @@ class OriginalStartupTest(unittest.TestCase):
             13: 0x00015718,
             14: 0x00015826,
         })
+        # The DMA reader walks rows of four words with X_MODIFY=32 and Y_MODIFY=-92.
+        self.assertEqual(dma_setup, [
+            "W 4 ffc00c84 ff804d4c",
+            "W 2 ffc00cac 2000",
+            "W 2 ffc00c90 4",
+            "W 2 ffc00c94 20",
+            "W 2 ffc00c98 8",
+            "W 2 ffc00c9c ffa4",
+            "W 2 ffc00c88 99",
+            "W 2 ffc00800 7e03",
+        ])
+        self.assertEqual(dma_reads[:8], [
+            f"D 4 {0xff804d4c + row * 4 + column * 32:x} 0"
+            for row in range(2) for column in range(4)
+        ])
 
         self.assertIn("W 4 42edd8 40", lines)
         self.assertIn("W 2 ffc00a14 1", lines)

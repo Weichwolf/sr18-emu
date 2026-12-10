@@ -167,8 +167,12 @@ BootResult execute(Board &board, blackfin::Core &core, const BootOptions &option
               .pc = result.error().address,
               .detail = result.error().detail};
     }
-    auto result = core.run(instruction_budget);
-    while (result.execution == ExecutionState::yielded) { result = core.run(instruction_budget); }
+    auto result = core.run(board.instruction_budget(instruction_budget));
+    board.advance_audio();
+    while (result.execution == ExecutionState::yielded) {
+      result = core.run(board.instruction_budget(instruction_budget));
+      board.advance_audio();
+    }
     if (result.execution == ExecutionState::waiting) {
       if (board.wake_from_idle()) {
         core.resume_from_stop();

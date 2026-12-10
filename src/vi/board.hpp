@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "dma2.hpp"
 #include "peripheral_clock.hpp"
 #include "sound_rom.hpp"
 #include "spi.hpp"
@@ -29,7 +30,9 @@ public:
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
   [[nodiscard]] blackfin::Memory memory_binding() const;
   [[nodiscard]] blackfin::Io io() noexcept;
-  void set_core(const blackfin::Core &core) noexcept;
+  void set_core(blackfin::Core &core) noexcept;
+  std::uint64_t instruction_budget(std::uint64_t maximum) noexcept;
+  void advance_audio();
   bool wake_from_idle();
 
 private:
@@ -64,6 +67,10 @@ private:
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
+  void pump_audio(PeripheralClock clock);
+  [[nodiscard]] std::uint32_t dma_interrupts() const noexcept;
+  void forward_dma_interrupts();
+  bool write_audio(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -72,7 +79,7 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 25;
+  static constexpr std::size_t register_count = 24;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
   SoundRom sound_rom_;
@@ -82,10 +89,12 @@ private:
   std::uint8_t panel_scan_{};
   Uart uart_;
   Spi spi_;
+  Dma2 dma2_;
+  std::uint32_t dma_forwarded_{};
   std::array<Sport, Sport::port_count> sport_;
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
-  const blackfin::Core *core_{};
+  blackfin::Core *core_{};
   bool pll_pending_{};
 };
 

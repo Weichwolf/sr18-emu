@@ -30,8 +30,9 @@ The core owns interrupt vector accesses. [BF533 hardware reference, PLL programm
 The board provides the SIC mask and three assignment registers with their
 hardware reset values. The firmware later installs its IVG7–IVG14 handlers
 in the core and writes `0x006fc400` to the SIC interrupt mask and wakeup
-enable registers. SIC status reads as zero until peripheral requests are
-wired. [BF533 hardware reference, system interrupt controller](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=177)
+enable registers. DMA2 completion and DMA errors update SIC status and use
+these assignments to request the corresponding core interrupt.
+[BF533 hardware reference, system interrupt controller](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=177)
 
 The SPI controller uses the core's nominal cycle progress and `PLL_DIV` to
 time polled master transfers from the configured baud rate and word width.
@@ -39,12 +40,16 @@ The receive data and its shadow currently read as zero. SPI slave responses,
 pin timing, interrupts and DMA transfers require wiring to the board model.
 [BF533 hardware reference, SPI baud and transfer modes](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=438)
 
-Each SPORT port has an eight-halfword transmit FIFO and its own transmit status.
-A transfer wider than 16 bits takes two FIFO slots. The single-channel
-internal transmitter advances from the core clock and the configured SPORT
-dividers when the CPU accesses the peripheral. Audio delivery, DMA, stereo
-framing and external clocks remain pending.
-[BF533 hardware reference, transmit FIFO and status](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=527)
+Each SPORT port has an eight-halfword transmit FIFO. A word wider than 16 bits
+takes two FIFO slots. Primary and secondary words use the same clock slot
+when both data lines are enabled. SPORT0 consumes DMA2 data at intervals
+set by the configured divider and word length. DMA2 advances the signed row
+and column strides in stop mode, requests the completion interrupt after
+the final memory read and preserves queued words when firmware submits the
+next buffer. The boot runner advances the device at its scheduled core
+cycles. DMA and bus arbitration delays, external clocks and physical audio
+output remain pending.
+[BF533 hardware reference, DMA refresh](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=397) · [Transmit FIFO ordering](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=527)
 
 The panel data and scan latches accept byte writes at `0x20306000` and
 `0x2030a000`. Firmware v1.02 initializes them to `0xff` and `0x00`

@@ -53,10 +53,12 @@ The emulator starts the preloaded firmware and stops before the instruction at
 SPORTs.
 Omit `--stop-at` to get the first native execution diagnostic.
 `--trace` prints board reads and writes, synchronization, the PLL wake, and the
-populated core interrupt vectors. Use `--sound-rom build/local/sr18-sound.rom`
+populated core interrupt vectors. DMA reads are marked `D`. Each `TX0`
+line contains a core-cycle timestamp and the raw primary word with the
+secondary word when enabled. Use `--sound-rom build/local/sr18-sound.rom`
 with a local 32 MiB sound image to continue through the flash probe at
 `0x000025a2`. Supply the same local `.ldr` to CMake to run the original
-startup through the probe and the interrupt vector setup at `0x000038fa`
+startup through the probe, interrupt setup and DMA enable at `0x000038fe`
 with a generated test image.
 
 ```sh

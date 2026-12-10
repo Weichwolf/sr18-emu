@@ -60,45 +60,80 @@ bool Sport::transmit_enabled() const noexcept {
   return (configuration_[transmit_control] & enable_transmit) != 0;
 }
 
-void Sport::load_hold() noexcept {
-  const auto size = word_slots();
-  if (held_word_ || !transmit_enabled() || fifo_size_ < size) { return; }
-  std::uint32_t word = 0;
-  for (std::size_t index = 0; index < size; ++index) {
-    word |= static_cast<std::uint32_t>(transmit_fifo_[fifo_front_]) << (index * halfword_bits);
+std::uint32_t Sport::pop_word() noexcept {
+  const auto pop_halfword = [this] {
+    const auto halfword = transmit_fifo_[fifo_front_];
     fifo_front_ = (fifo_front_ + 1) % transmit_fifo_.size();
-  }
-  fifo_size_ -= size;
-  held_word_ = word;
+    --fifo_size_;
+    return static_cast<std::uint32_t>(halfword);
+  };
+  const auto size = word_slots();
+  const auto low = pop_halfword();
+  return size == 2U ? low | (pop_halfword() << halfword_bits) : low;
+}
+
+void Sport::load_hold() noexcept {
+  const bool dual = (configuration_[transmit_format] & secondary) != 0;
+  const auto needed = word_slots() * (dual ? 2U : 1U);
+  if (held_words_ || !transmit_enabled() || fifo_size_ < needed) { return; }
+  held_words_ = {.primary = pop_word(), .secondary = std::nullopt};
+  if (dual) { held_words_->secondary = pop_word(); }
 }
 
 void Sport::start_word(PeripheralClock clock) noexcept {
   load_hold();
   const auto control = configuration_[transmit_control];
-  const bool use_frame_sync = (control & frame_sync_required) != 0;
-  if (shift_end_ || !held_word_ || (control & internal_clock) == 0 ||
-      (use_frame_sync && (control & internal_frame_sync) == 0) ||
-      (configuration_[transmit_format] & (secondary | stereo)) != 0) {
+  const bool use_frame_sync =
+      (control & frame_sync_required) != 0 || (configuration_[transmit_format] & stereo) != 0;
+  if (transmit_ || !held_words_ || (control & internal_clock) == 0 ||
+      (use_frame_sync && (control & internal_frame_sync) == 0)) {
     return;
   }
   const auto bits = (configuration_[transmit_format] & word_length) + 1U;
   const auto frame_bits = static_cast<unsigned>(configuration_[transmit_frame_divider]) + 1U;
   const auto clocks = 2ULL * (configuration_[transmit_clock_divider] + 1U) *
                       (use_frame_sync ? std::max(bits, frame_bits) : bits);
-  shift_end_ = clock.cycles + clock.core_cycles(clocks);
-  held_word_.reset();
+  transmit_ = {.completion = clock.cycles + clock.core_cycles(clocks), .words = *held_words_};
+  held_words_.reset();
   load_hold();
 }
 
 void Sport::advance(PeripheralClock clock) noexcept {
-  while (shift_end_ && clock.cycles >= *shift_end_) {
-    const auto completion = *shift_end_;
-    shift_end_.reset();
-    start_word({.cycles = completion, .pll_divider = clock.pll_divider});
-    if (!shift_end_ && (configuration_[transmit_control] & frame_sync_required) == 0) {
-      errors_ |= underflow;
-    }
+  while (transmit_ && clock.cycles >= transmit_->completion) {
+    complete_transmit({.cycles = transmit_->completion, .pll_divider = clock.pll_divider});
   }
+}
+
+std::optional<std::uint64_t> Sport::transmit_deadline() const noexcept {
+  if (!transmit_) { return std::nullopt; }
+  return transmit_->completion;
+}
+
+std::optional<Sport::Words> Sport::complete_transmit(PeripheralClock clock) noexcept {
+  if (!transmit_ || clock.cycles < transmit_->completion) { return std::nullopt; }
+  const auto words = transmit_->words;
+  transmit_.reset();
+  start_word(clock);
+  if (!transmit_ && (configuration_[transmit_control] & frame_sync_required) == 0) {
+    errors_ |= underflow;
+  }
+  return words;
+}
+
+bool Sport::can_transmit(MemoryWidth width) const noexcept {
+  const auto slots = word_slots();
+  return transmit_enabled() && static_cast<std::size_t>(width) == slots * sizeof(std::uint16_t) &&
+         slots <= transmit_fifo_.size() - fifo_size_;
+}
+
+void Sport::enqueue(std::uint32_t word, PeripheralClock clock) noexcept {
+  const auto push_halfword = [this](std::uint16_t halfword) {
+    transmit_fifo_[(fifo_front_ + fifo_size_) % transmit_fifo_.size()] = halfword;
+    ++fifo_size_;
+  };
+  push_halfword(static_cast<std::uint16_t>(word));
+  if (word_slots() == 2U) { push_halfword(static_cast<std::uint16_t>(word >> halfword_bits)); }
+  start_word(clock);
 }
 
 std::optional<std::uint16_t>
@@ -108,7 +143,7 @@ Sport::read(std::uint32_t address, MemoryWidth width, PeripheralClock clock) noe
   if (offset == status_register) {
     advance(clock);
     const auto full = transmit_fifo_.size() - fifo_size_ < word_slots() ? fifo_full : 0U;
-    return static_cast<std::uint16_t>(errors_ | full | (held_word_ ? 0U : hold_empty));
+    return static_cast<std::uint16_t>(errors_ | full | (held_words_ ? 0U : hold_empty));
   }
   if (const auto *reg = configuration(offset)) { return *reg; }
   return std::nullopt;
@@ -127,12 +162,7 @@ bool Sport::write(std::uint32_t address,
       errors_ |= overflow;
       return true;
     }
-    for (std::size_t index = 0; index < size; ++index) {
-      transmit_fifo_[(fifo_front_ + fifo_size_) % transmit_fifo_.size()] =
-          static_cast<std::uint16_t>(value >> (index * halfword_bits));
-      ++fifo_size_;
-    }
-    start_word(clock);
+    enqueue(value, clock);
     return true;
   }
   if (width != MemoryWidth::halfword) { return false; }
@@ -146,8 +176,8 @@ bool Sport::write(std::uint32_t address,
   *reg = static_cast<std::uint16_t>(value);
   if (offset == offsets[transmit_control] && !transmit_enabled()) {
     errors_ = 0;
-    held_word_.reset();
-    shift_end_.reset();
+    held_words_.reset();
+    transmit_.reset();
   }
   start_word(clock);
   return true;

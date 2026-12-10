@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "board.hpp"
 
+#include "dma2.hpp"
 #include "little_endian.hpp"
 #include "peripheral_clock.hpp"
 #include "spi.hpp"
 #include "sport.hpp"
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <blackfin/core.hpp>
 #include <blackfin/memory.hpp>
 #include <charconv>
@@ -40,6 +43,14 @@ constexpr std::uint32_t pll_ctl_reset = 0x1400;
 constexpr std::uint32_t pll_div_reset = 0x0005;
 constexpr std::uint32_t pll_clock_selection = 0x7e01;
 constexpr std::uint32_t sic_wakeup_reset = 0xffffffff;
+constexpr std::uint32_t dma_error_source = 1U << 7U;
+constexpr std::uint32_t dma2_source = 1U << 10U;
+constexpr unsigned sic_assignment_stride = 4;
+constexpr unsigned sic_sources_per_assignment = 8;
+constexpr unsigned sic_assignment_field_bits = 4;
+constexpr unsigned sic_assignment_mask = 0xf;
+constexpr unsigned first_ivg = 7;
+constexpr unsigned last_ivg = 15;
 constexpr std::uint32_t uart_data_or_divisor_low = 0xffc00400;
 constexpr std::uint32_t uart_interrupt_or_divisor_high = 0xffc00404;
 constexpr std::uint32_t uart_lcr = 0xffc0040c;
@@ -58,7 +69,6 @@ constexpr std::uint32_t gpio_polarity = 0xffc00734;
 constexpr std::uint32_t gpio_edge = 0xffc00738;
 constexpr std::uint32_t gpio_both = 0xffc0073c;
 constexpr std::uint32_t gpio_input_enable = 0xffc00740;
-constexpr std::uint32_t dma2_configuration = 0xffc00c88;
 constexpr std::uint32_t dma5_configuration = 0xffc00d48;
 constexpr std::uint32_t data_test_command = 0xffe00300;
 constexpr std::uint32_t instruction_test_command = 0xffe01300;
@@ -158,7 +168,6 @@ Board::Board(std::ostream *trace, std::span<const std::byte> sound_rom)
           Register{.address = gpio_edge, .width = MemoryWidth::halfword},
           Register{.address = gpio_both, .width = MemoryWidth::halfword},
           Register{.address = gpio_input_enable, .width = MemoryWidth::halfword},
-          Register{.address = dma2_configuration, .width = MemoryWidth::halfword},
           Register{.address = dma5_configuration, .width = MemoryWidth::halfword},
           Register{.address = data_test_command, .width = MemoryWidth::word},
           Register{.address = instruction_test_command, .width = MemoryWidth::word},
@@ -227,6 +236,92 @@ PeripheralClock Board::peripheral_clock() noexcept {
           .pll_divider = find_register(pll_divider, MemoryWidth::halfword)->value};
 }
 
+std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
+  const auto next = sport_.front().transmit_deadline();
+  if (!next) { return maximum; }
+  // The current core's longest nominal instruction takes fourteen cycles.
+  constexpr auto nominal_cycle_bound = 16U;
+  const auto current = core_->progress().cycles;
+  if (*next <= current) { return 1; }
+  return std::clamp((*next - current) / nominal_cycle_bound, std::uint64_t{1}, maximum);
+}
+
+std::uint32_t Board::dma_interrupts() const noexcept {
+  return (dma2_.done() ? dma2_source : 0U) | (dma2_.error() ? dma_error_source : 0U);
+}
+
+void Board::forward_dma_interrupts() {
+  const auto mask = find_register(sic_interrupt_mask, MemoryWidth::word)->value;
+  const auto active = dma_interrupts() & mask;
+  auto newly_active = active & ~dma_forwarded_;
+  dma_forwarded_ = active;
+  while (newly_active != 0U) {
+    const auto source = static_cast<unsigned>(std::countr_zero(newly_active));
+    newly_active &= ~(1U << source);
+    const auto register_offset = (source / sic_sources_per_assignment) * sic_assignment_stride;
+    auto *const assignment = find_register(sic_assignment0 + register_offset, MemoryWidth::word);
+    const auto offset = (source % sic_sources_per_assignment) * sic_assignment_field_bits;
+    const auto ivg = first_ivg + ((assignment->value >> offset) & sic_assignment_mask);
+    if (ivg <= last_ivg) { core_->latch_interrupt(static_cast<std::uint8_t>(ivg)); }
+  }
+}
+
+void Board::pump_audio(PeripheralClock clock) {
+  auto &port = sport_.front();
+  while (true) {
+    if (const auto data = dma2_.front(); data && port.can_transmit(dma2_.width())) {
+      port.enqueue(*data, clock);
+      dma2_.pop();
+      continue;
+    }
+    const auto next = dma2_.next_read();
+    if (!next) { break; }
+    const auto size = static_cast<std::size_t>(next->width);
+    const auto bytes = memory({.address = next->address, .size = size}, false);
+    if (next->address % size != 0 || bytes.empty()) {
+      dma2_.fail();
+      break;
+    }
+    const auto value = read_little(bytes);
+    trace_access('D', next->width, next->address, value);
+    dma2_.prefetch(value);
+  }
+  forward_dma_interrupts();
+}
+
+void Board::advance_audio() {
+  auto &port = sport_.front();
+  if (!port.transmit_deadline()) { return; }
+  const auto clock = peripheral_clock();
+  while (const auto deadline = port.transmit_deadline()) {
+    if (*deadline > clock.cycles) { break; }
+    const PeripheralClock event{.cycles = *deadline, .pll_divider = clock.pll_divider};
+    const auto words = port.complete_transmit(event);
+    if (trace_ != nullptr && words) {
+      *trace_ << "TX0 " << event.cycles << ' ' << words->primary;
+      if (words->secondary) { *trace_ << ' ' << *words->secondary; }
+      *trace_ << '\n';
+    }
+    pump_audio(event);
+  }
+}
+
+bool Board::write_audio(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
+  const auto port = Sport::port(address);
+  const bool shares_dma = !port || *port == 0;
+  if (shares_dma) { advance_audio(); }
+  const auto clock = peripheral_clock();
+  const auto stored =
+      port ? sport_[*port].write(address, width, clock, value) : dma2_.write(address, width, value);
+  if (!stored) { return false; }
+  trace_access('W', width, address, value);
+  if (shares_dma) {
+    pump_audio(clock);
+    if (sport_.front().transmit_deadline()) { core_->request_yield(); }
+  }
+  return true;
+}
+
 void Board::trace_access(char direction,
                          MemoryWidth width,
                          std::uint32_t address,
@@ -255,7 +350,8 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
   } else if (address == chip_id && width == MemoryWidth::word) {
     value = bf531_chip_id;
   } else if (address == sic_status && width == MemoryWidth::word) {
-    value = 0;
+    advance_audio();
+    value = dma_interrupts();
   } else if (const auto flag = flag_register(address, width)) {
     value = gpio_flags_[flag->group];
   } else if (timer_control(address, width)) {
@@ -265,7 +361,13 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
   } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
     value = spi_.read(address, peripheral_clock());
   } else if (const auto port = Sport::port(address)) {
+    if (*port == 0) { advance_audio(); }
     const auto result = sport_[*port].read(address, width, peripheral_clock());
+    if (!result) { return false; }
+    value = *result;
+  } else if (Dma2::contains(address)) {
+    advance_audio();
+    const auto result = dma2_.read(address, width);
     if (!result) { return false; }
     value = *result;
   } else if (const auto *reg = find_register(address, width)) {
@@ -294,8 +396,8 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     *uart = static_cast<std::uint8_t>(value);
   } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
     spi_.write(address, peripheral_clock(), static_cast<std::uint16_t>(value));
-  } else if (const auto port = Sport::port(address)) {
-    if (!sport_[*port].write(address, width, peripheral_clock(), value)) { return false; }
+  } else if (Dma2::contains(address) || Sport::port(address)) {
+    return write_audio(width, address, value);
   } else if (width == MemoryWidth::byte && address == panel_data_latch) {
     panel_data_ = static_cast<std::uint8_t>(value);
   } else if (width == MemoryWidth::byte && address == panel_scan_latch) {
@@ -310,6 +412,7 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     return false;
   }
   trace_access('W', width, address, value);
+  if (address == sic_interrupt_mask) { forward_dma_interrupts(); }
   return true;
 }
 
@@ -340,7 +443,7 @@ blackfin::Io Board::io() noexcept {
               }};
 }
 
-void Board::set_core(const blackfin::Core &core) noexcept {
+void Board::set_core(blackfin::Core &core) noexcept {
   core_ = &core;
 }
 
