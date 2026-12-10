@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Round-trip independently constructed local PCM and program fixtures."""
 
+from ctypes.util import find_library
 from hashlib import sha256
+from importlib.util import find_spec
 import math
 from pathlib import Path
 from struct import pack, pack_into
@@ -10,7 +12,7 @@ import unittest
 import wave
 
 from build_sound_rom import build, wave_record
-from sound_rom import SAMPLE, inspect
+from sound_rom import NO_LOOP, SAMPLE, inspect
 
 
 def wave_fixture(directory, name, rate, channels, width, payload):
@@ -72,6 +74,42 @@ class BuildSoundRomTest(unittest.TestCase):
             for invalid in ("2", True, math.nan, math.inf, -math.inf, 10000):
                 with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "invalid source gain"):
                     wave_record(spec | {"source_gain_db": invalid}, root)
+
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM conversion")
+    def test_mono_conversion_averages_channels_before_quantization(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            stereo = b"".join(value.to_bytes(3, "little", signed=True)
+                              for value in (100, 100, -710, 250, 730, 290))
+            spec = {"frames": [1, 3], "loop_frame": 2, "channels": 1,
+                    **wave_fixture(root, "stereo.wav", 44100, 2, 3, stereo)}
+            record = wave_record(spec, root)
+            self.assertEqual(SAMPLE.unpack_from(record), (2, 44100, 1, 2, 1))
+            self.assertEqual(record[SAMPLE.size:], pack("<2h", -1, 2))
+            with self.assertRaisesRegex(ValueError, "use a loop prepared at the target rate"):
+                wave_record(spec | {"sample_rate_hz": 22050}, root)
+            with self.assertRaisesRegex(ValueError, "conversion clips .* at selected frame 0, channel 1"):
+                wave_record(spec | {"source_gain_db": 100}, root)
+
+    @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"),
+                         "sample-rate conversion requires NumPy and libsamplerate")
+    def test_rate_conversion_filters_before_packing(self):
+        import numpy as np
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            rate = 44100
+            phase = np.arange(rate // 10) * (2 * np.pi / rate)
+            samples = np.rint(2000 * np.column_stack((np.sin(1000 * phase), np.sin(15000 * phase))))
+            spec = {"frames": [0, len(samples)], "sample_rate_hz": rate // 2,
+                    **wave_fixture(root, "stereo.wav", rate, 2, 2, samples.astype("<i2").tobytes())}
+            record = wave_record(spec, root)
+            count, output_rate, channels, width, loop = SAMPLE.unpack_from(record)
+            self.assertEqual((count, output_rate, channels, width, loop), (2205, 22050, 2, 2, NO_LOOP))
+            planes = np.frombuffer(record, dtype="<i2", offset=SAMPLE.size).reshape(2, count)
+            expected = 2000 * np.sin(1000 * np.arange(count) * (2 * np.pi / output_rate))
+            np.testing.assert_allclose(planes[0, 256:-256], expected[256:-256], atol=2)
+            self.assertLess(np.max(np.abs(planes[1, 256:-256])), 2)
 
     def test_wave_planes_loop_velocity_boundary_and_table_indices(self):
         with TemporaryDirectory() as directory:
