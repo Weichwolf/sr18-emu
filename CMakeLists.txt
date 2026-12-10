@@ -16,7 +16,13 @@ else()
   find_package(blackfin CONFIG REQUIRED)
 endif()
 
-add_executable(sr18-emu src/app/main.cpp src/vi/boot.cpp src/vi/board.cpp src/vi/spi.cpp src/vi/sport.cpp)
+add_executable(sr18-emu
+  src/app/main.cpp
+  src/vi/board.cpp
+  src/vi/boot.cpp
+  src/vi/sound_rom.cpp
+  src/vi/spi.cpp
+  src/vi/sport.cpp)
 set_target_properties(sr18-emu PROPERTIES
   CXX_STANDARD 23
   CXX_STANDARD_REQUIRED ON

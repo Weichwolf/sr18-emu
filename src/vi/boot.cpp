@@ -2,6 +2,8 @@
 #include "boot.hpp"
 
 #include "board.hpp"
+#include "little_endian.hpp"
+#include "sound_rom.hpp"
 
 #include <algorithm>
 #include <array>
@@ -187,7 +189,10 @@ BootResult execute(Board &board, blackfin::Core &core, const BootOptions &option
 
 std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,
                                                        const BootOptions &options) {
-  Board board(options.trace);
+  if (!options.sound_rom.empty() && options.sound_rom.size() != SoundRom::size_bytes) {
+    return std::unexpected("The sound ROM must be exactly 32 MiB");
+  }
+  Board board(options.trace, options.sound_rom);
   if (auto result = load(board, loader); !result) { return std::unexpected(result.error()); }
   const auto io = board.io();
   blackfin::Core core(board.memory_binding(), &io);
