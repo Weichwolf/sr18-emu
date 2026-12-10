@@ -78,8 +78,13 @@ the SPORT0 and SPORT1 control and divider registers. The SPORT0 transmit clock
 values match the [output sample clock reconstruction](sound-rom.md#output-sample-clock).
 The native and GNU traces agree on 3,532 reads, 4,274 writes and 14 event vectors
 through `0x0001ae70`, with the previously recorded `TIMER_ENABLE` difference.
-The next instruction reads `CYCLES`. SPORT clock events and DMA payload delivery
-still need to be modeled. [BF533 family hardware reference, DMA configuration](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=369) · [DMA peripheral mapping](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=386)
+The firmware then polls `CYCLES` and `CYCLES2` until the counter reaches at
+least 400,000 cycles. Both runs advance by 11 cycles per pass and leave the loop
+at `0x0001ae90`. The native run takes 34,478 passes and the GNU run takes
+34,123. The first native counter value is 3,907 cycles below GNU because the
+native probe wakes immediately from the PLL `IDLE` and GNU charges 3,908
+cycles for it. SPORT clock events and DMA payload delivery still need to be
+modeled. [BF533 family hardware reference, DMA configuration](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=369) · [DMA peripheral mapping](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=386)
 
 ## Factory samples
 

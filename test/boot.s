@@ -83,3 +83,28 @@
   R1 = W[P0 + 0x24] (Z);
   R1 = W[P1 + 0x24] (Z);
   NOP;
+
+.section .text.cache_entry,"ax",@progbits
+  P2.L = 0x0200;
+  P2.H = 0;
+  JUMP (P2);
+
+.section .text.cache_code,"ax",@progbits
+  // Loaded at 0x0200. The target instruction starts at 0x0218.
+  P0.L = 0x0218;
+  P0.H = 0;
+  P1.L = 0x0100;
+  P1.H = 0;
+  R1 = 0x6010 (Z); // Encoding of R0 = 2.
+  R2 = 0;
+  JUMP.S cached_target;
+cached_target:
+  R0 = 1;
+  [P1++] = R0;
+  CC = R2 == 0;
+  IF !CC JUMP cache_done;
+  W[P0] = R1.L;
+  R2 = 1;
+  JUMP.S cached_target;
+cache_done:
+  NOP;

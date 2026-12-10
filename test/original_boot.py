@@ -13,8 +13,8 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_sport_configuration(self):
-        checkpoint = "0x0001ae70"
+    def test_startup_through_first_sport_delay(self):
+        checkpoint = "0x0001ae90"
         proc = subprocess.run(
             [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
             text=True,
@@ -85,6 +85,22 @@ class OriginalStartupTest(unittest.TestCase):
                 actual_fill.append((int(width), address, int(value, 16)))
         expected_fill = [(4, address, 0) for address in range(first, end, 4)]
         self.assertEqual(actual_fill[:len(expected_fill)], expected_fill)
+
+        delay_start = lines.index("W 4 ffb009dc 0") + 1
+        delay_bus = "\n".join(lines[delay_start:])
+        reads_and_stores = re.findall(
+            r"^W 4 ffb009e0 ([0-9a-f]+)\nW 4 ffb009e4 0\n"
+            r"R 4 ffb009e4 0\nR 4 ffb009e0 \1$",
+            delay_bus, re.M,
+        )
+        ticks = [int(value, 16) for value in reads_and_stores]
+        # The GNU BF531 trace advances by eleven cycles per pass and exits
+        # when the low word reaches 400,000. PLL wake timing sets the first tick.
+        self.assertGreater(len(ticks), 30_000)
+        self.assertEqual(len(ticks), delay_bus.count("W 4 ffb009e0 "))
+        self.assertEqual({b - a for a, b in zip(ticks[:-1], ticks[1:], strict=True)}, {11})
+        self.assertLess(ticks[-2], 400_000)
+        self.assertLessEqual(400_000, ticks[-1])
 
 
 if __name__ == "__main__":

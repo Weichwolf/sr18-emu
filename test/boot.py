@@ -30,6 +30,11 @@ SPORT_CODE = bytes.fromhex(
     "08 e1 00 08 48 e1 c0 ff 09 e1 00 09 49 e1 c0 ff b8 60 00 b5 80 e1 29 00 "
     "08 b5 01 a5 0a a5 f8 60 40 e6 12 00 41 e4 12 00 49 e4 12 00 00 00"
 )
+CACHE_ENTRY = bytes.fromhex("0a e1 00 02 4a e1 00 00 52 00")
+CACHE_CODE = bytes.fromhex(
+    "08 e1 18 02 48 e1 00 00 09 e1 00 01 49 e1 00 00 81 e1 10 60 02 60 01 20 "
+    "08 60 08 92 02 0c 04 10 40 8a 0a 60 fa 2f 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -128,6 +133,17 @@ class ApplicationBootTest(unittest.TestCase):
             "R 2 ffc00824 1f",
             "R 2 ffc00924 0",
             f"Reached {checkpoint}",
+        ])
+
+    def test_reentering_changed_sdram_code_uses_current_bytes(self):
+        image = block(0x200, CACHE_CODE) + block(ENTRY, CACHE_ENTRY, 0x8000)
+        proc = self.launch(image, "--stop-at", "0x226", "--trace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "W 4 100 1",
+            "W 2 218 6010",
+            "W 4 104 2",
+            "Reached 0x00000226",
         ])
 
     def test_exact_diagnostic_pc(self):
