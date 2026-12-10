@@ -42,6 +42,20 @@
       "source": "https://www.alesis.com/rscdn/919/documents/sr_18_2008_alesis_product_overview.pdf",
       "bytes": 697753,
       "sha256": "984ba60aac5ae4e322f17bfb4e5829132324bea4fbd95ff9b28362e27c5c0b05"
+    },
+    {
+      "file": "sr18-trigger-io-setup.zip",
+      "description": "Alesis SR-18 Trigger I/O setup and User memory backup",
+      "source": "https://www.alesis.com/rscdn/919/downloads/sr18_trigger_io_setup.zip",
+      "bytes": 52116,
+      "sha256": "3ee065ecedb243f5b71451fcc893ee96cd35bc1fb435bc86181f8161cbcff7c3"
+    },
+    {
+      "file": "SR18 TIO dump Version 1.0.syx",
+      "description": "MIDI SysEx User memory backup from the Alesis Trigger I/O setup",
+      "archive": "sr18-trigger-io-setup.zip",
+      "bytes": 59017,
+      "sha256": "61bbbc6cbfa5fd25a54bd1c97ae91c00e596809c8b893dbebb6c04f6b21855a2"
     }
   ]
 }

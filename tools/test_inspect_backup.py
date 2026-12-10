@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Exercise SR-18 backup framing, page assembly and kit records."""
+
+from struct import pack
+import unittest
+
+from inspect_backup import inspect_backup
+
+
+def message(command, payload):
+    return b"\xf0\x00\x00\x0e\x2d" + bytes([command]) + payload + b"\xf7"
+
+
+def encode(payload):
+    groups = []
+    for start in range(0, len(payload), 7):
+        group = payload[start : start + 7]
+        mask = sum(2 ** (6 - index) for index, byte in enumerate(group) if byte >= 128)
+        groups.append(bytes([mask, *(byte % 128 for byte in group)]))
+    return b"".join(groups)
+
+
+def checksum(payload):
+    return (255 - sum(payload)) % 256
+
+
+def page(file_type, slot, logical_page, contents):
+    header = 0x80000000 + file_type + slot * 16 + logical_page * 2048 + len(contents) * 0x800000
+    return pack("<I60s", header, contents.ljust(60, b"\xff"))
+
+
+def file_pages(file_type, slot, contents):
+    contents += bytes([checksum(contents)])
+    return [
+        page(file_type, slot, index, contents[start : start + 60])
+        for index, start in enumerate(range(0, len(contents), 60))
+    ]
+
+
+def backup(pages):
+    header = message(4, b"V1.02\0V1.04\n\0")
+    messages = []
+    for index, payload in enumerate(pages):
+        prefix = pack("<HBBH", index, 0, 0, 10 + 2 * index)
+        prefix = pack("<HBBH", index, checksum(prefix + payload), 0, 10 + 2 * index)
+        messages.append(message(5, encode(prefix + payload)))
+    return header + b"".join(messages) + message(6, encode(pack("<H", len(pages))))
+
+
+class InspectBackupTest(unittest.TestCase):
+    def test_compact_kit_and_interleaved_sectors(self):
+        header = pack("<8B8s", 3, 0, 24, 14, 2, 3, 103, 80, b"My kit")
+        pad = pack("<8sBBHBB", b"Kick", 0xFC, 0xB2, 0xE2A0, 0xFF, 0xD0)
+        pages = file_pages(4, 99, header + pad * 24)
+        pages.insert(2, file_pages(2, 0, b"unidentified record")[0])
+        result = inspect_backup(backup(pages[::-1]))
+        self.assertEqual((result["application_version"], result["sound_rom_version"]), ("V1.02", "V1.04"))
+        self.assertEqual(result["packet_count"], 7)
+        first, last = result["files"]
+        self.assertEqual((first["type"], first["bytes"], first["sectors"]), (2, 19, [18]))
+        self.assertEqual((last["type"], last["bytes"], last["sectors"]), (4, 352, [22, 20, 16, 14, 12, 10]))
+        kit, = result["user_kits"]
+        self.assertEqual((kit["slot"], kit["name"], kit["group"]), (99, "My kit", "drum_percussion"))
+        self.assertEqual((kit["drum_bass_level"], kit["percussion_level"], kit["effects_indices"]), (99, 80, [2, 3]))
+        self.assertEqual(len(kit["pads"]), 24)
+        first = kit["pads"][0]
+        self.assertEqual(
+            first,
+            {
+                "layer": "drum",
+                "pad": 1,
+                "multisample_name": "Kick",
+                "level": 99,
+                "pan": 50,
+                "attack": 0,
+                "decay": 80,
+                "release": 0,
+                "tune": -4,
+                "filter_frequency": 99,
+                "assignment_mode": 5,
+                "output": 1,
+                "mix_eq": 1,
+                "effect_send": 32,
+                "raw_hex": pad.hex(),
+            },
+        )
+        self.assertEqual((kit["pads"][12]["layer"], kit["pads"][12]["pad"]), ("percussion", 1))
+
+    def test_bass_and_legacy_version(self):
+        header = pack("<8B8s", 1, 0, 1, 16, 0, 0, 0, 0, b"Bass kit")
+        pad = pack("<8sBBHBBBB", b"Bass", 72, 80, 0xEA80, 32, 50, 10, 49)
+        kit, = inspect_backup(backup(file_pages(5, 7, header + pad)))["user_kits"]
+        self.assertEqual((kit["drum_bass_level"], kit["percussion_level"]), (99, 99))
+        decoded, = kit["pads"]
+        self.assertEqual((decoded["layer"], decoded["attack"], decoded["release"]), ("bass", 10, 49))
+        self.assertEqual((decoded["tune"], decoded["assignment_mode"]), (-2, 2))
+
+    def test_empty_backup(self):
+        result = inspect_backup(backup([]))
+        self.assertEqual((result["packet_count"], result["files"], result["user_kits"]), (0, [], []))
+
+    def test_bad_frame_or_packet_count(self):
+        data = backup(file_pages(2, 0, b"data"))
+        with self.assertRaisesRegex(ValueError, "frame"):
+            inspect_backup(data[:-1])
+        with self.assertRaisesRegex(ValueError, "packet count"):
+            inspect_backup(data[:-10] + message(6, b"\x00\x00\x00"))
+
+    def test_distinguishes_packet_and_file_checksums(self):
+        data = bytearray(backup(file_pages(2, 0, b"data")))
+        data[data.index(b"\x64", data.index(b"\xf7"))] ^= 1
+        with self.assertRaisesRegex(ValueError, "checksum for packet"):
+            inspect_backup(data)
+        with self.assertRaisesRegex(ValueError, "file checksum"):
+            inspect_backup(backup([page(2, 0, 0, b"data\0")]))
+
+    def test_missing_and_duplicate_logical_pages(self):
+        first, second = file_pages(2, 0, bytes(range(72)))
+        for pages in ([second], [first, first, second]):
+            with self.subTest(page_count=len(pages)):
+                with self.assertRaisesRegex(ValueError, "missing or duplicate logical page"):
+                    inspect_backup(backup(pages))
+
+
+if __name__ == "__main__":
+    unittest.main()

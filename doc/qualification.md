@@ -114,6 +114,34 @@ bass across quiet, midrange and hard velocities, with extra probes when a layer
 or choke transition requires them. Keep the stock panning, levels, tuning and
 effects enabled for this pass. Qualify factory patterns `00`–`99` separately.
 
+## User memory backups
+
+Alesis documents a User-data MIDI dump on System Setup page 17. Its Trigger I/O
+archive supplies a reference dump with 100 User drum/percussion kits, 2,400
+pad assignments and one other file of type 2. The dump reports application
+`V1.01a` and sound ROM `V1.04`. The included setup instructions identify the
+destination as User memory. Factory kit verification still uses independent
+captures from the Preset bank. [Alesis transfer instructions](https://support.alesis.com/support/solutions/articles/69000856472-alesis-sr18-how-to-transfer-song-pattern-data-between-two-sr18-s), [Alesis Trigger I/O archive](https://www.alesis.com/rscdn/919/downloads/sr18_trigger_io_setup.zip)
+
+The v1.02 backup sender at `0x00000004` emits commands `04`, `05` and `06`
+using the Alesis SysEx prefix `f0 00 00 0e 2d`. Command `04` supplies two
+NUL-terminated version strings. The packet and count records use the MIDI
+packing routine at `0x00003e30`. One mask byte supplies bits 6 through 0 as
+the high bits of the next seven data bytes. The final group may be shorter.
+
+Each decoded command `05` has a little-endian sequence number, a checksum
+byte, a reserved byte, a little-endian source sector number and a 64-byte
+filesystem page. The sum of all 70 bytes modulo 256 is 255. The page's
+little-endian 32-bit header stores the file type in bits 0–3, slot in 4–10,
+logical page number in 11–22 and payload length in 23–28. Payloads form a
+file in logical page order. The last byte is the file's own complement
+checksum. Command `06` carries the little-endian packet count.
+
+The compact kit reader at `0x0000af6a` handles 24-pad drum/percussion files
+(type 4) and one-pad bass files (type 5). A 16-byte header precedes the pad
+records. Each stored sound name identifies a multisample by its internal
+name. Save the dump hash, slot, layer and pad with any derived mapping.
+
 ## Observable behavior
 
 - Compare startup version, display, LEDs and responses to the same panel and
