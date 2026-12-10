@@ -119,7 +119,8 @@ Generate a kit reference plan with
 The plan uses the manual's factory MIDI note map for all 24 drum and percussion
 pads, bass notes 43, 52 and 60, and velocities 48, 80 and 112. The default
 channels are 10 for drums and percussion and 1 for bass, as on the reference
-unit. Set the channel options to match the device. The last MIDI events
+unit. Set the channel options to match the device. Selection and restore send
+Bank Select and Program Change on each distinct channel in use. The last MIDI events
 reload preset 00 by default. Set `--restore` to the preset to resume after
 the session and use the accompanying `restore.mid` after an interrupted run.
 The runner reads the same frame-timestamped `events.txt` as the dry plan.
@@ -134,13 +135,35 @@ retain audible decays at the end of the recording window. A silent main
 output at an expected pad remains unresolved until routing and assignment
 are checked on the reference unit.
 
+Use `tools/preset_capture.py --profile dry` to help identify the sounds already
+assigned to a factory program. The timeline reloads the factory program,
+selects each pad through properties 37 and 38 and applies the same neutral
+controls as the dry indexed corpus. The MIDI batches leave property 39
+untouched, so each note still uses the temporary program's factory sound
+assignment. The manifest records this as `preset-dry`, including the pad
+settings by layer. Use these takes for sound matching and keep the earlier
+stock passes for mix and effects comparisons.
+
+In program 00 at velocity 80, the dry kick and snare matched firmware indices
+1 and 92, respectively, with waveform correlation above 0.9999. Bass note 52
+matched index 600 above 0.9997 after selecting the bass program explicitly
+on channel 1. Some pads shared indistinguishable candidates at this velocity.
+For example, drum pad 9 matched both indices 285 and 312 above 0.999.
+Test those candidates with additional velocities before assigning an index.
+
+A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
+note before the dry changes and after the scheduled restore. With Bank Select
+and Program Change on both channels, the corresponding stock recordings
+matched above 0.9999 correlation in both channels after timing alignment.
+The 512-frame capture reported zero xruns and zero dropped MIDI events.
+
 The first isolated reference pass for program 00, at MIDI velocity 80,
-detected all 24 pad attacks and all three bass notes without clipping. At
+detected all 24 pad attacks without clipping. Its three bass probes used
+the bass program already selected on the reference unit. At
 44.1 kHz and a 512-frame JACK period, the pass and its retake had zero xruns
 and dropped MIDI events. Drum pad 12 (note 53) needed a 6.5-second window.
 Its last active 50 ms bin ended 3.25 seconds after the Note On timestamp.
-These recordings establish the hardware reference for these stimuli. The
-matching emulator render and the other velocities and presets are pending.
+The matching emulator render and the other velocities and presets are pending.
 
 The pattern and sound list also prints entry `100` as `80sR+B`. Diagnostic
 captures on the reference unit used Bank MSB 0 and LSB 0 with programs

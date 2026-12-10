@@ -42,10 +42,23 @@ def property_message(fields):
     return bytes(payload)
 
 
+def pad_selection(layer, pad):
+    if layer not in LAYERS or not 1 <= pad <= 12:
+        raise ValueError("expected a layer and pad 1–12")
+    return {PROGRAM_BANK: LAYERS[layer], PROGRAM_PAD: pad - 1}
+
+
 def sound_message(layer, pad, index):
-    if layer not in LAYERS or not 1 <= pad <= 12 or not 0 <= index < 1500:
-        raise ValueError("expected a layer, pad 1–12 and firmware multisample index 0–1499")
-    return property_message({PROGRAM_BANK: LAYERS[layer], PROGRAM_PAD: pad - 1, PROGRAM_SOUND: index})
+    if not 0 <= index < 1500:
+        raise ValueError("expected a firmware multisample index 0–1499")
+    return property_message(pad_selection(layer, pad) | {PROGRAM_SOUND: index})
+
+
+def dry_pad_properties(layer):
+    properties = DRY_PAD_PROPERTIES.copy()
+    if layer == "bass":
+        properties[45] = 0  # Minimum release for the held-tone capture.
+    return properties
 
 
 def preset_events(channel, preset):
@@ -55,13 +68,26 @@ def preset_events(channel, preset):
     return bytes((controller, 0, 0)), bytes((controller, 32, 0)), bytes((0xC0 + channel - 1, preset))
 
 
-def restore_midi(channel, kit):
+def preset_schedule(channel, preset, other_channels=()):
+    messages = [
+        message
+        for route in dict.fromkeys((channel, *other_channels))
+        for message in preset_events(route, preset)
+    ]
+    return [(index * 8, message) for index, message in enumerate(messages)]
+
+
+def restore_midi(channel, kit, other_channels=()):
     """Build the factory kit reload for use when the capture timeline is interrupted."""
     alternate = 0 if kit else 10
-    messages = (*preset_events(channel, alternate), *preset_events(channel, kit))
+    schedule = preset_schedule(channel, alternate, other_channels)
+    schedule.extend((300 + delay, message) for delay, message in preset_schedule(channel, kit, other_channels))
     # At the MIDI file's default tempo, 125 ticks per quarter note gives 4 ms per tick.
-    track = b"".join(bytes([delta]) + message
-                     for delta, message in zip((0, 2, 2, 71, 2, 2), messages, strict=True))
+    previous = 0
+    track = bytearray()
+    for time_ms, message in schedule:
+        track.extend(bytes([(time_ms - previous) // 4]) + message)
+        previous = time_ms
     track += b"\x19\xff\x2f\x00"
     return b"MThd" + struct.pack(">IHHH", 6, 0, 1, 125) + b"MTrk" + struct.pack(">I", len(track)) + track
 
@@ -79,9 +105,7 @@ def acquisition(indices, layer, pad, channel, note, kit, velocities, window_ms, 
     if profile not in ("stock", "dry") or repeats < 1:
         raise ValueError("expected a stock or dry profile and at least one repeat")
     dry = profile == "dry"
-    pad_properties = DRY_PAD_PROPERTIES.copy() if dry else {}
-    if dry and layer == "bass":
-        pad_properties[45] = 0  # Minimum release for the held-tone capture.
+    pad_properties = dry_pad_properties(layer) if dry else {}
     effect_properties = DRY_EFFECT_PROPERTIES if dry else {}
 
     events = []
@@ -132,13 +156,13 @@ def acquisition(indices, layer, pad, channel, note, kit, velocities, window_ms, 
     }
 
 
-def write_plan(output, events, plan, channel, kit):
+def write_plan(output, events, plan, channel, kit, other_channels=()):
     output.mkdir()
     (output / "events.txt").write_text(
         "".join(" ".join(map(str, event)) + "\n" for event in events), encoding="utf-8",
     )
     (output / "capture-plan.json").write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
-    (output / "restore.mid").write_bytes(restore_midi(channel, kit))
+    (output / "restore.mid").write_bytes(restore_midi(channel, kit, other_channels))
 
 
 def main():

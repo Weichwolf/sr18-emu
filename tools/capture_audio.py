@@ -157,6 +157,8 @@ def extract(folder):
             "capture_sha256": file_hash(source), "events_sha256": file_hash(folder / "events.txt"),
             "plan_sha256": file_hash(plan_path), "samples": rows,
         }
+        if "program_change_channels" in plan:
+            manifest["program_change_channels"] = plan["program_change_channels"]
         with (output_dir / "manifest.json").open("w", encoding="utf-8") as output:
             json.dump(manifest, output, indent=2)
             output.write("\n")

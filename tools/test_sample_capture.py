@@ -58,6 +58,13 @@ class SampleCaptureTest(unittest.TestCase):
             "00 b9 00 00 02 b9 20 00 02 c9 0a 47 b9 00 00 02 b9 20 00 02 c9 00 19 ff 2f 00"
         ))
 
+    def test_restore_file_reloads_each_distinct_channel(self):
+        self.assertEqual(restore_midi(10, 0, [10, 1]), bytes.fromhex(
+            "4d546864 00000006 0000 0001 007d 4d54726b 00000030 "
+            "00 b9 00 00 02 b9 20 00 02 c9 0a 02 b0 00 00 02 b0 20 00 02 c0 0a "
+            "41 b9 00 00 02 b9 20 00 02 c9 00 02 b0 00 00 02 b0 20 00 02 c0 00 19 ff 2f 00"
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()

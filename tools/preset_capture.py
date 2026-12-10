@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Plan isolated stock-kit captures using the SR-18 factory MIDI note map."""
+"""Plan isolated factory-kit captures using the SR-18 factory MIDI note map."""
 
 import argparse
 from pathlib import Path
 
-from sample_capture import RATE, preset_events, write_plan
+from sample_capture import (
+    DRY_EFFECT_PROPERTIES, RATE, dry_pad_properties, pad_selection, preset_schedule,
+    property_message, write_plan,
+)
 
 # Alesis SR-18 reference manual, page 46, in panel-pad order.
 PAD_NOTES = {
@@ -15,7 +18,7 @@ PAD_NOTES = {
 
 
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
-                bass_gate_ms, restore, layers):
+                bass_gate_ms, restore, layers, *, dry=False):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -39,6 +42,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
 
     events = []
     takes = []
+    pad_properties = {layer: dry_pad_properties(layer) for layer in layers} if dry else {}
+    other_channels = [channels[layer] for layer in layers if layer != "drum"]
 
     def emit(ms, data):
         frame = ms * RATE // 1000
@@ -46,14 +51,24 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         return frame
 
     def select(ms, program):
-        for delay, message in zip((0, 8, 16), preset_events(channels["drum"], program), strict=True):
+        for delay, message in preset_schedule(channels["drum"], program, other_channels):
             emit(ms + delay, message)
 
     time_ms = 1000
     for program in programs:
+        if dry:
+            select(time_ms, 0 if program else 10)
+            time_ms += 300
         select(time_ms, program)
         time_ms += 450
+        if dry:
+            emit(time_ms, property_message(DRY_EFFECT_PROPERTIES))
+            time_ms += 150
         for layer, pad, note, gate in targets:
+            if dry:
+                emit(time_ms, property_message(pad_selection(layer, pad or 1)))
+                emit(time_ms + 90, property_message(pad_properties[layer]))
+                time_ms += 320
             channel = channels[layer]
             for velocity in velocities:
                 for repeat in range(1, repeats + 1):
@@ -69,7 +84,9 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     select(time_ms + 300, restore)
     return events, {
         "sample_rate_hz": RATE, "inputs": [5, 6], "seconds": (time_ms + 1999) // 1000,
-        "kit": restore, "profile": "stock", "programs": programs, "takes": takes,
+        "kit": restore, "profile": "preset-dry" if dry else "stock", "programs": programs, "takes": takes,
+        "program_change_channels": list(dict.fromkeys((channels["drum"], *other_channels))),
+        "pad_properties": pad_properties, "effect_properties": DRY_EFFECT_PROPERTIES if dry else {},
     }
 
 
@@ -84,7 +101,9 @@ def main():
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--window-ms", type=int, default=2500)
     parser.add_argument("--bass-gate-ms", type=int, default=650)
-    parser.add_argument("--drum-channel", type=int, default=10, help="Also used for kit selection")
+    parser.add_argument("--profile", choices=("stock", "dry"), default="stock",
+                        help="Use stock controls or neutralize them for sound identification")
+    parser.add_argument("--drum-channel", type=int, default=10, help="Drum kit selection and note channel")
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
     parser.add_argument("--restore", type=int, default=0, help="Factory preset to reload after the capture")
@@ -94,12 +113,13 @@ def main():
         events, plan = acquisition(
             args.programs, channels, args.pad or range(1, 13), args.bass_note or [43, 52, 60],
             args.velocity or [48, 80, 112], args.repeats, args.window_ms, args.bass_gate_ms,
-            args.restore, args.layer or list(channels),
+            args.restore, args.layer or list(channels), dry=args.profile == "dry",
         )
-        write_plan(args.output, events, plan, args.drum_channel, args.restore)
+        write_plan(args.output, events, plan, args.drum_channel, args.restore, plan["program_change_channels"])
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
-    print(f"{len(plan['takes'])} stock takes at {RATE} Hz, {plan['seconds']} seconds, {len(events)} MIDI events")
+    print(f"{len(plan['takes'])} {plan['profile']} takes at {RATE} Hz, "
+          f"{plan['seconds']} seconds, {len(events)} MIDI events")
 
 
 if __name__ == "__main__":
