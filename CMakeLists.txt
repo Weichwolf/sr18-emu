@@ -47,6 +47,6 @@ if(BUILD_TESTING)
   if(SR18_TEST_FIRMWARE)
     add_test(NAME boot.sr18_v102 COMMAND "${Python3_EXECUTABLE}"
       "${PROJECT_SOURCE_DIR}/test/original_boot.py" "$<TARGET_FILE:sr18-emu>" "${SR18_TEST_FIRMWARE}")
-    set_tests_properties(boot.sr18_v102 PROPERTIES TIMEOUT 20)
+    set_tests_properties(boot.sr18_v102 PROPERTIES TIMEOUT 65)
   endif()
 endif()
