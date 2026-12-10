@@ -208,6 +208,15 @@ The compact kit reader at `0x0000af6a` handles 24-pad drum/percussion files
 records. Each stored sound name identifies a multisample by its internal
 name. Save the dump hash, slot, layer and pad with any derived mapping.
 
+To exercise the boot-time reader, six synthetic filesystem pages for User
+kit 07 were placed at the start of a 1 MiB flash image. Unmodified firmware
+v1.02 read the kit name and first pad sound over SPI and reached the kit
+reader's post-load path at `0x0000b1c0`. The exported flash was byte-for-byte
+identical to the input. A separate fixture wrote a byte through SPI, waited
+for programming to complete, and read that byte after a fresh emulator start.
+Firmware-driven import still needs the documented boot with SAVE/COPY held.
+[Alesis reference manual, pp. 52–53](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
 ## Observable behavior
 
 - Compare startup version, display, LEDs and responses to the same panel and
