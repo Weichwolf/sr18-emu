@@ -23,6 +23,19 @@ def fixture():
     pack_into("<8sBBBBBBhBB", image, 0x120000, b"first\0cd", 8, 89, 1, 62, 12, 13, -300, 16, 45)
     pack_into("<8sBBBBBBhBB", image, 0x120012, b"second", 0, 92, 63, 127, 0, 0, 150, 0, 57)
     pack_into("<BBBB", image, 0x120120, 14, 41, 77, 99)
+    # These offsets are relative to the directory field, then relative to
+    # each entry. Give the programs distinct MIDI numbers and table indices.
+    pack_into("<I", image, 0x80034, 0x300)
+    pack_into("<I", image, 0x80334, 1)
+    pack_into("<II8s", image, 0x80338, 0xAFCC8, 504, b"testkit")
+    pack_into("<BBBB", image, 0x130012, 0, 0, 62, 24)
+    pack_into("<9sBBBBBbBBBBB", image, 0x130018, b"velocity", 92, 50, 0, 99, 11, -3, 99, 4, 0, 1, 25)
+    pack_into("<9s", image, 0x130108, b"missing")
+    pack_into("<I", image, 0x80014, 0x400)
+    pack_into("<I", image, 0x80414, 1)
+    pack_into("<II8s", image, 0x80418, 0xBFBE8, 504, b"testbass")
+    pack_into("<BBBB", image, 0x140012, 1, 1, 10, 1)
+    pack_into("<9s", image, 0x140018, b"velocity")
     return image
 
 
@@ -45,7 +58,8 @@ class SoundRomTest(unittest.TestCase):
         self.assertEqual(program["name"], "velocity")
         self.assertEqual(program["velocity_to_start"], 14)
         self.assertEqual(program["velocity_to_filter"], 41)
-        self.assertEqual(program["unidentified_trailer_hex"], "4d63")
+        self.assertEqual(program["instrument_type"], 77)
+        self.assertEqual(program["unidentified_trailer_hex"], "63")
         layer_a, layer_b, *empty = program["layers"]
         self.assertEqual(layer_a["sample_index"], 0)
         self.assertEqual(layer_a["tune"], -300)
@@ -55,6 +69,28 @@ class SoundRomTest(unittest.TestCase):
         self.assertEqual(layer_b["velocity_high"], 127)
         self.assertEqual(len(empty), 14)
         self.assertTrue(all(layer["sample_index"] is None for layer in empty))
+
+    def test_program_pad_assignments(self):
+        result = inspect(fixture())
+        tables = result["program_tables"]
+        self.assertEqual(tables["drum_percussion"]["table_offset"], 0x80334)
+        self.assertEqual(tables["bass"]["table_offset"], 0x80414)
+        self.assertEqual(tables["metronome"]["programs"], [])
+        kit, = tables["drum_percussion"]["programs"]
+        self.assertEqual(kit["offset"], 0x130000)
+        self.assertEqual(kit["index"], 0)
+        self.assertEqual(kit["midi_program_number"], 62)
+        self.assertEqual(kit["pad_count"], 24)
+        drum = kit["pads"][0]
+        self.assertEqual((drum["layer"], drum["pad"], drum["multisample_index"]), ("drum", 1, 0))
+        self.assertEqual((drum["level"], drum["pan"], drum["tune"], drum["effect_send"]), (92, 50, -3, 25))
+        percussion = kit["pads"][12]
+        self.assertEqual((percussion["layer"], percussion["pad"]), ("percussion", 1))
+        self.assertEqual(percussion["multisample_name"], "missing")
+        self.assertIsNone(percussion["multisample_index"])
+        bass, = tables["bass"]["programs"]
+        self.assertEqual((bass["offset"], bass["midi_program_number"], bass["perc_synth"]), (0x140000, 10, 1))
+        self.assertEqual(bass["pads"][0]["multisample_index"], 0)
 
     def test_invalid_sample_payload_and_format(self):
         image = fixture()

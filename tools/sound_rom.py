@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Inventory the sample and multisample records read by SR-18 firmware 1.02."""
+"""Inventory sample, multisample and program records in an SR-18 sound ROM."""
 
 import argparse
 import hashlib
@@ -13,6 +13,7 @@ DIRECTORY_OFFSET = 0x80000
 DIRECTORY_BYTES = 0xB4
 SAMPLE_SECTION = 0x84
 MULTISAMPLE_SECTION = 0x54
+PROGRAM_SECTIONS = {"drum_percussion": 0x34, "bass": 0x14, "metronome": 0x04}
 NO_LOOP = 0xFFFFFFFF
 PLAYER_RATE = 43403
 
@@ -22,6 +23,10 @@ SAMPLE = Struct("<IHBBI")
 LAYER = Struct("<8sBBBBBBhBB")
 LAYER_COUNT = 16
 MULTISAMPLE_BYTES = LAYER_COUNT * LAYER.size + 4
+PROGRAM_HEADER_BYTES = 24
+PROGRAM_PAD_BYTES = 20
+PROGRAM_PAD_CAPACITY = 24
+PROGRAM_BYTES = PROGRAM_HEADER_BYTES + PROGRAM_PAD_CAPACITY * PROGRAM_PAD_BYTES
 
 
 def read_at(image, offset, size):
@@ -108,7 +113,7 @@ def read_multisample(image, index, entry, samples_by_name):
                 "unidentified_bytes_hex": bytes((byte_08, byte_0c, byte_0d, byte_10)).hex(),
             }
         )
-    velocity_to_start, velocity_to_filter, byte_122, byte_123 = record[-4:]
+    velocity_to_start, velocity_to_filter, instrument_type, trailer = record[-4:]
     if velocity_to_start > 100 or velocity_to_filter > 100:
         raise ValueError(f"invalid velocity controls in multisample {index}")
     return {
@@ -119,8 +124,61 @@ def read_multisample(image, index, entry, samples_by_name):
         "offset": offset,
         "velocity_to_start": velocity_to_start,
         "velocity_to_filter": velocity_to_filter,
-        "unidentified_trailer_hex": bytes((byte_122, byte_123)).hex(),
+        "instrument_type": instrument_type,
+        "unidentified_trailer_hex": bytes((trailer,)).hex(),
         "layers": layers,
+    }
+
+
+def read_program(image, group, index, entry, multisamples_by_name):
+    entry_offset, offset, word, name = entry
+    record = read_at(image, offset, PROGRAM_BYTES)
+    mono_poly, perc_synth, midi_program, pad_count = record[0x12:0x16]
+    if mono_poly > 1 or perc_synth > 1 or midi_program > 127 or pad_count > PROGRAM_PAD_CAPACITY:
+        raise ValueError(f"invalid program header at 0x{offset:x}")
+    pads = []
+    for index_in_program in range(pad_count):
+        pad_offset = PROGRAM_HEADER_BYTES + index_in_program * PROGRAM_PAD_BYTES
+        pad = record[pad_offset : pad_offset + PROGRAM_PAD_BYTES]
+        sound = bytes(pad[:9]).split(b"\0", 1)[0]
+        if group == "drum_percussion":
+            layer = "drum" if index_in_program < 12 else "percussion"
+            number = index_in_program % 12 + 1
+        else:
+            layer = group
+            number = index_in_program + 1
+        pads.append(
+            {
+                "layer": layer,
+                "pad": number,
+                "multisample_name": sound.decode("latin-1"),
+                "multisample_index": multisamples_by_name.get(sound),
+                "level": pad[9],
+                "pan": pad[10],
+                "attack": pad[11],
+                "decay": pad[12],
+                "release": pad[13],
+                "tune": int.from_bytes(pad[14:15], "little", signed=True),
+                "filter_frequency": pad[15],
+                "assignment_mode": pad[16],
+                "output": pad[17],
+                "mix_eq": pad[18],
+                "effect_send": pad[19],
+                "raw_hex": pad.hex(),
+            }
+        )
+    return {
+        "index": index,
+        "directory_entry_offset": entry_offset,
+        "directory_word_04": word,
+        **describe_name(name),
+        "offset": offset,
+        "mono_poly": mono_poly,
+        "perc_synth": perc_synth,
+        "midi_program_number": midi_program,
+        "pad_count": pad_count,
+        "header_hex": record[:PROGRAM_HEADER_BYTES].hex(),
+        "pads": pads,
     }
 
 
@@ -140,6 +198,21 @@ def inspect(image):
         samples_by_name[name] = index
         previous_name = name
     multisample_table, entries = read_entries(image, directory, MULTISAMPLE_SECTION, capacity=1500)
+    multisamples = [
+        read_multisample(image, index, entry, samples_by_name)
+        for index, entry in enumerate(entries)
+    ]
+    multisamples_by_name = {name_key(entry[3]): index for index, entry in enumerate(entries)}
+    programs = {}
+    for group, section in PROGRAM_SECTIONS.items():
+        table, entries = read_entries(image, directory, section, capacity=200)
+        programs[group] = {
+            "table_offset": table,
+            "programs": [
+                read_program(image, group, index, entry, multisamples_by_name)
+                for index, entry in enumerate(entries)
+            ],
+        }
     return {
         "bytes": len(image),
         "sha256": hashlib.sha256(image).hexdigest(),
@@ -149,10 +222,9 @@ def inspect(image):
         "sample_table_offset": sample_table,
         "samples": samples,
         "multisample_table_offset": multisample_table,
-        "multisamples": [
-            read_multisample(image, index, entry, samples_by_name)
-            for index, entry in enumerate(entries)
-        ],
+        "multisamples": multisamples,
+        "first_bass_multisample_index": sum(entry["instrument_type"] == 0 for entry in multisamples),
+        "program_tables": programs,
     }
 
 

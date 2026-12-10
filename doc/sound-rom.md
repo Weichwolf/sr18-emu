@@ -13,8 +13,9 @@ sound ROM. Multi-byte fields use little-endian order.
 | Directory at `0x80000`, length `0xb4` | `0x147be`–`0x147ce` copies it into RAM at `0x42effc`. |
 | Sample table offset field at `0x80084`, capacity 1000 | `0x147d2`–`0x147e6` and `0x13c1a`. |
 | Multisample table offset field at `0x80054`, capacity 1500 | `0x147f2`–`0x1480e`, `0x13c1a` and `0x14b24`–`0x14b58`. |
+| Drum and percussion program table field at `0x80034`, bass program table field at `0x80014`, and special program table field at `0x80004` | `0x141d2`–`0x142ac` loads the three tables. `0x14308`–`0x14356` selects the first two by bank. |
 
-For each of the two tables, add the `u32` directory field to the byte address
+For each of these tables, add the `u32` directory field to the byte address
 of that field. The result points to a `u32` entry count followed by 16-byte
 entries. Each entry holds a `u32` data offset relative to the beginning of
 that entry at `+0x00`, an unidentified `u32` at `+0x04`, and an eight-byte
@@ -26,10 +27,7 @@ The directory has further tables. The firmware loads 16-byte directory entries
 through `0x80064` for pattern records (`0x14830`, `0x1436e` and the length
 assertion at `0x14432`) and through `0x800a4` for a single record partly read at
 `0x14874`–`0x148a0`. A separate variable-length record loader at `0x13cc2`
-follows fields at `0x80024`, `0x80044`, `0x80074` and `0x80094`. The program
-reader at `0x13fac` expects a 504-byte record with a MIDI program number and up
-to 24 pad records. The remaining directory fields and the mapping from factory
-kit numbers to records need further tracing.
+follows fields at `0x80024`, `0x80044`, `0x80074` and `0x80094`.
 
 ## Sample record
 
@@ -86,20 +84,53 @@ checks their limits at `0x14d54`–`0x14d80`.
 
 The record ends with four bytes at `0x120`–`0x123`. The first two are
 velocity-to-start and velocity-to-filter controls, each 0–100. The firmware
-copies the third byte into the runtime multisample structure. The meaning of
-the third and fourth bytes remains open.
+uses the third byte as an instrument class marker. It counts zeros in that
+field at `0x13f1a`–`0x13f7c` to find the first bass index. The sound selector
+at `0x15fce`–`0x1604e` restricts drum and percussion indices to the slots before
+that boundary and bass indices to the slots at or beyond it. The fourth byte's
+meaning remains open.
+
+## Factory programs and pad assignments
+
+The program reader at `0x13fac` loads 504 bytes. There is a 24-byte header with
+`MonoPoly` at `0x12`, `PercSynth` at `0x13`, MIDI program number at `0x14` and
+active pad count at `0x15`. `0x142d6`–`0x1434e` passes each entry's table index
+to the preset program manager. `0x14286`–`0x142ac` passes the first record from
+the special table with program ID −1 for the metronome.
+
+Up to 24 pad slots follow at `0x18`, with a stride of 20 bytes. The first
+12 combined-program slots are drum pads and the next 12 are percussion pads.
+The bass engine uses the one active `PercSynth` slot. The program loader
+copies the slots at `0xa4c0`–`0xa50e`. Multisample resolution at `0xa3b6` and
+`0x13e60` uses the NUL-terminated slot name. Pad lookup for the current layer
+adds 12 for percussion or uses slot zero for bass at `0xa6c0`–`0xa734`.
+
+| Offset within a pad slot | Field |
+| --- | --- |
+| `0x00`–`0x08` | Multisample name, eight characters plus the terminator |
+| `0x09`–`0x0d` | Level, pan, attack, decay, release |
+| `0x0e` | Signed tuning |
+| `0x0f`–`0x13` | Filter frequency, assignment mode, output, EQ, effect send |
+
+`0x140d0`–`0x14120` checks the pad controls. The inventory reports both the MIDI
+program number in the header and the program table index, and preserves the
+raw header and slots for fields that need further tracing.
 
 ## Local verification
 
 `python3 tools/sound_rom.py build/local/sr18-sound.rom` inventories a flat ROM
-image. It prints a SHA-256 hash, resolved layer links, loop and channel offsets,
-and the unidentified bytes. Run `python3 -m unittest discover -s tools` to
+image. It prints a SHA-256 hash, factory program assignments, resolved layer
+links, loop and channel offsets, and the unidentified bytes. Run
+`python3 -m unittest discover -s tools` to
 check the inventory against synthetic records. A separate GNU Blackfin 14.2
 probe ran the original flash read helpers against a synthetic window. It read
 the directory entry and a block spanning the 1 MiB boundary and observed the
 selector write of `0x0100`. The simulator supplied the next bank's bytes at
-the window base for that test. A verified factory readout would establish the
-actual offsets, source rates, names, pad mappings and loop points for that
-revision. The firmware update supplies the reader.
+the window base for that test. A second probe ran the original program reader
+at `0x13fac` with a synthetic directory entry and confirmed the callback's
+directory name, program number, pad count, multisample name and tuning byte.
+A verified factory readout would establish the actual offsets, source rates,
+names, pad mappings and loop points for that revision. The firmware update
+supplies the reader.
 When building a bank from line recordings, retain the original takes and record
 the provenance of each reconstructed sample, source rate, loop and layer.
