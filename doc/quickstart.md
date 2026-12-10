@@ -95,6 +95,21 @@ unsigned raw words in transmission order. It keeps the native timing and
 amplitude for offline comparison. The SR-18 output clock and the 44.1 kHz
 hardware capture rate are documented in [sound-rom.md](sound-rom.md).
 
+Use Python with NumPy and `libsamplerate` to convert a continuous firmware
+1.02 trace to a new 24-bit stereo WAV at 44.1 kHz.
+
+```sh
+python3 tools/render_sport.py build/local/sport0.txt build/local/sport0.wav \
+  > build/local/sport0.json
+```
+
+The converter pairs consecutive primary words in transmission order and
+checks the 4,608-cycle interval between words. An unpaired final word is
+counted in the JSON report. The report also records the first word cycle,
+resampling ratio, file hashes and any samples clipped during PCM conversion.
+The default is unity gain and the original slot order and polarity. Apply
+measured calibration with `--swap-channels`, `--invert` and `--gain-db`.
+
 Use `--flash-out NEW_FILE` to export the 1 MiB serial flash at a requested
 stop. Pass that file as `--flash-in FILE` on the next boot. Supply the
 application loader and sound ROM as usual. A run without `--flash-in`
