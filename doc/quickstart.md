@@ -45,11 +45,12 @@ for the update's address range, entry point and hardware evidence.
 ## Application startup
 
 ```sh
-build/strict/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr --stop-at 0x000023a6 --trace
+build/strict/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr --stop-at 0x0001563a --trace
 ```
 
 The emulator starts the preloaded firmware and stops before the instruction at
-`0x000023a6` after the startup buffer fill, first SDRAM allocations and GPIO setup.
+`0x0001563a` after startup has configured GPIO, Timer 2 and SPI and opened the
+UART's divisor latches.
 Omit `--stop-at` to get the first native execution diagnostic.
 `--trace` prints board reads and writes, synchronization, the PLL wake, and the
 populated core interrupt vectors. Supply the same local `.ldr` to CMake to

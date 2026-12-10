@@ -63,6 +63,15 @@ GPIO accesses. The board model uses the BF531 revision-0 identifier returned
 by GNU BF531 and starts with all GPIO flags clear. Pin wiring and the fitted
 silicon revision remain to be checked against the physical unit. [ADSP-BF531 family data sheet, GPIO](https://www.analog.com/media/en/technical-documentation/data-sheets/adsp-bf531_bf532_bf533.pdf#page=10)
 
+Startup sets the Timer 2 period to `0x208d5` and its configuration to `0x0019`.
+The parallel instruction at `0x000151d4` stores the entry value `4` to
+`TIMER_ENABLE` while clearing `R0`. GNU BF531 stores `0` on this instruction
+because its packed subtract updates `R0` before the memory slot reads it.
+Through `0x0001563a` the traces agree on all other transactions, including
+1,183 reads, 574 writes and 14 event vectors. The firmware has configured SPI
+select and baud registers and set the UART divisor access bit at this point.
+Timer events, SPI transfers and MIDI UART data are still pending. [BF533 family hardware reference, timer registers](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=623) · [UART register aliases](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=579)
+
 ## Factory samples
 
 Alesis specifies a 32 MB sound set. The device identifies its sound ROM

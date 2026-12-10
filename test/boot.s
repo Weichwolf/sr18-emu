@@ -39,3 +39,30 @@
   [P0] = R0;
   R1 = [P0];
   NOP;
+
+.section .text.timer_uart,"ax",@progbits
+  P0.L = 0x0400;
+  P0.H = 0xffc0;
+  R0 = 3;
+  W[P0 + 0x04] = R0;
+  R0 = 0x83 (Z);
+  W[P0 + 0x0c] = R0;
+  R1 = W[P0] (Z);
+  R0 = 1;
+  W[P0 + 0x04] = R0;
+  R0 = 10;
+  W[P0] = R0.L;
+  R1 = W[P0 + 0x04] (Z);
+  R0 = 3;
+  W[P0 + 0x0c] = R0;
+  R1 = W[P0 + 0x04] (Z);
+  P0.L = 0x0640;
+  R0 = 5;
+  W[P0] = R0.L;
+  R0 = 0;
+  W[P0] = R0.L;
+  R1 = [P0];
+  R0 = 4;
+  [P0 + 0x04] = R0;
+  R1 = W[P0 + 0x04] (Z);
+  NOP;

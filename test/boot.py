@@ -22,6 +22,10 @@ GPIO_CODE = bytes.fromhex(
     "01 95 20 e1 40 00 00 b7 01 a6 41 e4 10 00 80 e1 e0 c3 40 e6 20 00 41 e4 20 00 "
     "08 e1 14 00 00 93 01 91 00 00"
 )
+TIMER_UART_CODE = bytes.fromhex(
+    "08 e1 00 04 48 e1 c0 ff 18 60 80 b4 80 e1 83 00 80 b5 01 95 08 60 80 b4 50 60 00 8a "
+    "81 a4 18 60 80 b5 81 a4 08 e1 40 06 28 60 00 8a 00 60 00 8a 01 91 20 60 40 b0 81 a4 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -83,6 +87,27 @@ class ApplicationBootTest(unittest.TestCase):
             "R 2 ffc00740 c3e0",
             "W 4 ffc00014 c3e0",
             "R 4 ffc00014 27a50cb",
+            f"Reached {checkpoint}",
+        ])
+
+    def test_timer_mask_and_uart_divisor_aliases(self):
+        checkpoint = f"{ENTRY + len(TIMER_UART_CODE) - 2:#010x}"
+        proc = self.launch(loader_fixture(TIMER_UART_CODE), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "W 2 ffc00404 3",
+            "W 2 ffc0040c 83",
+            "R 2 ffc00400 1",
+            "W 2 ffc00404 1",
+            "W 2 ffc00400 a",
+            "R 2 ffc00404 1",
+            "W 2 ffc0040c 3",
+            "R 2 ffc00404 3",
+            "W 2 ffc00640 5",
+            "W 2 ffc00640 0",
+            "R 4 ffc00640 5",
+            "W 4 ffc00644 4",
+            "R 2 ffc00644 1",
             f"Reached {checkpoint}",
         ])
 

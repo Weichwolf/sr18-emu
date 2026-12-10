@@ -25,8 +25,21 @@ constexpr std::uint32_t pll_ctl_reset = 0x1400;
 constexpr std::uint32_t pll_div_reset = 0x0005;
 constexpr std::uint32_t pll_clock_selection = 0x7e01;
 constexpr std::uint32_t sic_wakeup_reset = 0xffffffff;
+constexpr std::uint32_t uart_data_or_divisor_low = 0xffc00400;
+constexpr std::uint32_t uart_interrupt_or_divisor_high = 0xffc00404;
+constexpr std::uint32_t uart_lcr = 0xffc0040c;
 constexpr std::uint32_t uart_scratch = 0xffc0041c;
+constexpr std::uint32_t uart_gctl = 0xffc00424;
+constexpr std::uint8_t uart_dlab = 0x80;
 constexpr std::uint32_t spi_control = 0xffc00500;
+constexpr std::uint32_t spi_flag = 0xffc00504;
+constexpr std::uint32_t spi_baud = 0xffc00514;
+constexpr std::uint32_t spi_flag_reset = 0xff00;
+constexpr std::uint32_t timer2_configuration = 0xffc00620;
+constexpr std::uint32_t timer2_period = 0xffc00628;
+constexpr std::uint32_t timer_enable = 0xffc00640;
+constexpr std::uint32_t timer_disable = 0xffc00644;
+constexpr std::uint32_t timer_mask = 0x7;
 constexpr std::uint32_t gpio_base = 0xffc00700;
 constexpr std::uint32_t gpio_direction = 0xffc00730;
 constexpr std::uint32_t gpio_polarity = 0xffc00734;
@@ -80,6 +93,10 @@ void write_flag(std::uint16_t &flag, FlagWrite action, std::uint16_t value) noex
   }
 }
 
+bool timer_control(std::uint32_t address, MemoryWidth width) noexcept {
+  return (address == timer_enable || address == timer_disable) && width != MemoryWidth::byte;
+}
+
 }
 
 Board::Board(std::ostream *trace)
@@ -107,8 +124,11 @@ Board::Board(std::ostream *trace)
           Register{.address = pll_control, .width = MemoryWidth::halfword, .value = pll_ctl_reset},
           Register{.address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
           Register{.address = sic_wakeup, .width = MemoryWidth::word, .value = sic_wakeup_reset},
-          Register{.address = uart_scratch, .width = MemoryWidth::halfword},
           Register{.address = spi_control, .width = MemoryWidth::halfword},
+          Register{.address = spi_flag, .width = MemoryWidth::halfword, .value = spi_flag_reset},
+          Register{.address = spi_baud, .width = MemoryWidth::halfword},
+          Register{.address = timer2_configuration, .width = MemoryWidth::halfword},
+          Register{.address = timer2_period, .width = MemoryWidth::word},
           Register{.address = gpio_direction, .width = MemoryWidth::halfword},
           Register{.address = gpio_polarity, .width = MemoryWidth::halfword},
           Register{.address = gpio_edge, .width = MemoryWidth::halfword},
@@ -172,6 +192,20 @@ Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) 
   return nullptr;
 }
 
+std::uint8_t *Board::uart_register(std::uint32_t address, MemoryWidth width) noexcept {
+  if (width != MemoryWidth::halfword) { return nullptr; }
+  const bool divisor_access = (uart_.line_control & uart_dlab) != 0;
+  switch (address) {
+    case uart_data_or_divisor_low: return divisor_access ? &uart_.divisor_low : nullptr;
+    case uart_interrupt_or_divisor_high:
+      return divisor_access ? &uart_.divisor_high : &uart_.interrupt_enable;
+    case uart_lcr: return &uart_.line_control;
+    case uart_scratch: return &uart_.scratch;
+    case uart_gctl: return &uart_.global_control;
+    default: return nullptr;
+  }
+}
+
 void Board::trace_access(char direction,
                          MemoryWidth width,
                          std::uint32_t address,
@@ -190,6 +224,10 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     value = bf531_chip_id;
   } else if (const auto flag = flag_register(address, width)) {
     value = gpio_flags_[flag->group];
+  } else if (timer_control(address, width)) {
+    value = enabled_timers_;
+  } else if (const auto *uart = uart_register(address, width)) {
+    value = *uart;
   } else if (const auto *reg = find_register(address, width)) {
     value = reg->value;
   } else {
@@ -209,6 +247,11 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     }
   } else if (const auto flag = flag_register(address, width)) {
     write_flag(gpio_flags_[flag->group], flag->action, static_cast<std::uint16_t>(value));
+  } else if (timer_control(address, width)) {
+    const auto mask = value & timer_mask;
+    enabled_timers_ = address == timer_enable ? enabled_timers_ | mask : enabled_timers_ & ~mask;
+  } else if (auto *uart = uart_register(address, width)) {
+    *uart = static_cast<std::uint8_t>(value);
   } else if (auto *reg = find_register(address, width)) {
     if (address == pll_control && ((reg->value ^ value) & pll_clock_selection) != 0) {
       pll_pending_ = true;

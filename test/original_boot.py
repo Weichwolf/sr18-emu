@@ -13,8 +13,8 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_gpio(self):
-        checkpoint = "0x000023a6"
+    def test_startup_through_timer_and_spi(self):
+        checkpoint = "0x0001563a"
         proc = subprocess.run(
             [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
             text=True,
@@ -40,7 +40,18 @@ class OriginalStartupTest(unittest.TestCase):
             "W 2 ffc00718 40",
             "R 2 ffc00700 0",
         ])
-        self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 5)
+        self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 6)
+        peripherals = [line for line in lines if re.match(r"^W [24] ffc00[456][0-9a-f]{2} ", line)]
+        self.assertEqual(peripherals, [
+            "W 2 ffc00500 400",
+            "W 4 ffc00628 208d5",
+            "W 2 ffc00620 19",
+            "W 2 ffc00640 4",
+            "W 2 ffc00500 5c2c",
+            "W 2 ffc00514 29a",
+            "W 2 ffc00504 ff06",
+            "W 2 ffc0040c 83",
+        ])
 
         first, end = 0xFF804174, 0xFF804444
         actual_fill = []
