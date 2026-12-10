@@ -20,6 +20,7 @@ add_executable(sr18-emu
   src/app/main.cpp
   src/vi/board.cpp
   src/vi/boot.cpp
+  src/vi/dma2.cpp
   src/vi/sound_rom.cpp
   src/vi/spi.cpp
   src/vi/sport.cpp)

@@ -255,3 +255,78 @@ sport_clock_wait:
   [P0 + 0x08] = R0;
   R1 = [P0 + 0x08];
   NOP;
+
+.section .text.audio_dma,"ax",@progbits
+  SP.L = 0;
+  SP.H = 0x10;
+  CALL dma_setup;
+dma_handler:
+  P3.L = 0x0120;
+  P3.H = 0xffc0;
+  R6 = [P3];
+  R7 = W[P4] (Z);
+  R6 = 1;
+  W[P4] = R6;
+  CC = R5 == 0;
+  IF !CC JUMP dma_return;
+  R5 = 1;
+  P3.L = 0x0c84;
+  R6 = 0x1100 (Z);
+  [P3] = R6;
+  R6 = 0x99 (Z);
+  W[P3 + 0x04] = R6;
+dma_return:
+  RTI;
+dma_setup:
+  P0.L = 0x2028;
+  P0.H = 0xffe0;
+  R0 = RETS;
+  [P0] = R0;
+  P0.L = 0x010c;
+  P0.H = 0xffc0;
+  R0 = 0x300 (Z);
+  [P0 + 0x08] = R0;
+  R0 = 0x400 (Z);
+  [P0] = R0;
+  STI R0;
+  P0.L = 0x0004;
+  R0 = 3;
+  W[P0] = R0;
+  P0.L = 0x0800;
+  R0 = 0x31f (Z);
+  W[P0 + 0x04] = R0;
+  R0 = 31;
+  W[P0 + 0x0c] = R0;
+  P1.L = 0x0c84;
+  P1.H = 0xffc0;
+  R0 = 0x1000 (Z);
+  [P1] = R0;
+  R0 = 4;
+  W[P1 + 0x0c] = R0;
+  R0 = 16;
+  W[P1 + 0x10] = R0;
+  R0 = 4;
+  W[P1 + 0x14] = R0;
+  R0 = -44;
+  W[P1 + 0x18] = R0;
+  P4.L = 0x0ca8;
+  P4.H = 0xffc0;
+  R0 = 0x99 (Z);
+  W[P1 + 0x04] = R0;
+  R0 = 0x603 (Z);
+  W[P0] = R0;
+  CALL dma_leave_reset;
+  P2 = 400 (Z);
+  LSETUP(dma_wait, dma_wait) LC0 = P2;
+dma_wait:
+  SSYNC;
+  R1 = W[P4] (Z);
+  P0.L = 0x0120;
+  R1 = [P0];
+  JUMP dma_finished;
+dma_leave_reset:
+  R0 = RETS;
+  RETI = R0;
+  RTI;
+dma_finished:
+  NOP;

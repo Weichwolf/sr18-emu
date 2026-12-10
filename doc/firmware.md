@@ -83,8 +83,7 @@ least 400,000 cycles. Both runs advance by 11 cycles per pass and leave the loop
 at `0x0001ae90`. The native run takes 34,478 passes and the GNU run takes
 34,123. The first native counter value is 3,907 cycles below GNU because the
 native probe wakes immediately from the PLL `IDLE` and GNU charges 3,908
-cycles for it. SPORT clock events and DMA payload delivery still need to be
-modeled. [BF533 family hardware reference, DMA configuration](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=369) · [DMA peripheral mapping](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=386)
+cycles for it. [BF533 family hardware reference, DMA configuration](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=369) · [DMA peripheral mapping](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=386)
 
 The firmware proceeds to the SPI readiness routine and reads `SPI_STAT` at
 `0x00012bec`. Both the native and GNU runners read `0x0001` for the idle port.
@@ -93,6 +92,16 @@ the same order in the native and GNU runs. At `0x00002d86` it writes
 `0x0007ffff` to `SPORT1_TX`. The startup test checks the sequence through this
 write and separate fixtures exercise the SPI timing and SPORT FIFO status.
 [BF533 hardware reference, SPI status](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=447) · [SPORT transmit FIFO](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=527)
+
+At `0x00012f06` the native application starts configuring the SPORT0 DMA
+buffer at `0xff804d4c`. DMA2 fetches four 32-bit columns spaced 32 bytes
+apart across eight rows. A signed Y stride of `-92` advances the next
+row's base by four bytes. The transmitter accepts interleaved primary
+and secondary words. The IVG10 handler at `0xffa0b1c8` acknowledges
+completion and alternates between the 128-byte buffers. The startup
+regression checks the register sequence and first buffer reads. A separate
+test sends two nonzero buffers and checks the transmitted pairs, cadence
+and completion interrupts.
 
 ## Factory samples
 

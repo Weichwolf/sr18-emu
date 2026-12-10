@@ -59,6 +59,16 @@ SIC_CODE = bytes.fromhex(
     "08 e1 0c 01 48 e1 c0 ff 01 91 41 a0 81 a0 c1 a0 41 a1 81 a1 08 60 40 b1 41 a1 "
     "00 e1 30 82 40 e1 54 76 80 b0 81 a0 00 00"
 )
+AUDIO_DMA_CODE = bytes.fromhex(
+    "0e e1 00 00 4e e1 10 00 00 e3 16 00 0b e1 20 01 4b e1 c0 ff 1e 91 27 95 0e 60 "
+    "26 97 05 0c 0a 10 0d 60 0b e1 84 0c 86 e1 00 11 1e 93 86 e1 99 00 9e b4 11 00 "
+    "08 e1 28 20 48 e1 e0 ff 07 31 00 93 08 e1 0c 01 48 e1 c0 ff 80 e1 00 03 80 b0 "
+    "80 e1 00 04 00 93 40 00 08 e1 04 00 18 60 00 97 08 e1 00 08 80 e1 1f 03 80 b4 "
+    "f8 60 80 b5 09 e1 84 0c 49 e1 c0 ff 80 e1 00 10 08 93 20 60 88 b5 80 60 08 b6 "
+    "20 60 88 b6 a0 62 08 b7 0c e1 a8 0c 4c e1 c0 ff 80 e1 99 00 88 b4 80 e1 03 06 "
+    "00 97 00 e3 0c 00 8a e1 90 01 a2 e0 02 20 24 00 21 95 08 e1 20 01 01 91 04 20 "
+    "07 31 18 3e 11 00 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -214,6 +224,33 @@ class ApplicationBootTest(unittest.TestCase):
             "W 4 104 2",
             "Reached 0x00000226",
         ])
+
+    def test_audio_dma_reorders_words_and_rearms_without_a_gap(self):
+        buffers = {
+            0x1000: [0x81000000 + index for index in range(16)],
+            0x1100: [0x82000000 + index for index in range(16)],
+        }
+        image = b"".join(block(address, struct.pack("<16I", *values))
+                         for address, values in buffers.items()) + loader_fixture(AUDIO_DMA_CODE)
+        checkpoint = f"{ENTRY + len(AUDIO_DMA_CODE) - 2:#010x}"
+        result = self.launch(image, "--stop-at", checkpoint, "--trace")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        order = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15]
+        reads = [line for line in lines if line.startswith("D 4 ")]
+        self.assertEqual(reads, [
+            f"D 4 {address + 4 * index:x} {values[index]:x}"
+            for address, values in buffers.items() for index in order
+        ])
+        slots = [tuple(map(int, line.split()[1:])) for line in lines if line.startswith("TX0 ")]
+        transmitted = [word for _, primary, secondary in slots for word in (primary, secondary)]
+        self.assertEqual(transmitted, [values[index] for values in buffers.values() for index in order])
+        self.assertEqual([b[0] - a[0] for a, b in zip(slots[:-1], slots[1:], strict=True)], [192] * 15)
+        self.assertEqual(lines.count("R 2 ffc00ca8 9"), 2)
+        self.assertEqual(lines.count("R 4 ffc00120 400"), 2)
+        self.assertEqual(lines.count("W 2 ffc00ca8 1"), 2)
+        self.assertIn("R 2 ffc00ca8 0", lines)
+        self.assertIn("R 4 ffc00120 0", lines)
 
     def test_polled_spi_word_completion(self):
         checkpoint = f"{ENTRY + len(SPI_CODE) - 2:#010x}"
