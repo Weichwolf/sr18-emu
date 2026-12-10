@@ -6,6 +6,7 @@
 #include "peripheral_clock.hpp"
 #include "spi.hpp"
 #include "sport.hpp"
+#include "timers.hpp"
 
 #include <algorithm>
 #include <array>
@@ -57,12 +58,6 @@ constexpr std::uint32_t uart_lcr = 0xffc0040c;
 constexpr std::uint32_t uart_scratch = 0xffc0041c;
 constexpr std::uint32_t uart_gctl = 0xffc00424;
 constexpr std::uint8_t uart_dlab = 0x80;
-constexpr std::uint32_t timer2_configuration = 0xffc00620;
-constexpr std::uint32_t timer2_period = 0xffc00628;
-constexpr std::uint32_t timer2_width = 0xffc0062c;
-constexpr std::uint32_t timer_enable = 0xffc00640;
-constexpr std::uint32_t timer_disable = 0xffc00644;
-constexpr std::uint32_t timer_mask = 0x7;
 constexpr std::uint32_t gpio_base = 0xffc00700;
 constexpr std::uint32_t gpio_direction = 0xffc00730;
 constexpr std::uint32_t gpio_polarity = 0xffc00734;
@@ -81,6 +76,7 @@ constexpr std::uint32_t ebiu_sdrrc = 0xffc00a18;
 
 constexpr std::uint32_t panel_data_latch = 0x20306000;
 constexpr std::uint32_t panel_scan_latch = 0x2030a000;
+constexpr std::uint32_t panel_inputs = 0x2030c000;
 
 constexpr std::uint32_t data_sram = 0xff804000;
 constexpr std::uint32_t instruction_bank_b = 0xffa10000;
@@ -118,11 +114,6 @@ void write_flag(std::uint16_t &flag, FlagWrite action, std::uint16_t value) noex
     case FlagWrite::toggle: flag ^= value; break;
   }
 }
-
-bool timer_control(std::uint32_t address, MemoryWidth width) noexcept {
-  return (address == timer_enable || address == timer_disable) && width != MemoryWidth::byte;
-}
-
 }
 
 Board::Board(std::ostream *trace, std::span<const std::byte> sound_rom)
@@ -160,9 +151,6 @@ Board::Board(std::ostream *trace, std::span<const std::byte> sound_rom)
                    .width = MemoryWidth::word,
                    .value = sic_assignment2_reset},
           Register{.address = sic_wakeup, .width = MemoryWidth::word, .value = sic_wakeup_reset},
-          Register{.address = timer2_configuration, .width = MemoryWidth::halfword},
-          Register{.address = timer2_period, .width = MemoryWidth::word},
-          Register{.address = timer2_width, .width = MemoryWidth::word},
           Register{.address = gpio_direction, .width = MemoryWidth::halfword},
           Register{.address = gpio_polarity, .width = MemoryWidth::halfword},
           Register{.address = gpio_edge, .width = MemoryWidth::halfword},
@@ -237,7 +225,8 @@ PeripheralClock Board::peripheral_clock() noexcept {
 }
 
 std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
-  const auto next = sport_.front().transmit_deadline();
+  auto next = sport_.front().transmit_deadline();
+  if (const auto timer = timers_.deadline(); timer && (!next || *timer < *next)) { next = timer; }
   if (!next) { return maximum; }
   // The current core's longest nominal instruction takes fourteen cycles.
   constexpr auto nominal_cycle_bound = 16U;
@@ -246,15 +235,16 @@ std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
   return std::clamp((*next - current) / nominal_cycle_bound, std::uint64_t{1}, maximum);
 }
 
-std::uint32_t Board::dma_interrupts() const noexcept {
-  return (dma2_.done() ? dma2_source : 0U) | (dma2_.error() ? dma_error_source : 0U);
+std::uint32_t Board::peripheral_interrupts() const noexcept {
+  return timers_.interrupts() | (dma2_.done() ? dma2_source : 0U) |
+         (dma2_.error() ? dma_error_source : 0U);
 }
 
-void Board::forward_dma_interrupts() {
+void Board::forward_peripheral_interrupts() {
   const auto mask = find_register(sic_interrupt_mask, MemoryWidth::word)->value;
-  const auto active = dma_interrupts() & mask;
-  auto newly_active = active & ~dma_forwarded_;
-  dma_forwarded_ = active;
+  const auto active = peripheral_interrupts() & mask;
+  auto newly_active = active & ~forwarded_interrupts_;
+  forwarded_interrupts_ = active;
   while (newly_active != 0U) {
     const auto source = static_cast<unsigned>(std::countr_zero(newly_active));
     newly_active &= ~(1U << source);
@@ -286,7 +276,17 @@ void Board::pump_audio(PeripheralClock clock) {
     trace_access('D', next->width, next->address, value);
     dma2_.prefetch(value);
   }
-  forward_dma_interrupts();
+  forward_peripheral_interrupts();
+}
+
+void Board::advance_timers() {
+  timers_.advance(peripheral_clock());
+  forward_peripheral_interrupts();
+}
+
+void Board::advance_peripherals() {
+  advance_timers();
+  advance_audio();
 }
 
 void Board::advance_audio() {
@@ -304,6 +304,15 @@ void Board::advance_audio() {
     }
     pump_audio(event);
   }
+}
+
+bool Board::write_timer(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
+  advance_timers();
+  if (!timers_.write(address, width, value, peripheral_clock())) { return false; }
+  trace_access('W', width, address, value);
+  forward_peripheral_interrupts();
+  if (timers_.deadline()) { core_->request_yield(); }
+  return true;
 }
 
 bool Board::write_audio(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
@@ -349,13 +358,19 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     value = read_little(bytes);
   } else if (address == chip_id && width == MemoryWidth::word) {
     value = bf531_chip_id;
+  } else if (address == panel_inputs && width == MemoryWidth::byte) {
+    // The scan handler drives one row high. Open contacts leave the columns low.
+    value = 0;
   } else if (address == sic_status && width == MemoryWidth::word) {
-    advance_audio();
-    value = dma_interrupts();
+    advance_peripherals();
+    value = peripheral_interrupts();
   } else if (const auto flag = flag_register(address, width)) {
     value = gpio_flags_[flag->group];
-  } else if (timer_control(address, width)) {
-    value = enabled_timers_;
+  } else if (Timers::contains(address)) {
+    advance_timers();
+    const auto result = timers_.read(address, width, peripheral_clock());
+    if (!result) { return false; }
+    value = *result;
   } else if (const auto *uart = uart_register(address, width)) {
     value = *uart;
   } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
@@ -389,9 +404,8 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     }
   } else if (const auto flag = flag_register(address, width)) {
     write_flag(gpio_flags_[flag->group], flag->action, static_cast<std::uint16_t>(value));
-  } else if (timer_control(address, width)) {
-    const auto mask = value & timer_mask;
-    enabled_timers_ = address == timer_enable ? enabled_timers_ | mask : enabled_timers_ & ~mask;
+  } else if (Timers::contains(address)) {
+    return write_timer(width, address, value);
   } else if (auto *uart = uart_register(address, width)) {
     *uart = static_cast<std::uint8_t>(value);
   } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
@@ -412,7 +426,7 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     return false;
   }
   trace_access('W', width, address, value);
-  if (address == sic_interrupt_mask) { forward_dma_interrupts(); }
+  if (address == sic_interrupt_mask) { advance_timers(); }
   return true;
 }
 

@@ -6,6 +6,7 @@
 #include "sound_rom.hpp"
 #include "spi.hpp"
 #include "sport.hpp"
+#include "timers.hpp"
 
 #include <array>
 #include <blackfin/memory.hpp>
@@ -32,7 +33,7 @@ public:
   [[nodiscard]] blackfin::Io io() noexcept;
   void set_core(blackfin::Core &core) noexcept;
   std::uint64_t instruction_budget(std::uint64_t maximum) noexcept;
-  void advance_audio();
+  void advance_peripherals();
   bool wake_from_idle();
 
 private:
@@ -67,9 +68,12 @@ private:
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
+  void advance_audio();
+  void advance_timers();
   void pump_audio(PeripheralClock clock);
-  [[nodiscard]] std::uint32_t dma_interrupts() const noexcept;
-  void forward_dma_interrupts();
+  [[nodiscard]] std::uint32_t peripheral_interrupts() const noexcept;
+  void forward_peripheral_interrupts();
+  bool write_timer(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool write_audio(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
@@ -79,18 +83,18 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 24;
+  static constexpr std::size_t register_count = 21;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
   SoundRom sound_rom_;
   std::array<std::uint16_t, 3> gpio_flags_{};
-  std::uint32_t enabled_timers_{};
+  Timers timers_;
   std::uint8_t panel_data_{};
   std::uint8_t panel_scan_{};
   Uart uart_;
   Spi spi_;
   Dma2 dma2_;
-  std::uint32_t dma_forwarded_{};
+  std::uint32_t forwarded_interrupts_{};
   std::array<Sport, Sport::port_count> sport_;
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
