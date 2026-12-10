@@ -5,18 +5,14 @@
 
 #include <algorithm>
 #include <array>
-#include <blackfin/decode.hpp>
-#include <blackfin/execution.hpp>
+#include <blackfin/core.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <format>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
-#include <variant>
 
 namespace sr18 {
 namespace {
@@ -27,7 +23,7 @@ constexpr auto ignored = 0x0010U;
 constexpr auto final_block = 0x8000U;
 constexpr auto supported_flags = zero_fill | ignored | final_block;
 constexpr std::size_t halfword_size = 2;
-constexpr std::size_t block_instruction_limit = 64;
+constexpr std::uint64_t instruction_budget = 4096;
 
 struct LoaderBlock {
   std::uint32_t address;
@@ -104,102 +100,55 @@ std::expected<void, std::string> load(Board &board, std::span<const std::byte> s
   return std::unexpected("Missing final loader block");
 }
 
-bool is_transfer(const blackfin::Instruction &instruction) {
-  const auto *control = std::get_if<blackfin::Control>(&instruction.operation);
-  return std::holds_alternative<blackfin::Branch>(instruction.operation) ||
-         std::holds_alternative<blackfin::ConditionalBranch>(instruction.operation) ||
-         (control != nullptr &&
-          (*control == blackfin::Control::return_subroutine ||
-           *control == blackfin::Control::return_interrupt || *control == blackfin::Control::idle));
+std::string_view fault_detail(blackfin::FaultReason reason) {
+  using blackfin::FaultReason;
+  switch (reason) {
+    case FaultReason::unprepared_entry: return "wrong native block entry";
+    case FaultReason::misaligned_store: return "unaligned memory store";
+    case FaultReason::memory: return "unmapped memory or peripheral access";
+    case FaultReason::misaligned_target: return "unaligned branch destination";
+    case FaultReason::illegal_supervisor_resource: return "illegal supervisor resource";
+    case FaultReason::misaligned_load: return "unaligned memory load";
+    case FaultReason::none: break;
+  }
+  return "unknown native fault";
 }
 
-std::span<const std::byte> native_block(std::span<const std::byte> bytes,
-                                        std::uint32_t start,
-                                        std::optional<std::uint32_t> stop_before) {
-  auto available = bytes;
-  if (stop_before && *stop_before > start) {
-    available = bytes.first(std::min<std::size_t>(bytes.size(), *stop_before - start));
-  }
-  std::size_t count{};
-  std::size_t size{};
-  while (count < block_instruction_limit && size < available.size()) {
-    const auto instruction = blackfin::decode(available.subspan(size));
-    if (!instruction) { break; }
-    const bool transfer = is_transfer(*instruction);
-    if (transfer && size != 0) { break; }
-    ++count;
-    size += instruction->size_bytes;
-    if (transfer) { break; }
-  }
-  return available.first(size);
-}
-
-std::string_view stop_detail(blackfin::Stop stop) {
-  using blackfin::Stop;
-  switch (stop) {
-    case Stop::wrong_entry: return "wrong native block entry";
-    case Stop::misaligned_store: return "unaligned memory store";
-    case Stop::bus_fault: return "unmapped memory or peripheral access";
-    case Stop::misaligned_target: return "unaligned branch destination";
-    case Stop::illegal_supervisor_resource: return "illegal supervisor resource";
-    case Stop::misaligned_load: return "unaligned memory load";
-    case Stop::idle: return "waiting for a board wakeup";
-    case Stop::completed: return "completed";
-  }
-  return "unknown native stop";
-}
-
-std::string_view decode_detail(blackfin::DecodeError error) {
-  switch (error) {
-    case blackfin::DecodeError::invalid_encoding: return "invalid instruction encoding";
-    case blackfin::DecodeError::truncated: return "truncated instruction encoding";
-    case blackfin::DecodeError::unsupported: return "unsupported instruction encoding";
-  }
-  return "unknown instruction encoding";
-}
-
-BootResult diagnosis(std::uint32_t pc, std::span<const std::byte> bytes) {
-  if (bytes.empty()) {
-    return {.stop = BootStop::diagnostic, .pc = pc, .detail = "unmapped instruction address"};
-  }
-  const auto instruction = blackfin::decode(bytes);
-  if (instruction) {
-    return {.stop = BootStop::diagnostic,
-            .pc = pc,
-            .detail = "requested address splits an instruction"};
-  }
-  std::string detail(decode_detail(instruction.error()));
-  detail += " (bytes";
-  for (const auto byte : bytes.first(std::min<std::size_t>(bytes.size(), 4))) {
-    detail += std::format(" {:02x}", std::to_integer<unsigned>(byte));
-  }
-  detail += ')';
-  return {.stop = BootStop::diagnostic, .pc = pc, .detail = std::move(detail)};
-}
-
-BootResult execute(Board &board, blackfin::State &state, const BootOptions &options) {
-  const auto bus = board.bus();
-  while (options.stop_before != state.pc) {
-    const auto code = board.instructions(state.pc);
-    const auto bytes = native_block(code, state.pc, options.stop_before);
-    if (bytes.empty()) { return diagnosis(state.pc, code); }
-    const auto block = blackfin::PreparedBlock::prepare(state.pc, bytes);
-    if (!block) {
+BootResult execute(Board &board, blackfin::Core &core, const BootOptions &options) {
+  using blackfin::ExecutionState;
+  while (options.stop_before != core.state().registers.pc) {
+    const auto pc = core.state().registers.pc;
+    const auto code = board.instructions(pc);
+    if (code.empty()) {
+      return {.stop = BootStop::diagnostic, .pc = pc, .detail = "unmapped instruction address"};
+    }
+    const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
+    const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
+    const auto image = blackfin::Core::compile(
+        {.identity = "sr18-application", .variants = variants},
+        {.selection = blackfin::CodeSelection::basic_blocks, .stop_before = options.stop_before});
+    if (!image) {
       return {.stop = BootStop::diagnostic,
-              .pc = block.error().address,
-              .detail = block.error().detail};
+              .pc = image.error().address,
+              .detail = image.error().detail};
     }
-    const auto stop = block->run(state, bus);
-    if (stop == blackfin::Stop::idle) {
-      if (board.wake_from_idle()) { continue; }
-      return {.stop = BootStop::waiting_for_wakeup, .pc = state.pc, .detail = {}};
+    static_cast<void>(core.install(*image, 0));
+    auto result = core.run(instruction_budget);
+    while (result.execution == ExecutionState::yielded) { result = core.run(instruction_budget); }
+    if (result.execution == ExecutionState::waiting) {
+      if (board.wake_from_idle()) {
+        core.resume_from_stop();
+        continue;
+      }
+      return {.stop = BootStop::waiting_for_wakeup, .pc = core.state().registers.pc, .detail = {}};
     }
-    if (stop != blackfin::Stop::completed) {
-      return {
-          .stop = BootStop::diagnostic, .pc = state.pc, .detail = std::string(stop_detail(stop))};
+    if (result.execution == ExecutionState::fault) {
+      return {.stop = BootStop::diagnostic,
+              .pc = result.fault.address,
+              .detail = std::string(fault_detail(result.fault.reason))};
     }
   }
-  return {.stop = BootStop::requested_address, .pc = state.pc, .detail = {}};
+  return {.stop = BootStop::requested_address, .pc = core.state().registers.pc, .detail = {}};
 }
 
 }
@@ -208,8 +157,11 @@ std::expected<BootResult, std::string> run_application(std::span<const std::byte
                                                        const BootOptions &options) {
   Board board(options.trace);
   if (auto result = load(board, loader); !result) { return std::unexpected(result.error()); }
-  blackfin::State state{.pc = application_entry};
-  auto result = execute(board, state, options);
+  const auto io = board.io();
+  blackfin::Core core(board.memory_binding(), &io);
+  core.reset(application_entry);
+  auto result = execute(board, core, options);
+  const auto &state = core.state();
   if (options.trace != nullptr) {
     for (std::size_t index = 0; index < state.events.vectors.size(); ++index) {
       if (const auto value = state.events.vectors[index]; value != 0) {

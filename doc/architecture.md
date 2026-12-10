@@ -12,12 +12,15 @@ The project follows the source boundaries used by `blofeld-emu`.
 The SR-18 service parts list identifies the ADSP-BF531. The [firmware notes](firmware.md)
 describe the decoded application image, its initial execution and the evidence
 for the separate bootloader and sample storage. The Blackfin instruction set
-belongs to the standalone core. Board boot storage, memory layout, devices and
-timing belong to this project.
+belongs to the standalone core. This project links `blackfin::core` and uses
+its public `blackfin/core.hpp` and `blackfin/memory.hpp` headers. Board boot
+storage, memory layout, devices and timing belong to this project.
 
 The native runner preloads the application's SDRAM and split L1 banks from the
-Blackfin loader records. The board supplies scratchpad and data-memory accesses
-and the startup register bindings. A PLL control change arms the wakeup. When
-the core executes `IDLE`, the board checks `SIC_IWR` and advances directly to
-the enabled PLL lock event in one step.
+Blackfin loader records. The board lends RAM windows to Blackfin and supplies
+register I/O callbacks. Tracing routes RAM through those callbacks to record
+each access. The startup probe supplies code bytes to `Core::compile` for
+basic-block preparation and reports the resulting execution state. A PLL
+control change arms the wakeup. When the core executes `IDLE`, the board
+checks `SIC_IWR` and advances directly to the enabled PLL lock event in one step.
 The core owns interrupt vector accesses. [BF533 hardware reference, PLL programming](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=343)
