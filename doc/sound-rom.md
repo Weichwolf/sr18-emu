@@ -160,6 +160,30 @@ and word reads, the first two and last banks, and the return to array mode
 after the reset command. The model implements the startup query fields and
 read-only array access.
 
+### Playback through firmware 1.02
+
+A local 32 MiB diagnostic ROM combines two stereo, 16-bit PCM records derived
+from 44.1 kHz OCTA-CAPTURE recordings (drum index 1 and bass index 585) with
+minimal drum, bass and metronome programs. The recorded strikes used velocity
+80. The ROM uses layer level 99 and the bass record has an estimated loop.
+
+The unchanged application booted with this ROM and accepted a Drum Note On
+(channel 10, note 36, velocity 100) and a Bass Note On (channel 1, note 43,
+velocity 100). Both notes activated two voices at `0x1b3a6`, one for each PCM
+channel. The drum note's local trace logged reads from both PCM planes, then
+the first nonzero SPORT0 word 195,300 core cycles after its last MIDI byte
+(0.488 ms at the configured 400 MHz). The combined trace captured 37,978
+SPORT0 words at 4,608-cycle intervals, of which 24,847 were nonzero.
+A separate bass-only run read both bass PCM planes and logged 13,578 nonzero
+words, starting 191,780 core cycles (0.479 ms) after the last MIDI byte.
+All words captured before the bass Note On were zero.
+
+These are offline observations at the emulated serial port. The diagnostic
+PCM retains about 40 ms from the MIDI timestamp to the attack in the source
+recording. The 44.1 kHz listening copy uses sample-rate conversion and peak
+normalization. Attack alignment, absolute stereo channel assignment, calibrated
+levels, factory-program comparisons and JACK performance still need qualification.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.
