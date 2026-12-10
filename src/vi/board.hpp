@@ -51,8 +51,10 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
+  static constexpr std::size_t register_count = 19;
   std::array<Region, 5> memory_;
-  std::array<Register, 13> registers_;
+  std::array<Register, register_count> registers_;
+  std::array<std::uint16_t, 3> gpio_flags_{};
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
   bool pll_pending_{};

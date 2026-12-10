@@ -15,3 +15,27 @@
   R2 = [P1 + 4];
   .short 0xc000;
   .short 0x0000;
+
+.section .text.gpio,"ax",@progbits
+  P0.L = 0x0700;
+  P0.H = 0xffc0;
+  R0 = 0x3c (Z);
+  W[P0] = R0.L;
+  R0 = 0x0c;
+  W[P0 + 0x04] = R0;
+  R0 = 0x05;
+  W[P0 + 0x08] = R0;
+  R0 = 0x15;
+  W[P0 + 0x0c] = R0;
+  R1 = W[P0] (Z);
+  R0 = 0x40;
+  W[P0 + 0x18] = R0;
+  R1 = W[P0 + 0x10] (Z);
+  R1 = W[P0 + 0x20] (Z);
+  R0 = 0xc3e0 (Z);
+  W[P0 + 0x40] = R0;
+  R1 = W[P0 + 0x40] (Z);
+  P0.L = 0x0014;
+  [P0] = R0;
+  R1 = [P0];
+  NOP;

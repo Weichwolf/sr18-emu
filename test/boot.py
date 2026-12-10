@@ -17,6 +17,11 @@ CODE = bytes.fromhex(
     "08 e1 24 01 48 e1 c0 ff 08 60 00 b0 08 e1 00 00 00 e1 00 64 00 8a 24 00 20 00 "
     "09 e1 00 01 49 e1 00 00 09 a0 4a a0 00 c0 00 00"
 )
+GPIO_CODE = bytes.fromhex(
+    "08 e1 00 07 48 e1 c0 ff 80 e1 3c 00 00 8a 60 60 80 b4 28 60 00 b5 a8 60 80 b5 "
+    "01 95 20 e1 40 00 00 b7 01 a6 41 e4 10 00 80 e1 e0 c3 40 e6 20 00 41 e4 20 00 "
+    "08 e1 14 00 00 93 01 91 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -60,6 +65,26 @@ class ApplicationBootTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertNotIn("WAKE PLL", proc.stdout)
         self.assertIn("Waiting for a board wakeup at 0xffa0801a", proc.stderr)
+
+    def test_gpio_flag_aliases_and_chip_id(self):
+        checkpoint = f"{ENTRY + len(GPIO_CODE) - 2:#010x}"
+        proc = self.launch(loader_fixture(GPIO_CODE), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "W 2 ffc00700 3c",
+            "W 2 ffc00704 c",
+            "W 2 ffc00708 5",
+            "W 2 ffc0070c 15",
+            "R 2 ffc00700 20",
+            "W 2 ffc00718 40",
+            "R 2 ffc00710 40",
+            "R 2 ffc00720 0",
+            "W 2 ffc00740 c3e0",
+            "R 2 ffc00740 c3e0",
+            "W 4 ffc00014 c3e0",
+            "R 4 ffc00014 27a50cb",
+            f"Reached {checkpoint}",
+        ])
 
     def test_exact_diagnostic_pc(self):
         proc = self.launch(loader_fixture(CODE))
