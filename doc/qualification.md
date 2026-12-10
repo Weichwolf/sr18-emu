@@ -82,6 +82,12 @@ and after the restore matched above 0.9998 waveform correlation in each channel.
 These line recordings retain the SR-18 voice engine, converter and capture
 chain. Keep those constraints in the provenance of a reconstructed PCM source.
 
+For drum multisample index 6, a two-take sweep at every incoming velocity from
+80 to 112 found a repeatable waveform change between 100 and 101. Repeats at
+each velocity matched above 0.9999 after alignment. Use this approach around
+each candidate transition and retain the reference unit's MIDI velocity curve
+when measuring the boundaries.
+
 The plan includes `restore.mid` with the alternate-kit and original-kit
 selection for use if the recording stops before the scheduled restore. Send it
 through the same DIN output after the recorder stops. Keep `capture.log`, the
