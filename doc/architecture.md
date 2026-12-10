@@ -66,6 +66,13 @@ the documented startup delays and nominal bandwidth. FIFO overlap and
 contention between buses are approximated.
 [BF533 hardware reference, memory DMA and descriptor arrays](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=404)
 
+The UART models the receive buffer, transmit holding and shift registers,
+and the associated SIC requests. Firmware v1.02 configures 8N1 and routes
+UART RX and TX to IVG14 and IVG13. The board schedules transmit completion
+from the divisor and SCLK. The input schedule supplies completed serial
+bytes. Loading an idle transmit shift register uses a one-SCLK delay.
+[BF533 hardware reference, UART](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=575)
+
 The panel data and scan latches accept byte writes at `0x20306000` and
 `0x2030a000`. Firmware v1.02 initializes them to `0xff` and `0x00`
 before writing the 32-bit Timer 2 pulse width at `0xffc0062c`. Timer 2 runs

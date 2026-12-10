@@ -4,6 +4,7 @@
 
 import re
 from pathlib import Path
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory, TemporaryFile
@@ -13,8 +14,63 @@ import unittest
 EXE, LOADER = sys.argv[1:3]
 del sys.argv[1:3]
 
+# GNU as 2.42 for BF531, from the .text.original_uart section of boot.s.
+UART_WRAPPER = bytes.fromhex("""
+    0e e1 00 00 4e e1 3f 00 a6 6f 00 e3 26 00 7b 01 a6 6f 09 e1 c4 f2 49 e1 42 00 08 91 18 0c 07 18
+    89 e1 c8 00 a2 e0 02 10 00 00 f4 2f 0d e1 9c 56 4d e1 01 00 80 e1 90 00 65 00 80 e1 24 00 65 00
+    80 e1 64 00 65 00 08 e1 14 04 48 e1 c0 ff 00 95 30 49 fa 13 30 20 08 e1 34 20 48 e1 e0 ff 07 31
+    80 b0 00 e1 18 57 40 e1 01 00 00 93 00 e1 26 58 40 e1 01 00 40 b0 08 e1 0c 01 48 e1 c0 ff 00 e1
+    00 03 40 e1 00 67 80 b0 80 e1 00 c0 00 93 80 e1 00 e0 40 00 08 e1 04 00 18 60 00 97 08 e1 18 56
+    48 e1 01 00 60 00 9f 00 00 e3 03 00 00 20 07 31 18 3e 11 00 00 00
+""")
+LOADER_HEADER = struct.Struct("<IIH")
+UART_WRAPPER_ADDRESS = 0x003D0000
+# P2 = 0x003d0000; JUMP (P2).
+UART_WRAPPER_JUMP = bytes.fromhex("0a e1 00 00 4a e1 3d 00 52 00")
+
+
+def uart_loader(original):
+    cursor = 0
+    result = bytearray()
+    while cursor < len(original):
+        address, size, flags = LOADER_HEADER.unpack_from(original, cursor)
+        cursor += LOADER_HEADER.size
+        payload_size = 0 if flags & 1 else size
+        result.extend(LOADER_HEADER.pack(address, size, flags & ~0x8000))
+        result.extend(original[cursor:cursor + payload_size])
+        cursor += payload_size
+    result.extend(LOADER_HEADER.pack(UART_WRAPPER_ADDRESS, len(UART_WRAPPER), 0))
+    result.extend(UART_WRAPPER)
+    result.extend(LOADER_HEADER.pack(0xFFA08000, len(UART_WRAPPER_JUMP), 0x8000))
+    result.extend(UART_WRAPPER_JUMP)
+    return result
+
 
 class OriginalStartupTest(unittest.TestCase):
+    def test_original_midi_uart_interrupts(self):
+        checkpoint = f"{UART_WRAPPER_ADDRESS + len(UART_WRAPPER) - 2:#010x}"
+        with TemporaryDirectory() as directory:
+            loader = Path(directory) / "uart.ldr"
+            loader.write_bytes(uart_loader(Path(LOADER).read_bytes()))
+            schedule = Path(directory) / "midi.txt"
+            schedule.write_text("128000 144\n256000 36\n384000 100\n")
+            proc = subprocess.run(
+                [EXE, "--firmware", str(loader), "--midi-in", str(schedule),
+                 "--stop-at", checkpoint, "--trace"],
+                capture_output=True, text=True, timeout=30,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines()[-1], f"Reached {checkpoint}")
+        self.assertEqual(re.findall(r"^R 2 ffc00400 ([0-9a-f]+)$", proc.stdout, re.M),
+                         ["90", "24", "64"])
+        self.assertEqual(re.findall(r"^W 1 (42f1c[012] [0-9a-f]+)$", proc.stdout, re.M),
+                         ["42f1c0 90", "42f1c1 24", "42f1c2 64"])
+        transmitted = re.findall(r"^MIDI-TX (\d+) ([0-9a-f]+)$", proc.stdout, re.M)
+        self.assertEqual([byte for _, byte in transmitted], ["90", "24", "64"])
+        cycles = [int(time) for time, _ in transmitted]
+        frame_cycles = 3 * 0x010A * 16 * 10
+        self.assertEqual([b - a for a, b in zip(cycles, cycles[1:])], [frame_cycles] * 2)
+
     def test_startup_through_sound_dma_enable(self):
         checkpoint = "0x000038fe"
         with TemporaryDirectory() as directory, TemporaryFile(mode="w+t") as trace:

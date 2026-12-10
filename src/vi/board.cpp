@@ -3,6 +3,7 @@
 
 #include "dma2.hpp"
 #include "little_endian.hpp"
+#include "midi.hpp"
 #include "peripheral_clock.hpp"
 #include "spi.hpp"
 #include "sport.hpp"
@@ -16,6 +17,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <ostream>
 #include <span>
@@ -52,12 +54,6 @@ constexpr unsigned sic_assignment_field_bits = 4;
 constexpr unsigned sic_assignment_mask = 0xf;
 constexpr unsigned first_ivg = 7;
 constexpr unsigned last_ivg = 15;
-constexpr std::uint32_t uart_data_or_divisor_low = 0xffc00400;
-constexpr std::uint32_t uart_interrupt_or_divisor_high = 0xffc00404;
-constexpr std::uint32_t uart_lcr = 0xffc0040c;
-constexpr std::uint32_t uart_scratch = 0xffc0041c;
-constexpr std::uint32_t uart_gctl = 0xffc00424;
-constexpr std::uint8_t uart_dlab = 0x80;
 constexpr std::uint32_t gpio_base = 0xffc00700;
 constexpr std::uint32_t gpio_direction = 0xffc00730;
 constexpr std::uint32_t gpio_polarity = 0xffc00734;
@@ -115,7 +111,9 @@ void write_flag(std::uint16_t &flag, FlagWrite action, std::uint16_t value) noex
 }
 }
 
-Board::Board(std::ostream *trace, std::span<const std::byte> sound_rom)
+Board::Board(std::ostream *trace,
+             std::span<const std::byte> sound_rom,
+             std::span<const MidiByte> midi_input)
     : memory_{Region{.base = 0,
                      .code = true,
                      .data = true,
@@ -165,6 +163,7 @@ Board::Board(std::ostream *trace, std::span<const std::byte> sound_rom)
           Register{.address = ebiu_sdbctl, .width = MemoryWidth::halfword},
           Register{.address = ebiu_sdrrc, .width = MemoryWidth::halfword}},
       sound_rom_(sound_rom),
+      midi_input_(midi_input),
       trace_(trace) {
   ram_.reserve(memory_.size());
   for (auto &region : memory_) {
@@ -204,23 +203,17 @@ Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) 
   return nullptr;
 }
 
-std::uint8_t *Board::uart_register(std::uint32_t address, MemoryWidth width) noexcept {
-  if (width != MemoryWidth::halfword) { return nullptr; }
-  const bool divisor_access = (uart_.line_control & uart_dlab) != 0;
-  switch (address) {
-    case uart_data_or_divisor_low: return divisor_access ? &uart_.divisor_low : nullptr;
-    case uart_interrupt_or_divisor_high:
-      return divisor_access ? &uart_.divisor_high : &uart_.interrupt_enable;
-    case uart_lcr: return &uart_.line_control;
-    case uart_scratch: return &uart_.scratch;
-    case uart_gctl: return &uart_.global_control;
-    default: return nullptr;
-  }
-}
-
 PeripheralClock Board::peripheral_clock() noexcept {
   return {.cycles = core_->progress().cycles,
           .pll_divider = find_register(pll_divider, MemoryWidth::halfword)->value};
+}
+
+std::optional<std::uint64_t> Board::midi_deadline() const noexcept {
+  const auto transmit = uart_.deadline();
+  if (!midi_input_.empty() && (!transmit || midi_input_.front().cycle < *transmit)) {
+    return midi_input_.front().cycle;
+  }
+  return transmit;
 }
 
 std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
@@ -229,6 +222,7 @@ std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
   if (const auto dma = mdma_.deadline(peripheral_clock()); dma && (!next || *dma < *next)) {
     next = dma;
   }
+  if (const auto midi = midi_deadline(); midi && (!next || *midi < *next)) { next = midi; }
   if (!next) { return maximum; }
   // The current core's longest nominal instruction takes fourteen cycles.
   constexpr auto nominal_cycle_bound = 16U;
@@ -238,8 +232,8 @@ std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
 }
 
 std::uint32_t Board::peripheral_interrupts() const noexcept {
-  return timers_.interrupts() | mdma_.interrupts() | (dma2_.done() ? dma2_source : 0U) |
-         (dma2_.error() ? dma_error_source : 0U);
+  return timers_.interrupts() | mdma_.interrupts() | uart_.interrupts() |
+         (dma2_.done() ? dma2_source : 0U) | (dma2_.error() ? dma_error_source : 0U);
 }
 
 void Board::forward_peripheral_interrupts() {
@@ -286,10 +280,29 @@ void Board::advance_timers() {
   forward_peripheral_interrupts();
 }
 
+void Board::advance_uart() {
+  if (!midi_deadline()) { return; }
+  auto clock = peripheral_clock();
+  const auto now = clock.cycles;
+  while (const auto next = midi_deadline()) {
+    if (*next > now) { break; }
+    clock.cycles = *next;
+    if (const auto byte = uart_.service(clock); byte && trace_ != nullptr) {
+      *trace_ << std::format("MIDI-TX {} {:02x}\n", byte->cycle, byte->value);
+    }
+    if (!midi_input_.empty() && midi_input_.front().cycle == *next) {
+      uart_.receive(midi_input_.front().value);
+      midi_input_ = midi_input_.subspan(1);
+    }
+    forward_peripheral_interrupts();
+  }
+}
+
 void Board::advance_peripherals() {
   advance_timers();
   advance_mdma();
   advance_audio();
+  advance_uart();
 }
 
 std::span<std::byte> Board::dma_memory(std::uint32_t address, MemoryWidth width) {
@@ -384,6 +397,25 @@ bool Board::read_mdma(MemoryWidth width, std::uint32_t address, std::uint32_t &v
   return true;
 }
 
+bool Board::read_uart(MemoryWidth width, std::uint32_t address, std::uint32_t &value) {
+  if (width != MemoryWidth::halfword) { return false; }
+  advance_uart();
+  value = uart_.read(address);
+  forward_peripheral_interrupts();
+  trace_access('R', width, address, value);
+  return true;
+}
+
+bool Board::write_uart(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
+  if (width != MemoryWidth::halfword) { return false; }
+  advance_uart();
+  if (!uart_.write(address, peripheral_clock(), static_cast<std::uint8_t>(value))) { return false; }
+  forward_peripheral_interrupts();
+  if (uart_.deadline()) { core_->request_yield(); }
+  trace_access('W', width, address, value);
+  return true;
+}
+
 void Board::trace_access(char direction,
                          MemoryWidth width,
                          std::uint32_t address,
@@ -424,8 +456,8 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     const auto result = timers_.read(address, width, peripheral_clock());
     if (!result) { return false; }
     value = *result;
-  } else if (const auto *uart = uart_register(address, width)) {
-    value = *uart;
+  } else if (Uart::contains(address)) {
+    return read_uart(width, address, value);
   } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
     value = spi_.read(address, peripheral_clock());
   } else if (const auto port = Sport::port(address)) {
@@ -457,8 +489,8 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     write_flag(gpio_flags_[flag->group], flag->action, static_cast<std::uint16_t>(value));
   } else if (Timers::contains(address)) {
     return write_timer(width, address, value);
-  } else if (auto *uart = uart_register(address, width)) {
-    *uart = static_cast<std::uint8_t>(value);
+  } else if (Uart::contains(address)) {
+    return write_uart(width, address, value);
   } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
     spi_.write(address, peripheral_clock(), static_cast<std::uint16_t>(value));
   } else if (Dma2::contains(address) || Sport::port(address)) {

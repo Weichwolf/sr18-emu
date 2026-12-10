@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "midi.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -23,6 +25,7 @@ struct BootOptions {
   std::optional<std::uint32_t> stop_before;
   std::span<const std::byte> sound_rom;
   std::ostream *trace{};
+  std::span<const MidiByte> midi_input;
 };
 
 std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,

@@ -26,7 +26,8 @@ add_executable(sr18-emu
   src/vi/sound_rom.cpp
   src/vi/spi.cpp
   src/vi/sport.cpp
-  src/vi/timers.cpp)
+  src/vi/timers.cpp
+  src/vi/uart.cpp)
 set_target_properties(sr18-emu PROPERTIES
   CXX_STANDARD 23
   CXX_STANDARD_REQUIRED ON
@@ -75,6 +76,12 @@ if(BUILD_TESTING)
   target_include_directories(sr18-spi-test PRIVATE src)
   target_compile_options(sr18-spi-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
   add_test(NAME vi.spi COMMAND sr18-spi-test)
+
+  add_executable(sr18-uart-test test/uart.cpp src/vi/uart.cpp)
+  target_compile_features(sr18-uart-test PRIVATE cxx_std_23)
+  target_include_directories(sr18-uart-test PRIVATE src)
+  target_compile_options(sr18-uart-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  add_test(NAME vi.uart COMMAND sr18-uart-test)
 
   set(SR18_TEST_FIRMWARE "" CACHE FILEPATH "Optional local SR-18 v1.02 application loader for the boot regression")
   if(SR18_TEST_FIRMWARE)
