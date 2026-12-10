@@ -39,6 +39,7 @@ constexpr std::uint32_t uart_gctl = 0xffc00424;
 constexpr std::uint8_t uart_dlab = 0x80;
 constexpr std::uint32_t timer2_configuration = 0xffc00620;
 constexpr std::uint32_t timer2_period = 0xffc00628;
+constexpr std::uint32_t timer2_width = 0xffc0062c;
 constexpr std::uint32_t timer_enable = 0xffc00640;
 constexpr std::uint32_t timer_disable = 0xffc00644;
 constexpr std::uint32_t timer_mask = 0x7;
@@ -58,6 +59,9 @@ constexpr std::uint32_t ebiu_ambctl1 = 0xffc00a08;
 constexpr std::uint32_t ebiu_sdgctl = 0xffc00a10;
 constexpr std::uint32_t ebiu_sdbctl = 0xffc00a14;
 constexpr std::uint32_t ebiu_sdrrc = 0xffc00a18;
+
+constexpr std::uint32_t panel_data_latch = 0x20306000;
+constexpr std::uint32_t panel_scan_latch = 0x2030a000;
 
 constexpr std::uint32_t data_sram = 0xff804000;
 constexpr std::uint32_t instruction_bank_b = 0xffa10000;
@@ -129,6 +133,7 @@ Board::Board(std::ostream *trace)
           Register{.address = sic_wakeup, .width = MemoryWidth::word, .value = sic_wakeup_reset},
           Register{.address = timer2_configuration, .width = MemoryWidth::halfword},
           Register{.address = timer2_period, .width = MemoryWidth::word},
+          Register{.address = timer2_width, .width = MemoryWidth::word},
           Register{.address = gpio_direction, .width = MemoryWidth::halfword},
           Register{.address = gpio_polarity, .width = MemoryWidth::halfword},
           Register{.address = gpio_edge, .width = MemoryWidth::halfword},
@@ -279,6 +284,10 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     spi_.write(address, peripheral_clock(), static_cast<std::uint16_t>(value));
   } else if (const auto port = Sport::port(address)) {
     if (!sport_[*port].write(address, width, peripheral_clock(), value)) { return false; }
+  } else if (width == MemoryWidth::byte && address == panel_data_latch) {
+    panel_data_ = static_cast<std::uint8_t>(value);
+  } else if (width == MemoryWidth::byte && address == panel_scan_latch) {
+    panel_scan_ = static_cast<std::uint8_t>(value);
   } else if (auto *reg = find_register(address, width)) {
     if (address == pll_control && ((reg->value ^ value) & pll_clock_selection) != 0) {
       pll_pending_ = true;

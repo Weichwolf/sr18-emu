@@ -14,8 +14,8 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_first_sport_transmit(self):
-        checkpoint = "0x00002d88"
+    def test_startup_through_panel_setup(self):
+        checkpoint = "0x000023fa"
         with TemporaryFile(mode="w+t") as trace:
             proc = subprocess.run(
                 [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
@@ -32,21 +32,33 @@ class OriginalStartupTest(unittest.TestCase):
                 if line == "R 2 ffc00508 1\n":
                     break
             spi_bytes = []
-            sport_writes = []
+            startup_outputs = []
             last = ""
             for line in trace:
                 last = line.rstrip()
                 if line.startswith("W 2 ffc0050c "):
                     spi_bytes.append(int(line.split()[-1], 16))
                 if line.startswith("W 4 ffc00910 "):
-                    sport_writes.append(last)
+                    startup_outputs.append(last)
+                elif startup_outputs and line.startswith((
+                    "W 1 20306000 ", "W 1 2030a000 ", "W 4 ffc0062c ",
+                    "W 2 ffc00704 ", "W 2 ffc0041c ",
+                )):
+                    startup_outputs.append(last)
 
         self.assertEqual(last, f"Reached {checkpoint}")
         self.assertEqual(lines[-1], "R 2 ffc00508 1")
         # Ordered transmit data from the GNU BF531 reference through 0x00002d86.
         self.assertEqual(spi_bytes, [0x17, 0x50, 0x10, 0x0e, 0x21, 0x80] + [0x20] * 64
                          + [0xc0] + [0] * 64 + [0x40] + [0] * 16 + [0x29, 2, 0xa6, 0, 0xa7, 1])
-        self.assertEqual(sport_writes, ["W 4 ffc00910 7ffff"])
+        self.assertEqual(startup_outputs, [
+            "W 4 ffc00910 7ffff",
+            "W 1 20306000 ff",
+            "W 1 2030a000 0",
+            "W 4 ffc0062c 208d5",
+            "W 2 ffc00704 1",
+            "W 2 ffc0041c 1",
+        ])
 
         self.assertIn("W 4 42edd8 40", lines)
         self.assertIn("W 2 ffc00a14 1", lines)

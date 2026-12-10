@@ -39,3 +39,8 @@ internal transmitter advances from the core clock and the configured SPORT
 dividers when the CPU accesses the peripheral. Audio delivery, DMA, stereo
 framing and external clocks remain pending.
 [BF533 hardware reference, transmit FIFO and status](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=527)
+
+The panel data and scan latches accept byte writes at `0x20306000` and
+`0x2030a000`. Firmware v1.02 initializes them to `0xff` and `0x00`
+before writing the 32-bit Timer 2 pulse width at `0xffc0062c`.
+The scan interrupt and panel input require further board wiring.
