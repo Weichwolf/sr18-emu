@@ -248,6 +248,16 @@ in the combined run were 0.72 and 0.83. Isolated runs are needed to assess the
 effects of overlapping decays. Gain, full decays and the original factory kit
 assignments still need independent comparison.
 
+The [stereo renderer](quickstart.md#application-startup) converted 103,186
+complete SPORT0 frames from this run to 104,844 frames at 44.1 kHz. Both
+channels used the fixed swap and inversion from the earlier test, with unity
+gain and zero clipped samples. Two new OCTA-CAPTURE takes per velocity at
+index 6 confirmed the attack over a 60 ms window. The correlation after
+alignment exceeded 0.9999 for all corresponding pairs and stayed below 0.637
+for cross-velocity pairs. The render's attack level was 23.4–23.5 dB below the
+recordings. At velocity 101 the render's following 60 ms was below the
+comparison's −80 dBFS floor, so the attack score alone covers that layer.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.
