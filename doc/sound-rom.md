@@ -131,6 +131,47 @@ adds 12 for percussion or uses slot zero for bass at `0xa6c0`–`0xa734`.
 program number in the header and the program table index, and preserves the
 raw header and slots for fields that need further tracing.
 
+### Layer levels from dry comparisons
+
+The MIDI property directory exposes the temporary pad controls. The three
+property export calls at `0x16644`, `0x16654` and `0x16664` select the
+`FX_EQ`, `FX_COMPRESSOR` and `FX_REVERB` prefixes. Kit layer levels can be
+inferred from the dry waveform matches and the gain lookup used at
+`0x1b588`. The lookup at `0xffa1218c` reads the table at `0x42d450`.
+
+```sh
+python3 tools/fit_kit_levels.py build/local/firmware/sr18-v1.02.ldr \
+    build/local/preset-matches.json > build/local/kit-levels.json
+```
+
+The fitter groups measurements by the reference kit and layer, then checks
+every possible reference level against the observed median gains. The
+default fit tolerance is 0.05 dB. The output keeps all surviving tables and
+uses a 0.10 dB tolerance to eliminate waveform candidates whose gains differ
+from every fitted table. Candidates with genuinely similar gains remain open.
+
+The dry drum and percussion comparisons for kits `00`–`03` fit one table.
+These values describe the two leading bytes of the drum/percussion program
+header. The bass comparisons support nine tables for the separate bass
+programs in those kits.
+
+| Factory kit | Drum level | Percussion level |
+| --- | ---: | ---: |
+| `00` | 98 | 99 |
+| `01` | 98 | 84 |
+| `02` | 99 | 80 |
+| `03` | 89 | 75 |
+
+Across the four kits, the gain check narrowed seven additional assignments to
+one candidate. Eight fresh hardware takes at velocity 112, one drum and one
+percussion strike per kit, agreed with the fitted gain ratios within 0.020 dB.
+The original firmware reproduced the eight ratios within 0.023 dB per
+channel in a test ROM using a common stereo tone. The replay enabled MIDI
+Program Change with property 60 and sent bank and program selection on the
+drum and bass channels before the strikes.
+These estimates cover dry layer gain. The stock pad level, pan, tuning and
+effects still need comparison against the physical device.
+
 ## Build a local bank
 
 ```sh
