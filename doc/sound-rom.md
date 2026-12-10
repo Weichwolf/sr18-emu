@@ -10,6 +10,7 @@ sound ROM. Multi-byte fields use little-endian order.
 | --- | --- |
 | 32 logical banks of 1 MiB, 32 MiB total | `0x23b4` converts the incoming word index to bytes and bounds both the byte offset and bank index. |
 | Data window `0x20000000` and 16-bit bank selector `0x20100000` | `0x23cc`–`0x240c` writes `bank << 8` and returns the window address plus the low 20 address bits. `0x242c` splits reads at bank boundaries. |
+| 16-bit CFI probe | `0x24b4`–`0x251a` writes `0xf0` at window offset `0x00` to reset the flash, then `0x98` at offset `0xaa` to enter query mode. It reads `Q`, `R`, `Y` at `0x20`, `0x22`, `0x24` and the size exponent `25` at `0x4e`, then resets the flash to array mode. |
 | Directory at `0x80000`, length `0xb4` | `0x147be`–`0x147ce` copies it into RAM at `0x42effc`. |
 | Sample table offset field at `0x80084`, capacity 1000 | `0x147d2`–`0x147e6` and `0x13c1a`. |
 | Multisample table offset field at `0x80054`, capacity 1500 | `0x147f2`–`0x1480e`, `0x13c1a` and `0x14b24`–`0x14b58`. |
@@ -144,6 +145,13 @@ provided a fixed allocation for the multisample record. Ten cases in the
 original voice engine checked both ends of the note ranges and the velocity
 layer transition. Six pitched cases confirmed −100, 0 and +100 cents around
 two different root keys.
+
+Pass `--sound-rom FILE.rom` to attach a local 32 MiB image to the emulator.
+The boot regression runs the unmodified application through the CFI probe
+with a synthetic image. A separate assembly fixture checks byte, halfword
+and word reads, the first two and last banks, and the return to array mode
+after the reset command. The model implements the startup query fields and
+read-only array access.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update

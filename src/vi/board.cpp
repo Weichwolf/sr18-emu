@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "board.hpp"
 
+#include "little_endian.hpp"
 #include "peripheral_clock.hpp"
 #include "spi.hpp"
 #include "sport.hpp"
@@ -106,7 +107,7 @@ bool timer_control(std::uint32_t address, MemoryWidth width) noexcept {
 
 }
 
-Board::Board(std::ostream *trace)
+Board::Board(std::ostream *trace, std::span<const std::byte> sound_rom)
     : memory_{Region{.base = 0,
                      .code = true,
                      .data = true,
@@ -149,21 +150,12 @@ Board::Board(std::ostream *trace)
           Register{.address = ebiu_sdgctl, .width = MemoryWidth::word},
           Register{.address = ebiu_sdbctl, .width = MemoryWidth::halfword},
           Register{.address = ebiu_sdrrc, .width = MemoryWidth::halfword}},
+      sound_rom_(sound_rom),
       trace_(trace) {
   ram_.reserve(memory_.size());
   for (auto &region : memory_) {
     if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
   }
-}
-
-std::uint32_t read_little(std::span<const std::byte> buffer) {
-  std::uint32_t value{};
-  unsigned shift{};
-  for (const auto byte : buffer) {
-    value |= std::to_integer<std::uint32_t>(byte) << shift;
-    shift += bits_per_byte;
-  }
-  return value;
 }
 
 std::span<std::byte> Board::memory(AccessRange range, bool loader) {
@@ -258,7 +250,7 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     value = *result;
   } else if (const auto *reg = find_register(address, width)) {
     value = reg->value;
-  } else {
+  } else if (!sound_rom_.read(address, width, value)) {
     return false;
   }
   trace_access('R', width, address, value);
@@ -293,7 +285,8 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
       pll_pending_ = true;
     }
     reg->value = value;
-  } else if (address != chip_id || width != MemoryWidth::word) {
+  } else if ((address != chip_id || width != MemoryWidth::word) &&
+             !sound_rom_.write(address, width, value)) {
     return false;
   }
   trace_access('W', width, address, value);

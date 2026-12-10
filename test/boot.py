@@ -48,6 +48,13 @@ SPI_CODE = bytes.fromhex(
     "01 a5 01 a7 01 a5 00 60 00 8a 01 a6 01 a5 80 e1 01 51 00 8a 58 61 80 b5 60 61 80 b5 "
     "01 a5 89 e1 80 01 a2 e0 02 10 00 00 01 a5 80 60 00 b5 01 a5 01 a6 01 a5 00 00"
 )
+SOUND_ROM_CODE = bytes.fromhex(
+    "08 e1 00 00 48 e1 00 20 09 e1 00 00 49 e1 10 20 01 91 81 e4 03 00 0a e1 fc ff "
+    "4a e1 0f 20 11 91 80 e1 f0 00 00 97 0b e1 aa 00 4b e1 00 20 80 e1 98 00 18 97 "
+    "41 e4 10 00 41 e4 11 00 41 e4 12 00 41 e4 27 00 80 e1 f0 00 00 97 41 e4 10 00 "
+    "80 e1 00 01 08 97 01 91 80 e1 00 1f 08 97 01 91 11 91 00 60 08 97 01 91 80 e1 "
+    "00 20 08 97"
+)
 
 
 def block(address, payload, flags=0):
@@ -222,6 +229,58 @@ class ApplicationBootTest(unittest.TestCase):
         proc = self.launch(loader_fixture(CODE))
         self.assertEqual(proc.returncode, 1)
         self.assertIn("Stopped at 0xffa08026 with unsupported instruction encoding (bytes 00 c0", proc.stderr)
+
+    def test_banked_sound_rom_and_cfi(self):
+        bank_size = 1 << 20
+        with TemporaryDirectory() as directory:
+            image = Path(directory) / "test sound bank.rom"
+            with image.open("wb") as stream:
+                for position, data in (
+                    (0, "12 34 56 78"),
+                    (0x20, "b2 a1"),
+                    (bank_size - 4, "ef be ad de"),
+                    (bank_size, "ef cd ab 89"),
+                    (31 * bank_size, "fe ed fa ce"),
+                    (32 * bank_size - 4, "13 37 aa 01"),
+                ):
+                    stream.seek(position)
+                    stream.write(bytes.fromhex(data))
+            proc = self.launch(loader_fixture(SOUND_ROM_CODE), "--sound-rom", str(image), "--trace")
+
+        invalid_write = f"{ENTRY + len(SOUND_ROM_CODE) - 2:#010x}"
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn(f"Stopped at {invalid_write} with unmapped memory", proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "R 4 20000000 78563412",
+            "R 1 20000003 78",
+            "R 4 200ffffc deadbeef",
+            "W 2 20000000 f0",
+            "W 2 200000aa 98",
+            "R 2 20000020 51",
+            "R 2 20000022 52",
+            "R 2 20000024 59",
+            "R 2 2000004e 19",
+            "W 2 20000000 f0",
+            "R 2 20000020 a1b2",
+            "W 2 20100000 100",
+            "R 4 20000000 89abcdef",
+            "W 2 20100000 1f00",
+            "R 4 20000000 cefaedfe",
+            "R 4 200ffffc 1aa3713",
+            "W 2 20100000 0",
+            "R 4 20000000 78563412",
+        ])
+
+    def test_sound_rom_size_is_exact(self):
+        with TemporaryDirectory() as directory:
+            image = Path(directory) / "wrong size.rom"
+            for invalid_size in (0, (32 << 20) - 1, (32 << 20) + 1):
+                with self.subTest(size=invalid_size):
+                    with image.open("wb") as stream:
+                        stream.truncate(invalid_size)
+                    proc = self.launch(loader_fixture(CODE), "--sound-rom", str(image))
+                    self.assertEqual(proc.returncode, 1)
+                    self.assertIn("The sound ROM must be exactly 32 MiB", proc.stderr)
 
     def test_loader_rejects_bad_blocks(self):
         bad_images = (

@@ -3,9 +3,10 @@
 """Check the original application startup against the GNU BF531 trace."""
 
 import re
+from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryFile
+from tempfile import TemporaryDirectory, TemporaryFile
 import unittest
 
 
@@ -14,11 +15,15 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_panel_setup(self):
-        checkpoint = "0x000023fa"
-        with TemporaryFile(mode="w+t") as trace:
+    def test_startup_through_sound_rom_probe(self):
+        checkpoint = "0x000025a2"
+        with TemporaryDirectory() as directory, TemporaryFile(mode="w+t") as trace:
+            image = Path(directory) / "empty sound bank.rom"
+            with image.open("wb") as stream:
+                stream.truncate(32 << 20)
             proc = subprocess.run(
-                [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
+                [EXE, "--firmware", LOADER, "--sound-rom", str(image),
+                 "--stop-at", checkpoint, "--trace"],
                 text=True,
                 stdout=trace,
                 stderr=subprocess.PIPE,
@@ -33,6 +38,8 @@ class OriginalStartupTest(unittest.TestCase):
                     break
             spi_bytes = []
             startup_outputs = []
+            flash_accesses = []
+            flash_bus = re.compile(r"^[RW] [124] (?:200[0-9a-f]{5}|20100000) ")
             last = ""
             for line in trace:
                 last = line.rstrip()
@@ -45,6 +52,8 @@ class OriginalStartupTest(unittest.TestCase):
                     "W 2 ffc00704 ", "W 2 ffc0041c ",
                 )):
                     startup_outputs.append(last)
+                if flash_bus.match(line):
+                    flash_accesses.append(last)
 
         self.assertEqual(last, f"Reached {checkpoint}")
         self.assertEqual(lines[-1], "R 2 ffc00508 1")
@@ -58,6 +67,16 @@ class OriginalStartupTest(unittest.TestCase):
             "W 4 ffc0062c 208d5",
             "W 2 ffc00704 1",
             "W 2 ffc0041c 1",
+        ])
+        self.assertEqual(flash_accesses, [
+            "W 2 20100000 0",
+            "W 2 20000000 f0",
+            "W 2 200000aa 98",
+            "R 2 20000020 51",
+            "R 2 20000022 52",
+            "R 2 20000024 59",
+            "R 2 2000004e 19",
+            "W 2 20000000 f0",
         ])
 
         self.assertIn("W 4 42edd8 40", lines)

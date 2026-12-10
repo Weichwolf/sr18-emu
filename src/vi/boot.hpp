@@ -21,6 +21,7 @@ struct BootResult {
 
 struct BootOptions {
   std::optional<std::uint32_t> stop_before;
+  std::span<const std::byte> sound_rom;
   std::ostream *trace{};
 };
 

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "peripheral_clock.hpp"
+#include "sound_rom.hpp"
 #include "spi.hpp"
 #include "sport.hpp"
 
@@ -23,7 +24,7 @@ inline constexpr std::uint32_t application_entry = 0xffa08000;
 
 class Board {
 public:
-  explicit Board(std::ostream *trace);
+  Board(std::ostream *trace, std::span<const std::byte> sound_rom);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
   [[nodiscard]] blackfin::Memory memory_binding() const;
@@ -74,6 +75,7 @@ private:
   static constexpr std::size_t register_count = 21;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
+  SoundRom sound_rom_;
   std::array<std::uint16_t, 3> gpio_flags_{};
   std::uint32_t enabled_timers_{};
   std::uint8_t panel_data_{};
@@ -86,7 +88,5 @@ private:
   const blackfin::Core *core_{};
   bool pll_pending_{};
 };
-
-std::uint32_t read_little(std::span<const std::byte> buffer);
 
 }
