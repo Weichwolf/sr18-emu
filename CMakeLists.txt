@@ -45,7 +45,8 @@ if(BUILD_TESTING)
 
   set(SR18_TEST_FIRMWARE "" CACHE FILEPATH "Optional local SR-18 v1.02 application loader for the boot regression")
   if(SR18_TEST_FIRMWARE)
-    add_test(NAME boot.sr18_v102 COMMAND sr18-emu --firmware "${SR18_TEST_FIRMWARE}" --stop-at 0x0001dd40)
-    set_tests_properties(boot.sr18_v102 PROPERTIES PASS_REGULAR_EXPRESSION "Reached 0x0001dd40" TIMEOUT 20)
+    add_test(NAME boot.sr18_v102 COMMAND "${Python3_EXECUTABLE}"
+      "${PROJECT_SOURCE_DIR}/test/original_boot.py" "$<TARGET_FILE:sr18-emu>" "${SR18_TEST_FIRMWARE}")
+    set_tests_properties(boot.sr18_v102 PROPERTIES TIMEOUT 20)
   endif()
 endif()
