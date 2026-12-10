@@ -379,6 +379,14 @@ call, the best-quality sinc converter first emitted PCM after 145 native frames
 (3.34 ms of input). Include converter lookahead and host buffering when
 measuring live latency. [libsamplerate streaming FAQ](https://libsndfile.github.io/libsamplerate/faq.html)
 
+A restart with the native cache retained replayed the same 89,409 PCM frames.
+The runner checked for missing code before each compilation. Of 1,413
+64-frame steps, 66 needed on-demand preparation because their blocks had been
+evicted. Among the 600 steps after startup that used prepared code throughout,
+the median wall time was 24.1 ms and the 99th percentile was 47.7 ms. The
+64-frame period is 1.45 ms at 44.1 kHz. These timings cover offline execution
+and resampling on the reference host.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero

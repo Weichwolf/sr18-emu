@@ -19,8 +19,11 @@ enum class BootStop : std::uint8_t {
   requested_address,
   requested_cycle,
   waiting_for_wakeup,
-  diagnostic
+  diagnostic,
+  preparation_required
 };
+
+enum class CodePreparation : std::uint8_t { on_demand, prepared_only };
 
 struct BootResult {
   BootStop stop;
@@ -65,10 +68,15 @@ public:
   ~Application();
 
   [[nodiscard]] std::uint64_t cycles() const noexcept;
+  // Replace the CPU and board state, retaining matching prepared blocks.
+  std::expected<void, std::string> restart(std::span<const std::byte> loader,
+                                           const BootOptions &options = {});
   // Appends ordered serial frame completions strictly after the current cycle.
   [[nodiscard]] bool queue_midi(std::span<const MidiByte> bytes);
   // Stop at an instruction boundary at or after the deadline.
-  BootResult run_until(std::optional<std::uint64_t> cycle);
+  // Prepared-only execution can stop earlier at a PC that needs compilation.
+  BootResult run_until(std::optional<std::uint64_t> cycle,
+                       CodePreparation preparation = CodePreparation::on_demand);
 
 private:
   struct Impl;

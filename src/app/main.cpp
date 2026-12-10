@@ -270,6 +270,9 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
     case sr18::BootStop::waiting_for_wakeup:
       std::cerr << std::format("Waiting for a board wakeup at 0x{:08x}\n", result->pc);
       return EXIT_FAILURE;
+    case sr18::BootStop::preparation_required:
+      std::cerr << std::format("Native preparation required at 0x{:08x}\n", result->pc);
+      return EXIT_FAILURE;
     case sr18::BootStop::diagnostic:
       std::cerr << std::format("Stopped at 0x{:08x} with {}\n", result->pc, result->detail);
       return EXIT_FAILURE;

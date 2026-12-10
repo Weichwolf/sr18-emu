@@ -29,6 +29,11 @@ call resumes the same native block and retains the CPU and device state.
 `Application::run_until` advances to an instruction boundary at or after an
 absolute core-cycle deadline. Hosts can queue ordered future MIDI serial
 completions and receive timestamped SPORT0 words through a typed callback.
+`Application::restart` loads a fresh board and CPU from the supplied inputs
+and retains the native block cache when the stop address stays the same.
+Prepared-only execution returns the missing PC and current cycle before
+compiling a new block. This lets a host measure execution after preparation
+and detect code that still needs preparation.
 The one-shot boot and trace command uses the same session. A PLL control
 change arms the wakeup. When the core executes
 `IDLE`, the board checks `SIC_IWR` and advances directly to the enabled PLL lock
