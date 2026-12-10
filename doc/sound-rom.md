@@ -131,6 +131,23 @@ adds 12 for percussion or uses slot zero for bass at `0xa6c0`–`0xa734`.
 program number in the header and the program table index, and preserves the
 raw header and slots for fields that need further tracing.
 
+In a ROM build plan, each program can apply decoded `header` and `pads`
+fields to its 504-byte `record` template. Supply only measured controls and
+known multisample names. The builder retains the other bytes from the template.
+Pad edits use the one-based slot in the record. In a combined drum and
+percussion program, slots 1–12 are drum pads and slots 13–24 are percussion pads.
+
+```json
+{
+  "name": "TESTDRUM",
+  "record": "drum-percussion.bin",
+  "header": {"drum_bass_level": 98, "percussion_level": 99},
+  "pads": [
+    {"slot": 1, "multisample_name": "MD000001", "level": 95, "pan": 50}
+  ]
+}
+```
+
 ### Layer levels from dry comparisons
 
 The MIDI property directory exposes the temporary pad controls. The three
@@ -211,6 +228,15 @@ using separate indexed source recordings for sounds 1 and 413. Against the
 four fresh hardware takes at 44.1 kHz, the RMS difference over the first
 120 ms stayed below 0.015 dB per channel. The effects-enabled sound and
 full tails still need comparison.
+
+The builder also packed the recovered drum pad 3 and percussion pad 3 for
+programs `02` and `03` into two numbered programs in the same diagnostic
+ROM. With MIDI program selection and the three master effects bypassed,
+firmware 1.02 played drum multisample 114 for `02` and 119 for `03`;
+both programs used percussion multisample 427 at their own levels and pan.
+Across eight fresh hardware takes at 44.1 kHz, the aligned first 120 ms had
+per-channel RMS errors below 0.10 dB and waveform correlations above 0.999
+in both 60 ms windows. This checks those attacks and program settings.
 
 ## Build a local bank
 

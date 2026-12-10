@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 import wave
 
-from build_sound_rom import build, wave_record
+from build_sound_rom import build, program_record, wave_record
 from sound_rom import NO_LOOP, SAMPLE, inspect
 
 
@@ -142,6 +142,51 @@ class BuildSoundRomTest(unittest.TestCase):
         self.assertEqual(drum["layers"][1]["velocity_to_tune"], 12)
         kit, = decoded["program_tables"]["drum_percussion"]["programs"]
         self.assertEqual((kit["drum_bass_level"], kit["pads"][0]["multisample_index"]), (84, 1))
+
+    def test_program_edits_pack_only_the_recovered_native_fields(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            kit = bytearray(504)
+            kit[2:18] = b"unmeasured-data!"
+            kit[21:24] = b"\x01\xab\xcd"
+            kit[24:33] = b"GAP\x00\x00\x00\x00\x00\x00"
+            kit[35] = 12
+            kit[44:] = b"\x5a" * (len(kit) - 44)
+            (root / "kit.bin").write_bytes(kit)
+            spec = plan["programs"]["drum_percussion"][0]
+            spec.update(
+                header={"drum_bass_level": 84, "midi_program_number": 8},
+                pads=[{"slot": 1, "multisample_name": "TWO", "level": 99, "pan": 100,
+                       "tune": -25, "effect_send": 100}],
+            )
+            image, _ = build(plan, root)
+        decoded, = inspect(image)["program_tables"]["drum_percussion"]["programs"]
+        start = decoded["offset"]
+        self.assertEqual(decoded["midi_program_number"], 8)
+        self.assertEqual(decoded["pads"][0]["multisample_index"], 1)
+        self.assertEqual(decoded["pads"][0]["tune"], -25)
+        kit[0], kit[20] = 84, 8
+        kit[24:33] = b"TWO\x00\x00\x00\x00\x00\x00"
+        kit[33], kit[34], kit[38], kit[43] = 99, 100, 231, 100
+        self.assertEqual(image[start:start + len(kit)], kit)
+
+    def test_program_edits_reject_unknown_controls_and_invalid_slots(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            kit = bytearray(504)
+            kit[21] = 1
+            (root / "kit.bin").write_bytes(kit)
+            spec = {"name": "CHECK", "record": "kit.bin"}
+            for edit, message in (
+                ({"pads": [{"pan": 50}]}, "expected a pad edit with a slot"),
+                ({"pads": [{"slot": 2, "pan": 50}]}, "expected an active pad slot"),
+                ({"pads": [{"slot": 1}, {"slot": 1}]}, "duplicate pad slot"),
+                ({"pads": [{"slot": 1, "level": 100}]}, "integer from 0 through 99"),
+                ({"header": {"unknown": 2}}, "unknown field"),
+            ):
+                with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, message):
+                    program_record(spec | edit, root)
 
     def test_rejects_changed_source_bad_loop_and_reordered_bass(self):
         with TemporaryDirectory() as directory:

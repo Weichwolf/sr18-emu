@@ -14,10 +14,33 @@ import wave
 from sound_rom import (
     DIRECTORY_BYTES, DIRECTORY_OFFSET, ENTRY, LAYER, LAYER_COUNT,
     MULTISAMPLE_BYTES, MULTISAMPLE_SECTION, NO_LOOP, PROGRAM_BYTES,
+    PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, PROGRAM_PAD_CAPACITY,
     PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_SECTION, U32, inspect,
 )
 
 PCM16 = Struct("<h")
+# Byte offset and inclusive bounds for decoded controls in the v1.02 program reader.
+PROGRAM_HEADER_FIELDS = {
+    "drum_bass_level": (0, 0, 99),
+    "percussion_level": (1, 0, 99),
+    "mono_poly": (18, 0, 1),
+    "perc_synth": (19, 0, 1),
+    "midi_program_number": (20, 0, 127),
+    "pad_count": (21, 0, PROGRAM_PAD_CAPACITY),
+}
+PROGRAM_PAD_FIELDS = {
+    "level": (9, 0, 99),
+    "pan": (10, 0, 100),
+    "attack": (11, 0, 99),
+    "decay": (12, 0, 99),
+    "release": (13, 0, 99),
+    "tune": (14, -128, 127),
+    "filter_frequency": (15, 0, 99),
+    "assignment_mode": (16, 0, 9),
+    "output": (17, 0, 1),
+    "mix_eq": (18, 0, 1),
+    "effect_send": (19, 0, 100),
+}
 
 
 def name_bytes(text):
@@ -156,10 +179,44 @@ def multisample_record(spec, sample_names):
     return data
 
 
+def apply_program_fields(destination, changes, fields, context):
+    if not isinstance(changes, dict):
+        raise ValueError(f"expected an object with controls in {context}")
+    for name, value in changes.items():
+        if name not in fields:
+            raise ValueError(f"unknown field {name} in {context}")
+        offset, low, high = fields[name]
+        if type(value) is not int or not low <= value <= high:
+            raise ValueError(f"expected {name} in {context} to be an integer from {low} through {high}")
+        destination[offset] = value & 0xff
+
+
 def program_record(spec, directory):
-    data = (directory / spec["record"]).read_bytes()
+    data = bytearray((directory / spec["record"]).read_bytes())
+    context = f"program {spec['name']}"
     if len(data) != PROGRAM_BYTES:
-        raise ValueError(f"program {spec['name']} needs {PROGRAM_BYTES} bytes")
+        raise ValueError(f"{context} needs {PROGRAM_BYTES} bytes")
+    apply_program_fields(data, spec.get("header", {}), PROGRAM_HEADER_FIELDS, context)
+    active_pads = min(data[PROGRAM_HEADER_FIELDS["pad_count"][0]], PROGRAM_PAD_CAPACITY)
+    edits = spec.get("pads", [])
+    if not isinstance(edits, list):
+        raise ValueError(f"expected a list of pad edits in {context}")
+    seen = set()
+    for change in edits:
+        if not isinstance(change, dict) or "slot" not in change:
+            raise ValueError(f"expected a pad edit with a slot in {context}")
+        fields = change.copy()
+        slot = fields.pop("slot")
+        if type(slot) is not int or not 1 <= slot <= active_pads:
+            raise ValueError(f"expected an active pad slot in {context}, got {slot!r}")
+        if slot in seen:
+            raise ValueError(f"duplicate pad slot {slot} in {context}")
+        seen.add(slot)
+        offset = PROGRAM_HEADER_BYTES + (slot - 1) * PROGRAM_PAD_BYTES
+        pad = memoryview(data)[offset:offset + PROGRAM_PAD_BYTES]
+        if "multisample_name" in fields:
+            pad[:9] = name_bytes(fields.pop("multisample_name")).ljust(9, b"\0")
+        apply_program_fields(pad, fields, PROGRAM_PAD_FIELDS, f"{context} pad slot {slot}")
     return data
 
 
