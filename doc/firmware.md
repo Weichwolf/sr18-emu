@@ -40,8 +40,11 @@ contiguous offset were verified. [Alesis firmware archive](https://www.alesis.co
 `python3 tools/firmware.py --extract` reproduces the image from the pinned SysEx
 file. In an offline GNU Blackfin 14.2 probe, preloading the LDR blocks and
 starting at `0xffa08000` executed the original startup code in L1 and reached
-application code in SDRAM. This verifies the application entry for a preloaded
-machine. Cold boot through the Alesis loader remains unverified.
+application code in SDRAM. The native application runner loads this LDR and
+reaches the reset-to-IVG15 transition, PLL wake and external bus setup, stopping
+at `0x0001dd40` before the next memory routine instruction. The GNU and native
+runs matched all 50 data accesses by width, address and value, including 14
+event vectors. Cold boot through the Alesis loader remains unverified.
 
 ## Factory samples
 
