@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace sr18 {
 namespace {
@@ -81,9 +82,10 @@ private:
     std::size_t next{};
   };
 
-  // An odd prime lets the set index distinguish matching low bits in different banks.
-  static constexpr std::size_t set_count = 257;
-  std::array<Set, set_count> sets_;
+  // Leave room for the application's boot and steady-state working sets.
+  // A prime index also distinguishes matching low bits in different banks.
+  static constexpr std::size_t set_count = 4093;
+  std::vector<Set> sets_ = std::vector<Set>(set_count);
 };
 
 struct LoaderBlock {
@@ -177,8 +179,11 @@ std::string_view fault_detail(blackfin::FaultReason reason) {
 
 BootResult execute(Board &board, blackfin::Core &core, const BootOptions &options) {
   using blackfin::ExecutionState;
+  const auto reached_cycle_limit = [&] {
+    return options.stop_cycle && core.progress().cycles >= *options.stop_cycle;
+  };
   BlockCache blocks;
-  while (options.stop_before != core.state().registers.pc) {
+  while (options.stop_before != core.state().registers.pc && !reached_cycle_limit()) {
     const auto pc = core.state().registers.pc;
     const auto code = board.instructions(pc);
     if (code.empty()) {
@@ -190,12 +195,17 @@ BootResult execute(Board &board, blackfin::Core &core, const BootOptions &option
               .pc = result.error().address,
               .detail = result.error().detail};
     }
-    auto result = core.run(board.instruction_budget(instruction_budget));
-    board.advance_peripherals();
-    while (result.execution == ExecutionState::yielded) {
-      result = core.run(board.instruction_budget(instruction_budget));
+    blackfin::RunResult result;
+    do {
+      result = core.run(board.instruction_budget(instruction_budget, options.stop_cycle));
       board.advance_peripherals();
+    } while (result.execution == ExecutionState::yielded && !reached_cycle_limit());
+    if (result.execution == ExecutionState::fault) {
+      return {.stop = BootStop::diagnostic,
+              .pc = result.fault.address,
+              .detail = std::string(fault_detail(result.fault.reason))};
     }
+    if (reached_cycle_limit()) { break; }
     if (result.execution == ExecutionState::waiting) {
       if (board.wake_from_idle()) {
         core.resume_from_stop();
@@ -203,13 +213,13 @@ BootResult execute(Board &board, blackfin::Core &core, const BootOptions &option
       }
       return {.stop = BootStop::waiting_for_wakeup, .pc = core.state().registers.pc, .detail = {}};
     }
-    if (result.execution == ExecutionState::fault) {
-      return {.stop = BootStop::diagnostic,
-              .pc = result.fault.address,
-              .detail = std::string(fault_detail(result.fault.reason))};
-    }
   }
-  return {.stop = BootStop::requested_address, .pc = core.state().registers.pc, .detail = {}};
+  const auto pc = core.state().registers.pc;
+  return {.stop =
+              pc == options.stop_before ? BootStop::requested_address : BootStop::requested_cycle,
+          .pc = pc,
+          .detail = {},
+          .cycles = core.progress().cycles};
 }
 
 }
@@ -222,7 +232,7 @@ std::expected<BootResult, std::string> run_application(std::span<const std::byte
   if (!std::ranges::is_sorted(options.midi_input, {}, &MidiByte::cycle)) {
     return std::unexpected("MIDI input must be ordered by core cycle");
   }
-  Board board(options.trace, options.sound_rom, options.midi_input);
+  Board board(options.trace, options.sound_rom, options.midi_input, options.sport_out);
   if (auto result = load(board, loader); !result) { return std::unexpected(result.error()); }
   const auto io = board.io();
   blackfin::Core core(board.memory_binding(), &io);

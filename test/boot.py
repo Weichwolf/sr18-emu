@@ -261,6 +261,23 @@ class ApplicationBootTest(unittest.TestCase):
         self.assertIn("R 2 ffc00ca8 0", lines)
         self.assertIn("R 4 ffc00120 0", lines)
 
+        cutoff = slots[5][0]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "sport capture.txt"
+            captured = self.launch(image, "--stop-cycle", str(cutoff), "--sport-out", str(path))
+            self.assertEqual(captured.returncode, 0, captured.stderr)
+            self.assertRegex(captured.stdout, r"^Reached cycle \d+ at 0x[0-9a-f]{8}\n$")
+            actual_cycle = int(captured.stdout.split()[2])
+            self.assertGreaterEqual(actual_cycle, cutoff)
+            self.assertLess(actual_cycle, slots[6][0])
+            expected = [line for line in lines if line.startswith("TX0 ")][:6]
+            self.assertEqual(path.read_text().splitlines(), expected)
+
+            collision = self.launch(image, "--stop-cycle", "0", "--sport-out", str(path))
+            self.assertNotEqual(collision.returncode, 0)
+            self.assertIn("Cannot create SPORT0 output", collision.stderr)
+            self.assertEqual(path.read_text().splitlines(), expected)
+
     def test_polled_spi_word_completion(self):
         checkpoint = f"{ENTRY + len(SPI_CODE) - 2:#010x}"
         proc = self.launch(loader_fixture(SPI_CODE), "--stop-at", checkpoint, "--trace")

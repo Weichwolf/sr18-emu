@@ -180,9 +180,18 @@ All words captured before the bass Note On were zero.
 
 These are offline observations at the emulated serial port. The diagnostic
 PCM retains about 40 ms from the MIDI timestamp to the attack in the source
-recording. The 44.1 kHz listening copy uses sample-rate conversion and peak
-normalization. Attack alignment, absolute stereo channel assignment, calibrated
-levels, factory-program comparisons and JACK performance still need qualification.
+recording. A second local ROM trims 1,671 frames from the drum and 1,759 from
+the bass, preserving the PCM past the trim and shifting the bass loop by the
+same number of frames. With the same MIDI replay, the attack begins in the
+2 ms bin for both sounds. The original ROM first reaches this threshold in the
+40 ms drum and 42 ms bass bins. The measurement uses 1 ms RMS windows and the
+first three consecutive bins within 30 dB of the peak RMS in the first 60 ms.
+
+The [offline SPORT0 export](quickstart.md#application-startup) reproduced all
+37,978 primary words and their timestamps from the instrumented diagnostic
+run over their common interval. The 44.1 kHz listening copies use sample-rate
+conversion and peak normalization. A calibrated hardware comparison is still
+needed to determine attack and release error, stereo assignment and levels.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update

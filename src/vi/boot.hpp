@@ -13,18 +13,26 @@
 
 namespace sr18 {
 
-enum class BootStop : std::uint8_t { requested_address, waiting_for_wakeup, diagnostic };
+enum class BootStop : std::uint8_t {
+  requested_address,
+  requested_cycle,
+  waiting_for_wakeup,
+  diagnostic
+};
 
 struct BootResult {
   BootStop stop;
   std::uint32_t pc;
   std::string detail;
+  std::uint64_t cycles{};
 };
 
 struct BootOptions {
   std::optional<std::uint32_t> stop_before;
+  std::optional<std::uint64_t> stop_cycle;
   std::span<const std::byte> sound_rom;
   std::ostream *trace{};
+  std::ostream *sport_out{};
   std::span<const MidiByte> midi_input;
 };
 
