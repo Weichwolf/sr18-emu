@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "board.hpp"
 
-#include <blackfin/decode.hpp>
-#include <blackfin/execution.hpp>
+#include <blackfin/memory.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -13,7 +12,6 @@
 namespace sr18 {
 namespace {
 
-using blackfin::BusOperation;
 using blackfin::MemoryWidth;
 
 constexpr std::uint32_t pll_control = 0xffc00000;
@@ -80,7 +78,12 @@ Board::Board(std::ostream *trace)
           Register{.address = ebiu_sdgctl, .width = MemoryWidth::word},
           Register{.address = ebiu_sdbctl, .width = MemoryWidth::halfword},
           Register{.address = ebiu_sdrrc, .width = MemoryWidth::halfword}},
-      trace_(trace) {}
+      trace_(trace) {
+  ram_.reserve(memory_.size());
+  for (auto &region : memory_) {
+    if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
+  }
+}
 
 std::uint32_t read_little(std::span<const std::byte> buffer) {
   std::uint32_t value{};
@@ -147,16 +150,7 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
   return true;
 }
 
-bool Board::write(BusOperation operation, std::uint32_t address, std::uint32_t value) {
-  if (operation == BusOperation::core_sync || operation == BusOperation::system_sync) {
-    if (trace_ != nullptr) {
-      *trace_ << (operation == BusOperation::core_sync ? "CSYNC\n" : "SSYNC\n");
-    }
-    return true;
-  }
-  auto width = MemoryWidth::byte;
-  if (operation == BusOperation::write_word) { width = MemoryWidth::word; }
-  if (operation == BusOperation::write_halfword) { width = MemoryWidth::halfword; }
+bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
   if (auto bytes = memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
       !bytes.empty()) {
     auto remaining = value;
@@ -176,15 +170,30 @@ bool Board::write(BusOperation operation, std::uint32_t address, std::uint32_t v
   return true;
 }
 
-blackfin::Bus Board::bus() noexcept {
-  return {.context = this,
-          .access =
-              [](void *context, auto op, auto address, auto value) noexcept {
-                return static_cast<Board *>(context)->write(op, address, value);
-              },
+bool Board::synchronize(blackfin::Synchronization kind) {
+  if (trace_ != nullptr) {
+    *trace_ << (kind == blackfin::Synchronization::core ? "CSYNC\n" : "SSYNC\n");
+  }
+  return true;
+}
+
+blackfin::Memory Board::memory_binding() const {
+  return trace_ == nullptr ? blackfin::Memory::mapped(ram_) : blackfin::Memory::external();
+}
+
+blackfin::Io Board::io() noexcept {
+  return {.owner = this,
           .read =
-              [](void *context, auto width, auto address, auto &value) noexcept {
-                return static_cast<Board *>(context)->read(width, address, value);
+              [](void *owner, auto address, auto width, auto &value) noexcept {
+                return static_cast<Board *>(owner)->read(width, address, value);
+              },
+          .write =
+              [](void *owner, auto address, auto width, auto value) noexcept {
+                return static_cast<Board *>(owner)->write(width, address, value);
+              },
+          .synchronize =
+              [](void *owner, auto kind) noexcept {
+                return static_cast<Board *>(owner)->synchronize(kind);
               }};
 }
 
