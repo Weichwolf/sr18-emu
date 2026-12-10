@@ -14,6 +14,7 @@ sound ROM. Multi-byte fields use little-endian order.
 | Directory at `0x80000`, length `0xb4` | `0x147be`–`0x147ce` copies it into RAM at `0x42effc`. |
 | Sample table offset field at `0x80084`, capacity 1000 | `0x147d2`–`0x147e6` and `0x13c1a`. |
 | Multisample table offset field at `0x80054`, capacity 1500 | `0x147f2`–`0x1480e`, `0x13c1a` and `0x14b24`–`0x14b58`. |
+| Preset pattern table offset field at `0x80064`, capacity 200 | `0x14830` loads the directory and `0x1436e` reads a record. |
 | Drum and percussion program table field at `0x80034`, bass program table field at `0x80014`, and special program table field at `0x80004` | `0x141d2`–`0x142ac` loads the three tables. `0x14308`–`0x14356` selects the first two by bank. |
 
 For each of these tables, add the `u32` directory field to the byte address
@@ -24,11 +25,31 @@ name at `+0x08`. The resulting record address is even. Sample names are strictly
 ascending under an eight-byte `strncmp`. See `0x13c30`–`0x13c72`,
 `0x14f30`–`0x14f52` and `0x15006`–`0x15022`.
 
-The directory has further tables. The firmware loads 16-byte directory entries
-through `0x80064` for pattern records (`0x14830`, `0x1436e` and the length
-assertion at `0x14432`) and through `0x800a4` for a single record partly read at
-`0x14874`–`0x148a0`. A separate variable-length record loader at `0x13cc2`
-follows fields at `0x80024`, `0x80044`, `0x80074` and `0x80094`.
+The directory has further tables. At `0x800a4` it references a single record
+partly read at `0x14874`–`0x148a0`. A separate variable-length record loader at
+`0x13cc2` follows fields at `0x80024`, `0x80044`, `0x80074` and `0x80094`.
+
+## Preset pattern records
+
+The reader at `0x1436e` copies a 48-byte header and reads the record's total
+length from the 32-bit field at `0x18`. Twelve consecutive track blocks follow.
+Each starts with an opaque 16-bit value and a 16-bit event count, followed by
+that many six-byte events. The first two bytes of each event hold its tick.
+For note records, the importer at `0x90f2` copies the tick, then reads the
+note data, velocity and a final 16-bit word at `0x919e`–`0x91b8`. The other
+event types and the mapping of all twelve tracks still need verification.
+
+A build plan can supply a `patterns` list. Each entry has a `name`,
+`header_hex` with 48 bytes, and twelve `tracks`, each with a `header_word`
+and an `events` list. An event has a `tick` and four bytes in `payload_hex`.
+The builder writes the record length and preserves the other header bytes.
+The inventory reports the raw header and the track and event fields.
+
+With a built 114-byte diagnostic pattern, firmware 1.02 accepted MIDI Start
+and 120 BPM MIDI Clock. Its three authored notes at ticks 0, 96 and 192
+produced SPORT0 audio frames 500.06 and 499.88 ms apart. This matches the
+quarter-note spacing at the manual's 96 ticks per quarter note.
+[Alesis reference manual, Step Edit](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
 
 ## Sample record
 

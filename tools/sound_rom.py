@@ -13,6 +13,8 @@ DIRECTORY_OFFSET = 0x80000
 DIRECTORY_BYTES = 0xB4
 SAMPLE_SECTION = 0x84
 MULTISAMPLE_SECTION = 0x54
+PATTERN_SECTION = 0x64
+PATTERN_CAPACITY = 200
 PROGRAM_SECTIONS = {"drum_percussion": 0x34, "bass": 0x14, "metronome": 0x04}
 NO_LOOP = 0xFFFFFFFF
 PLAYER_RATE = 43403
@@ -27,6 +29,11 @@ PROGRAM_HEADER_BYTES = 24
 PROGRAM_PAD_BYTES = 20
 PROGRAM_PAD_CAPACITY = 24
 PROGRAM_BYTES = PROGRAM_HEADER_BYTES + PROGRAM_PAD_CAPACITY * PROGRAM_PAD_BYTES
+PATTERN_HEADER_BYTES = 48
+PATTERN_LENGTH_OFFSET = 0x18
+PATTERN_TRACK_COUNT = 12
+PATTERN_TRACK = Struct("<HH")
+PATTERN_EVENT = Struct("<H4s")
 
 
 def read_at(image, offset, size):
@@ -192,6 +199,37 @@ def read_program(image, group, index, entry, multisamples_by_name):
     }
 
 
+def read_pattern(image, index, entry):
+    entry_offset, offset, word, name = entry
+    header = read_at(image, offset, PATTERN_HEADER_BYTES)
+    length = U32.unpack_from(header, PATTERN_LENGTH_OFFSET)[0]
+    record = read_at(image, offset, length)
+    tracks = []
+    cursor = PATTERN_HEADER_BYTES
+    for _ in range(PATTERN_TRACK_COUNT):
+        header_word, count = PATTERN_TRACK.unpack(read_at(record, cursor, PATTERN_TRACK.size))
+        cursor += PATTERN_TRACK.size
+        events = read_at(record, cursor, count * PATTERN_EVENT.size)
+        cursor += len(events)
+        tracks.append({
+            "header_word": header_word,
+            "events": [{"tick": tick, "payload_hex": payload.hex()}
+                       for tick, payload in PATTERN_EVENT.iter_unpack(events)],
+        })
+    if cursor != length:
+        raise ValueError(f"pattern length mismatch at 0x{offset:x}")
+    return {
+        "index": index,
+        "directory_entry_offset": entry_offset,
+        "directory_word_04": word,
+        **describe_name(name),
+        "offset": offset,
+        "length": length,
+        "header_hex": header.hex(),
+        "tracks": tracks,
+    }
+
+
 def inspect(image):
     if len(image) != ROM_BYTES:
         raise ValueError(f"expected a flat {ROM_BYTES}-byte sound ROM, got {len(image)} bytes")
@@ -223,6 +261,7 @@ def inspect(image):
                 for index, entry in enumerate(entries)
             ],
         }
+    pattern_table, entries = read_entries(image, directory, PATTERN_SECTION, PATTERN_CAPACITY)
     return {
         "bytes": len(image),
         "sha256": hashlib.sha256(image).hexdigest(),
@@ -235,6 +274,8 @@ def inspect(image):
         "multisamples": multisamples,
         "first_bass_multisample_index": sum(entry["instrument_type"] == 0 for entry in multisamples),
         "program_tables": programs,
+        "pattern_table_offset": pattern_table,
+        "patterns": [read_pattern(image, index, entry) for index, entry in enumerate(entries)],
     }
 
 
