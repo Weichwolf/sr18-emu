@@ -237,3 +237,21 @@ sport_clock_wait:
   R1 = [P0];
   R0 = 0x2000 (Z);
   W[P1] = R0; // Bank 32 is out of range.
+
+.section .text.sic,"ax",@progbits
+  P0.L = 0x010c;
+  P0.H = 0xffc0;
+  R1 = [P0];
+  R1 = [P0 + 0x04];
+  R1 = [P0 + 0x08];
+  R1 = [P0 + 0x0c];
+  R1 = [P0 + 0x14];
+  R1 = [P0 + 0x18];
+  R0 = 1;
+  [P0 + 0x14] = R0; // Read-only status.
+  R1 = [P0 + 0x14];
+  R0.L = 0x8230;
+  R0.H = 0x7654;
+  [P0 + 0x08] = R0;
+  R1 = [P0 + 0x08];
+  NOP;

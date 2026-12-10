@@ -27,6 +27,12 @@ control change arms the wakeup. When the core executes `IDLE`, the board
 checks `SIC_IWR` and advances directly to the enabled PLL lock event in one step.
 The core owns interrupt vector accesses. [BF533 hardware reference, PLL programming](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=343)
 
+The board provides the SIC mask and three assignment registers with their
+hardware reset values. The firmware later installs its IVG7–IVG14 handlers
+in the core and writes `0x006fc400` to the SIC interrupt mask and wakeup
+enable registers. SIC status reads as zero until peripheral requests are
+wired. [BF533 hardware reference, system interrupt controller](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=177)
+
 The SPI controller uses the core's nominal cycle progress and `PLL_DIV` to
 time polled master transfers from the configured baud rate and word width.
 The receive data and its shadow currently read as zero. SPI slave responses,
