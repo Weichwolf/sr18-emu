@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Validate preset capture routing and isolation without MIDI hardware."""
 
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 import wave
 
 from capture_audio import PRE_ROLL, RATE, write_takes
-from preset_capture import acquisition
+from preset_capture import acquisition, pending_targets
 
 
 class PresetCaptureTest(unittest.TestCase):
@@ -91,6 +92,27 @@ class PresetCaptureTest(unittest.TestCase):
         self.assertEqual([packets[0][i] for i in range(7, len(packets[0]) - 1, 5)], [1, 20, 26])
         self.assertEqual([event[3] for event in events if event[2] == 0xC9], [0, 2, 10, 0])
         self.assertEqual([event[3] for event in events if event[2] == 0xC0], [0, 2, 10, 0])
+
+    def test_pending_stock_retakes_preserve_the_exact_target_combinations(self):
+        keys = ("program", "layer", "pad", "note", "velocity")
+        expected = [(4, "drum", 2, 38, 80), (6, "bass", None, 52, 112)]
+        excluded = [(7, "drum", 2, 38, 80), (6, "drum", 2, 38, 48)]
+        args = ([4, 5, 6], {"drum": 10, "percussion": 10, "bass": 1}, range(1, 13),
+                [43, 52, 60], [80, 112], 1, 7000, 650, 0, ["drum", "percussion", "bass"])
+        with TemporaryDirectory() as folder:
+            report = Path(folder) / "coverage.json"
+            report.write_text(json.dumps({
+                "pending": [dict(zip(keys, row, strict=True)) for row in expected + excluded],
+            }), encoding="utf-8")
+            events, plan = acquisition(*args, pending=pending_targets(report))
+
+        self.assertEqual(plan["programs"], [4, 6])
+        self.assertEqual([tuple(take[key] for key in keys) for take in plan["takes"]], expected)
+        self.assertTrue(all(take["window_frames"] == 7 * RATE for take in plan["takes"]))
+        self.assertEqual([event[3] for event in events if event[2] == 0xC9], [4, 6, 10, 0])
+        self.assertEqual([event[3] for event in events if event[2] == 0xC0], [4, 6, 10, 0])
+        with self.assertRaisesRegex(ValueError, "no pending"):
+            acquisition(*args, pending=set())
 
 
 if __name__ == "__main__":
