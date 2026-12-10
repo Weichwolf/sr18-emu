@@ -3,6 +3,7 @@
 """Generate synchronized MIDI acquisition events for SR-18 multisample indices."""
 
 import argparse
+from itertools import product
 import json
 from pathlib import Path
 import struct
@@ -96,8 +97,9 @@ def acquisition(indices, layer, pad, channel, note, kit, velocities, window_ms, 
                 *, profile="stock", repeats=1):
     if not 0 <= note <= 127 or not velocities or any(not 1 <= v <= 127 for v in velocities):
         raise ValueError("expected MIDI note 0–127 and velocities 1–127")
-    if gate_ms < 1 or window_ms <= gate_ms:
-        raise ValueError("capture window must extend beyond the note-off")
+    gates_ms = (gate_ms,) if isinstance(gate_ms, int) else tuple(gate_ms)
+    if not gates_ms or any(not 0 < gate < window_ms for gate in gates_ms):
+        raise ValueError("capture window must extend beyond each positive note length")
     if not indices:
         raise ValueError("expected at least one firmware multisample index")
     if not 0 <= kit <= 99:
@@ -129,9 +131,9 @@ def acquisition(indices, layer, pad, channel, note, kit, velocities, window_ms, 
             emit(time_ms + 190, property_message(effect_properties))
         time_ms += 420 if dry else 100
         for velocity in velocities:
-            for repeat in range(1, repeats + 1):
+            for repeat, gate in product(range(1, repeats + 1), gates_ms):
                 frame = emit(time_ms, bytes((0x90 + channel - 1, note, velocity)))
-                off_frame = emit(time_ms + gate_ms, bytes((0x80 + channel - 1, note, 0)))
+                off_frame = emit(time_ms + gate, bytes((0x80 + channel - 1, note, 0)))
                 takes.append({
                     "requested_multisample_index": index, "layer": layer, "pad": pad, "kit": kit,
                     "channel": channel, "note": note, "velocity": velocity, "repeat": repeat,
@@ -177,12 +179,12 @@ def main():
     parser.add_argument("--velocity", type=int, action="append", help="Specify each velocity in order")
     parser.add_argument("--profile", choices=("stock", "dry"), default="stock")
     parser.add_argument("--repeats", type=int, default=1, help="Record this many takes at each velocity")
-    parser.add_argument("--gate-ms", type=int, default=500)
+    parser.add_argument("--gate-ms", type=int, action="append", help="Specify each note length in order")
     parser.add_argument("--window-ms", type=int, default=4400)
     args = parser.parse_args()
     try:
         events, plan = acquisition(args.indices, args.layer, args.pad, args.channel, args.note,
-                                   args.kit, args.velocity or [80], args.window_ms, args.gate_ms,
+                                   args.kit, args.velocity or [80], args.window_ms, args.gate_ms or [500],
                                    profile=args.profile, repeats=args.repeats)
         write_plan(args.output, events, plan, args.channel, args.kit)
     except (OSError, ValueError) as error:

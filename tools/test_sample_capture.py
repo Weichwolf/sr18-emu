@@ -52,6 +52,23 @@ class SampleCaptureTest(unittest.TestCase):
         self.assertEqual(events[7], (137592, 3, 0x80, 52, 0))
         self.assertEqual(events[-1][1:], (2, 0xC0, 0))
 
+    def test_interleaves_note_lengths_for_each_repeat(self):
+        events, plan = acquisition([1], "drum", 1, 10, 36, 0, (80,), 2000,
+                                   (95, 250, 1100), profile="dry", repeats=2)
+        self.assertEqual([take["repeat"] for take in plan["takes"]], [1, 1, 1, 2, 2, 2])
+        expected_lengths = [4190, 11025, 48510] * 2
+        for take, length in zip(plan["takes"], expected_lengths, strict=True):
+            start, end = take["midi_frame"], take["note_off_frame"]
+            self.assertEqual(end - start, length)
+            self.assertIn((start, 3, 0x99, 36, 80), events)
+            self.assertIn((end, 3, 0x89, 36, 0), events)
+        self.assertLess(events[-1][0], plan["seconds"] * 44100)
+
+    def test_requires_a_capture_window_beyond_each_note_length(self):
+        for lengths in ((), (95, 0), (95, 2000), (95, 2100)):
+            with self.subTest(lengths=lengths), self.assertRaisesRegex(ValueError, "each positive note length"):
+                acquisition([1], "drum", 1, 10, 36, 0, (80,), 2000, lengths)
+
     def test_restore_file_reloads_factory_kit(self):
         self.assertEqual(restore_midi(10, 0), bytes.fromhex(
             "4d546864 00000006 0000 0001 007d 4d54726b 0000001a "

@@ -287,6 +287,14 @@ Its attack correlation was 0.99999 in the original order and 0.77884 with
 the channels swapped. Index 6 had nearly identical channels and produced
 practically the same scores in both orders.
 
+The measured transfer is digital. The converter, main-output level and
+interface input gain still require independent analog calibration. A direct
+inversion of the drum transfer would exceed nominal PCM full scale for 692
+of the 1,759 indexed dry drum takes, by up to 10.93 dB. A bank-wide headroom
+and output calibration must be established before building the complete bank.
+
+### Note length and sample lead-in
+
 An isolated index 1 replay with the same 250 ms gate as the hardware stayed
 within 0.022 dB per channel for the first 120 ms. With attack alignment and
 the qualification 20 Hz high-pass, the first 100 ms after the nominal gate
@@ -294,11 +302,30 @@ had 8.2 dB less RMS on the left and 6.7 dB less on the right. The hardware
 remained above −80 dBFS in that window. The gain correction alone leaves
 the release outside the 1 dB limit.
 
-The measured transfer is digital. The converter, main-output level and
-interface input gain still require independent analog calibration. A direct
-inversion of the drum transfer would exceed nominal PCM full scale for 692
-of the 1,759 indexed dry drum takes, by up to 10.93 dB. A bank-wide headroom
-and output calibration must be established before building the complete bank.
+An interleaved dry hardware session repeated the index 1 kick at velocity
+80 with notes held for 95, 250 and 1,100 ms. The two short takes still had
+audible signal in the last active 50 ms window ending 150 ms after the
+scheduled Note On. That window ended at 300 ms for both 250 ms takes and at
+550–600 ms when held past the natural decay. The held recordings preserve the
+sample tail that the dry voice would attenuate after an earlier Note Off.
+[Alesis reference manual, p. 26](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
+In the original firmware replay, the raw stereo output matched the held
+case until 0.402 ms after the last MIDI byte of the 95 ms Note Off and
+0.415 ms after the 250 ms Note Off. The following 10 ms reduced the early
+release by about 38 dB relative to the held sample. These digital timings
+are relative to the emulated UART and need an independent hardware
+transport measurement for gate qualification.
+
+A second diagnostic image removed 44 quiet source frames before the
+index 1 attack. The attack moved from 1.97 to 0.98 ms after the final Note On
+byte at the same detection threshold. Against the two fresh 95 ms hardware
+takes, the worst per-channel RMS difference in the first 100 ms after the
+nominal gate dropped from 5.49 to 1.68 dB with the qualification high-pass.
+The right channel still exceeds the 1 dB limit. At 250 ms, the same window
+agreed within 0.84 dB, with both sides below −80 dBFS. The held takes kept
+attack correlation above 0.9996. Each reconstructed sound still needs its
+own lead-in measurement.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
