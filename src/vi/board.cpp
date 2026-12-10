@@ -113,7 +113,8 @@ void write_flag(std::uint16_t &flag, FlagWrite action, std::uint16_t value) noex
 
 Board::Board(std::ostream *trace,
              std::span<const std::byte> sound_rom,
-             std::span<const MidiByte> midi_input)
+             std::span<const MidiByte> midi_input,
+             std::ostream *sport_out)
     : memory_{Region{.base = 0,
                      .code = true,
                      .data = true,
@@ -164,7 +165,8 @@ Board::Board(std::ostream *trace,
           Register{.address = ebiu_sdrrc, .width = MemoryWidth::halfword}},
       sound_rom_(sound_rom),
       midi_input_(midi_input),
-      trace_(trace) {
+      trace_(trace),
+      sport_out_(sport_out) {
   ram_.reserve(memory_.size());
   for (auto &region : memory_) {
     if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
@@ -216,13 +218,15 @@ std::optional<std::uint64_t> Board::midi_deadline() const noexcept {
   return transmit;
 }
 
-std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
+std::uint64_t Board::instruction_budget(std::uint64_t maximum,
+                                        std::optional<std::uint64_t> stop_cycle) noexcept {
   auto next = sport_.front().transmit_deadline();
   if (const auto timer = timers_.deadline(); timer && (!next || *timer < *next)) { next = timer; }
   if (const auto dma = mdma_.deadline(peripheral_clock()); dma && (!next || *dma < *next)) {
     next = dma;
   }
   if (const auto midi = midi_deadline(); midi && (!next || *midi < *next)) { next = midi; }
+  if (stop_cycle && (!next || *stop_cycle < *next)) { next = stop_cycle; }
   if (!next) { return maximum; }
   // The current core's longest nominal instruction takes fourteen cycles.
   constexpr auto nominal_cycle_bound = 16U;
@@ -344,10 +348,14 @@ void Board::advance_audio() {
     if (*deadline > clock.cycles) { break; }
     const PeripheralClock event{.cycles = *deadline, .pll_divider = clock.pll_divider};
     const auto words = port.complete_transmit(event);
-    if (trace_ != nullptr && words) {
-      *trace_ << "TX0 " << event.cycles << ' ' << words->primary;
-      if (words->secondary) { *trace_ << ' ' << *words->secondary; }
-      *trace_ << '\n';
+    if (words) {
+      const auto write_words = [&](std::ostream &out) {
+        out << "TX0 " << event.cycles << ' ' << words->primary;
+        if (words->secondary) { out << ' ' << *words->secondary; }
+        out << '\n';
+      };
+      if (trace_ != nullptr) { write_words(*trace_); }
+      if (sport_out_ != nullptr) { write_words(*sport_out_); }
     }
     pump_audio(event);
   }

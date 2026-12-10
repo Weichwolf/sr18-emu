@@ -31,13 +31,15 @@ class Board {
 public:
   Board(std::ostream *trace,
         std::span<const std::byte> sound_rom,
-        std::span<const MidiByte> midi_input);
+        std::span<const MidiByte> midi_input,
+        std::ostream *sport_out);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
   [[nodiscard]] blackfin::Memory memory_binding() const;
   [[nodiscard]] blackfin::Io io() noexcept;
   void set_core(blackfin::Core &core) noexcept;
-  std::uint64_t instruction_budget(std::uint64_t maximum) noexcept;
+  std::uint64_t instruction_budget(std::uint64_t maximum,
+                                   std::optional<std::uint64_t> stop_cycle) noexcept;
   void advance_peripherals();
   bool wake_from_idle();
 
@@ -103,6 +105,7 @@ private:
   std::array<Sport, Sport::port_count> sport_;
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
+  std::ostream *sport_out_;
   blackfin::Core *core_{};
   bool pll_pending_{};
 };

@@ -67,6 +67,24 @@ marks the end of that byte's serial frame. Keep timestamps in ascending order.
 With `--trace`, each `MIDI-TX` line contains a decimal core-cycle timestamp
 and a hexadecimal byte.
 
+Use a cycle limit and a new output path to capture the firmware's digital audio
+from a finite MIDI replay.
+
+```sh
+build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
+  --sound-rom build/local/sr18-sound.rom --midi-in build/local/notes.txt \
+  --stop-cycle 610000000 --sport-out build/local/sport0.txt
+```
+
+`--stop-cycle` takes an absolute decimal timestamp from boot. The run stops at
+the first instruction boundary it reaches at or after that cycle and prints the
+actual stopping cycle. An earlier `--stop-at` address can end the run first.
+Choose a limit after the last scheduled MIDI byte with time for the release.
+`--sport-out` writes only the `TX0` lines, with decimal cycle timestamps and
+unsigned raw words in transmission order. It keeps the native timing and
+amplitude for offline comparison. The SR-18 output clock and the 44.1 kHz
+hardware capture rate are documented in [sound-rom.md](sound-rom.md).
+
 ```sh
 cmake --preset strict -DSR18_TEST_FIRMWARE="$PWD/build/local/firmware/sr18-v1.02.ldr"
 cmake --build --preset strict

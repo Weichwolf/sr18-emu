@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -79,15 +80,16 @@ std::expected<std::vector<std::byte>, std::string> load_sound_rom(const char *pa
   return image;
 }
 
-struct InputPaths {
+struct FilePaths {
   const char *sound_rom{};
   const char *midi_input{};
+  const char *sport_output{};
 };
 
-int run_firmware(const char *path, sr18::BootOptions options, const InputPaths &inputs) {
+int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &files) {
   std::vector<std::byte> sound_rom;
-  if (inputs.sound_rom != nullptr) {
-    auto image = load_sound_rom(inputs.sound_rom);
+  if (files.sound_rom != nullptr) {
+    auto image = load_sound_rom(files.sound_rom);
     if (!image) {
       std::cerr << image.error() << '\n';
       return EXIT_FAILURE;
@@ -96,8 +98,8 @@ int run_firmware(const char *path, sr18::BootOptions options, const InputPaths &
     options.sound_rom = sound_rom;
   }
   std::vector<sr18::MidiByte> midi_input;
-  if (inputs.midi_input != nullptr) {
-    auto events = load_midi_input(inputs.midi_input);
+  if (files.midi_input != nullptr) {
+    auto events = load_midi_input(files.midi_input);
     if (!events) {
       std::cerr << events.error() << '\n';
       return EXIT_FAILURE;
@@ -122,7 +124,24 @@ int run_firmware(const char *path, sr18::BootOptions options, const InputPaths &
     std::cerr << "Cannot read application loader " << path << '\n';
     return EXIT_FAILURE;
   }
+
+  std::ofstream sport_output;
+  if (files.sport_output != nullptr) {
+    sport_output.open(files.sport_output, std::ios::noreplace);
+    if (!sport_output) {
+      std::cerr << std::format("Cannot create SPORT0 output {}\n", files.sport_output);
+      return EXIT_FAILURE;
+    }
+    options.sport_out = &sport_output;
+  }
   const auto result = sr18::run_application(loader, options);
+  if (sport_output.is_open()) {
+    sport_output.close();
+    if (!sport_output) {
+      std::cerr << std::format("Cannot write SPORT0 output {}\n", files.sport_output);
+      return EXIT_FAILURE;
+    }
+  }
   if (!result) {
     std::cerr << result.error() << '\n';
     return EXIT_FAILURE;
@@ -130,6 +149,9 @@ int run_firmware(const char *path, sr18::BootOptions options, const InputPaths &
   switch (result->stop) {
     case sr18::BootStop::requested_address:
       std::cout << std::format("Reached 0x{:08x}\n", result->pc);
+      return EXIT_SUCCESS;
+    case sr18::BootStop::requested_cycle:
+      std::cout << std::format("Reached cycle {} at 0x{:08x}\n", result->cycles, result->pc);
       return EXIT_SUCCESS;
     case sr18::BootStop::waiting_for_wakeup:
       std::cerr << std::format("Waiting for a board wakeup at 0x{:08x}\n", result->pc);
@@ -146,6 +168,31 @@ int invalid_arguments() {
   return EXIT_FAILURE;
 }
 
+bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, FilePaths &files) {
+  for (std::size_t index = 0; index < args.size(); ++index) {
+    const std::string_view argument = args[index];
+    if (argument == "--trace" && options.trace == nullptr) {
+      options.trace = &std::cout;
+    } else if (argument == "--sound-rom" && files.sound_rom == nullptr && index + 1 < args.size()) {
+      files.sound_rom = args[++index];
+    } else if (argument == "--midi-in" && files.midi_input == nullptr && index + 1 < args.size()) {
+      files.midi_input = args[++index];
+    } else if (argument == "--sport-out" && files.sport_output == nullptr &&
+               index + 1 < args.size()) {
+      files.sport_output = args[++index];
+    } else if (argument == "--stop-at" && !options.stop_before && index + 1 < args.size()) {
+      options.stop_before = address(args[++index]);
+      if (!options.stop_before) { return false; }
+    } else if (argument == "--stop-cycle" && !options.stop_cycle && index + 1 < args.size()) {
+      options.stop_cycle = integer<std::uint64_t>(args[++index]);
+      if (!options.stop_cycle) { return false; }
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
 }
 
 int main(int argc, char *argv[]) {
@@ -153,7 +200,8 @@ int main(int argc, char *argv[]) {
   if (argc == 1 || option == "--help" || option == "-h") {
     std::cout << "Usage: sr18-emu [--help | --version]\n"
                  "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
-                 "                [--stop-at ADDRESS] [--midi-in FILE] [--trace]\n"
+                 "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--midi-in FILE]\n"
+                 "                [--sport-out NEW_FILE] [--trace]\n"
                  "Load and run the original SR-18 application.\n";
     return EXIT_SUCCESS;
   }
@@ -163,21 +211,8 @@ int main(int argc, char *argv[]) {
   }
   if (argc < 3 || std::string_view(argv[1]) != "--firmware") { return invalid_arguments(); }
   sr18::BootOptions options{};
-  InputPaths inputs;
-  for (int index = 3; index < argc; ++index) {
-    const std::string_view argument = argv[index];
-    if (argument == "--trace" && options.trace == nullptr) {
-      options.trace = &std::cout;
-    } else if (argument == "--sound-rom" && inputs.sound_rom == nullptr && index + 1 < argc) {
-      inputs.sound_rom = argv[++index];
-    } else if (argument == "--midi-in" && inputs.midi_input == nullptr && index + 1 < argc) {
-      inputs.midi_input = argv[++index];
-    } else if (argument == "--stop-at" && !options.stop_before && index + 1 < argc) {
-      options.stop_before = address(argv[++index]);
-      if (!options.stop_before) { return invalid_arguments(); }
-    } else {
-      return invalid_arguments();
-    }
-  }
-  return run_firmware(argv[2], options, inputs);
+  FilePaths files;
+  const auto arguments = std::span(argv, static_cast<std::size_t>(argc)).subspan<3>();
+  if (!parse_run_options(arguments, options, files)) { return invalid_arguments(); }
+  return run_firmware(argv[2], options, files);
 }
