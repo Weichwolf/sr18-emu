@@ -15,8 +15,8 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_sound_rom_probe(self):
-        checkpoint = "0x000025a2"
+    def test_startup_through_system_interrupt_setup(self):
+        checkpoint = "0x000038fa"
         with TemporaryDirectory() as directory, TemporaryFile(mode="w+t") as trace:
             image = Path(directory) / "empty sound bank.rom"
             with image.open("wb") as stream:
@@ -40,6 +40,9 @@ class OriginalStartupTest(unittest.TestCase):
             startup_outputs = []
             flash_accesses = []
             flash_bus = re.compile(r"^[RW] [124] (?:200[0-9a-f]{5}|20100000) ")
+            sic_accesses = []
+            sic_bus = re.compile(r"^[RW] 4 ffc001(?:0c|10|14|18|24) ")
+            vectors = {}
             last = ""
             for line in trace:
                 last = line.rstrip()
@@ -54,6 +57,11 @@ class OriginalStartupTest(unittest.TestCase):
                     startup_outputs.append(last)
                 if flash_bus.match(line):
                     flash_accesses.append(last)
+                if line.startswith("W 4 ffc00110 ") or (sic_accesses and sic_bus.match(line)):
+                    sic_accesses.append(last)
+                if line.startswith("EVT "):
+                    _, index, address = last.split()
+                    vectors[int(index)] = int(address, 16)
 
         self.assertEqual(last, f"Reached {checkpoint}")
         self.assertEqual(lines[-1], "R 2 ffc00508 1")
@@ -78,6 +86,24 @@ class OriginalStartupTest(unittest.TestCase):
             "R 2 2000004e 19",
             "W 2 20000000 f0",
         ])
+        self.assertEqual(sic_accesses, [
+            "W 4 ffc00110 0",
+            "W 4 ffc00114 67000300",
+            "W 4 ffc00118 2205410",
+            "W 4 ffc0010c 6fc400",
+            "R 4 ffc0010c 6fc400",
+            "W 4 ffc00124 6fc400",
+        ])
+        self.assertEqual({index: vectors.get(index) for index in range(7, 15)}, {
+            7: 0xffa09b14,
+            8: 0xffa080cc,
+            9: 0xffa0bbc4,
+            10: 0xffa0b1c8,
+            11: 0xffa0b32a,
+            12: 0x0000103a,
+            13: 0x00015718,
+            14: 0x00015826,
+        })
 
         self.assertIn("W 4 42edd8 40", lines)
         self.assertIn("W 2 ffc00a14 1", lines)

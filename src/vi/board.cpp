@@ -26,7 +26,15 @@ constexpr std::uint32_t pll_control = 0xffc00000;
 constexpr std::uint32_t pll_divider = 0xffc00004;
 constexpr std::uint32_t chip_id = 0xffc00014;
 constexpr std::uint32_t bf531_chip_id = 0x027a50cb;
+constexpr std::uint32_t sic_interrupt_mask = 0xffc0010c;
+constexpr std::uint32_t sic_assignment0 = 0xffc00110;
+constexpr std::uint32_t sic_assignment1 = 0xffc00114;
+constexpr std::uint32_t sic_assignment2 = 0xffc00118;
+constexpr std::uint32_t sic_status = 0xffc00120;
 constexpr std::uint32_t sic_wakeup = 0xffc00124;
+constexpr std::uint32_t sic_assignment0_reset = 0x10000000;
+constexpr std::uint32_t sic_assignment1_reset = 0x33322221;
+constexpr std::uint32_t sic_assignment2_reset = 0x66655444;
 constexpr std::uint32_t pll_wakeup_enable = 1U;
 constexpr std::uint32_t pll_ctl_reset = 0x1400;
 constexpr std::uint32_t pll_div_reset = 0x0005;
@@ -131,6 +139,16 @@ Board::Board(std::ostream *trace, std::span<const std::byte> sound_rom)
       registers_{
           Register{.address = pll_control, .width = MemoryWidth::halfword, .value = pll_ctl_reset},
           Register{.address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
+          Register{.address = sic_interrupt_mask, .width = MemoryWidth::word},
+          Register{.address = sic_assignment0,
+                   .width = MemoryWidth::word,
+                   .value = sic_assignment0_reset},
+          Register{.address = sic_assignment1,
+                   .width = MemoryWidth::word,
+                   .value = sic_assignment1_reset},
+          Register{.address = sic_assignment2,
+                   .width = MemoryWidth::word,
+                   .value = sic_assignment2_reset},
           Register{.address = sic_wakeup, .width = MemoryWidth::word, .value = sic_wakeup_reset},
           Register{.address = timer2_configuration, .width = MemoryWidth::halfword},
           Register{.address = timer2_period, .width = MemoryWidth::word},
@@ -236,6 +254,8 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     value = read_little(bytes);
   } else if (address == chip_id && width == MemoryWidth::word) {
     value = bf531_chip_id;
+  } else if (address == sic_status && width == MemoryWidth::word) {
+    value = 0;
   } else if (const auto flag = flag_register(address, width)) {
     value = gpio_flags_[flag->group];
   } else if (timer_control(address, width)) {
@@ -285,7 +305,7 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
       pll_pending_ = true;
     }
     reg->value = value;
-  } else if ((address != chip_id || width != MemoryWidth::word) &&
+  } else if ((width != MemoryWidth::word || (address != chip_id && address != sic_status)) &&
              !sound_rom_.write(address, width, value)) {
     return false;
   }

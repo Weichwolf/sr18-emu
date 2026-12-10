@@ -55,6 +55,10 @@ SOUND_ROM_CODE = bytes.fromhex(
     "80 e1 00 01 08 97 01 91 80 e1 00 1f 08 97 01 91 11 91 00 60 08 97 01 91 80 e1 "
     "00 20 08 97"
 )
+SIC_CODE = bytes.fromhex(
+    "08 e1 0c 01 48 e1 c0 ff 01 91 41 a0 81 a0 c1 a0 41 a1 81 a1 08 60 40 b1 41 a1 "
+    "00 e1 30 82 40 e1 54 76 80 b0 81 a0 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -137,6 +141,24 @@ class ApplicationBootTest(unittest.TestCase):
             "R 4 ffc00640 5",
             "W 4 ffc00644 4",
             "R 2 ffc00644 1",
+            f"Reached {checkpoint}",
+        ])
+
+    def test_system_interrupt_reset_values_and_read_only_status(self):
+        checkpoint = f"{ENTRY + len(SIC_CODE) - 2:#010x}"
+        proc = self.launch(loader_fixture(SIC_CODE), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "R 4 ffc0010c 0",
+            "R 4 ffc00110 10000000",
+            "R 4 ffc00114 33322221",
+            "R 4 ffc00118 66655444",
+            "R 4 ffc00120 0",
+            "R 4 ffc00124 ffffffff",
+            "W 4 ffc00120 1",
+            "R 4 ffc00120 0",
+            "W 4 ffc00114 76548230",
+            "R 4 ffc00114 76548230",
             f"Reached {checkpoint}",
         ])
 

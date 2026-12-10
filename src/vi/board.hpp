@@ -72,7 +72,7 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 21;
+  static constexpr std::size_t register_count = 25;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
   SoundRom sound_rom_;
