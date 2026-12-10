@@ -17,9 +17,10 @@ class PresetCaptureTest(unittest.TestCase):
             [48, 112], 2, 1500, 650, 0, ["drum", "percussion", "bass"],
         )
         self.assertEqual([event[2:] for event in events[:3]], [(0xB9, 0, 0), (0xB9, 32, 0), (0xC9, 100)])
-        self.assertEqual([event[2:] for event in events[-6:]],
-                         [(0xB9, 0, 0), (0xB9, 32, 0), (0xC9, 10),
-                          (0xB9, 0, 0), (0xB9, 32, 0), (0xC9, 0)])
+        self.assertEqual([event[2:] for event in events[3:6]], [(0xB0, 0, 0), (0xB0, 32, 0), (0xC0, 100)])
+        self.assertEqual([event[2:] for event in events if event[2] in (0xC9, 0xC0)][-4:],
+                         [(0xC9, 10), (0xC0, 10), (0xC9, 0), (0xC0, 0)])
+        self.assertEqual(plan["program_change_channels"], [10, 1])
         self.assertEqual(len(plan["takes"]), 200)
         first_program = plan["takes"][:100]
         self.assertEqual(
@@ -58,6 +59,27 @@ class PresetCaptureTest(unittest.TestCase):
             self.assertFalse(take["usable"])
             with wave.open(str(directory / take["file"]), "rb") as wav:
                 self.assertEqual(wav.readframes(RATE + PRE_ROLL), raw)
+
+    def test_dry_profile_preserves_the_selected_sound_and_restores_the_preset(self):
+        events, plan = acquisition(
+            [0], {"drum": 10, "percussion": 10, "bass": 1}, [12], [52], [80],
+            1, 1800, 650, 0, ["percussion", "bass"], dry=True,
+        )
+        self.assertEqual(plan["profile"], "preset-dry")
+        self.assertEqual(plan["pad_properties"]["bass"][45], 0)
+        self.assertNotIn(45, plan["pad_properties"]["percussion"])
+        packets = [bytes(event[2:]) for event in events if event[2] == 0xF0]
+        property_ids = [[packet[i] for i in range(7, len(packet) - 1, 5)] for packet in packets]
+        self.assertEqual(property_ids[0], [1, 20, 26])
+        self.assertEqual(property_ids[1], [37, 38])
+        self.assertEqual(property_ids[3], [37, 38])
+        self.assertEqual(packets[1].hex(), "f000000e2d07022501000002260b0000f7")
+        self.assertEqual(packets[3].hex(), "f000000e2d0702250200000226000000f7")
+        self.assertTrue(all(39 not in ids for ids in property_ids))
+        self.assertEqual([event[3] for event in events if event[2] == 0xC9], [10, 0, 10, 0])
+        self.assertEqual([event[3] for event in events if event[2] == 0xC0], [10, 0, 10, 0])
+        self.assertEqual([(take["layer"], take["note"]) for take in plan["takes"]],
+                         [("percussion", 80), ("bass", 52)])
 
 
 if __name__ == "__main__":
