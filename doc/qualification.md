@@ -114,6 +114,15 @@ bass across quiet, midrange and hard velocities, with extra probes when a layer
 or choke transition requires them. Keep the stock panning, levels, tuning and
 effects enabled for this pass. Qualify factory patterns `00`–`99` separately.
 
+The pattern and sound list also prints entry `100` as `80sR+B`. Diagnostic
+captures on the reference unit used Bank MSB 0 and LSB 0 with programs
+`00`, `99`, `100` and `101`. The kick and snare signatures for each
+program repeated across two selection orders. For program `100` the
+aligned waveform correlation was over 0.999 for both notes. Both sessions
+reported JACK xruns at 44.1 kHz and 64 frames. Include the additional
+programs when determining the physical kit inventory, and verify their
+displayed names directly on the unit. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf), [Alesis reference manual, p. 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
 ## User memory backups
 
 Alesis documents a User-data MIDI dump on System Setup page 17. Its Trigger I/O
@@ -122,6 +131,12 @@ pad assignments and one other file of type 2. The dump reports application
 `V1.01a` and sound ROM `V1.04`. The included setup instructions identify the
 destination as User memory. Factory kit verification still uses independent
 captures from the Preset bank. [Alesis transfer instructions](https://support.alesis.com/support/solutions/articles/69000856472-alesis-sr18-how-to-transfer-song-pattern-data-between-two-sr18-s), [Alesis Trigger I/O archive](https://www.alesis.com/rscdn/919/downloads/sr18_trigger_io_setup.zip)
+
+Of the 503 distinct pad sound names in the dump, 491 match the published
+sound list exactly and six more match after ignoring case. Slot names also
+differ from the printed Kit List at slots 34, 48 and 59. Preserve the original
+names for comparison and verify any proposed alias against the hardware.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
 The v1.02 backup sender at `0x00000004` emits commands `04`, `05` and `06`
 using the Alesis SysEx prefix `f0 00 00 0e 2d`. Command `04` supplies two
