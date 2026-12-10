@@ -188,8 +188,14 @@ Programs `07` and `08` each have all 81 stock targets at velocities 48, 80,
 and 112. Four hits on drum pad 11 needed seven-second retakes. Their attacks
 matched the original takes at correlations above 0.9996, and the last active
 bin ended within 2.80 seconds. The first pass and retakes recorded zero xruns
-and zero dropped MIDI events at 44.1 kHz and 512 frames. The capture audit
-covers 352 of the 8,100 stock targets.
+and zero dropped MIDI events at 44.1 kHz and 512 frames.
+
+Programs `09` and `10` each have all 81 stock targets at velocities 48, 80,
+and 112. Twelve hits needed seven-second retakes. Their attacks matched the
+first pass at waveform correlations above 0.9993 and the last active bin
+ended within 3.10 seconds. Both accepted sessions had zero xruns and zero
+dropped MIDI events at 44.1 kHz and 512 frames. The capture audit covers 513
+of the 8,100 stock targets.
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
@@ -385,7 +391,9 @@ The runner checked for missing code before each compilation. Of 1,413
 evicted. Among the 600 steps after startup that used prepared code throughout,
 the median wall time was 24.1 ms and the 99th percentile was 47.7 ms. The
 64-frame period is 1.45 ms at 44.1 kHz. These timings cover offline execution
-and resampling on the reference host.
+and resampling on the reference host before the PF9 product selection was
+corrected. The two-pad offline replay after the PF9 correction reproduced
+the SPORT0 trace and 44.1 kHz WAV byte for byte.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

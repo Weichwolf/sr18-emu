@@ -71,8 +71,8 @@ class OriginalStartupTest(unittest.TestCase):
         frame_cycles = 3 * 0x010A * 16 * 10
         self.assertEqual([b - a for a, b in zip(cycles, cycles[1:])], [frame_cycles] * 2)
 
-    def test_startup_through_sound_dma_enable(self):
-        checkpoint = "0x000038fe"
+    def test_startup_through_sr18_banner(self):
+        checkpoint = "0x0000392c"
         with TemporaryDirectory() as directory, TemporaryFile(mode="w+t") as trace:
             image = Path(directory) / "empty sound bank.rom"
             with image.open("wb") as stream:
@@ -83,7 +83,7 @@ class OriginalStartupTest(unittest.TestCase):
                 text=True,
                 stdout=trace,
                 stderr=subprocess.PIPE,
-                timeout=90,
+                timeout=180,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             trace.seek(0)
@@ -106,6 +106,8 @@ class OriginalStartupTest(unittest.TestCase):
             last = ""
             for line in trace:
                 last = line.rstrip()
+                if last == "W 1 401000 1":
+                    break
                 if line.startswith("W 2 ffc0050c "):
                     spi_bytes.append(int(line.split()[-1], 16))
                 if line.startswith("W 4 ffc00910 "):
@@ -125,6 +127,12 @@ class OriginalStartupTest(unittest.TestCase):
                     dma_reads.append(last)
                 if line.startswith(("W 2 ffc00648 ", "R 1 2030c000 ", "W 4 42f0b0 ")):
                     panel_tick.append(last)
+            self.assertEqual(last, "W 1 401000 1")
+            banner = bytearray()
+            for line in trace:
+                last = line.rstrip()
+                if line.startswith("W 2 ffc0050c "):
+                    banner.append(int(line.split()[-1], 16))
                 if line.startswith("EVT "):
                     _, index, address = last.split()
                     vectors[int(index)] = int(address, 16)
@@ -134,6 +142,7 @@ class OriginalStartupTest(unittest.TestCase):
         # Ordered transmit data from the GNU BF531 reference through 0x00002d86.
         self.assertEqual(spi_bytes, [0x17, 0x50, 0x10, 0x0e, 0x21, 0x80] + [0x20] * 64
                          + [0xc0] + [0] * 64 + [0x40] + [0] * 16 + [0x29, 2, 0xa6, 0, 0xa7, 1])
+        self.assertEqual(banner, b"\x80Alesis  \x90SR18  ")
         self.assertEqual(startup_outputs, [
             "W 4 ffc00910 7ffff",
             "W 1 20306000 ff",
@@ -210,8 +219,9 @@ class OriginalStartupTest(unittest.TestCase):
             "W 2 ffc00738 40",
             "W 2 ffc0073c 40",
             "W 2 ffc00718 40",
-            "R 2 ffc00700 0",
+            "R 2 ffc00700 200",
         ])
+        self.assertIn("W 1 42ebe4 0", lines)
         self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 7)
         setup_write = re.compile(r"^W [24] ffc00(?:[45689][0-9a-f]{2}|c88) ")
         peripherals = [line for line in lines

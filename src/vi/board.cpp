@@ -61,6 +61,7 @@ constexpr std::uint32_t gpio_polarity = 0xffc00734;
 constexpr std::uint32_t gpio_edge = 0xffc00738;
 constexpr std::uint32_t gpio_both = 0xffc0073c;
 constexpr std::uint32_t gpio_input_enable = 0xffc00740;
+constexpr std::uint16_t sr18_model_select = 1U << 9U;
 constexpr std::uint32_t dma5_configuration = 0xffc00d48;
 constexpr std::uint32_t data_test_command = 0xffe00300;
 constexpr std::uint32_t instruction_test_command = 0xffe01300;
@@ -213,6 +214,14 @@ Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) 
 PeripheralClock Board::peripheral_clock() noexcept {
   return {.cycles = core_->progress().cycles,
           .pll_divider = find_register(pll_divider, MemoryWidth::halfword)->value};
+}
+
+std::uint16_t Board::read_flags(std::size_t group) noexcept {
+  const auto value = gpio_flags_[group];
+  if (group != 0) { return value; }
+  const auto direction = find_register(gpio_direction, MemoryWidth::halfword)->value;
+  const auto input_enable = find_register(gpio_input_enable, MemoryWidth::halfword)->value;
+  return static_cast<std::uint16_t>(value | (sr18_model_select & input_enable & ~direction));
 }
 
 std::uint8_t Board::read_panel_columns() noexcept {
@@ -488,7 +497,7 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     advance_peripherals();
     value = peripheral_interrupts();
   } else if (const auto flag = flag_register(address, width)) {
-    value = gpio_flags_[flag->group];
+    value = read_flags(flag->group);
   } else if (Timers::contains(address)) {
     advance_timers();
     const auto result = timers_.read(address, width, peripheral_clock());

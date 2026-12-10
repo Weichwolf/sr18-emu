@@ -68,6 +68,7 @@ private:
   std::span<std::byte> dma_memory(std::uint32_t address, blackfin::MemoryWidth width);
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
+  [[nodiscard]] std::uint16_t read_flags(std::size_t group) noexcept;
   [[nodiscard]] std::uint8_t read_panel_columns() noexcept;
   [[nodiscard]] std::optional<std::uint64_t> midi_deadline() const noexcept;
   void advance_uart();
