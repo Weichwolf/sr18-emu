@@ -45,39 +45,39 @@ struct CachedBlock {
   std::uint32_t address{};
   blackfin::NativeImage image;
 
-  std::expected<void, blackfin::PreparationError>
-  install(blackfin::Core &core,
-          std::uint32_t pc,
-          std::span<const std::byte> code,
-          std::optional<std::uint32_t> stop_before) {
-    // SDRAM can hold both code and data. Check the current preparation window on reuse.
-    code = code.first(std::min(code.size(), bytes.size()));
-    if (address != pc || code.size() != size || std::memcmp(code.data(), bytes.data(), size) != 0) {
-      const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
-      const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
-      auto prepared =
-          blackfin::Core::compile({.identity = "sr18-application", .variants = variants},
-                                  {.selection = blackfin::CodeSelection::basic_blocks,
-                                   .block_instruction_limit = block_instruction_limit,
-                                   .stop_before = stop_before});
-      if (!prepared) { return std::unexpected(prepared.error()); }
-      std::ranges::copy(code, bytes.begin());
-      size = code.size();
-      address = pc;
-      image = std::move(*prepared);
-    }
-    static_cast<void>(core.install(image, 0));
+  [[nodiscard]] bool matches(std::span<const std::byte> code) const noexcept {
+    return code.size() == size && std::memcmp(code.data(), bytes.data(), size) == 0;
+  }
+
+  std::expected<void, blackfin::PreparationError> prepare(
+      std::uint32_t pc, std::span<const std::byte> code, std::optional<std::uint32_t> stop_before) {
+    const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
+    const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
+    auto prepared = blackfin::Core::compile({.identity = "sr18-application", .variants = variants},
+                                            {.selection = blackfin::CodeSelection::basic_blocks,
+                                             .block_instruction_limit = block_instruction_limit,
+                                             .stop_before = stop_before});
+    if (!prepared) { return std::unexpected(prepared.error()); }
+    std::ranges::copy(code, bytes.begin());
+    size = code.size();
+    address = pc;
+    image = std::move(*prepared);
     return {};
   }
 };
 
 class BlockCache {
 public:
-  CachedBlock &entry(std::uint32_t pc) noexcept {
-    auto &set = sets_[(pc / halfword_size) % sets_.size()];
+  [[nodiscard]] CachedBlock *find(std::uint32_t pc) noexcept {
+    auto &set = set_for(pc);
     for (auto &block : set.blocks) {
-      if (block.size != 0 && block.address == pc) { return block; }
+      if (block.size != 0 && block.address == pc) { return &block; }
     }
+    return nullptr;
+  }
+
+  CachedBlock &replacement(std::uint32_t pc) noexcept {
+    auto &set = set_for(pc);
     auto &replacement = set.blocks[set.next];
     set.next = (set.next + 1) % set.blocks.size();
     return replacement;
@@ -88,6 +88,8 @@ private:
     std::array<CachedBlock, 4> blocks;
     std::size_t next{};
   };
+
+  Set &set_for(std::uint32_t pc) noexcept { return sets_[(pc / halfword_size) % sets_.size()]; }
 
   // Leave room for the application's boot and steady-state working sets.
   // A prime index also distinguishes matching low bits in different banks.
@@ -195,7 +197,8 @@ struct Application::Impl {
     board.set_core(core);
   }
 
-  BootResult run_until(std::optional<std::uint64_t> stop_cycle);
+  BootResult run_until(std::optional<std::uint64_t> stop_cycle, CodePreparation preparation);
+  std::optional<BootResult> install_block(CodePreparation preparation);
 
   Board board;
   const blackfin::Io io;
@@ -219,28 +222,49 @@ bool Application::queue_midi(std::span<const MidiByte> bytes) {
   return impl_->board.queue_midi(bytes);
 }
 
-BootResult Application::run_until(std::optional<std::uint64_t> cycle) {
-  return impl_->run_until(cycle);
+BootResult Application::run_until(std::optional<std::uint64_t> cycle, CodePreparation preparation) {
+  return impl_->run_until(cycle, preparation);
 }
 
-BootResult Application::Impl::run_until(std::optional<std::uint64_t> stop_cycle) {
+std::optional<BootResult> Application::Impl::install_block(CodePreparation preparation) {
+  const auto pc = core.state().registers.pc;
+  auto code = board.instructions(pc);
+  const auto current = core.progress().cycles;
+  if (code.empty()) {
+    return BootResult{.stop = BootStop::diagnostic,
+                      .pc = pc,
+                      .detail = "unmapped instruction address",
+                      .cycles = current};
+  }
+  // SDRAM can hold both code and data. Check the preparation window on each entry.
+  code = code.first(std::min(code.size(), block_bytes));
+  auto *block = blocks.find(pc);
+  if (block == nullptr || !block->matches(code)) {
+    if (preparation == CodePreparation::prepared_only) {
+      return BootResult{
+          .stop = BootStop::preparation_required, .pc = pc, .detail = {}, .cycles = current};
+    }
+    if (block == nullptr) { block = &blocks.replacement(pc); }
+    if (const auto prepared = block->prepare(pc, code, stop_before); !prepared) {
+      return BootResult{.stop = BootStop::diagnostic,
+                        .pc = prepared.error().address,
+                        .detail = prepared.error().detail,
+                        .cycles = current};
+    }
+  }
+  static_cast<void>(core.install(block->image, 0));
+  return std::nullopt;
+}
+
+BootResult Application::Impl::run_until(std::optional<std::uint64_t> stop_cycle,
+                                        CodePreparation preparation) {
   using blackfin::ExecutionState;
   const auto reached_cycle_limit = [&] {
     return stop_cycle && core.progress().cycles >= *stop_cycle;
   };
   while (stop_before != core.state().registers.pc && !reached_cycle_limit()) {
     if (!resume_block) {
-      const auto pc = core.state().registers.pc;
-      const auto code = board.instructions(pc);
-      if (code.empty()) {
-        return {.stop = BootStop::diagnostic, .pc = pc, .detail = "unmapped instruction address"};
-      }
-      auto &block = blocks.entry(pc);
-      if (const auto prepared = block.install(core, pc, code, stop_before); !prepared) {
-        return {.stop = BootStop::diagnostic,
-                .pc = prepared.error().address,
-                .detail = prepared.error().detail};
-      }
+      if (auto stop = install_block(preparation)) { return std::move(*stop); }
     }
     blackfin::RunResult result;
     do {
@@ -290,6 +314,17 @@ std::expected<Application, std::string> Application::create(std::span<const std:
   if (auto result = load(impl->board, loader); !result) { return std::unexpected(result.error()); }
   impl->core.reset(application_entry);
   return Application(std::move(impl));
+}
+
+std::expected<void, std::string> Application::restart(std::span<const std::byte> loader,
+                                                      const BootOptions &options) {
+  auto fresh = create(loader, options);
+  if (!fresh) { return std::unexpected(std::move(fresh.error())); }
+  if (fresh->impl_->stop_before == impl_->stop_before) {
+    fresh->impl_->blocks = std::move(impl_->blocks);
+  }
+  *this = std::move(*fresh);
+  return {};
 }
 
 std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,

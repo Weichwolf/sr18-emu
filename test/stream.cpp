@@ -78,11 +78,63 @@ bool check_stream() {
   return true;
 }
 
+bool check_prepared_restart() {
+  using sr18::BootStop;
+  constexpr auto prepared_only = sr18::CodePreparation::prepared_only;
+  constexpr auto entry = 0xffa08000U;
+  const auto image = std::as_bytes(std::span(loader));
+  Capture cold;
+  sr18::BootOptions options{};
+  options.midi_input = input;
+  options.sport_output = cold.destination();
+  auto application = sr18::Application::create(image, options);
+  if (!application) { return false; }
+
+  const auto missing = application->run_until(final_cycle, prepared_only);
+  if (missing.stop != BootStop::preparation_required || missing.pc != entry ||
+      missing.cycles != 0 || cold.count != 0) {
+    return false;
+  }
+  const auto first = application->run_until(final_cycle);
+  if (first.stop != BootStop::requested_cycle || cold.count != input.size() ||
+      application->restart({}) || application->cycles() != first.cycles) {
+    return false;
+  }
+
+  Capture restarted;
+  options.sport_output = restarted.destination();
+  if (!application->restart(image, options) || application->cycles() != 0) { return false; }
+  const auto second = application->run_until(final_cycle, prepared_only);
+  if (second.stop != first.stop || second.pc != first.pc || second.cycles != first.cycles ||
+      restarted.count != cold.count || restarted.words != cold.words) {
+    return false;
+  }
+
+  auto changed = loader;
+  constexpr auto first_instruction_byte = 10;
+  changed[first_instruction_byte] ^= 1U;
+  if (!application->restart(std::as_bytes(std::span(changed)), options) ||
+      application->run_until(final_cycle, prepared_only).stop != BootStop::preparation_required) {
+    return false;
+  }
+
+  options.stop_before = entry + 4;
+  if (!application->restart(image, options) ||
+      application->run_until(final_cycle, prepared_only).stop != BootStop::preparation_required) {
+    return false;
+  }
+  return application->run_until(final_cycle).stop == BootStop::requested_address;
+}
+
 }
 
 int main() {
   if (!check_stream()) {
     std::cerr << "The resumed application did not reproduce the uninterrupted SPORT0 stream\n";
+    return EXIT_FAILURE;
+  }
+  if (!check_prepared_restart()) {
+    std::cerr << "Reset did not preserve exactly the reusable native blocks\n";
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
