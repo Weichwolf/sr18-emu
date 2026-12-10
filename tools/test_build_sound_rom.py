@@ -2,14 +2,15 @@
 """Round-trip independently constructed local PCM and program fixtures."""
 
 from hashlib import sha256
+import math
 from pathlib import Path
 from struct import pack, pack_into
 from tempfile import TemporaryDirectory
 import unittest
 import wave
 
-from build_sound_rom import build
-from sound_rom import inspect
+from build_sound_rom import build, wave_record
+from sound_rom import SAMPLE, inspect
 
 
 def wave_fixture(directory, name, rate, channels, width, payload):
@@ -46,6 +47,32 @@ def plan_fixture(directory):
 
 
 class BuildSoundRomTest(unittest.TestCase):
+    def test_source_gain_scales_full_input_precision_before_packing(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            stereo = b"".join(value.to_bytes(3, "little", signed=True)
+                              for value in (100, 100, -230, 230, 511, -511))
+            spec = {"frames": [1, 3], "loop_frame": 2, "source_gain_db": 20 * math.log10(2),
+                    **wave_fixture(root, "stereo.wav", 44100, 2, 3, stereo)}
+            record = wave_record(spec, root)
+            self.assertEqual(SAMPLE.unpack_from(record), (2, 44100, 2, 2, 1))
+            self.assertEqual(record[SAMPLE.size:], pack("<4h", -2, 4, 2, -4))
+
+            mono = {"frames": [0, 2], "source_gain_db": -20 * math.log10(2),
+                    **wave_fixture(root, "mono.wav", 32000, 1, 2, pack("<2h", -3000, 2000))}
+            self.assertEqual(wave_record(mono, root)[SAMPLE.size:], pack("<2h", -1500, 1000))
+
+    def test_source_gain_rejects_clipping_and_invalid_gain(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            spec = {"frames": [0, 2],
+                    **wave_fixture(root, "mono.wav", 32000, 1, 2, pack("<2h", 50, 20000))}
+            with self.assertRaisesRegex(ValueError, "clips .* at selected frame 1, channel 1"):
+                wave_record(spec | {"source_gain_db": 20 * math.log10(2)}, root)
+            for invalid in ("2", True, math.nan, math.inf, -math.inf, 10000):
+                with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "invalid source gain"):
+                    wave_record(spec | {"source_gain_db": invalid}, root)
+
     def test_wave_planes_loop_velocity_boundary_and_table_indices(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
