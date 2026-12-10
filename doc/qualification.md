@@ -182,7 +182,13 @@ attacks at correlations above 0.9997, and all three tails fell below the
 measurement threshold within three seconds. The three programs' snare
 attacks differed at pairwise correlations below 0.32. Both new sessions
 recorded zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames.
-The capture audit covers 190 of the 8,100 stock targets.
+
+Programs `07` and `08` each have all 81 stock targets at velocities 48, 80,
+and 112. Four hits on drum pad 11 needed seven-second retakes. Their attacks
+matched the original takes at correlations above 0.9996, and the last active
+bin ended within 2.80 seconds. The first pass and retakes recorded zero xruns
+and zero dropped MIDI events at 44.1 kHz and 512 frames. The capture audit
+covers 352 of the 8,100 stock targets.
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
