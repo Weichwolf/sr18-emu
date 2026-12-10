@@ -18,10 +18,22 @@ ALIGNMENT = RATE * 6 // 1000
 CLIP_FRAMES = 2 * (WINDOW + ALIGNMENT)
 FFT_FRAMES = 1 << (CLIP_FRAMES - 1).bit_length()
 FLOOR = 10 ** (-80 / 20)
+PHASES = 16
 
 
 class MissingAttack(ValueError):
     """The take has insufficient isolated audio for alignment."""
+
+
+def matching_blocker(take):
+    full_attack = (take.get("attack_detected") is True and take.get("clipped") is False
+                   and take.get("tail_above_threshold") is True)
+    if not take["usable"] and not full_attack:
+        return "capture has no usable unclipped attack"
+    if "note_off_frame" in take and "midi_frame" in take:
+        if take["note_off_frame"] - take["midi_frame"] < CLIP_FRAMES - ALIGNMENT:
+            return "Note Off falls inside the comparison window"
+    return None
 
 
 def comparison_key(manifest, take):
@@ -82,8 +94,50 @@ class ReferenceAudio:
         self.power = np.maximum(
             0, totals[:, WINDOW:] - totals[:, :-WINDOW] - WINDOW * np.square(means).sum(axis=2),
         )
+        self.subframes = None
 
-    def compare(self, observation):
+    def prepare_subframes(self):
+        if self.subframes is not None:
+            return
+        width = CLIP_FRAMES * PHASES
+        self.subframes = np.empty((len(self.samples), PHASES, CLIP_FRAMES, 2), dtype=np.float32)
+        for first in range(0, len(self.samples), 16):
+            block = self.spectrum[first:first + 16].copy()
+            # Zero padding turns the original Nyquist bin into a conjugate pair.
+            block[:, -1] *= 0.5
+            interpolated = np.fft.irfft(block, FFT_FRAMES * PHASES, axis=1)
+            phase_grid = interpolated[:, :width].reshape(-1, CLIP_FRAMES, PHASES, 2)
+            self.subframes[first:first + len(block)] = phase_grid.swapaxes(1, 2) * PHASES
+
+    def fractional_window(self, starts, additional_frames=0):
+        frames, phases = np.divmod(starts, PHASES)
+        rows = np.arange(len(starts))
+        positions = frames[:, None] + additional_frames + np.arange(WINDOW)
+        window = self.subframes[rows[:, None], phases[:, None], positions].astype(np.float64)
+        window -= window.mean(axis=1, keepdims=True)
+        return window
+
+    def refine_alignment(self, offsets, early):
+        self.prepare_subframes()
+        integer = offsets * PHASES
+        best_start = integer.copy()
+        best_score = np.full(len(offsets), -np.inf)
+        best_power = np.zeros(len(offsets))
+        early_power = np.square(early).sum()
+        for phase in range(-PHASES // 2, PHASES // 2 + 1):
+            start = np.clip(integer + phase, 0, 2 * ALIGNMENT * PHASES)
+            shifted = self.fractional_window(start)
+            power = np.square(shifted).sum(axis=(1, 2))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                score = (shifted * early).sum(axis=(1, 2)) / np.sqrt(power * early_power)
+            better = score > best_score
+            best_start[better] = start[better]
+            best_score[better] = score[better]
+            best_power[better] = power[better]
+        best_score[~np.isfinite(best_score)] = 0
+        return best_start, np.clip(best_score, -1, 1), best_power
+
+    def compare(self, observation, *, fractional=False):
         early = observation[ALIGNMENT : ALIGNMENT + WINDOW].astype(np.float64)
         early -= early.mean(axis=0)
         early_power = np.square(early).sum()
@@ -97,16 +151,22 @@ class ReferenceAudio:
         offsets = np.argmax(scores, axis=1)
         rows = np.arange(len(offsets))
         attack = np.clip(scores[rows, offsets], -1, 1)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            gains = 10 * np.log10(early_power / early_reference_power[rows, offsets])
+        aligned_power = early_reference_power[rows, offsets]
 
         late = observation[ALIGNMENT + WINDOW : ALIGNMENT + 2 * WINDOW].astype(np.float64)
         late -= late.mean(axis=0)
-        shifted = self.samples[rows[:, None], offsets[:, None] + WINDOW + np.arange(WINDOW)]
         late_power = np.square(late).sum()
-        late_reference_power = self.power[rows, offsets + WINDOW]
+        if fractional:
+            starts, attack, aligned_power = self.refine_alignment(offsets, early)
+            shifted = self.fractional_window(starts, WINDOW)
+            late_reference_power = np.square(shifted).sum(axis=(1, 2))
+            offsets = starts / PHASES
+        else:
+            shifted = self.samples[rows[:, None], offsets[:, None] + WINDOW + np.arange(WINDOW)]
+            late_reference_power = self.power[rows, offsets + WINDOW]
         audibility = FLOOR**2 * 2 * WINDOW
         with np.errstate(divide="ignore", invalid="ignore"):
+            gains = 10 * np.log10(early_power / aligned_power)
             decay = (shifted * late).sum(axis=(1, 2)) / np.sqrt(late_reference_power * late_power)
         decay = np.clip(decay, -1, 1)
         # A silent decay contributes no shape evidence. If just one decay is audible,
@@ -136,15 +196,14 @@ def references(corpus, requested):
             continue
         validate_manifest(path, manifest)
         for take in manifest["samples"]:
-            if take["usable"]:
-                key = comparison_key(manifest, take)
-                if key in requested:
-                    grouped[key].append((path, take))
+            key = comparison_key(manifest, take)
+            if key in requested:
+                grouped[key].append((path, take))
     return grouped
 
 
 def score_recording(reference_audio, reference_takes, observation, onset, origins):
-    shifts, attacks, decays, gains = reference_audio.compare(observation)
+    shifts, attacks, decays, gains = reference_audio.compare(observation, fractional=True)
     ranked = {}
     for i, (path, take) in enumerate(reference_takes):
         index = take["requested_multisample_index"]
@@ -155,11 +214,27 @@ def score_recording(reference_audio, reference_takes, observation, onset, origin
         if previous is None or score > previous["score"]:
             ranked[index] = {
                 "index": index, "score": score, "attack_correlation": attack, "decay_correlation": decay,
-                "reference_delay_frames": origins[i] - onset + int(shifts[i]),
+                "reference_delay_frames": origins[i] - onset + float(shifts[i]),
                 "observation_over_reference_db": float(gains[i]) if np.isfinite(gains[i]) else None,
                 "manifest": str(path), "file": take["file"], "sha256": take["sha256"],
             }
     return sorted(ranked.values(), key=lambda candidate: (-candidate["score"], candidate["index"]))
+
+
+def summarize_pads(by_pad):
+    pads = []
+    for (program, layer, pad), takes in by_pad.items():
+        compared = dict.fromkeys(((result["note"], result["velocity"]) for result in takes), False)
+        matches = []
+        for result in takes:
+            if result["reference_indices_compared"]:
+                compared[result["note"], result["velocity"]] = True
+                matches.append({candidate["index"] for candidate in result["candidates"]})
+        missing = [{"note": note, "velocity": velocity} for (note, velocity), ready in compared.items() if not ready]
+        consistent = sorted(set.intersection(*matches)) if not missing else []
+        pads.append({"program": program, "layer": layer, "pad": pad, "probe_count": len(takes),
+                     "uncompared_probes": missing, "consistent_indices": consistent})
+    return pads
 
 
 def compare_presets(corpus, paths, minimum):
@@ -172,9 +247,12 @@ def compare_presets(corpus, paths, minimum):
     by_pad = defaultdict(list)
     for key, takes in groups.items():
         available, recordings, origins = [], [], []
-        if any(take["usable"] for _, take in takes):
+        if any(matching_blocker(take) is None for _, take in takes):
             for path, take in indexed[key]:
                 try:
+                    reason = matching_blocker(take)
+                    if reason is not None:
+                        raise MissingAttack(reason)
                     recording, onset = load_attack(path, take)
                 except MissingAttack as error:
                     excluded.append({
@@ -195,7 +273,12 @@ def compare_presets(corpus, paths, minimum):
                 "file": take["file"], "sha256": take["sha256"], "usable": take["usable"],
                 "reference_indices_compared": 0, "best_candidate": None, "candidates": [],
             }
-            if reference_audio is not None and take["usable"]:
+            reason = matching_blocker(take)
+            if reason is not None:
+                result["reason"] = reason
+            elif reference_audio is None:
+                result["reason"] = "no comparable indexed take"
+            else:
                 try:
                     audio, onset = load_attack(path, take)
                 except MissingAttack as error:
@@ -206,15 +289,11 @@ def compare_presets(corpus, paths, minimum):
                     result["best_candidate"] = ranked[0]
                     result["candidates"] = [candidate for candidate in ranked if candidate["score"] >= minimum]
             results.append(result)
-            by_pad[program, layer, pad].append({candidate["index"] for candidate in result["candidates"]})
+            by_pad[program, layer, pad].append(result)
     return {
         "sample_rate_hz": RATE, "minimum_correlation": minimum, "window_frames": WINDOW,
         "maximum_alignment_frames": ALIGNMENT, "takes": results, "excluded_reference_takes": excluded,
-        "pads": [
-            {"program": program, "layer": layer, "pad": pad, "probe_count": len(matches),
-             "consistent_indices": sorted(set.intersection(*matches))}
-            for (program, layer, pad), matches in by_pad.items()
-        ],
+        "pads": summarize_pads(by_pad),
     }
 
 

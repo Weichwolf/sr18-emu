@@ -187,15 +187,21 @@ python3 tools/match_preset_audio.py build/local/captures \
 The matcher verifies take hashes and uses indexed takes with the same
 capture controls and velocity. Bass comparisons also require the same note.
 It aligns the first 60 ms of the attack, then measures the following 60 ms
-at the same offset. It reports the number of compared indices per probe,
+at the same offset. Around each best whole-frame offset, band-limited
+interpolation refines the alignment to a sixteenth of a frame. It reports
+the number of compared indices per probe,
 the strongest candidate and every index that reaches the correlation
-threshold in the audible windows. The pad-level result is the intersection
-across the supplied takes, with missing comparisons left unresolved. The
-report records indexed takes whose attack could not be separated from the
-pre-roll. Use the longer stock and dry windows for audio qualification.
+threshold in the audible windows. A detected, unclipped attack can be
+used for identification when the capture ends during its full decay. Gates
+that end within the comparison window and attacks that cannot be separated
+from the pre-roll leave that attempt unscored. The pad-level result intersects
+the candidates across comparable takes. A repeat can supply a missing
+comparison at the same note and velocity. Any still-uncompared note and
+velocity probe leaves the assignment unresolved. Use the longer stock and
+dry windows for audio qualification.
 
-In program 00 at velocity 80, the dry kick and snare matched firmware indices
-1 and 92, respectively, with waveform correlation above 0.9999. Bass note 52
+In the initial whole-frame comparison of program 00 at velocity 80, the dry
+kick and snare matched indices 1 and 92 with correlation above 0.9999. Bass note 52
 matched index 600 above 0.9997 after selecting the bass program explicitly
 on channel 1. Additional dry captures at velocities 48 and 112 narrowed
 five of nine multi-candidate pads to one index each. Drum pad 9 matched both
@@ -204,6 +210,17 @@ five of nine multi-candidate pads to one index each. Drum pad 9 matched both
 5 and 8 had no common candidate at the recorded velocities. The three
 velocity comparisons used the available indexed corpus and the same OCTA
 input settings.
+
+The fractional-frame comparison of new dry captures for programs `01`–`03`
+found one candidate for 37 of their 75 drum, percussion and bass assignments.
+Another 35 had multiple candidates and three had none. Fresh indexed bass
+takes at note 60 and preset retakes at velocities 48 and 112 left indices
+600, 603 and 615 as the single matching bass candidates for `00`, `02` and
+`03`, respectively. Both 602 and 606 matched `01`. The revised comparison
+matches the program `00` snare to both 85 and 92. The dry recordings retained
+kit-specific layer gain. For example, the individual percussion matches
+in program `01` were 5.22 dB below the indexed reference, while the drum
+matches were within 0.03 dB. Stock mix and effects comparisons remain open.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
