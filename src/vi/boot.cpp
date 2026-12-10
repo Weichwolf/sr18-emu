@@ -30,7 +30,6 @@ constexpr std::uint64_t instruction_budget = 4096;
 constexpr std::size_t block_instruction_limit = 64;
 constexpr std::size_t max_instruction_bytes = 8;
 constexpr auto block_bytes = block_instruction_limit * max_instruction_bytes;
-constexpr std::size_t cache_entries = 256;
 
 struct CachedBlock {
   std::array<std::byte, block_bytes> bytes{};
@@ -61,6 +60,29 @@ struct CachedBlock {
     static_cast<void>(core.install(image, 0));
     return {};
   }
+};
+
+class BlockCache {
+public:
+  CachedBlock &entry(std::uint32_t pc) noexcept {
+    auto &set = sets_[(pc / halfword_size) % sets_.size()];
+    for (auto &block : set.blocks) {
+      if (block.size != 0 && block.address == pc) { return block; }
+    }
+    auto &replacement = set.blocks[set.next];
+    set.next = (set.next + 1) % set.blocks.size();
+    return replacement;
+  }
+
+private:
+  struct Set {
+    std::array<CachedBlock, 4> blocks;
+    std::size_t next{};
+  };
+
+  // An odd prime lets the set index distinguish matching low bits in different banks.
+  static constexpr std::size_t set_count = 257;
+  std::array<Set, set_count> sets_;
 };
 
 struct LoaderBlock {
@@ -154,14 +176,14 @@ std::string_view fault_detail(blackfin::FaultReason reason) {
 
 BootResult execute(Board &board, blackfin::Core &core, const BootOptions &options) {
   using blackfin::ExecutionState;
-  std::array<CachedBlock, cache_entries> blocks;
+  BlockCache blocks;
   while (options.stop_before != core.state().registers.pc) {
     const auto pc = core.state().registers.pc;
     const auto code = board.instructions(pc);
     if (code.empty()) {
       return {.stop = BootStop::diagnostic, .pc = pc, .detail = "unmapped instruction address"};
     }
-    auto &block = blocks[(pc / halfword_size) % blocks.size()];
+    auto &block = blocks.entry(pc);
     if (const auto result = block.install(core, pc, code, options); !result) {
       return {.stop = BootStop::diagnostic,
               .pc = result.error().address,
