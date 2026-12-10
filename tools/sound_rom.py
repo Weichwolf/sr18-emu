@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Inventory the sample and multisample records read by SR-18 firmware 1.02."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from struct import Struct
+
+ROM_BYTES = 0x2000000
+DIRECTORY_OFFSET = 0x80000
+DIRECTORY_BYTES = 0xB4
+SAMPLE_SECTION = 0x84
+MULTISAMPLE_SECTION = 0x54
+NO_LOOP = 0xFFFFFFFF
+PLAYER_RATE = 43403
+
+U32 = Struct("<I")
+ENTRY = Struct("<II8s")
+SAMPLE = Struct("<IHBBI")
+LAYER = Struct("<8sBBBBBBhBB")
+LAYER_COUNT = 16
+MULTISAMPLE_BYTES = LAYER_COUNT * LAYER.size + 4
+
+
+def read_at(image, offset, size):
+    if offset < 0 or offset + size > len(image):
+        raise ValueError(f"read outside the ROM at 0x{offset:x} ({size} bytes)")
+    return memoryview(image)[offset : offset + size]
+
+
+def name_key(raw):
+    return raw.partition(b"\0")[0]
+
+
+def describe_name(raw):
+    return {"name": name_key(raw).decode("latin-1"), "name_bytes_hex": raw.hex()}
+
+
+def read_entries(image, directory, section, capacity):
+    count_offset = DIRECTORY_OFFSET + section + U32.unpack_from(directory, section)[0]
+    count = U32.unpack(read_at(image, count_offset, U32.size))[0]
+    if count > capacity:
+        raise ValueError(f"table at 0x{count_offset:x} has {count} entries, capacity {capacity}")
+    first_entry = count_offset + U32.size
+    entries = []
+    raw_entries = read_at(image, first_entry, count * ENTRY.size)
+    for index, (relative_offset, word, name) in enumerate(ENTRY.iter_unpack(raw_entries)):
+        entry_offset = first_entry + index * ENTRY.size
+        data_offset = entry_offset + relative_offset
+        if data_offset % 2:
+            raise ValueError(f"unaligned record offset 0x{data_offset:x} at 0x{entry_offset:x}")
+        entries.append((entry_offset, data_offset, word, name))
+    return count_offset, entries
+
+
+def read_sample(image, index, entry):
+    entry_offset, offset, word, name = entry
+    frames, rate, channels, width, loop = SAMPLE.unpack(read_at(image, offset, SAMPLE.size))
+    if width != 2 or channels not in (1, 2):
+        raise ValueError(f"unsupported sample format at 0x{offset:x}")
+    if loop != NO_LOOP and loop > frames:
+        raise ValueError(f"loop exceeds frame count at 0x{offset:x}")
+    plane_size = frames * width
+    payload_offset = offset + SAMPLE.size
+    read_at(image, payload_offset, channels * plane_size)
+    return {
+        "index": index,
+        "directory_entry_offset": entry_offset,
+        "directory_word_04": word,
+        **describe_name(name),
+        "offset": offset,
+        "frames_per_channel": frames,
+        "sample_rate_hz": rate,
+        "channel_count": channels,
+        "bytes_per_sample": width,
+        "loop_index": None if loop == NO_LOOP else loop,
+        "channel_offsets": [payload_offset + channel * plane_size for channel in range(channels)],
+        "bytes_per_channel": plane_size,
+    }
+
+
+def read_multisample(image, index, entry, samples_by_name):
+    entry_offset, offset, word, name = entry
+    record = read_at(image, offset, MULTISAMPLE_BYTES)
+    layers = []
+    for slot in range(LAYER_COUNT):
+        raw = record[slot * LAYER.size : (slot + 1) * LAYER.size]
+        sample_name, byte_08, level, low, high, byte_0c, byte_0d, tune, byte_10, velocity_to_tune = (
+            LAYER.unpack(raw)
+        )
+        sample_index = samples_by_name.get(name_key(sample_name))
+        if sample_index is not None and (
+            level > 100 or low > 127 or high > 127 or abs(tune) > 3600 or velocity_to_tune > 100
+        ):
+            raise ValueError(f"invalid controls in multisample {index}, slot {slot}")
+        layers.append(
+            {
+                "slot": slot,
+                "sample_index": sample_index,
+                **describe_name(sample_name),
+                "level": level,
+                "velocity_low": low,
+                "velocity_high": high,
+                "tune": tune,
+                "velocity_to_tune": velocity_to_tune,
+                "unidentified_bytes_hex": bytes((byte_08, byte_0c, byte_0d, byte_10)).hex(),
+            }
+        )
+    velocity_to_start, velocity_to_filter, byte_122, byte_123 = record[-4:]
+    if velocity_to_start > 100 or velocity_to_filter > 100:
+        raise ValueError(f"invalid velocity controls in multisample {index}")
+    return {
+        "index": index,
+        "directory_entry_offset": entry_offset,
+        "directory_word_04": word,
+        **describe_name(name),
+        "offset": offset,
+        "velocity_to_start": velocity_to_start,
+        "velocity_to_filter": velocity_to_filter,
+        "unidentified_trailer_hex": bytes((byte_122, byte_123)).hex(),
+        "layers": layers,
+    }
+
+
+def inspect(image):
+    if len(image) != ROM_BYTES:
+        raise ValueError(f"expected a flat {ROM_BYTES}-byte sound ROM, got {len(image)} bytes")
+    directory = read_at(image, DIRECTORY_OFFSET, DIRECTORY_BYTES)
+    sample_table, entries = read_entries(image, directory, SAMPLE_SECTION, capacity=1000)
+    samples = []
+    samples_by_name = {}
+    previous_name = None
+    for index, entry in enumerate(entries):
+        name = name_key(entry[3])
+        if previous_name is not None and name <= previous_name:
+            raise ValueError(f"sample names out of order at index {index}")
+        samples.append(read_sample(image, index, entry))
+        samples_by_name[name] = index
+        previous_name = name
+    multisample_table, entries = read_entries(image, directory, MULTISAMPLE_SECTION, capacity=1500)
+    return {
+        "bytes": len(image),
+        "sha256": hashlib.sha256(image).hexdigest(),
+        "player_reference_rate_hz": PLAYER_RATE,
+        "directory_offset": DIRECTORY_OFFSET,
+        "directory_hex": directory.hex(),
+        "sample_table_offset": sample_table,
+        "samples": samples,
+        "multisample_table_offset": multisample_table,
+        "multisamples": [
+            read_multisample(image, index, entry, samples_by_name)
+            for index, entry in enumerate(entries)
+        ],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("image", type=Path, help="Flat 32 MiB sound ROM in firmware address order")
+    args = parser.parse_args()
+    try:
+        with args.image.open("rb") as stream:
+            inventory = inspect(stream.read(ROM_BYTES + 1))
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"{error}\n")
+    print(json.dumps(inventory, indent=2))
+
+
+if __name__ == "__main__":
+    main()
