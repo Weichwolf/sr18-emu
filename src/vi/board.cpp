@@ -114,7 +114,8 @@ void write_flag(std::uint16_t &flag, FlagWrite action, std::uint16_t value) noex
 Board::Board(std::ostream *trace,
              std::span<const std::byte> sound_rom,
              std::span<const MidiByte> midi_input,
-             std::ostream *sport_out)
+             std::ostream *sport_out,
+             std::span<const std::byte> flash_image)
     : memory_{Region{.base = 0,
                      .code = true,
                      .data = true,
@@ -165,12 +166,17 @@ Board::Board(std::ostream *trace,
           Register{.address = ebiu_sdrrc, .width = MemoryWidth::halfword}},
       sound_rom_(sound_rom),
       midi_input_(midi_input),
+      spi_(flash_image),
       trace_(trace),
       sport_out_(sport_out) {
   ram_.reserve(memory_.size());
   for (auto &region : memory_) {
     if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
   }
+}
+
+std::span<const std::byte> Board::flash_image() noexcept {
+  return spi_.flash_image(peripheral_clock());
 }
 
 std::span<std::byte> Board::memory(AccessRange range, bool loader) {

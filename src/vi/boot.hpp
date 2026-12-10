@@ -34,6 +34,8 @@ struct BootOptions {
   std::ostream *trace{};
   std::ostream *sport_out{};
   std::span<const MidiByte> midi_input;
+  // Seed the serial flash and receive its contents at a requested stop.
+  std::span<std::byte> flash_image;
 };
 
 std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,

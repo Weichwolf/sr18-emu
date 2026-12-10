@@ -48,6 +48,21 @@ SPI_CODE = bytes.fromhex(
     "01 a5 01 a7 01 a5 00 60 00 8a 01 a6 01 a5 80 e1 01 51 00 8a 58 61 80 b5 60 61 80 b5 "
     "01 a5 89 e1 80 01 a2 e0 02 10 00 00 01 a5 80 60 00 b5 01 a5 01 a6 01 a5 00 00"
 )
+FLASH_PROGRAM_CODE = bytes.fromhex(
+    "08 e1 00 05 48 e1 c0 ff 10 60 80 b6 80 e1 09 54 00 8a 80 e1 06 fb 80"
+    " b4 80 e1 06 00 80 b5 01 a5 01 49 fe 13 01 a6 80 e1 06 ff 80 b4 80 e1"
+    " 06 fb 80 b4 80 e1 02 00 80 b5 01 a5 01 49 fe 13 01 a6 80 e1 03 00 80"
+    " b5 01 a5 01 49 fe 13 01 a6 80 e1 a5 00 80 b5 01 a5 01 49 fe 13 01 a6"
+    " 80 e1 17 00 80 b5 01 a5 01 49 fe 13 01 a6 80 e1 5a 00 80 b5 01 a5 01"
+    " 49 fe 13 01 a6 80 e1 06 ff 80 b4 00 20"
+)
+FLASH_READ_CODE = bytes.fromhex(
+    "08 e1 00 05 48 e1 c0 ff 10 60 80 b6 80 e1 09 54 00 8a 80 e1 06 fb 80"
+    " b4 80 e1 03 00 80 b5 01 a5 01 49 fe 13 01 a6 80 e1 03 00 80 b5 01 a5"
+    " 01 49 fe 13 01 a6 80 e1 a5 00 80 b5 01 a5 01 49 fe 13 01 a6 80 e1 17"
+    " 00 80 b5 01 a5 01 49 fe 13 01 a6 80 e1 00 00 80 b5 01 a5 01 49 fe 13"
+    " 01 a6 80 e1 06 ff 80 b4 00 00"
+)
 SOUND_ROM_CODE = bytes.fromhex(
     "08 e1 00 00 48 e1 00 20 09 e1 00 00 49 e1 10 20 01 91 81 e4 03 00 0a e1 fc ff "
     "4a e1 0f 20 11 91 80 e1 f0 00 00 97 0b e1 aa 00 4b e1 00 20 80 e1 98 00 18 97 "
@@ -309,6 +324,53 @@ class ApplicationBootTest(unittest.TestCase):
             "R 2 ffc00508 1",
             f"Reached {checkpoint}",
         ])
+
+    def test_serial_flash_snapshot_and_restart(self):
+        flash_size = 1 << 20
+        address = 0x03A517
+        program = loader_fixture(FLASH_PROGRAM_CODE)
+        busy = f"{ENTRY + len(FLASH_PROGRAM_CODE) - 2:#010x}"
+        read = loader_fixture(FLASH_READ_CODE)
+        read_stop = f"{ENTRY + len(FLASH_READ_CODE) - 2:#010x}"
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            early = root / "early flash.bin"
+            checkpoint = self.launch(program, "--stop-at", busy, "--flash-out", str(early))
+            self.assertEqual(checkpoint.returncode, 0, checkpoint.stderr)
+            erased = b"\xff" * flash_size
+            self.assertEqual(early.read_bytes(), erased)
+            seed = bytearray(erased)
+            seed[address + 1] = 0x24
+            early.write_bytes(seed)
+            saved = root / "written flash.bin"
+            completion = self.launch(program, "--stop-cycle", "400000",
+                                     "--flash-in", str(early), "--flash-out", str(saved))
+            self.assertEqual(completion.returncode, 0, completion.stderr)
+            expected = bytearray(seed)
+            expected[address] = 0x5A
+            self.assertEqual(saved.read_bytes(), expected)
+            self.assertEqual(early.read_bytes(), seed)
+
+            restarted = self.launch(read, "--flash-in", str(saved), "--stop-at", read_stop, "--trace")
+            self.assertEqual(restarted.returncode, 0, restarted.stderr)
+            self.assertIn("R 2 ffc00510 5a", restarted.stdout.splitlines())
+            collision = self.launch(read, "--stop-cycle", "0", "--flash-out", str(saved))
+            self.assertNotEqual(collision.returncode, 0)
+            self.assertIn("Cannot create serial flash image", collision.stderr)
+            self.assertEqual(saved.read_bytes(), expected)
+
+            invalid = self.launch(read, "--flash-in", str(root / "short flash.bin"))
+            self.assertIn("Cannot open serial flash image", invalid.stderr)
+            short = root / "short flash.bin"
+            short.write_bytes(b"\xff")
+            invalid = self.launch(read, "--flash-in", str(short))
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn("The serial flash image must be exactly 1 MiB", invalid.stderr)
+
+            uncommitted = root / "faulted flash.bin"
+            fault = self.launch(loader_fixture(CODE), "--flash-out", str(uncommitted))
+            self.assertNotEqual(fault.returncode, 0)
+            self.assertFalse(uncommitted.exists())
 
     def test_memory_dma_copies_banked_rom_and_delivers_interrupt(self):
         source = struct.pack("<IHHIHH", 0x20000100, 0x4405, 2, 0x20000110, 0x0005, 2)

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace sr18 {
@@ -13,8 +14,10 @@ class SerialFlash {
 public:
   static constexpr std::size_t size_bytes = std::size_t{1024} * 1024;
 
+  explicit SerialFlash(std::span<const std::byte> image = {});
   void select(bool selected, std::uint64_t cycles) noexcept;
   [[nodiscard]] std::uint8_t exchange(std::byte transmitted, std::uint64_t cycles) noexcept;
+  [[nodiscard]] std::span<const std::byte> image(std::uint64_t cycles) noexcept;
 
 private:
   enum class Command : std::uint8_t {
@@ -46,7 +49,7 @@ private:
   static constexpr std::size_t page_size = 256;
   static constexpr std::size_t sector_size = std::size_t{64} * 1024;
   static constexpr std::size_t address_bytes = 3;
-  std::vector<std::uint8_t> bytes_ = std::vector<std::uint8_t>(size_bytes, erased);
+  std::vector<std::byte> bytes_ = std::vector<std::byte>(size_bytes, std::byte{erased});
   std::array<std::optional<std::uint8_t>, page_size> page_data_{};
   std::optional<Command> command_;
   std::optional<PendingWrite> pending_write_;

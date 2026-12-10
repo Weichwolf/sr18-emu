@@ -160,6 +160,56 @@ spi_wait_queue:
   R1 = W[P0 + 0x08] (Z);
   NOP;
 
+.macro flash_setup
+  P0.L = 0x0500;
+  P0.H = 0xffc0;
+  R0 = 2;
+  W[P0 + 0x14] = R0;
+  R0 = 0x5409 (Z);
+  W[P0] = R0.L;
+.endm
+
+.macro flash_select flag
+  R0 = \flag (Z);
+  W[P0 + 0x04] = R0;
+.endm
+
+.macro flash_send byte
+  R0 = \byte (Z);
+  W[P0 + 0x0c] = R0;
+flash_wait\@:
+  R1 = W[P0 + 0x08] (Z);
+  CC = BITTST(R1, 0);
+  IF !CC JUMP flash_wait\@;
+  R1 = W[P0 + 0x10] (Z);
+.endm
+
+.section .text.flash_program,"ax",@progbits
+  flash_setup
+  flash_select 0xfb06
+  flash_send 0x06
+  flash_select 0xff06
+  flash_select 0xfb06
+  flash_send 0x02
+  flash_send 0x03
+  flash_send 0xa5
+  flash_send 0x17
+  flash_send 0x5a
+  flash_select 0xff06
+flash_in_flight:
+  JUMP.S flash_in_flight;
+
+.section .text.flash_read,"ax",@progbits
+  flash_setup
+  flash_select 0xfb06
+  flash_send 0x03
+  flash_send 0x03
+  flash_send 0xa5
+  flash_send 0x17
+  flash_send 0x00
+  flash_select 0xff06
+  NOP;
+
 .section .text.sport_transmit,"ax",@progbits
   P0.L = 0x0800;
   P0.H = 0xffc0;

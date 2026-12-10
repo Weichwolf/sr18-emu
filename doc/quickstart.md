@@ -95,6 +95,12 @@ unsigned raw words in transmission order. It keeps the native timing and
 amplitude for offline comparison. The SR-18 output clock and the 44.1 kHz
 hardware capture rate are documented in [sound-rom.md](sound-rom.md).
 
+Use `--flash-out NEW_FILE` to export the 1 MiB serial flash at a requested
+stop. Pass that file as `--flash-in FILE` on the next boot. Supply the
+application loader and sound ROM as usual. A run without `--flash-in`
+starts with erased serial flash. Each export uses a new path and includes
+only operations that completed by the stop cycle.
+
 ```sh
 cmake --preset strict -DSR18_TEST_FIRMWARE="$PWD/build/local/firmware/sr18-v1.02.ldr"
 cmake --build --preset strict
