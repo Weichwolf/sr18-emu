@@ -26,6 +26,10 @@ TIMER_UART_CODE = bytes.fromhex(
     "08 e1 00 04 48 e1 c0 ff 18 60 80 b4 80 e1 83 00 80 b5 01 95 08 60 80 b4 50 60 00 8a "
     "81 a4 18 60 80 b5 81 a4 08 e1 40 06 28 60 00 8a 00 60 00 8a 01 91 20 60 40 b0 81 a4 00 00"
 )
+SPORT_CODE = bytes.fromhex(
+    "08 e1 00 08 48 e1 c0 ff 09 e1 00 09 49 e1 c0 ff b8 60 00 b5 80 e1 29 00 "
+    "08 b5 01 a5 0a a5 f8 60 40 e6 12 00 41 e4 12 00 49 e4 12 00 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -108,6 +112,21 @@ class ApplicationBootTest(unittest.TestCase):
             "R 4 ffc00640 5",
             "W 4 ffc00644 4",
             "R 2 ffc00644 1",
+            f"Reached {checkpoint}",
+        ])
+
+    def test_independent_sport_registers(self):
+        checkpoint = f"{ENTRY + len(SPORT_CODE) - 2:#010x}"
+        proc = self.launch(loader_fixture(SPORT_CODE), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "W 2 ffc00808 17",
+            "W 2 ffc00908 29",
+            "R 2 ffc00808 17",
+            "R 2 ffc00908 29",
+            "W 2 ffc00824 1f",
+            "R 2 ffc00824 1f",
+            "R 2 ffc00924 0",
             f"Reached {checkpoint}",
         ])
 

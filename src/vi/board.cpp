@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "board.hpp"
 
+#include <algorithm>
+#include <array>
 #include <blackfin/memory.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -46,6 +48,10 @@ constexpr std::uint32_t gpio_polarity = 0xffc00734;
 constexpr std::uint32_t gpio_edge = 0xffc00738;
 constexpr std::uint32_t gpio_both = 0xffc0073c;
 constexpr std::uint32_t gpio_input_enable = 0xffc00740;
+constexpr std::uint32_t sport_base = 0xffc00800;
+constexpr std::uint32_t sport_stride = 0x100;
+constexpr std::array sport_offsets{0x00U, 0x04U, 0x08U, 0x0cU, 0x20U, 0x24U, 0x28U, 0x2cU};
+constexpr std::uint32_t dma2_configuration = 0xffc00c88;
 constexpr std::uint32_t dma5_configuration = 0xffc00d48;
 constexpr std::uint32_t data_test_command = 0xffe00300;
 constexpr std::uint32_t instruction_test_command = 0xffe01300;
@@ -134,6 +140,7 @@ Board::Board(std::ostream *trace)
           Register{.address = gpio_edge, .width = MemoryWidth::halfword},
           Register{.address = gpio_both, .width = MemoryWidth::halfword},
           Register{.address = gpio_input_enable, .width = MemoryWidth::halfword},
+          Register{.address = dma2_configuration, .width = MemoryWidth::halfword},
           Register{.address = dma5_configuration, .width = MemoryWidth::halfword},
           Register{.address = data_test_command, .width = MemoryWidth::word},
           Register{.address = instruction_test_command, .width = MemoryWidth::word},
@@ -206,6 +213,15 @@ std::uint8_t *Board::uart_register(std::uint32_t address, MemoryWidth width) noe
   }
 }
 
+std::uint16_t *Board::sport_register(std::uint32_t address, MemoryWidth width) noexcept {
+  const auto offset = address - sport_base;
+  const auto port = offset / sport_stride;
+  if (width != MemoryWidth::halfword || port >= sport_configuration_.size()) { return nullptr; }
+  const auto *const reg = std::ranges::find(sport_offsets, offset % sport_stride);
+  if (reg == sport_offsets.end()) { return nullptr; }
+  return &sport_configuration_[port][static_cast<std::size_t>(reg - sport_offsets.begin())];
+}
+
 void Board::trace_access(char direction,
                          MemoryWidth width,
                          std::uint32_t address,
@@ -228,6 +244,8 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     value = enabled_timers_;
   } else if (const auto *uart = uart_register(address, width)) {
     value = *uart;
+  } else if (const auto *sport = sport_register(address, width)) {
+    value = *sport;
   } else if (const auto *reg = find_register(address, width)) {
     value = reg->value;
   } else {
@@ -252,6 +270,8 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     enabled_timers_ = address == timer_enable ? enabled_timers_ | mask : enabled_timers_ & ~mask;
   } else if (auto *uart = uart_register(address, width)) {
     *uart = static_cast<std::uint8_t>(value);
+  } else if (auto *sport = sport_register(address, width)) {
+    *sport = static_cast<std::uint16_t>(value);
   } else if (auto *reg = find_register(address, width)) {
     if (address == pll_control && ((reg->value ^ value) & pll_clock_selection) != 0) {
       pll_pending_ = true;

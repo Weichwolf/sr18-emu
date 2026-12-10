@@ -72,6 +72,15 @@ Through `0x0001563a` the traces agree on all other transactions, including
 select and baud registers and set the UART divisor access bit at this point.
 Timer events, SPI transfers and MIDI UART data are still pending. [BF533 family hardware reference, timer registers](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=623) · [UART register aliases](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=579)
 
+The original startup continues through the DAG-backed copy routines, disables
+the SPORT0 transmit DMA channel by writing zero to `DMA2_CONFIG`, and programs
+the SPORT0 and SPORT1 control and divider registers. The SPORT0 transmit clock
+values match the [output sample clock reconstruction](sound-rom.md#output-sample-clock).
+The native and GNU traces agree on 3,532 reads, 4,274 writes and 14 event vectors
+through `0x0001ae70`, with the previously recorded `TIMER_ENABLE` difference.
+The next instruction reads `CYCLES`. SPORT clock events and DMA payload delivery
+still need to be modeled. [BF533 family hardware reference, DMA configuration](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=369) · [DMA peripheral mapping](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=386)
+
 ## Factory samples
 
 Alesis specifies a 32 MB sound set. The device identifies its sound ROM
