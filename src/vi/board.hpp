@@ -3,6 +3,7 @@
 
 #include "dma2.hpp"
 #include "mdma.hpp"
+#include "panel.hpp"
 #include "peripheral_clock.hpp"
 #include "sound_rom.hpp"
 #include "spi.hpp"
@@ -27,13 +28,11 @@ namespace sr18 {
 
 inline constexpr std::uint32_t application_entry = 0xffa08000;
 
+struct BootOptions;
+
 class Board {
 public:
-  Board(std::ostream *trace,
-        std::span<const std::byte> sound_rom,
-        std::span<const MidiByte> midi_input,
-        std::ostream *sport_out,
-        std::span<const std::byte> flash_image);
+  explicit Board(const BootOptions &options);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
   [[nodiscard]] blackfin::Memory memory_binding() const;
@@ -68,6 +67,7 @@ private:
   std::span<std::byte> dma_memory(std::uint32_t address, blackfin::MemoryWidth width);
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
+  [[nodiscard]] std::uint8_t read_panel_columns() noexcept;
   [[nodiscard]] std::optional<std::uint64_t> midi_deadline() const noexcept;
   void advance_uart();
   void advance_audio();
@@ -98,6 +98,8 @@ private:
   Timers timers_;
   std::uint8_t panel_data_{};
   std::uint8_t panel_scan_{};
+  std::array<std::uint8_t, panel_rows> panel_contacts_{};
+  std::span<const PanelContact> panel_input_;
   Uart uart_;
   std::span<const MidiByte> midi_input_;
   Spi spi_;

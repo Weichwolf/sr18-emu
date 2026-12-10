@@ -40,6 +40,30 @@
   R1 = [P0];
   NOP;
 
+.section .text.panel_contacts,"ax",@progbits
+  P0.L = 0xa000;
+  P0.H = 0x2030;
+  P1.L = 0xc000;
+  P1.H = 0x2030;
+  R0 = 2;
+  B[P0] = R0;
+  R1 = B[P1] (Z);
+  R0 = 0x14;
+  B[P0] = R0;
+  R1 = B[P1] (Z);
+  R0 = 0x10;
+  B[P0] = R0;
+  R1 = B[P1] (Z);
+  P2 = 200 (Z);
+  LSETUP(panel_wait, panel_wait) LC0 = P2;
+panel_wait:
+  NOP;
+  R1 = B[P1] (Z);
+  R0 = 4;
+  B[P0] = R0;
+  R1 = B[P1] (Z);
+  NOP;
+
 .section .text.timer_uart,"ax",@progbits
   P0.L = 0x0400;
   P0.H = 0xffc0;

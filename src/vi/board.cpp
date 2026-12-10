@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "board.hpp"
 
+#include "boot.hpp"
 #include "dma2.hpp"
 #include "little_endian.hpp"
 #include "midi.hpp"
@@ -111,11 +112,7 @@ void write_flag(std::uint16_t &flag, FlagWrite action, std::uint16_t value) noex
 }
 }
 
-Board::Board(std::ostream *trace,
-             std::span<const std::byte> sound_rom,
-             std::span<const MidiByte> midi_input,
-             std::ostream *sport_out,
-             std::span<const std::byte> flash_image)
+Board::Board(const BootOptions &options)
     : memory_{Region{.base = 0,
                      .code = true,
                      .data = true,
@@ -164,11 +161,12 @@ Board::Board(std::ostream *trace,
           Register{.address = ebiu_sdgctl, .width = MemoryWidth::word},
           Register{.address = ebiu_sdbctl, .width = MemoryWidth::halfword},
           Register{.address = ebiu_sdrrc, .width = MemoryWidth::halfword}},
-      sound_rom_(sound_rom),
-      midi_input_(midi_input),
-      spi_(flash_image),
-      trace_(trace),
-      sport_out_(sport_out) {
+      sound_rom_(options.sound_rom),
+      panel_input_(options.panel_input),
+      midi_input_(options.midi_input),
+      spi_(options.flash_image),
+      trace_(options.trace),
+      sport_out_(options.sport_out) {
   ram_.reserve(memory_.size());
   for (auto &region : memory_) {
     if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
@@ -214,6 +212,24 @@ Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) 
 PeripheralClock Board::peripheral_clock() noexcept {
   return {.cycles = core_->progress().cycles,
           .pll_divider = find_register(pll_divider, MemoryWidth::halfword)->value};
+}
+
+std::uint8_t Board::read_panel_columns() noexcept {
+  const auto cycle = core_->progress().cycles;
+  while (!panel_input_.empty() && panel_input_.front().cycle <= cycle) {
+    const auto &contact = panel_input_.front();
+    const auto column = static_cast<std::uint8_t>(1U << contact.column);
+    auto &row = panel_contacts_[contact.row];
+    row = contact.closed ? static_cast<std::uint8_t>(row | column)
+                         : static_cast<std::uint8_t>(row & ~column);
+    panel_input_ = panel_input_.subspan(1);
+  }
+  // The scan latch drives rows on bits 2 through 7. Open contacts leave columns low.
+  std::uint8_t columns{};
+  for (std::size_t row = 0; row < panel_contacts_.size(); ++row) {
+    if ((panel_scan_ & (1U << (row + 2))) != 0) { columns |= panel_contacts_[row]; }
+  }
+  return columns;
 }
 
 std::optional<std::uint64_t> Board::midi_deadline() const noexcept {
@@ -458,8 +474,7 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
   } else if (address == chip_id && width == MemoryWidth::word) {
     value = bf531_chip_id;
   } else if (address == panel_inputs && width == MemoryWidth::byte) {
-    // The scan handler drives one row high. Open contacts leave the columns low.
-    value = 0;
+    value = read_panel_columns();
   } else if (address == sic_status && width == MemoryWidth::word) {
     advance_peripherals();
     value = peripheral_interrupts();
