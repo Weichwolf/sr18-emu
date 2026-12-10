@@ -32,3 +32,10 @@ time polled master transfers from the configured baud rate and word width.
 The receive data and its shadow currently read as zero. SPI slave responses,
 pin timing, interrupts and DMA transfers require wiring to the board model.
 [BF533 hardware reference, SPI baud and transfer modes](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=438)
+
+Each SPORT port has an eight-halfword transmit FIFO and its own transmit status.
+A transfer wider than 16 bits takes two FIFO slots. The single-channel
+internal transmitter advances from the core clock and the configured SPORT
+dividers when the CPU accesses the peripheral. Audio delivery, DMA, stereo
+framing and external clocks remain pending.
+[BF533 hardware reference, transmit FIFO and status](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=527)

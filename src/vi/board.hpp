@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "peripheral_clock.hpp"
 #include "spi.hpp"
+#include "sport.hpp"
 
 #include <array>
 #include <blackfin/memory.hpp>
@@ -60,8 +62,7 @@ private:
   std::span<std::byte> memory(AccessRange range, bool loader);
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
-  std::uint16_t *sport_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
-  [[nodiscard]] Spi::Clock spi_clock() noexcept;
+  [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -77,7 +78,7 @@ private:
   std::uint32_t enabled_timers_{};
   Uart uart_;
   Spi spi_;
-  std::array<std::array<std::uint16_t, 8>, 2> sport_configuration_{};
+  std::array<Sport, Sport::port_count> sport_;
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
   const blackfin::Core *core_{};

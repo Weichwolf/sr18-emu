@@ -30,6 +30,13 @@ SPORT_CODE = bytes.fromhex(
     "08 e1 00 08 48 e1 c0 ff 09 e1 00 09 49 e1 c0 ff b8 60 00 b5 80 e1 29 00 "
     "08 b5 01 a5 0a a5 f8 60 40 e6 12 00 41 e4 12 00 49 e4 12 00 00 00"
 )
+SPORT_TRANSMIT_CODE = bytes.fromhex(
+    "08 e1 00 08 48 e1 c0 ff 09 e1 00 09 49 e1 c0 ff 41 e4 18 00 78 60 80 b4 42 68 a2 e0 "
+    "02 20 00 b6 41 e4 18 00 00 b6 41 e4 18 00 49 e4 18 00 f8 60 88 b4 40 e1 cd ab 22 68 "
+    "a2 e0 02 20 08 b1 49 e4 18 00 08 b1 49 e4 18 00 00 61 48 e6 18 00 49 e4 18 00 18 60 "
+    "09 8a 49 e4 18 00 8a e1 78 05 a2 e0 02 20 00 00 49 e4 18 00 80 60 48 e6 18 00 49 e4 "
+    "18 00 09 a1"
+)
 CACHE_ENTRY = bytes.fromhex("0a e1 00 02 4a e1 00 00 52 00")
 CACHE_CODE = bytes.fromhex(
     "08 e1 18 02 48 e1 00 00 09 e1 00 01 49 e1 00 00 81 e1 10 60 02 60 01 20 "
@@ -139,6 +146,33 @@ class ApplicationBootTest(unittest.TestCase):
             "R 2 ffc00824 1f",
             "R 2 ffc00924 0",
             f"Reached {checkpoint}",
+        ])
+
+    def test_sport_transmit_fifo_and_clock(self):
+        checkpoint = f"{ENTRY + len(SPORT_TRANSMIT_CODE) - 2:#010x}"
+        proc = self.launch(loader_fixture(SPORT_TRANSMIT_CODE), "--trace")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn(f"Stopped at {checkpoint} with unmapped memory", proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "R 2 ffc00830 40",
+            "W 2 ffc00804 f",
+            *["W 2 ffc00810 f"] * 8,
+            "R 2 ffc00830 48",
+            "W 2 ffc00810 f",
+            "R 2 ffc00830 68",
+            "R 2 ffc00930 40",
+            "W 2 ffc00904 1f",
+            *["W 4 ffc00910 abcd001f"] * 4,
+            "R 2 ffc00930 48",
+            "W 4 ffc00910 abcd001f",
+            "R 2 ffc00930 68",
+            "W 2 ffc00930 20",
+            "R 2 ffc00930 48",
+            "W 2 ffc00900 3",
+            "R 2 ffc00930 0",
+            "R 2 ffc00930 50",
+            "W 2 ffc00930 10",
+            "R 2 ffc00930 40",
         ])
 
     def test_reentering_changed_sdram_code_uses_current_bytes(self):

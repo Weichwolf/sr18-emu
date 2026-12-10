@@ -88,11 +88,11 @@ modeled. [BF533 family hardware reference, DMA configuration](https://tvsat.com.
 
 The firmware proceeds to the SPI readiness routine and reads `SPI_STAT` at
 `0x00012bec`. Both the native and GNU runners read `0x0001` for the idle port.
-The native runner tests the completion bit and reaches `0x0001adc0` in the
-next delay routine, where the firmware clears an accumulator in a parallel
-instruction. Assembled fixtures also exercise buffer status and nominal
-transfer timing for both polled trigger modes.
-[BF533 hardware reference, SPI status](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=447)
+The application runs the accumulator-based delay and sends 158 SPI values in
+the same order in the native and GNU runs. At `0x00002d86` it writes
+`0x0007ffff` to `SPORT1_TX`. The startup test checks the sequence through this
+write and separate fixtures exercise the SPI timing and SPORT FIFO status.
+[BF533 hardware reference, SPI status](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=447) · [SPORT transmit FIFO](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=527)
 
 ## Factory samples
 
