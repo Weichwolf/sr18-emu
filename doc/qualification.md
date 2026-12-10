@@ -66,12 +66,17 @@ settings for comparison, and record the dry settings used to reconstruct PCM.
 
 Use `--profile dry` to apply the capture settings to the selected pad. Use
 `--repeats` and repeated `--velocity` options for independent strikes at each
-layer. Set `--gate-ms` and `--window-ms` for the instrument and its decay. The
+layer. Repeat `--gate-ms` to play each note length in sequence for every
+repeat at a given velocity. Choose `--window-ms` to leave room for the
+longest held note and its full decay. For example, use
+`--gate-ms 95 --gate-ms 250 --gate-ms 1100 --window-ms 2000 --repeats 2`
+to collect two strikes at each gate without changing the pad settings. The
 dry plan applies level 72, pan 50, untransposed pitch, minimum attack, decay 0,
 filter 99, main output routing, zero reverb send and pad EQ/compressor bypass.
 It sets the reverb, compressor and EQ master enables to zero. Bass additionally
-uses minimum release for measuring the held tone and its cutoff. Record other
-gate lengths separately when locating loop or release boundaries.
+uses minimum release for measuring the held tone and its cutoff. Choose a
+long held note as the reference when locating loop or release boundaries.
+[Alesis reference manual, p. 26](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
 
 The v1.02 property directory at `0x401a80` identifies pad properties 40–50 and
 master enables 1, 20 and 26. The pad setters resolve the temporary slot through
