@@ -3,7 +3,7 @@
 
 import unittest
 
-from sample_capture import acquisition, sound_message
+from sample_capture import acquisition, property_message, restore_midi, sound_message
 
 
 class SampleCaptureTest(unittest.TestCase):
@@ -31,6 +31,32 @@ class SampleCaptureTest(unittest.TestCase):
             sound_message("drum", 1, 1500)
         with self.assertRaises(ValueError):
             sound_message("drum", 0, 72)
+
+    def test_signed_values_and_packet_limit(self):
+        self.assertEqual(property_message({42: -12}), bytes.fromhex("f0 00 00 0e 2d 07 02 2a 74 7f 03 f7"))
+        with self.assertRaises(ValueError):
+            property_message(dict.fromkeys(range(1, 13), 0))
+        with self.assertRaises(ValueError):
+            property_message({42: 32768})
+
+    def test_dry_bass_profile_and_repeat_spacing(self):
+        events, plan = acquisition([585], "bass", 1, 1, 52, 0, (48, 112), 2400, 1700,
+                                   profile="dry", repeats=2)
+        self.assertEqual([take["repeat"] for take in plan["takes"]], [1, 2, 1, 2])
+        self.assertEqual([take["velocity"] for take in plan["takes"]], [48, 48, 112, 112])
+        self.assertEqual(plan["pad_properties"][45], 0)
+        self.assertEqual(plan["effect_properties"], {1: 0, 20: 0, 26: 0})
+        self.assertEqual(events[4][1:], (57, *property_message(plan["pad_properties"])))
+        self.assertEqual(events[5][1:], (22, *property_message(plan["effect_properties"])))
+        self.assertEqual(events[6], (62622, 3, 0x90, 52, 48))
+        self.assertEqual(events[7], (137592, 3, 0x80, 52, 0))
+        self.assertEqual(events[-1][1:], (2, 0xC0, 0))
+
+    def test_restore_file_reloads_factory_kit(self):
+        self.assertEqual(restore_midi(10, 0), bytes.fromhex(
+            "4d546864 00000006 0000 0001 007d 4d54726b 0000001a "
+            "00 b9 00 00 02 b9 20 00 02 c9 0a 47 b9 00 00 02 b9 20 00 02 c9 00 19 ff 2f 00"
+        ))
 
 
 if __name__ == "__main__":

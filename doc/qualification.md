@@ -64,6 +64,40 @@ requests to the valid range for the selected layer. A printed sound-list ID
 requires independent mapping to that index. Keep captures with factory mix
 settings for comparison, and record the dry settings used to reconstruct PCM.
 
+Use `--profile dry` to apply the capture settings to the selected pad. Use
+`--repeats` and repeated `--velocity` options for independent strikes at each
+layer. Set `--gate-ms` and `--window-ms` for the instrument and its decay. The
+dry plan applies level 72, pan 50, untransposed pitch, minimum attack, decay 0,
+filter 99, main output routing, zero reverb send and pad EQ/compressor bypass.
+It sets the reverb, compressor and EQ master enables to zero. Bass additionally
+uses minimum release for measuring the held tone and its cutoff. Record other
+gate lengths separately when locating loop or release boundaries.
+
+The v1.02 property directory at `0x401a80` identifies pad properties 40–50 and
+master enables 1, 20 and 26. The pad setters resolve the temporary slot through
+`0x16362`. On the physical unit, comparing the same sound at maximum reverb send
+to the dry signal reduced the 250–1000 ms RMS by 21.5 dB left and 23.4 dB right.
+The pan endpoints isolated their respective channels. The Ambient kick before
+and after the restore matched above 0.9998 waveform correlation in each channel.
+These line recordings retain the SR-18 voice engine, converter and capture
+chain. Keep those constraints in the provenance of a reconstructed PCM source.
+
+For drum multisample index 6, a two-take sweep at every incoming velocity from
+80 to 112 found a repeatable waveform change between 100 and 101. Repeats at
+each velocity matched above 0.9999 after alignment. Use this approach around
+each candidate transition and retain the reference unit's MIDI velocity curve
+when measuring the boundaries.
+
+The plan includes `restore.mid` with the alternate-kit and original-kit
+selection for use if the recording stops before the scheduled restore. Send it
+through the same DIN output after the recorder stops. Keep `capture.log`, the
+plan and events, `preamp.json` with the two input settings, and the continuous
+`octa-5-6-raw.wav`. Run `python3 tools/capture_audio.py CAPTURE_DIRECTORY` to
+write `extracted/manifest.json` and unmodified 24-bit stereo takes with 10 ms
+pre-roll. The manifest records hashes, the capture settings, the frame offsets
+and the outcome of attack, clipping and tail checks. Retake hits that are
+missing, clip, or have audible energy in the last 100 ms of the window.
+
 On the reference unit, a drum request for 584 matched an out-of-range request,
 while 583 produced a different sound. On bass, 585 matched the minimum request
 at MIDI notes 43 and 52. Index 586 differed at both pitches. These checks and
