@@ -30,6 +30,24 @@ class MatchPresetAudioTest(unittest.TestCase):
         np.testing.assert_allclose(decay, [1, -1], atol=1e-6)
         np.testing.assert_allclose(gain, [-6.0206, -6.0206], atol=1e-5)
 
+    def test_fractional_alignment_preserves_both_windows(self):
+        import numpy as np
+        from match_preset_audio import CLIP_FRAMES, ReferenceAudio
+
+        def stereo(frames):
+            phase = 2 * np.pi * frames * (0.18 + 0.125 * frames / CLIP_FRAMES)
+            return np.column_stack((np.sin(phase), np.sin(phase * 0.78))).astype(np.float32)
+
+        timeline = np.arange(CLIP_FRAMES)
+        comparison = ReferenceAudio([stereo(timeline)])
+        signal = stereo(timeline + 0.375)
+        self.assertLess(comparison.compare(signal)[1][0], 0.995)
+        shift, attack, decay, gain = comparison.compare(signal, fractional=True)
+        np.testing.assert_equal(shift, [0.375])
+        np.testing.assert_allclose(attack, [1], atol=1e-5)
+        np.testing.assert_allclose(decay, [1], atol=1e-5)
+        np.testing.assert_allclose(gain, [0], atol=1e-3)
+
     def test_aliases_survive_until_another_velocity_distinguishes_them(self):
         import numpy as np
         from match_preset_audio import compare_presets
@@ -57,7 +75,7 @@ class MatchPresetAudioTest(unittest.TestCase):
                     wav.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
                     wav.writeframes(pcm)
                 rows.append({
-                    **fields, "layer": "drum", "pad": 1, "repeat": 1, "usable": True,
+                    "layer": "drum", "pad": 1, "repeat": 1, "usable": True, **fields,
                     "sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(), "file": wav_path.name,
                     "frames": len(samples),
                 })
@@ -68,27 +86,39 @@ class MatchPresetAudioTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             reference = root / "corpus/indexed/extracted/manifest.json"
+            long_tail = {"usable": False, "attack_detected": True, "clipped": False, "tail_above_threshold": True}
+            short_gate = {"midi_frame": 80000, "note_off_frame": 80000 + RATE * 95 // 1000}
             write_manifest(reference, "dry", {"40": 72}, [
                 (attack, {"requested_multisample_index": 8, "velocity": 48, "note": 36}),
-                (attack // 2, {"requested_multisample_index": 9, "velocity": 48, "note": 36}),
+                (attack // 2, {"requested_multisample_index": 9, "velocity": 48, "note": 36, **long_tail}),
                 (overlapping, {"requested_multisample_index": 10, "velocity": 48, "note": 36}),
+                (attack, {"requested_multisample_index": 11, "velocity": 48, "note": 36, **short_gate}),
                 (attack, {"requested_multisample_index": 8, "velocity": 112, "note": 36}),
                 (another, {"requested_multisample_index": 9, "velocity": 112, "note": 36}),
             ])
             preset = root / "preset/manifest.json"
             write_manifest(preset, "preset-dry", {"drum": {"40": 72}}, [
                 (np.roll(attack, 81, axis=0), {"program": 6, "velocity": 48, "note": 41}),
-                (attack, {"program": 6, "velocity": 112, "note": 41}),
+                (attack, {"program": 6, "velocity": 112, "note": 41, **long_tail}),
+                (another, {"program": 6, "velocity": 48, "note": 41, **short_gate}),
+                (attack, {"program": 6, "pad": 2, "velocity": 48, "note": 38}),
+                (attack, {"program": 6, "pad": 2, "velocity": 80, "note": 38}),
             ])
             report = compare_presets(root / "corpus", [preset], 0.995)
             self.assertEqual(report["pads"][0]["consistent_indices"], [8])
+            self.assertEqual(report["pads"][0]["uncompared_probes"], [])
+            self.assertEqual(report["pads"][1]["uncompared_probes"], [{"note": 38, "velocity": 80}])
+            self.assertEqual(report["pads"][1]["consistent_indices"], [])
             self.assertEqual(
                 {candidate["index"] for candidate in report["takes"][0]["candidates"]}, {8, 9},
             )
             self.assertEqual(report["takes"][0]["best_candidate"]["reference_delay_frames"], -81)
-            self.assertEqual(report["takes"][1]["reference_indices_compared"], 2)
-            excluded, = report["excluded_reference_takes"]
-            self.assertEqual((excluded["index"], excluded["velocity"]), (10, 48))
+            long_take = next(row for row in report["takes"] if row["velocity"] == 112)
+            self.assertEqual(long_take["reference_indices_compared"], 2)
+            self.assertFalse(long_take["usable"])
+            self.assertEqual(report["takes"][1]["reason"], "Note Off falls inside the comparison window")
+            self.assertEqual([(row["index"], row["velocity"]) for row in report["excluded_reference_takes"]],
+                             [(10, 48), (11, 48)])
 
             changed = reference.parent / "0.wav"
             changed.write_bytes(changed.read_bytes() + b"\0")
