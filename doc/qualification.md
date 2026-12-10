@@ -46,6 +46,34 @@ Bank Select and Program Change when `PRG CHNG` is enabled. The front panel can
 assign individual drum and percussion sounds to a pad or change the bass sound
 for the kit. [Alesis reference manual, pp. 23–24 and 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
 
+`tools/sample_capture.py` generates a frame-timed MIDI plan for direct selection
+of an absolute firmware multisample index. The v1.02 Alesis property batch
+handler (`0xd2ca`) applies `PROGRAM_BNK`, `PROGRAM_PAD` and `PROGRAM_SOUND`.
+Program changes load a temporary copy of a preset (`0xa8dc`). The generated
+plan reselects the initial factory kit after the final capture. A hardware probe
+confirmed distinct output for indices 1 and 72 on the same pad and confirmed
+the Ambient kick again after reselecting Ambient.
+
+Run `python3 tools/sample_capture.py build/local/captures/example 1 72` from
+the repo root to generate `events.txt` and `capture-plan.json`. Each event row
+has a JACK frame, a byte count and that many decimal MIDI octets. The runner
+must deliver variable-length SysEx events with the note messages on the same
+JACK timeline. The capture plan preserves the requested absolute index and pad.
+Confirm the effective index against the device because the firmware clamps
+requests to the valid range for the selected layer. A printed sound-list ID
+requires independent mapping to that index. Keep captures with factory mix
+settings for comparison, and record the dry settings used to reconstruct PCM.
+
+On the reference unit, a drum request for 584 matched an out-of-range request,
+while 583 produced a different sound. On bass, 585 matched the minimum request
+at MIDI notes 43 and 52. Index 586 differed at both pitches. These checks and
+the firmware's clamp logic place the first bass multisample at index 585 for
+this unit. At MIDI note 52 and velocities 48 and 96, requests for 633, 634, and
+635 matched the out-of-range request to a waveform correlation above 0.9999.
+Index 632 was distinct at both velocities. This comparison leaves the exact
+sound count and the mapping to printed names open. Check the boundaries again
+when testing a different sound ROM revision.
+
 Verify each of the 100 factory kits selected by preset MIDI programs `00`–`99`
 using independent hardware takes. Compare drum and percussion pad mappings and
 bass across quiet, midrange and hard velocities, with extra probes when a layer
