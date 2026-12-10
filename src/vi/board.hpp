@@ -71,11 +71,13 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 20;
+  static constexpr std::size_t register_count = 21;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
   std::array<std::uint16_t, 3> gpio_flags_{};
   std::uint32_t enabled_timers_{};
+  std::uint8_t panel_data_{};
+  std::uint8_t panel_scan_{};
   Uart uart_;
   Spi spi_;
   std::array<Sport, Sport::port_count> sport_;
