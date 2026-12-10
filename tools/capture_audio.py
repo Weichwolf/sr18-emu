@@ -74,6 +74,13 @@ def file_hash(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
+def validate_manifest(path, manifest):
+    if (manifest["sample_rate_hz"] != RATE or manifest["octa_inputs"] != [5, 6]
+            or manifest["channels"] != 2 or manifest["pcm_bits"] != 24
+            or manifest["xruns"] != 0 or manifest["dropped_midi_events"] != 0):
+        raise ValueError(f"expected an intact 44.1 kHz stereo OCTA-CAPTURE manifest in {path}")
+
+
 def capture_receipt(folder):
     log = (folder / "capture.log").read_text(encoding="utf-8")
     period = re.search(r"JACK period (\d+)", log)

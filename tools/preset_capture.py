@@ -15,6 +15,8 @@ PAD_NOTES = {
     "drum": (36, 38, 37, 42, 44, 46, 48, 47, 41, 49, 51, 53),
     "percussion": (60, 61, 63, 64, 62, 75, 67, 68, 65, 66, 69, 80),
 }
+BASS_NOTES = (43, 52, 60)
+VELOCITIES = (48, 80, 112)
 
 
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
@@ -111,8 +113,8 @@ def main():
     channels = {"drum": args.drum_channel, "percussion": args.percussion_channel, "bass": args.bass_channel}
     try:
         events, plan = acquisition(
-            args.programs, channels, args.pad or range(1, 13), args.bass_note or [43, 52, 60],
-            args.velocity or [48, 80, 112], args.repeats, args.window_ms, args.bass_gate_ms,
+            args.programs, channels, args.pad or range(1, 13), args.bass_note or BASS_NOTES,
+            args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
         )
         write_plan(args.output, events, plan, args.drum_channel, args.restore, plan["program_change_channels"])
