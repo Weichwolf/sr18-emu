@@ -172,6 +172,46 @@ drum and bass channels before the strikes.
 These estimates cover dry layer gain. The stock pad level, pan, tuning and
 effects still need comparison against the physical device.
 
+### Pad level and pan from paired captures
+
+Use `tools/preset_capture.py --profile bypass` to retain the selected kit's
+pad controls with the reverb, compressor and EQ master enables cleared. Pair
+these takes with a `preset-dry` session at the same note, velocity and preamp
+settings. Both profiles restore the selected factory kit at the end of a
+session. The [stock pass](qualification.md#sample-capture) supplies the
+reference for the complete effects-enabled sound.
+
+```sh
+python3 tools/fit_pad_mix.py build/local/firmware/sr18-v1.02.ldr \
+    --dry build/local/preset-dry/extracted/manifest.json \
+    --observed build/local/preset-bypass/extracted/manifest.json \
+    > build/local/pad-mix.json
+```
+
+The firmware generates 101 unsigned Q15 pan coefficients at `0x42f580`
+during startup. Reading the table after `0xffa12664` confirmed
+`floor(32768 * cos(pi * pan / 200))` for all stored pan codes. Playback at
+`0xffa120ec` uses the code for the left output and its complement for the
+right output. The panel exposes seven positions. [Alesis reference manual,
+p. 25](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
+The fitter aligns stock or effects-bypassed audio to the dry attack and
+compares each audible channel over the same two 60 ms windows. It checks
+pad levels and pan codes against the measured gains with a 0.12 dB tolerance.
+Differences in the waveform, including changes from filter or tuning,
+can leave a pad unresolved.
+
+The effects-bypassed captures of programs `00`–`03` at velocity 80 produced
+74 single control pairs across 96 drum and percussion pads. The other 22
+pads remain unresolved at these settings. Two fresh effects-bypassed takes
+per pad reproduced the inferred level and pan of program `00`'s drum pad 1
+(`95`, `50`) and percussion pad 1 (`99`, `37`).
+The original v1.02 firmware then played those settings in a diagnostic ROM
+using separate indexed source recordings for sounds 1 and 413. Against the
+four fresh hardware takes at 44.1 kHz, the RMS difference over the first
+120 ms stayed below 0.015 dB per channel. The effects-enabled sound and
+full tails still need comparison.
+
 ## Build a local bank
 
 ```sh

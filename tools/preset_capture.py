@@ -20,7 +20,7 @@ VELOCITIES = (48, 80, 112)
 
 
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
-                bass_gate_ms, restore, layers, *, dry=False):
+                bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -44,6 +44,7 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
 
     events = []
     takes = []
+    disable_effects = dry or bypass_effects
     pad_properties = {layer: dry_pad_properties(layer) for layer in layers} if dry else {}
     other_channels = [channels[layer] for layer in layers if layer != "drum"]
 
@@ -58,12 +59,12 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
 
     time_ms = 1000
     for program in programs:
-        if dry:
+        if disable_effects:
             select(time_ms, 0 if program else 10)
             time_ms += 300
         select(time_ms, program)
         time_ms += 450
-        if dry:
+        if disable_effects:
             emit(time_ms, property_message(DRY_EFFECT_PROPERTIES))
             time_ms += 150
         for layer, pad, note, gate in targets:
@@ -84,11 +85,14 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
                     time_ms += window_ms + 100
     select(time_ms, 0 if restore else 10)
     select(time_ms + 300, restore)
+    profile = "preset-bypass" if bypass_effects else "stock"
+    if dry:
+        profile = "preset-dry"
     return events, {
         "sample_rate_hz": RATE, "inputs": [5, 6], "seconds": (time_ms + 1999) // 1000,
-        "kit": restore, "profile": "preset-dry" if dry else "stock", "programs": programs, "takes": takes,
+        "kit": restore, "profile": profile, "programs": programs, "takes": takes,
         "program_change_channels": list(dict.fromkeys((channels["drum"], *other_channels))),
-        "pad_properties": pad_properties, "effect_properties": DRY_EFFECT_PROPERTIES if dry else {},
+        "pad_properties": pad_properties, "effect_properties": DRY_EFFECT_PROPERTIES if disable_effects else {},
     }
 
 
@@ -103,8 +107,8 @@ def main():
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--window-ms", type=int, default=2500)
     parser.add_argument("--bass-gate-ms", type=int, default=650)
-    parser.add_argument("--profile", choices=("stock", "dry"), default="stock",
-                        help="Use stock controls or neutralize them for sound identification")
+    parser.add_argument("--profile", choices=("stock", "dry", "bypass"), default="stock",
+                        help="Use stock controls, neutralize the pads, or bypass only the master effects")
     parser.add_argument("--drum-channel", type=int, default=10, help="Drum kit selection and note channel")
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
@@ -116,6 +120,7 @@ def main():
             args.programs, channels, args.pad or range(1, 13), args.bass_note or BASS_NOTES,
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
+            bypass_effects=args.profile == "bypass",
         )
         write_plan(args.output, events, plan, args.drum_channel, args.restore, plan["program_change_channels"])
     except (OSError, ValueError) as error:
