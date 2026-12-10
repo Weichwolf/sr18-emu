@@ -41,10 +41,15 @@ contiguous offset were verified. [Alesis firmware archive](https://www.alesis.co
 file. In an offline GNU Blackfin 14.2 probe, preloading the LDR blocks and
 starting at `0xffa08000` executed the original startup code in L1 and reached
 application code in SDRAM. The native application runner loads this LDR and
-reaches the reset-to-IVG15 transition, PLL wake and external bus setup, stopping
-at `0x0001dd40` before the next memory routine instruction. The GNU and native
-runs matched all 50 data accesses by width, address and value, including 14
-event vectors. Cold boot through the Alesis loader remains unverified.
+reaches the reset-to-IVG15 transition, PLL wake and external bus setup. It
+then executes the original 720-byte buffer initialization and reaches the
+allocator's first parallel DSP instruction at `0x0001e066`. The native and GNU
+BF531 traces matched 202 reads and 236 writes in order, plus 14 event vector
+writes. The GNU probe maps the loaded L1 data at `0xff804000`, the start of
+the BF531 data window used by this application. Separate calls to the original
+fill routine confirmed 99 stores across 24 zero-length and nonzero-fill
+cases, with all four destination alignments. Cold boot through the Alesis
+loader remains unverified.
 
 ## Factory samples
 

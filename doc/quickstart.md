@@ -45,14 +45,15 @@ for the update's address range, entry point and hardware evidence.
 ## Application startup
 
 ```sh
-build/strict/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr --stop-at 0x0001dd40 --trace
+build/strict/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr --stop-at 0x0001e066 --trace
 ```
 
 The emulator starts the preloaded firmware and stops before the instruction at
-`0x0001dd40`. Omit `--stop-at` to get the first native instruction diagnostic.
+`0x0001e066` after the startup buffer fill. Omit `--stop-at` to get the first
+native instruction diagnostic.
 `--trace` prints board reads and writes, synchronization, the PLL wake, and the
 populated core interrupt vectors. Supply the same local `.ldr` to CMake to
-include the original application in the test suite.
+check the ordered buffer writes and the allocator checkpoint.
 
 ```sh
 cmake --preset strict -DSR18_TEST_FIRMWARE="$PWD/build/local/firmware/sr18-v1.02.ldr"
