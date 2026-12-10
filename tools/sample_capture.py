@@ -49,8 +49,8 @@ def sound_message(layer, pad, index):
 
 
 def preset_events(channel, preset):
-    if not 1 <= channel <= 16 or not 0 <= preset <= 99:
-        raise ValueError("expected MIDI channel 1–16 and factory kit 0–99")
+    if not 1 <= channel <= 16 or not 0 <= preset <= 127:
+        raise ValueError("expected MIDI channel 1–16 and bank-zero program 0–127")
     controller = 0xB0 + channel - 1
     return bytes((controller, 0, 0)), bytes((controller, 32, 0)), bytes((0xC0 + channel - 1, preset))
 
@@ -74,6 +74,8 @@ def acquisition(indices, layer, pad, channel, note, kit, velocities, window_ms, 
         raise ValueError("capture window must extend beyond the note-off")
     if not indices:
         raise ValueError("expected at least one firmware multisample index")
+    if not 0 <= kit <= 99:
+        raise ValueError("expected factory kit 0–99")
     if profile not in ("stock", "dry") or repeats < 1:
         raise ValueError("expected a stock or dry profile and at least one repeat")
     dry = profile == "dry"
@@ -130,6 +132,15 @@ def acquisition(indices, layer, pad, channel, note, kit, velocities, window_ms, 
     }
 
 
+def write_plan(output, events, plan, channel, kit):
+    output.mkdir()
+    (output / "events.txt").write_text(
+        "".join(" ".join(map(str, event)) + "\n" for event in events), encoding="utf-8",
+    )
+    (output / "capture-plan.json").write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+    (output / "restore.mid").write_bytes(restore_midi(channel, kit))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New local capture directory")
@@ -149,12 +160,7 @@ def main():
         events, plan = acquisition(args.indices, args.layer, args.pad, args.channel, args.note,
                                    args.kit, args.velocity or [80], args.window_ms, args.gate_ms,
                                    profile=args.profile, repeats=args.repeats)
-        args.output.mkdir()
-        (args.output / "events.txt").write_text(
-            "".join(" ".join(map(str, event)) + "\n" for event in events), encoding="utf-8",
-        )
-        (args.output / "capture-plan.json").write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
-        (args.output / "restore.mid").write_bytes(restore_midi(args.channel, args.kit))
+        write_plan(args.output, events, plan, args.channel, args.kit)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
     print(f"{len(plan['takes'])} takes at {RATE} Hz, {plan['seconds']} seconds, {len(events)} MIDI events")

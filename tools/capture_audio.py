@@ -103,8 +103,14 @@ def write_takes(wav, events, thresholds, output_dir):
         raw = wav.readframes(end - start)
         if len(raw) != (end - start) * FRAME_WIDTH:
             raise ValueError(f"take {number} is truncated")
-        name = (f"{number:04}-index{event['requested_multisample_index']:04}"
-                f"-note{event['note']:03}-vel{event['velocity']:03}.wav")
+        if "requested_multisample_index" in event:
+            label = f"index{event['requested_multisample_index']:04}"
+        else:
+            layer = event["layer"]
+            if layer not in ("drum", "percussion", "bass"):
+                raise ValueError(f"take {number} has an invalid layer")
+            label = f"program{event['program']:03}-{layer}"
+        name = f"{number:04}-{label}-note{event['note']:03}-vel{event['velocity']:03}.wav"
         target = output_dir / name
         with wave.open(str(target), "wb") as output:
             output.setparams((2, PCM_WIDTH, RATE, 0, "NONE", "uncompressed"))
