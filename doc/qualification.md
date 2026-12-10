@@ -7,7 +7,8 @@ and a live stress test. [ACCEPTANCE.tsv](../ACCEPTANCE.tsv) tracks the gates.
 ## Reference and repeatability
 
 - Capture the physical SR-18 via OCTA-CAPTURE MIDI and both main outputs on
-  inputs 5 and 6. Save raw stereo PCM, the MIDI events, frame positions, hardware
+  inputs 5 and 6. Use 44,100 Hz throughout capture, offline comparison and live
+  qualification. Save raw stereo PCM, the MIDI events, frame positions, hardware
   revision and firmware versions, settings, selected kit, routing, gain, sample
   rate and JACK period. Also record overruns, dropped MIDI events and scheduling
   status. Keep the captures and machine-readable reports in `build/local/`.
@@ -30,12 +31,26 @@ and routing labels in the manifest. Use the Alesis sound list to track actual
 coverage by sound ID. A kit name and pad number identify a capture but leave its
 sound ID unresolved until the unit's assignment is known.
 
+Cover all 571 documented drum and percussion IDs `001`–`571` and all 50 bass
+IDs `000`–`049`. Reconcile this inventory with the displayed sound ROM revision
+and include any additional playable IDs on the unit. Use velocity sweeps to
+identify layer transitions. Preserve the full audible decay and capture bass
+with multiple held-note durations to distinguish a sustained loop from release.
+Record the evidence for reconstructed layers and loop points with the
+[ROM format](sound-rom.md). [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 For raw sampling, use a dry, centered reference configuration with the intended
 output routing. Keep stock-kit captures to qualify the panning, level, tuning
 and effects of real presets. The SR-18 can select preset kits over MIDI with
 Bank Select and Program Change when `PRG CHNG` is enabled. The front panel can
 assign individual drum and percussion sounds to a pad or change the bass sound
 for the kit. [Alesis reference manual, pp. 23–24 and 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
+Verify each of the 100 factory kits selected by preset MIDI programs `00`–`99`
+using independent hardware takes. Compare drum and percussion pad mappings and
+bass across quiet, midrange and hard velocities, with extra probes when a layer
+or choke transition requires them. Keep the stock panning, levels, tuning and
+effects enabled for this pass. Qualify factory patterns `00`–`99` separately.
 
 ## Observable behavior
 
@@ -76,9 +91,8 @@ bit under equivalent inputs and a measured fixed transport offset.
 
 ## Live qualification
 
-Use a 64-frame JACK period at 48 kHz for the initial real-time qualification.
+Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero
 lost MIDI events and a 99th-percentile MIDI-to-PCM latency of at most 5 ms.
-Record the worst timing and callback deadline alongside the p99. Keep the native
-44.1 kHz hardware sampling session as a separate reference case.
+Record the worst timing and callback deadline alongside the p99.

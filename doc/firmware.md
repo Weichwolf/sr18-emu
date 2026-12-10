@@ -46,9 +46,9 @@ machine. Cold boot through the Alesis loader remains unverified.
 ## Factory samples
 
 Alesis specifies a 32 MB sound set. The device identifies its sound ROM
-independently of the application version. The decoded LDR has about 320 KiB of
-code and data and has no separate sample-bank image. Searches found recordings
-and one-shot WAV libraries, with no verified raw factory image. Authentic audio
-emulation needs a readout from a physical unit and identification of its
-sample-storage device and revision. MIDI-triggered recordings from the
-OCTA-CAPTURE provide a separate comparison reference. [Alesis product overview](https://www.alesis.com/rscdn/919/documents/sr_18_2008_alesis_product_overview.pdf) · [Sound ROM version readout](https://www.alesisdrummer.com/index.php?topic=9193.0)
+independently of the application version. The v1.02 update contains the reader
+for the separate bank. The [sound ROM notes](sound-rom.md) document the
+sample and multisample tables recovered from that reader. The factory ROM
+contents and revision of the reference unit remain to be verified. Stereo
+recordings from the OCTA-CAPTURE supply the waveform material for local
+reconstruction as well as separate comparison takes. [Alesis product overview](https://www.alesis.com/rscdn/919/documents/sr_18_2008_alesis_product_overview.pdf) · [Sound ROM version readout](https://www.alesisdrummer.com/index.php?topic=9193.0)

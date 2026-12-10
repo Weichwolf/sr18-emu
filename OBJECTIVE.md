@@ -10,5 +10,9 @@ protocol](doc/qualification.md) and record each comparison in
 - Boot the original code and compare the startup display and controls to hardware.
 - Reproduce factory kits, patterns, A/B variations, fills, song playback and drum,
   percussion and bass parts. Verify user data across power cycles.
+- Reconstruct the sound ROM format from the original firmware and the waveform
+  material from stereo hardware recordings. Compare every drum, percussion and
+  bass sound and each of the 100 factory kits.
 - Compare MIDI note handling, clock, transport and SysEx behavior to hardware.
-- Compare audio timing, routing and output to captures from the reference unit.
+- Compare audio timing, routing and output to captures from the reference unit at
+  44,100 Hz for the whole qualification workflow.

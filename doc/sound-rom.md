@@ -1,0 +1,94 @@
+# SR-18 v1.02 sound ROM
+
+The addresses in the evidence column refer to BF531 application code in the
+v1.02 loader image. All storage offsets below are byte offsets into a flattened
+sound ROM. Multi-byte fields use little-endian order.
+
+## Flash window and directory
+
+| Finding | Firmware evidence |
+| --- | --- |
+| 32 logical banks of 1 MiB, 32 MiB total | `0x23b4` converts the incoming word index to bytes and bounds both the byte offset and bank index. |
+| Data window `0x20000000` and 16-bit bank selector `0x20100000` | `0x23cc`–`0x240c` writes `bank << 8` and returns the window address plus the low 20 address bits. `0x242c` splits reads at bank boundaries. |
+| Directory at `0x80000`, length `0xb4` | `0x147be`–`0x147ce` copies it into RAM at `0x42effc`. |
+| Sample table offset field at `0x80084`, capacity 1000 | `0x147d2`–`0x147e6` and `0x13c1a`. |
+| Multisample table offset field at `0x80054`, capacity 1500 | `0x147f2`–`0x1480e`, `0x13c1a` and `0x14b24`–`0x14b58`. |
+
+For each of the two tables, add the `u32` directory field to the byte address
+of that field. The result points to a `u32` entry count followed by 16-byte
+entries. Each entry holds a `u32` data offset relative to the beginning of
+that entry at `+0x00`, an unidentified `u32` at `+0x04`, and an eight-byte
+name at `+0x08`. The resulting record address is even. Sample names are strictly
+ascending under an eight-byte `strncmp`. See `0x13c30`–`0x13c72`,
+`0x14f30`–`0x14f52` and `0x15006`–`0x15022`.
+
+The directory has further tables. The firmware loads 16-byte directory entries
+through `0x80064` for pattern records (`0x14830`, `0x1436e` and the length
+assertion at `0x14432`) and through `0x800a4` for a single record partly read at
+`0x14874`–`0x148a0`. A separate variable-length record loader at `0x13cc2`
+follows fields at `0x80024`, `0x80044`, `0x80074` and `0x80094`. The program
+reader at `0x13fac` expects a 504-byte record with a MIDI program number and up
+to 24 pad records. The remaining directory fields and the mapping from factory
+kit numbers to records need further tracing.
+
+## Sample record
+
+| Offset | Field |
+| --- | --- |
+| `0x00` | `u32` sample frames per channel |
+| `0x04` | `u16` source sample rate in Hz |
+| `0x06` | `u8` channel count, one or two |
+| `0x07` | `u8` bytes per sample, required value two |
+| `0x08` | `u32` loop frame index, or `0xffffffff` to disable looping |
+| `0x0c` | Signed little-endian 16-bit PCM, one contiguous plane per channel |
+
+Channel `c` starts at `record + 12 + 2 * frames * c`. The first channel's end
+and loop positions are built at `0x14faa`–`0x14fbc`. The channel loop at
+`0x1503a`–`0x15070` adds the frame count for each successive plane. The loader
+checks that the loop index is at most the frame count. Cache setup at `0x33a`
+requires an enabled loop to lie strictly before the end of its plane. The mixer
+loads the halfwords and interpolates them with signed arithmetic at
+`0xffa0be1c`–`0xffa0be2c`. The sample player stores
+`(source_rate_hz << 15) / 43403` at `0x14fbe`–`0x14fcc`.
+**43,403 Hz** is the firmware's playback reference for that calculation. The
+physical DAC frame clock remains to be confirmed. Acquisition and hardware
+qualification through OCTA-CAPTURE both use **44,100 Hz**.
+
+## Multisample record
+
+`0x14b4c`–`0x14b58` reads 292 bytes. The record begins with 16 slots of 18
+bytes. Each slot refers to a named sample using the first eight bytes
+(`0x14b7a`–`0x14b9a`, `0x13bbe`). The firmware looks the names up in the
+sample directory. It copies the controls into RAM at `0x14e08`–`0x14e4c` and
+checks their limits at `0x14d54`–`0x14d80`.
+
+| Offset in slot | Field |
+| --- | --- |
+| `0x00`–`0x07` | Sample name |
+| `0x08` | Unidentified |
+| `0x09` | Level, 0–100 |
+| `0x0a`–`0x0b` | Low and high velocity bounds, 0–127 |
+| `0x0c`–`0x0d` | Unidentified |
+| `0x0e`–`0x0f` | Signed 16-bit tuning, absolute value at most 3600 |
+| `0x10` | Unidentified |
+| `0x11` | Velocity-to-tune, 0–100 |
+
+The record ends with four bytes at `0x120`–`0x123`. The first two are
+velocity-to-start and velocity-to-filter controls, each 0–100. The firmware
+copies the third byte into the runtime multisample structure. The meaning of
+the third and fourth bytes remains open.
+
+## Local verification
+
+`python3 tools/sound_rom.py build/local/sr18-sound.rom` inventories a flat ROM
+image. It prints a SHA-256 hash, resolved layer links, loop and channel offsets,
+and the unidentified bytes. Run `python3 -m unittest discover -s tools` to
+check the inventory against synthetic records. A separate GNU Blackfin 14.2
+probe ran the original flash read helpers against a synthetic window. It read
+the directory entry and a block spanning the 1 MiB boundary and observed the
+selector write of `0x0100`. The simulator supplied the next bank's bytes at
+the window base for that test. A verified factory readout would establish the
+actual offsets, source rates, names, pad mappings and loop points for that
+revision. The firmware update supplies the reader.
+When building a bank from line recordings, retain the original takes and record
+the provenance of each reconstructed sample, source rate, loop and layer.
