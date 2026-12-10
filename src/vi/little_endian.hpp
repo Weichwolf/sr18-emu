@@ -18,4 +18,11 @@ inline std::uint32_t read_little(std::span<const std::byte> buffer) noexcept {
   return value;
 }
 
+inline void write_little(std::span<std::byte> buffer, std::uint32_t value) noexcept {
+  constexpr unsigned bits_per_byte = 8;
+  for (auto &byte : buffer) {
+    byte = static_cast<std::byte>(value);
+    value >>= bits_per_byte;
+  }
+}
 }

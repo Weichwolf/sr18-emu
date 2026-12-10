@@ -2,6 +2,7 @@
 #pragma once
 
 #include "dma2.hpp"
+#include "mdma.hpp"
 #include "peripheral_clock.hpp"
 #include "sound_rom.hpp"
 #include "spi.hpp"
@@ -65,16 +66,20 @@ private:
   };
 
   std::span<std::byte> memory(AccessRange range, bool loader);
+  std::span<std::byte> dma_memory(std::uint32_t address, blackfin::MemoryWidth width);
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
   void advance_audio();
+  void advance_mdma();
   void advance_timers();
   void pump_audio(PeripheralClock clock);
   [[nodiscard]] std::uint32_t peripheral_interrupts() const noexcept;
   void forward_peripheral_interrupts();
   bool write_timer(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool write_audio(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
+  bool write_mdma(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
+  bool read_mdma(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -94,6 +99,7 @@ private:
   Uart uart_;
   Spi spi_;
   Dma2 dma2_;
+  Mdma mdma_;
   std::uint32_t forwarded_interrupts_{};
   std::array<Sport, Sport::port_count> sport_;
   std::vector<blackfin::Ram> ram_;

@@ -56,6 +56,16 @@ cycles. DMA and bus arbitration delays, external clocks and physical audio
 output remain pending.
 [BF533 hardware reference, DMA refresh](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=397) · [Transmit FIFO ordering](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=527)
 
+The firmware uses memory DMA stream 0 to fetch samples from the sound flash
+window. Stream 1 moves halfwords between the contiguous mixer buffer and
+voice buffers selected by descriptor arrays. Both streams use the same
+interrupt handler, which acknowledges completion on the destination channel.
+The board schedules 1D and 2D stop and descriptor-array transfers from SCLK
+and exposes completion and error status to the SIC. Transfer timing models
+the documented startup delays and nominal bandwidth. FIFO overlap and
+contention between buses are approximated.
+[BF533 hardware reference, memory DMA and descriptor arrays](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=404)
+
 The panel data and scan latches accept byte writes at `0x20306000` and
 `0x2030a000`. Firmware v1.02 initializes them to `0xff` and `0x00`
 before writing the 32-bit Timer 2 pulse width at `0xffc0062c`. Timer 2 runs
