@@ -145,6 +145,9 @@ object. Paths are relative to the plan. The output is a new 32 MiB file.
   the exclusive end frame in the WAV. `loop_frame`, if supplied, is a frame
   index in the same WAV. The writer stores the original rate, puts each
   channel into a contiguous plane and keeps the upper 16 bits of 24-bit PCM.
+  Optional `source_gain_db` applies a measured correction to the selected
+  PCM before rounding to 16 bits. The WAV hash still identifies the unmodified
+  take. With nonzero gain, the writer rejects a selection that would clip.
 - Each multisample has a `name`, a `kind` of `drum` or `bass`, and a `layers`
   list. The list of multisamples is in firmware index order, with bass after
   drums. An entry with empty `layers` reserves an unmeasured index. Each layer
@@ -257,6 +260,45 @@ alignment exceeded 0.9999 for all corresponding pairs and stayed below 0.637
 for cross-velocity pairs. The render's attack level was 23.4–23.5 dB below the
 recordings. At velocity 101 the render's following 60 ms was below the
 comparison's −80 dBFS floor, so the attack score alone covers that layer.
+
+### Reversing dry playback gain
+
+A separate diagnostic ROM used a 311 Hz tone in the left PCM plane and a
+677 Hz tone in the right plane at the firmware's 43,403 Hz playback reference
+rate. With pad level 72, center pan and multisample level 99, the original
+firmware's measured digital gain was −29.90 dB at MIDI velocity 48,
+−25.46 dB at velocity 80, −23.53 dB at velocity 100 and −23.44 dB at velocity
+101. The gain was proportional to MIDI velocity from 48 to 127 for this
+drum program. Repeating velocity 100 with a quarter of the source amplitude
+returned the same transfer within 0.001 dB. The corresponding percussion
+and bass probes at velocity 100 measured −29.03 and −24.17 dB with their
+respective program settings. Use the transfer for the controls and route
+that produced the recording when applying a source correction.
+
+A take recorded through the voice engine already contains that engine's
+attenuation. Applying the inverse gain to the source before packing allows
+the same firmware controls to recover the recorded level on playback. With
+unity output gain, the corrected index 6 render had less than 0.024 dB RMS
+error in either channel in the first 60 ms against four unused takes at
+velocities 100 and 101. The following 60 ms agreed within 0.39 dB. The
+independent stereo kick at index 1 and velocity 80 showed that the original
+SPORT slot order and an inversion of both channels give the matching phase.
+Its attack correlation was 0.99999 in the original order and 0.77884 with
+the channels swapped. Index 6 had nearly identical channels and produced
+practically the same scores in both orders.
+
+An isolated index 1 replay with the same 250 ms gate as the hardware stayed
+within 0.022 dB per channel for the first 120 ms. With attack alignment and
+the qualification 20 Hz high-pass, the first 100 ms after the nominal gate
+had 8.2 dB less RMS on the left and 6.7 dB less on the right. The hardware
+remained above −80 dBFS in that window. The gain correction alone leaves
+the release outside the 1 dB limit.
+
+The measured transfer is digital. The converter, main-output level and
+interface input gain still require independent analog calibration. A direct
+inversion of the drum transfer would exceed nominal PCM full scale for 692
+of the 1,759 indexed dry drum takes, by up to 10.93 dB. A bank-wide headroom
+and output calibration must be established before building the complete bank.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update

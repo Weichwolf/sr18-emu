@@ -5,8 +5,9 @@
 import argparse
 from hashlib import file_digest
 import json
+import math
 from pathlib import Path
-from struct import error as StructError
+from struct import Struct, error as StructError
 import wave
 
 from sound_rom import (
@@ -15,11 +16,33 @@ from sound_rom import (
     PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_SECTION, U32, inspect,
 )
 
+PCM16 = Struct("<h")
+
 
 def name_bytes(text):
     if not isinstance(text, str) or not 1 <= len(text) <= 8 or "\0" in text:
         raise ValueError(f"expected a record name of 1–8 non-NUL bytes, got {text!r}")
     return text.encode("latin-1")
+
+
+def scale_pcm(raw, width, channels, frames, gain_db, source):
+    try:
+        scale = 10.0 ** (gain_db / 20) / (1 << (8 * (width - PCM16.size)))
+    except OverflowError as error:
+        raise ValueError(f"invalid source gain for {source}") from error
+    if not math.isfinite(scale) or scale <= 0:
+        raise ValueError(f"invalid source gain for {source}")
+    # Scale in the input precision before rounding to signed PCM16.
+    stride = width * channels
+    planes = bytearray(frames * channels * PCM16.size)
+    for channel in range(channels):
+        start = channel * frames * PCM16.size
+        for frame, offset in enumerate(range(channel * width, len(raw), stride)):
+            value = int.from_bytes(raw[offset:offset + width], "little", signed=True) * scale
+            if not -32768.5 <= value < 32767.5:
+                raise ValueError(f"source gain clips {source} at selected frame {frame}, channel {channel + 1}")
+            PCM16.pack_into(planes, start + frame * PCM16.size, round(value))
+    return planes
 
 
 def wave_record(spec, directory):
@@ -47,13 +70,19 @@ def wave_record(spec, directory):
     frames = end - first
     if len(raw) != frames * stride:
         raise ValueError(f"truncated PCM in {source}")
-    planes = bytearray(frames * channels * 2)
-    for channel in range(channels):
-        source_low = (channel + 1) * width - 2
-        start = channel * frames * 2
-        stop = start + frames * 2
-        planes[start:stop:2] = raw[source_low::stride]
-        planes[start + 1:stop:2] = raw[source_low + 1::stride]
+    gain_db = spec.get("source_gain_db", 0)
+    if type(gain_db) not in (int, float):
+        raise ValueError(f"invalid source gain for {source}")
+    if gain_db:
+        planes = scale_pcm(raw, width, channels, frames, gain_db, source)
+    else:
+        planes = bytearray(frames * channels * 2)
+        for channel in range(channels):
+            source_low = (channel + 1) * width - 2
+            start = channel * frames * 2
+            stop = start + frames * 2
+            planes[start:stop:2] = raw[source_low::stride]
+            planes[start + 1:stop:2] = raw[source_low + 1::stride]
     return SAMPLE.pack(frames, rate, channels, 2, NO_LOOP if loop is None else loop - first) + planes
 
 
