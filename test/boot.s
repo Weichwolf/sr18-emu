@@ -276,6 +276,26 @@ sport_clock_wait:
   R1 = W[P1 + 0x30] (Z);
   R1 = [P1 + 0x10]; // The transmit data register is write-only.
 
+.section .text.stream,"ax",@progbits
+  P0.L = 0x0800;
+  P0.H = 0xffc0;
+  R0 = 15;
+  W[P0 + 0x04] = R0;
+  R0 = 3;
+  W[P0] = R0.L;
+  P1.L = 0x0400;
+  P1.H = 0xffc0;
+  W[P1 + 0x0c] = R0;
+  R0 = 1;
+  W[P1 + 0x24] = R0;
+stream_receive:
+  R1 = W[P1 + 0x14] (Z);
+  CC = BITTST(R1, 0);
+  IF !CC JUMP stream_receive;
+  R0 = W[P1] (Z);
+  W[P0 + 0x10] = R0;
+  JUMP stream_receive;
+
 .section .text.sound_rom,"ax",@progbits
   P0.L = 0;
   P0.H = 0x2000;

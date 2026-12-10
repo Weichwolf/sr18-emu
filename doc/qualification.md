@@ -366,6 +366,12 @@ bit under equivalent inputs and a measured fixed transport offset.
 
 ## Live qualification
 
+An offline replay ran firmware 1.02 with the same two pad strikes in one
+uninterrupted session and in 1,413 steps sized for 64 frames at 44.1 kHz.
+The stepped session queued the MIDI bytes as their deadlines approached.
+It produced the same 175,991 timestamped SPORT0 records and the same rendered
+24-bit WAV. This checks the session boundary and serial event order.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero

@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "vi/boot.hpp"
+#include "vi/midi.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <span>
+
+namespace {
+
+// GNU as 2.42, -mcpu=bf531, from .text.stream in boot.s. The loader
+// starts a UART receive loop that writes each byte as a SPORT0 word.
+constexpr auto loader = std::to_array<std::uint8_t>(
+    {0x00, 0x80, 0xa0, 0xff, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x80, 0x08, 0xe1, 0x00, 0x08,
+     0x48, 0xe1, 0xc0, 0xff, 0x78, 0x60, 0x80, 0xb4, 0x18, 0x60, 0x00, 0x8a, 0x09, 0xe1,
+     0x00, 0x04, 0x49, 0xe1, 0xc0, 0xff, 0x88, 0xb5, 0x08, 0x60, 0x48, 0xe6, 0x12, 0x00,
+     0x89, 0xa6, 0x01, 0x49, 0xfe, 0x13, 0x08, 0x95, 0x00, 0xb6, 0xfb, 0x2f});
+constexpr std::array input{sr18::MidiByte{.cycle = 199, .value = 0x90},
+                           sr18::MidiByte{.cycle = 512, .value = 0x3c},
+                           sr18::MidiByte{.cycle = 767, .value = 0x64}};
+constexpr auto final_cycle = 1536U;
+
+struct Capture {
+  std::array<sr18::SportWord, input.size()> words{};
+  std::size_t count{};
+
+  static void emit(void *owner, sr18::SportWord word) noexcept {
+    auto &capture = *static_cast<Capture *>(owner);
+    if (capture.count < capture.words.size()) { capture.words[capture.count] = word; }
+    ++capture.count;
+  }
+
+  [[nodiscard]] sr18::SportOutput destination() noexcept { return {.owner = this, .emit = emit}; }
+};
+
+bool check_stream() {
+  Capture offline;
+  sr18::BootOptions options{};
+  options.stop_cycle = final_cycle;
+  options.midi_input = input;
+  options.sport_output = offline.destination();
+  const auto expected = sr18::run_application(std::as_bytes(std::span(loader)), options);
+  if (!expected || expected->stop != sr18::BootStop::requested_cycle ||
+      offline.count != input.size()) {
+    return false;
+  }
+
+  Capture streamed;
+  sr18::BootOptions streaming_options{};
+  streaming_options.sport_output = streamed.destination();
+  auto application = sr18::Application::create(std::as_bytes(std::span(loader)), streaming_options);
+  if (!application || !application->queue_midi(std::span(input).first(1))) { return false; }
+  constexpr auto first_cut = 400U;
+  if (application->run_until(first_cut).stop != sr18::BootStop::requested_cycle ||
+      streamed.count != 1 || application->queue_midi(std::span(input).first(1)) ||
+      !application->queue_midi(std::span(input).subspan(1)) ||
+      application->queue_midi(std::span(input).subspan(1, 1))) {
+    return false;
+  }
+
+  constexpr std::array deadlines{411U, 431U, 512U, 544U, 630U, 766U, 767U, 768U};
+  for (const auto deadline : deadlines) {
+    if (application->run_until(deadline).stop != sr18::BootStop::requested_cycle) { return false; }
+  }
+  const auto last = application->run_until(final_cycle);
+  if (last.stop != expected->stop || last.pc != expected->pc || last.cycles != expected->cycles ||
+      streamed.count != input.size() || streamed.words != offline.words) {
+    return false;
+  }
+  for (std::size_t index = 0; index < input.size(); ++index) {
+    if (streamed.words[index].primary != input[index].value || streamed.words[index].secondary) {
+      return false;
+    }
+  }
+  return true;
+}
+
+}
+
+int main() {
+  if (!check_stream()) {
+    std::cerr << "The resumed application did not reproduce the uninterrupted SPORT0 stream\n";
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}

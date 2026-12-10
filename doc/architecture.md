@@ -16,15 +16,21 @@ belongs to the standalone core. This project links `blackfin::core` and uses
 its public `blackfin/core.hpp` and `blackfin/memory.hpp` headers. Board boot
 storage, memory layout, devices and timing belong to this project.
 
-The native runner preloads the application's SDRAM and split L1 banks from the
-Blackfin loader records. The board lends RAM windows to Blackfin and supplies
-register I/O callbacks. Tracing routes RAM through those callbacks to record
-each access. The startup probe supplies code bytes to `Core::compile` for
-basic-block preparation and reports the resulting execution state. During each
-probe it keeps a bounded four-way cache of prepared blocks. SDRAM and L1
+An application session loads SDRAM and the split L1 banks from the Blackfin
+loader records. The board lends RAM windows to Blackfin and supplies register
+I/O callbacks. Tracing routes RAM through those callbacks to record each
+access. The session supplies code bytes to `Core::compile` for basic-block
+preparation and keeps a bounded four-way cache. SDRAM and L1
 entries with matching low address bits can stay cached together. The runner
 checks the backing bytes when execution returns to an entry, including in
-writable SDRAM. A PLL control change arms the wakeup. When the core executes
+writable SDRAM. When an instruction budget expires inside a block, the next
+call resumes the same native block and retains the CPU and device state.
+
+`Application::run_until` advances to an instruction boundary at or after an
+absolute core-cycle deadline. Hosts can queue ordered future MIDI serial
+completions and receive timestamped SPORT0 words through a typed callback.
+The one-shot boot and trace command uses the same session. A PLL control
+change arms the wakeup. When the core executes
 `IDLE`, the board checks `SIC_IWR` and advances directly to the enabled PLL lock
 event in one step.
 The core owns interrupt vector accesses. [BF533 hardware reference, PLL programming](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=343)
