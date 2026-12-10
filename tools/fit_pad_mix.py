@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Recover compatible pad level and pan settings from paired SR-18 captures."""
+
+import argparse
+from collections import defaultdict
+from hashlib import sha256
+import json
+import math
+from pathlib import Path
+import wave
+
+import numpy as np
+
+from capture_audio import validate_manifest
+from fit_kit_levels import level_table
+from match_preset_audio import ALIGNMENT, FLOOR, PHASES, WINDOW, MissingAttack, ReferenceAudio, load_attack, matching_blocker
+
+KEYS = ("program", "layer", "pad", "note", "velocity")
+MINIMUM_CORRELATION = 0.995
+
+
+def pan_ratios(gains, dry_level, dry_pan):
+    if not 0 < dry_level < len(gains) or not 0 <= dry_pan <= 100:
+        raise ValueError("invalid dry level or pan code")
+    # v1.02 fills its unsigned Q15 pan table at 0x42f580 during startup.
+    left = np.array([int(32768 * math.cos(index * math.pi / 200)) for index in range(101)])
+    pan = np.column_stack((left, left[::-1]))
+    scale = (np.asarray(gains)[:, None, None] // 2 * pan[None, :, :]) >> 14
+    baseline = scale[dry_level, dry_pan]
+    if not np.all(baseline):
+        raise ValueError("the dry reference needs an audible setting in both channels")
+    return scale / baseline
+
+
+def fit_pair(dry, observed, ratios, tolerance):
+    def attack_rms(signal):
+        return np.std(signal[ALIGNMENT:ALIGNMENT + WINDOW], axis=0, dtype=np.float64)
+
+    dry_rms, observed_rms = attack_rms(dry), attack_rms(observed)
+    active = (dry_rms >= FLOOR) & (observed_rms >= FLOOR)
+    if not active.any():
+        return {"reason": "no common audible attack"}
+
+    def normalized(signal, rms):
+        return signal * np.divide(active, rms, out=np.zeros_like(rms), where=rms > 0)
+
+    reference = ReferenceAudio([normalized(dry, dry_rms)])
+    shift, *_ = reference.compare(normalized(observed, observed_rms), fractional=True)
+    original = ReferenceAudio([dry])
+    original.prepare_subframes()
+    start = np.rint((shift + ALIGNMENT) * PHASES).astype(int)
+    allowed = np.ones(ratios.shape[:2], dtype=bool)
+    windows = []
+    for offset in (0, WINDOW):
+        expected = original.fractional_window(start, offset)[0]
+        comparison = observed[ALIGNMENT + offset:ALIGNMENT + offset + WINDOW].astype(np.float64)
+        comparison -= comparison.mean(axis=0)
+        power = np.square(expected).sum(axis=0)
+        observed_power = np.square(comparison).sum(axis=0)
+        audible = observed_power >= FLOOR**2 * WINDOW
+        covariance = (expected * comparison).sum(axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            correlations = covariance / np.sqrt(power * observed_power)
+            measured = covariance / power
+            gain_db = 20 * np.log10(measured[audible])
+            predicted_db = 20 * np.log10(ratios[:, :, audible])
+        windows.append({"correlation": [float(c) if valid and np.isfinite(c) else None
+                                        for c, valid in zip(correlations, audible)],
+                        "measured_gain_db": [20 * math.log10(g) if valid and g > 0 and np.isfinite(g) else None
+                                             for g, valid in zip(measured, audible)]})
+        allowed &= np.all(np.abs(predicted_db - gain_db) <= tolerance, axis=-1)
+        quiet = (power >= FLOOR**2 * WINDOW) & ~audible
+        allowed &= np.all(ratios[:, :, quiet] * np.sqrt(power[quiet] / WINDOW)
+                          <= FLOOR * 10**(tolerance / 20), axis=-1)
+        if not np.all(correlations[audible] >= MINIMUM_CORRELATION):
+            return {"reason": "waveforms differ", "windows": windows}
+
+    candidates = [{"level": int(level), "pan": int(pan)} for level, pan in np.argwhere(allowed)]
+    return {"delay_frames": float(shift[0]), "windows": windows, "candidates": candidates}
+
+
+def recordings(paths, profiles):
+    for path in paths:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        validate_manifest(path, manifest)
+        if manifest["profile"] not in profiles:
+            raise ValueError(f"unexpected profile in {path}")
+        for take in manifest["samples"]:
+            yield tuple(take[key] for key in KEYS), path, manifest, take
+
+
+def compare_pads(firmware, dry_paths, observed_paths, tolerance):
+    gains = level_table(firmware)
+    references = defaultdict(list)
+    for key, path, m, take in recordings(dry_paths, ("preset-dry",)):
+        if matching_blocker(take) is None:
+            references[key].append((path, m, take))
+    results = []
+    for key, path, manifest, take in recordings(observed_paths, ("stock", "preset-bypass")):
+        row = dict(zip(KEYS, key, strict=True)) | {"profile": manifest["profile"], "observed_sha256": take["sha256"],
+                                                  "manifest": str(path), "comparisons": []}
+        results.append(row)
+        blocker = matching_blocker(take)
+        if blocker is not None:
+            row["reason"] = blocker
+            continue
+        for reference, dry_manifest, dry in references[key]:
+            if manifest["preamp"] != dry_manifest["preamp"]:
+                continue
+            solution = {"dry_sha256": dry["sha256"], "dry_manifest": str(reference)}
+            try:
+                dry_wave, _ = load_attack(reference, dry)
+                observed_wave, _ = load_attack(path, take)
+            except MissingAttack as error:
+                solution["reason"] = str(error)
+            else:
+                controls = dry_manifest["pad_properties"][take["layer"]]
+                solution.update(fit_pair(dry_wave, observed_wave, pan_ratios(gains, controls["40"], controls["41"]),
+                                         tolerance))
+            row["comparisons"].append(solution)
+        if not row["comparisons"]:
+            row["reason"] = "no comparable dry reference"
+    return {"firmware_sha256": sha256(firmware).hexdigest(), "minimum_correlation": MINIMUM_CORRELATION,
+            "gain_tolerance_db": tolerance, "takes": results}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("firmware", type=Path)
+    parser.add_argument("--dry", type=Path, action="append", required=True, help="Preset-dry manifest")
+    parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
+    parser.add_argument("--gain-tolerance-db", type=float, default=0.12)
+    args = parser.parse_args()
+    if not math.isfinite(args.gain_tolerance_db) or args.gain_tolerance_db <= 0:
+        parser.error("expected a finite positive gain tolerance")
+    try:
+        result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db)
+    except (OSError, ValueError, KeyError, wave.Error) as error:
+        parser.exit(1, f"{error}\n")
+    print(json.dumps(result, indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

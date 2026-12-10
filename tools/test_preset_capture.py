@@ -81,6 +81,17 @@ class PresetCaptureTest(unittest.TestCase):
         self.assertEqual([(take["layer"], take["note"]) for take in plan["takes"]],
                          [("percussion", 80), ("bass", 52)])
 
+    def test_bypass_profile_preserves_pad_controls(self):
+        events, plan = acquisition([2], {"drum": 10, "percussion": 10, "bass": 1}, [1], [52], [80],
+                                   1, 1800, 650, 0, ["drum", "bass"], bypass_effects=True)
+        self.assertEqual(plan["profile"], "preset-bypass")
+        self.assertEqual(plan["pad_properties"], {})
+        packets = [bytes(event[2:]) for event in events if event[2] == 0xF0]
+        self.assertEqual(len(packets), 1)
+        self.assertEqual([packets[0][i] for i in range(7, len(packets[0]) - 1, 5)], [1, 20, 26])
+        self.assertEqual([event[3] for event in events if event[2] == 0xC9], [0, 2, 10, 0])
+        self.assertEqual([event[3] for event in events if event[2] == 0xC0], [0, 2, 10, 0])
+
 
 if __name__ == "__main__":
     unittest.main()
