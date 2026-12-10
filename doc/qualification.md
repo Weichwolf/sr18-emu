@@ -114,6 +114,34 @@ bass across quiet, midrange and hard velocities, with extra probes when a layer
 or choke transition requires them. Keep the stock panning, levels, tuning and
 effects enabled for this pass. Qualify factory patterns `00`–`99` separately.
 
+Generate a kit reference plan with
+`python3 tools/preset_capture.py build/local/captures/preset-00-01 00 01`.
+The plan uses the manual's factory MIDI note map for all 24 drum and percussion
+pads, bass notes 43, 52 and 60, and velocities 48, 80 and 112. The default
+channels are 10 for drums and percussion and 1 for bass, as on the reference
+unit. Set the channel options to match the device. The last MIDI events
+reload preset 00 by default. Set `--restore` to the preset to resume after
+the session and use the accompanying `restore.mid` after an interrupted run.
+The runner reads the same frame-timestamped `events.txt` as the dry plan.
+Split longer work into batches that fit the runner's capture duration.
+[Alesis reference manual, pp. 46 and 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
+Run `tools/capture_audio.py` on each completed batch. It keeps each program,
+layer, pad, MIDI note and velocity in the manifest along with the recording
+hashes. Refine individual cases with `--layer`, `--pad`, `--bass-note`,
+`--velocity` and `--repeats`. Increase `--window-ms` if the isolated hits
+retain audible decays at the end of the recording window. A silent main
+output at an expected pad remains unresolved until routing and assignment
+are checked on the reference unit.
+
+The first isolated reference pass for program 00, at MIDI velocity 80,
+detected all 24 pad attacks and all three bass notes without clipping. At
+44.1 kHz and a 512-frame JACK period, the pass and its retake had zero xruns
+and dropped MIDI events. Drum pad 12 (note 53) needed a 6.5-second window.
+Its last active 50 ms bin ended 3.25 seconds after the Note On timestamp.
+These recordings establish the hardware reference for these stimuli. The
+matching emulator render and the other velocities and presets are pending.
+
 The pattern and sound list also prints entry `100` as `80sR+B`. Diagnostic
 captures on the reference unit used Bank MSB 0 and LSB 0 with programs
 `00`, `99`, `100` and `101`. The kick and snare signatures for each
