@@ -15,7 +15,7 @@ ENTRY = 0xFFA08000
 # GNU as 2.42, -mcpu=bf531, from boot.s.
 CODE = bytes.fromhex(
     "08 e1 24 01 48 e1 c0 ff 08 60 00 b0 08 e1 00 00 00 e1 00 64 00 8a 24 00 20 00 "
-    "09 e1 00 01 49 e1 00 00 09 a0 4a a0 00 c0 00 00"
+    "09 e1 00 01 49 e1 00 00 09 a0 4a a0 ff ff 00 00"
 )
 GPIO_CODE = bytes.fromhex(
     "08 e1 00 07 48 e1 c0 ff 80 e1 3c 00 00 8a 60 60 80 b4 28 60 00 b5 a8 60 80 b5 "
@@ -287,7 +287,7 @@ class ApplicationBootTest(unittest.TestCase):
     def test_exact_diagnostic_pc(self):
         proc = self.launch(loader_fixture(CODE))
         self.assertEqual(proc.returncode, 1)
-        self.assertIn("Stopped at 0xffa08026 with unsupported instruction encoding (bytes 00 c0", proc.stderr)
+        self.assertIn("Stopped at 0xffa08026 with unsupported instruction encoding (bytes ff ff", proc.stderr)
 
     def test_banked_sound_rom_and_cfi(self):
         bank_size = 1 << 20

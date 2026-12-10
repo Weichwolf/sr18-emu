@@ -13,7 +13,7 @@
   P1.H = 0;
   R1 = [P1 + 0];
   R2 = [P1 + 4];
-  .short 0xc000;
+  .short 0xffff; // Reserved instruction for the boot fault diagnostic.
   .short 0x0000;
 
 .section .text.gpio,"ax",@progbits
