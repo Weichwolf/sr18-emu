@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "boot.hpp"
 #include "dma2.hpp"
 #include "mdma.hpp"
 #include "panel.hpp"
@@ -15,6 +16,7 @@
 #include <blackfin/memory.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <iosfwd>
 #include <optional>
 #include <span>
@@ -28,8 +30,6 @@ namespace sr18 {
 
 inline constexpr std::uint32_t application_entry = 0xffa08000;
 
-struct BootOptions;
-
 class Board {
 public:
   explicit Board(const BootOptions &options);
@@ -38,6 +38,7 @@ public:
   [[nodiscard]] blackfin::Memory memory_binding() const;
   [[nodiscard]] blackfin::Io io() noexcept;
   void set_core(blackfin::Core &core) noexcept;
+  [[nodiscard]] bool queue_midi(std::span<const MidiByte> bytes);
   std::uint64_t instruction_budget(std::uint64_t maximum,
                                    std::optional<std::uint64_t> stop_cycle) noexcept;
   void advance_peripherals();
@@ -101,7 +102,7 @@ private:
   std::array<std::uint8_t, panel_rows> panel_contacts_{};
   std::span<const PanelContact> panel_input_;
   Uart uart_;
-  std::span<const MidiByte> midi_input_;
+  std::deque<MidiByte> midi_input_;
   Spi spi_;
   Dma2 dma2_;
   Mdma mdma_;
@@ -110,6 +111,7 @@ private:
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
   std::ostream *sport_out_;
+  SportOutput sport_output_;
   blackfin::Core *core_{};
   bool pll_pending_{};
 };

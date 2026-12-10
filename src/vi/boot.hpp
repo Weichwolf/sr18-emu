@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <expected>
 #include <iosfwd>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -28,8 +29,21 @@ struct BootResult {
   std::uint64_t cycles{};
 };
 
+struct SportWord {
+  std::uint64_t cycle;
+  std::uint32_t primary;
+  std::optional<std::uint32_t> secondary;
+  bool operator==(const SportWord &) const = default;
+};
+
+struct SportOutput {
+  void *owner{};
+  void (*emit)(void *owner, SportWord word) noexcept {};
+};
+
 struct BootOptions {
   std::optional<std::uint32_t> stop_before;
+  // The one-shot runner uses this deadline. A session supplies each deadline to run_until.
   std::optional<std::uint64_t> stop_cycle;
   std::span<const std::byte> sound_rom;
   std::ostream *trace{};
@@ -38,6 +52,31 @@ struct BootOptions {
   // Seed the serial flash and receive its contents at a requested stop.
   std::span<std::byte> flash_image;
   std::span<const PanelContact> panel_input;
+  SportOutput sport_output;
+};
+
+class Application {
+public:
+  // The sound ROM, panel schedule and output destinations must outlive the session.
+  static std::expected<Application, std::string> create(std::span<const std::byte> loader,
+                                                        const BootOptions &options = {});
+  Application(Application &&) noexcept;
+  Application &operator=(Application &&) noexcept;
+  ~Application();
+
+  [[nodiscard]] std::uint64_t cycles() const noexcept;
+  // Appends ordered serial frame completions strictly after the current cycle.
+  [[nodiscard]] bool queue_midi(std::span<const MidiByte> bytes);
+  // Stop at an instruction boundary at or after the deadline.
+  BootResult run_until(std::optional<std::uint64_t> cycle);
+
+private:
+  struct Impl;
+  explicit Application(std::unique_ptr<Impl> impl) noexcept;
+  std::unique_ptr<Impl> impl_;
+
+  friend std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,
+                                                                const BootOptions &options);
 };
 
 std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,

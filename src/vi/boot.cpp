@@ -11,11 +11,14 @@
 #include <algorithm>
 #include <array>
 #include <blackfin/core.hpp>
+#include <blackfin/memory.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <expected>
 #include <format>
+#include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -42,10 +45,11 @@ struct CachedBlock {
   std::uint32_t address{};
   blackfin::NativeImage image;
 
-  std::expected<void, blackfin::PreparationError> install(blackfin::Core &core,
-                                                          std::uint32_t pc,
-                                                          std::span<const std::byte> code,
-                                                          const BootOptions &options) {
+  std::expected<void, blackfin::PreparationError>
+  install(blackfin::Core &core,
+          std::uint32_t pc,
+          std::span<const std::byte> code,
+          std::optional<std::uint32_t> stop_before) {
     // SDRAM can hold both code and data. Check the current preparation window on reuse.
     code = code.first(std::min(code.size(), bytes.size()));
     if (address != pc || code.size() != size || std::memcmp(code.data(), bytes.data(), size) != 0) {
@@ -55,7 +59,7 @@ struct CachedBlock {
           blackfin::Core::compile({.identity = "sr18-application", .variants = variants},
                                   {.selection = blackfin::CodeSelection::basic_blocks,
                                    .block_instruction_limit = block_instruction_limit,
-                                   .stop_before = options.stop_before});
+                                   .stop_before = stop_before});
       if (!prepared) { return std::unexpected(prepared.error()); }
       std::ranges::copy(code, bytes.begin());
       size = code.size();
@@ -180,29 +184,70 @@ std::string_view fault_detail(blackfin::FaultReason reason) {
   return "unknown native fault";
 }
 
-BootResult execute(Board &board, blackfin::Core &core, const BootOptions &options) {
+}
+
+struct Application::Impl {
+  explicit Impl(const BootOptions &options)
+      : board(options),
+        io(board.io()),
+        core(board.memory_binding(), &io),
+        stop_before(options.stop_before) {
+    board.set_core(core);
+  }
+
+  BootResult run_until(std::optional<std::uint64_t> stop_cycle);
+
+  Board board;
+  const blackfin::Io io;
+  blackfin::Core core;
+  BlockCache blocks;
+  const std::optional<std::uint32_t> stop_before;
+  bool resume_block{};
+};
+
+Application::Application(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
+
+Application::Application(Application &&) noexcept = default;
+Application &Application::operator=(Application &&) noexcept = default;
+Application::~Application() = default;
+
+std::uint64_t Application::cycles() const noexcept {
+  return impl_->core.progress().cycles;
+}
+
+bool Application::queue_midi(std::span<const MidiByte> bytes) {
+  return impl_->board.queue_midi(bytes);
+}
+
+BootResult Application::run_until(std::optional<std::uint64_t> cycle) {
+  return impl_->run_until(cycle);
+}
+
+BootResult Application::Impl::run_until(std::optional<std::uint64_t> stop_cycle) {
   using blackfin::ExecutionState;
   const auto reached_cycle_limit = [&] {
-    return options.stop_cycle && core.progress().cycles >= *options.stop_cycle;
+    return stop_cycle && core.progress().cycles >= *stop_cycle;
   };
-  BlockCache blocks;
-  while (options.stop_before != core.state().registers.pc && !reached_cycle_limit()) {
-    const auto pc = core.state().registers.pc;
-    const auto code = board.instructions(pc);
-    if (code.empty()) {
-      return {.stop = BootStop::diagnostic, .pc = pc, .detail = "unmapped instruction address"};
-    }
-    auto &block = blocks.entry(pc);
-    if (const auto result = block.install(core, pc, code, options); !result) {
-      return {.stop = BootStop::diagnostic,
-              .pc = result.error().address,
-              .detail = result.error().detail};
+  while (stop_before != core.state().registers.pc && !reached_cycle_limit()) {
+    if (!resume_block) {
+      const auto pc = core.state().registers.pc;
+      const auto code = board.instructions(pc);
+      if (code.empty()) {
+        return {.stop = BootStop::diagnostic, .pc = pc, .detail = "unmapped instruction address"};
+      }
+      auto &block = blocks.entry(pc);
+      if (const auto prepared = block.install(core, pc, code, stop_before); !prepared) {
+        return {.stop = BootStop::diagnostic,
+                .pc = prepared.error().address,
+                .detail = prepared.error().detail};
+      }
     }
     blackfin::RunResult result;
     do {
-      result = core.run(board.instruction_budget(instruction_budget, options.stop_cycle));
+      result = core.run(board.instruction_budget(instruction_budget, stop_cycle));
       board.advance_peripherals();
     } while (result.execution == ExecutionState::yielded && !reached_cycle_limit());
+    resume_block = result.execution == ExecutionState::yielded;
     if (result.execution == ExecutionState::fault) {
       return {.stop = BootStop::diagnostic,
               .pc = result.fault.address,
@@ -218,17 +263,14 @@ BootResult execute(Board &board, blackfin::Core &core, const BootOptions &option
     }
   }
   const auto pc = core.state().registers.pc;
-  return {.stop =
-              pc == options.stop_before ? BootStop::requested_address : BootStop::requested_cycle,
+  return {.stop = pc == stop_before ? BootStop::requested_address : BootStop::requested_cycle,
           .pc = pc,
           .detail = {},
           .cycles = core.progress().cycles};
 }
 
-}
-
-std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,
-                                                       const BootOptions &options) {
+std::expected<Application, std::string> Application::create(std::span<const std::byte> loader,
+                                                            const BootOptions &options) {
   if (!options.sound_rom.empty() && options.sound_rom.size() != SoundRom::size_bytes) {
     return std::unexpected("The sound ROM must be exactly 32 MiB");
   }
@@ -244,18 +286,23 @@ std::expected<BootResult, std::string> run_application(std::span<const std::byte
       })) {
     return std::unexpected("Panel input must have valid coordinates and be ordered by core cycle");
   }
-  Board board(options);
-  if (auto result = load(board, loader); !result) { return std::unexpected(result.error()); }
-  const auto io = board.io();
-  blackfin::Core core(board.memory_binding(), &io);
-  board.set_core(core);
-  core.reset(application_entry);
-  auto result = execute(board, core, options);
+  auto impl = std::make_unique<Impl>(options);
+  if (auto result = load(impl->board, loader); !result) { return std::unexpected(result.error()); }
+  impl->core.reset(application_entry);
+  return Application(std::move(impl));
+}
+
+std::expected<BootResult, std::string> run_application(std::span<const std::byte> loader,
+                                                       const BootOptions &options) {
+  auto application = Application::create(loader, options);
+  if (!application) { return std::unexpected(application.error()); }
+  auto &impl = *application->impl_;
+  auto result = application->run_until(options.stop_cycle);
   if (!options.flash_image.empty() &&
       (result.stop == BootStop::requested_address || result.stop == BootStop::requested_cycle)) {
-    std::ranges::copy(board.flash_image(), options.flash_image.begin());
+    std::ranges::copy(impl.board.flash_image(), options.flash_image.begin());
   }
-  const auto &state = core.state();
+  const auto &state = impl.core.state();
   if (options.trace != nullptr) {
     for (std::size_t index = 0; index < state.events.vectors.size(); ++index) {
       if (const auto value = state.events.vectors[index]; value != 0) {

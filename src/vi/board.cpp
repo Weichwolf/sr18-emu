@@ -163,10 +163,11 @@ Board::Board(const BootOptions &options)
           Register{.address = ebiu_sdrrc, .width = MemoryWidth::halfword}},
       sound_rom_(options.sound_rom),
       panel_input_(options.panel_input),
-      midi_input_(options.midi_input),
+      midi_input_(options.midi_input.begin(), options.midi_input.end()),
       spi_(options.flash_image),
       trace_(options.trace),
-      sport_out_(options.sport_out) {
+      sport_out_(options.sport_out),
+      sport_output_(options.sport_output) {
   ram_.reserve(memory_.size());
   for (auto &region : memory_) {
     if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
@@ -225,7 +226,8 @@ std::uint8_t Board::read_panel_columns() noexcept {
     panel_input_ = panel_input_.subspan(1);
   }
   // The scan latch selects rows on bits 2 through 7. Closed contacts pull columns low.
-  std::uint8_t columns = 0xff;
+  constexpr auto released_columns = std::uint8_t{0xff};
+  auto columns = released_columns;
   for (std::size_t row = 0; row < panel_contacts_.size(); ++row) {
     if ((panel_scan_ & (1U << (row + 2))) != 0) {
       columns = static_cast<std::uint8_t>(columns & ~panel_contacts_[row]);
@@ -320,7 +322,7 @@ void Board::advance_uart() {
     }
     if (!midi_input_.empty() && midi_input_.front().cycle == *next) {
       uart_.receive(midi_input_.front().value);
-      midi_input_ = midi_input_.subspan(1);
+      midi_input_.pop_front();
     }
     forward_peripheral_interrupts();
   }
@@ -380,6 +382,11 @@ void Board::advance_audio() {
       };
       if (trace_ != nullptr) { write_words(*trace_); }
       if (sport_out_ != nullptr) { write_words(*sport_out_); }
+      if (sport_output_.emit != nullptr) {
+        sport_output_.emit(
+            sport_output_.owner,
+            {.cycle = event.cycles, .primary = words->primary, .secondary = words->secondary});
+      }
     }
     pump_audio(event);
   }
@@ -575,6 +582,17 @@ blackfin::Io Board::io() noexcept {
 
 void Board::set_core(blackfin::Core &core) noexcept {
   core_ = &core;
+}
+
+bool Board::queue_midi(std::span<const MidiByte> bytes) {
+  if (bytes.empty()) { return true; }
+  if (bytes.front().cycle <= core_->progress().cycles ||
+      (!midi_input_.empty() && bytes.front().cycle < midi_input_.back().cycle) ||
+      !std::ranges::is_sorted(bytes, {}, &MidiByte::cycle)) {
+    return false;
+  }
+  midi_input_.insert(midi_input_.end(), bytes.begin(), bytes.end());
+  return true;
 }
 
 bool Board::wake_from_idle() {

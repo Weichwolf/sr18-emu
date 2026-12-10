@@ -16,8 +16,7 @@ else()
   find_package(blackfin CONFIG REQUIRED)
 endif()
 
-add_executable(sr18-emu
-  src/app/main.cpp
+add_library(sr18_vi STATIC
   src/vi/board.cpp
   src/vi/boot.cpp
   src/vi/dma2.cpp
@@ -28,19 +27,23 @@ add_executable(sr18-emu
   src/vi/sport.cpp
   src/vi/timers.cpp
   src/vi/uart.cpp)
-set_target_properties(sr18-emu PROPERTIES
-  CXX_STANDARD 23
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF)
+add_executable(sr18-emu src/app/main.cpp)
+target_compile_features(sr18_vi PUBLIC cxx_std_23)
+set_target_properties(sr18_vi sr18-emu PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_definitions(sr18-emu PRIVATE SR18_EMU_VERSION="${PROJECT_VERSION}")
-target_compile_options(sr18-emu PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
-target_include_directories(sr18-emu PRIVATE src)
-target_link_libraries(sr18-emu PRIVATE blackfin::core)
+target_include_directories(sr18_vi PUBLIC src)
+target_link_libraries(sr18_vi PUBLIC blackfin::core)
+target_link_libraries(sr18-emu PRIVATE sr18_vi)
 
+foreach(target sr18_vi sr18-emu)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  if(SR18_SANITIZERS)
+    target_compile_options(${target} PRIVATE
+      -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  endif()
+endforeach()
 if(SR18_SANITIZERS)
-  target_compile_options(sr18-emu PRIVATE
-    -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
-  target_link_options(sr18-emu PRIVATE -fsanitize=address,undefined)
+  target_link_options(sr18_vi INTERFACE -fsanitize=address,undefined)
 endif()
 
 if(BUILD_TESTING)
@@ -53,6 +56,12 @@ if(BUILD_TESTING)
   set_tests_properties(cli.invalid_option PROPERTIES WILL_FAIL TRUE)
   add_test(NAME boot.loader COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/boot.py" "$<TARGET_FILE:sr18-emu>")
   set_tests_properties(boot.loader PROPERTIES TIMEOUT 30)
+
+  add_executable(sr18-stream-test test/stream.cpp)
+  set_target_properties(sr18-stream-test PROPERTIES CXX_EXTENSIONS OFF)
+  target_link_libraries(sr18-stream-test PRIVATE sr18_vi)
+  target_compile_options(sr18-stream-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  add_test(NAME vi.stream COMMAND sr18-stream-test)
 
   add_executable(sr18-timers-test test/timers.cpp src/vi/timers.cpp)
   target_include_directories(sr18-timers-test PRIVATE src)
