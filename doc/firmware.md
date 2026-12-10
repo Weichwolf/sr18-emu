@@ -44,8 +44,9 @@ application code in SDRAM. The native runner reaches the reset-to-IVG15
 transition, PLL wake and external bus setup. It then executes the original
 720-byte buffer initialization and the first heap allocations, including a
 write of `0x200` to `0x00800000` from the parallel instruction at `0x0001e098`.
-The native and GNU BF531 traces matched 1,155 reads and 545 writes in order,
-plus 14 event vector writes up to `0x000023a6`, after the GPIO initialization.
+The earlier native and GNU BF531 traces with PF9 low matched 1,155 reads and
+545 writes in order, plus 14 event vector writes up to `0x000023a6`, after
+the GPIO initialization.
 The GNU probe loads the two L1 instruction windows independently and places L1
 data at `0xff804000`. Separate calls to the original fill routine confirmed 99
 stores across 24 zero-length and nonzero-fill cases, with all four destination
@@ -60,16 +61,26 @@ SDRAM in the reference unit is still unverified. [BF533 family hardware referenc
 The application sets GPIO input enable to `0xc3e0`, direction to `0x3c1f`,
 and edge, both-edge and interrupt mask A to `0x0040`. It reads `CHIPID` between
 GPIO accesses. The board model uses the BF531 revision-0 identifier returned
-by GNU BF531 and starts with all GPIO flags clear. Pin wiring and the fitted
+by GNU BF531 and starts with clear GPIO output latches. Pin wiring and the fitted
 silicon revision remain to be checked against the physical unit. [ADSP-BF531 family data sheet, GPIO](https://www.analog.com/media/en/technical-documentation/data-sheets/adsp-bf531_bf532_bf533.pdf#page=10)
+
+Startup masks bit 9 of the flag data register and stores the inverted value
+at `0x0042ebe4`. The display routine at `0x3864` uses this byte to select the
+product banner. The SR-18 board model supplies a high level on PF9 when the
+pin is configured as an input with its buffer enabled. The unmodified
+application stores zero and sends `Alesis` and `SR18` over SPI. Earlier traces
+with PF9 low selected the shared firmware's XR20 path. The PF9 level comes
+from the firmware's product selection, pending electrical confirmation.
+[BF533 family hardware reference, GPIO input enable](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=616)
 
 Startup sets the Timer 2 period to `0x208d5` and its configuration to `0x0019`.
 The parallel instruction at `0x000151d4` stores the entry value `4` to
 `TIMER_ENABLE` while clearing `R0`. GNU BF531 stores `0` on this instruction
 because its packed subtract updates `R0` before the memory slot reads it.
-Through `0x0001563a` the traces agree on all other transactions, including
-1,183 reads, 574 writes and 14 event vectors. The firmware has configured SPI
-select and baud registers and set the UART divisor access bit at this point.
+Through `0x0001563a` the traces captured with PF9 low agree on the remaining
+transactions, including 1,183 reads, 574 writes and 14 event vectors. The
+firmware has configured SPI select and baud registers and set the UART divisor
+access bit at this point.
 [BF533 family hardware reference, timer registers](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=623) · [UART register aliases](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=579)
 
 The original startup continues through the DAG-backed copy routines, disables

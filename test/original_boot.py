@@ -23,13 +23,18 @@ UART_WRAPPER = bytes.fromhex("""
     00 03 40 e1 00 67 80 b0 80 e1 00 c0 00 93 80 e1 00 e0 40 00 08 e1 04 00 18 60 00 97 08 e1 18 56
     48 e1 01 00 60 00 9f 00 00 e3 03 00 00 20 07 31 18 3e 11 00 00 00
 """)
+# GNU as 2.42 for BF531, from the .text.original_banner section of boot.s.
+BANNER_WRAPPER = bytes.fromhex("""
+    0e e1 00 00 4e e1 3f 00 a6 6f 90 61 10 3e 08 e1 34 23 48 e1 00 00 60 00 08 e1 00 05
+    48 e1 c0 ff 80 e1 2c 5c 00 97 08 e1 64 38 48 e1 00 00 60 00 00 00
+""")
 LOADER_HEADER = struct.Struct("<IIH")
-UART_WRAPPER_ADDRESS = 0x003D0000
+WRAPPER_ADDRESS = 0x003D0000
 # P2 = 0x003d0000; JUMP (P2).
-UART_WRAPPER_JUMP = bytes.fromhex("0a e1 00 00 4a e1 3d 00 52 00")
+WRAPPER_JUMP = bytes.fromhex("0a e1 00 00 4a e1 3d 00 52 00")
 
 
-def uart_loader(original):
+def wrapped_loader(original, wrapper):
     cursor = 0
     result = bytearray()
     while cursor < len(original):
@@ -39,19 +44,19 @@ def uart_loader(original):
         result.extend(LOADER_HEADER.pack(address, size, flags & ~0x8000))
         result.extend(original[cursor:cursor + payload_size])
         cursor += payload_size
-    result.extend(LOADER_HEADER.pack(UART_WRAPPER_ADDRESS, len(UART_WRAPPER), 0))
-    result.extend(UART_WRAPPER)
-    result.extend(LOADER_HEADER.pack(0xFFA08000, len(UART_WRAPPER_JUMP), 0x8000))
-    result.extend(UART_WRAPPER_JUMP)
+    result.extend(LOADER_HEADER.pack(WRAPPER_ADDRESS, len(wrapper), 0))
+    result.extend(wrapper)
+    result.extend(LOADER_HEADER.pack(0xFFA08000, len(WRAPPER_JUMP), 0x8000))
+    result.extend(WRAPPER_JUMP)
     return result
 
 
 class OriginalStartupTest(unittest.TestCase):
     def test_original_midi_uart_interrupts(self):
-        checkpoint = f"{UART_WRAPPER_ADDRESS + len(UART_WRAPPER) - 2:#010x}"
+        checkpoint = f"{WRAPPER_ADDRESS + len(UART_WRAPPER) - 2:#010x}"
         with TemporaryDirectory() as directory:
             loader = Path(directory) / "uart.ldr"
-            loader.write_bytes(uart_loader(Path(LOADER).read_bytes()))
+            loader.write_bytes(wrapped_loader(Path(LOADER).read_bytes(), UART_WRAPPER))
             schedule = Path(directory) / "midi.txt"
             schedule.write_text("128000 144\n256000 36\n384000 100\n")
             proc = subprocess.run(
@@ -70,6 +75,21 @@ class OriginalStartupTest(unittest.TestCase):
         cycles = [int(time) for time, _ in transmitted]
         frame_cycles = 3 * 0x010A * 16 * 10
         self.assertEqual([b - a for a, b in zip(cycles, cycles[1:])], [frame_cycles] * 2)
+
+    def test_original_sr18_banner(self):
+        checkpoint = f"{WRAPPER_ADDRESS + len(BANNER_WRAPPER) - 2:#010x}"
+        with TemporaryDirectory() as directory:
+            loader = Path(directory) / "banner.ldr"
+            loader.write_bytes(wrapped_loader(Path(LOADER).read_bytes(), BANNER_WRAPPER))
+            proc = subprocess.run(
+                [EXE, "--firmware", str(loader), "--stop-at", checkpoint, "--trace"],
+                capture_output=True, text=True, timeout=30,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines()[-1], f"Reached {checkpoint}")
+        self.assertIn("W 1 42ebe4 0\n", proc.stdout)
+        data = re.findall(r"^W 2 ffc0050c ([0-9a-f]+)$", proc.stdout, re.M)
+        self.assertEqual(bytes(int(byte, 16) for byte in data), b"\x80Alesis  \x90SR18  ")
 
     def test_startup_through_sound_dma_enable(self):
         checkpoint = "0x000038fe"
@@ -210,8 +230,9 @@ class OriginalStartupTest(unittest.TestCase):
             "W 2 ffc00738 40",
             "W 2 ffc0073c 40",
             "W 2 ffc00718 40",
-            "R 2 ffc00700 0",
+            "R 2 ffc00700 200",
         ])
+        self.assertIn("W 1 42ebe4 0", lines)
         self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 7)
         setup_write = re.compile(r"^W [24] ffc00(?:[45689][0-9a-f]{2}|c88) ")
         peripherals = [line for line in lines

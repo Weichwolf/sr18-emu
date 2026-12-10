@@ -565,3 +565,21 @@ midi_leave_reset:
   RTI;
 midi_finished:
   NOP;
+
+.section .text.original_banner,"ax",@progbits
+  SP.L = 0;
+  SP.H = 0x3f;
+  SP += -12;
+  R0 = 0x32;
+  SYSCFG = R0;
+  P0.L = 0x2334;
+  P0.H = 0;
+  CALL (P0);
+  P0.L = 0x0500;
+  P0.H = 0xffc0;
+  R0 = 0x5c2c (Z);
+  W[P0] = R0;
+  P0.L = 0x3864;
+  P0.H = 0;
+  CALL (P0);
+  NOP;

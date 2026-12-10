@@ -70,8 +70,9 @@ line contains a core-cycle timestamp and the raw primary word with the
 secondary word when enabled. Use `--sound-rom build/local/sr18-sound.rom`
 with a local 32 MiB sound image to continue through the flash probe at
 `0x000025a2`. Supply the same local `.ldr` to CMake to run the original
-startup through the probe, interrupt setup and DMA enable at `0x000038fe`
-with a generated test image.
+startup through the probe, interrupt setup and DMA enable with a generated
+test image. The regression also checks the SR-18 product flag and the SPI
+banner sent by the instruction sequence at `0x00003864`.
 
 For offline MIDI replay, use `--midi-in FILE`. Each line contains a decimal
 core-cycle timestamp followed by a decimal byte from 0 to 255. The timestamp
