@@ -1,0 +1,7 @@
+id	function	stimulus_and_required_observation	status
+BOOT	Original firmware and startup display	Power on a documented board revision and compare the firmware version and ready display	pending
+PANEL	Pads and controls	Replay pad, button and encoder input and compare display and LED updates	pending
+PATTERN	Patterns, fills and songs	Play factory patterns and fills and compare transitions and recorded note timing	pending
+MIDI	Notes, clock, transport and SysEx	Replay MIDI input and compare responses and synchronization	pending
+NVM	User kits, patterns and songs	Save and power-cycle, then compare recalled state and backup data	pending
+AUDIO	Drums, percussion and bass	Replay a matched sequence and compare channel routing, onset timing and captured audio	pending

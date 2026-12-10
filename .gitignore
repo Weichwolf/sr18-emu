@@ -1,0 +1,8 @@
+/build/
+/doc/local/
+__pycache__/
+*.pdf
+*.zip
+*.syx
+*.rom
+*.bin

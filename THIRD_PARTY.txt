@@ -1,0 +1,5 @@
+The emulator source is licensed under GPL-3.0-only (LICENSE).
+
+Alesis SR-18 firmware and documents are manufacturer reference inputs. Their
+original terms apply. Their sources and SHA-256 hashes are listed in
+doc/downloads.json. Local copies are stored under build/local/downloads/.
