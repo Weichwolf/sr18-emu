@@ -9,7 +9,8 @@ The project follows the source boundaries used by `blofeld-emu`.
 | `src/host/` | Planned host audio, MIDI and file integration. |
 | `tools/` | Development tools for acquiring and verifying inputs. |
 
-The application update is an Alesis MIDI SysEx transfer. A bootable machine
-profile still needs evidence for the board revision, processor and memory map,
-boot code, sound ROM and peripheral behavior. Record those sources and image
-hashes before choosing CPU or audio emulation dependencies.
+The SR-18 service parts list identifies the ADSP-BF531. The [firmware notes](firmware.md)
+describe the decoded application image, its initial execution and the evidence
+for the separate bootloader and sample storage. The Blackfin instruction set
+belongs to the standalone core. Board boot storage, memory layout, devices and
+timing belong to this project.
