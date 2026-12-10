@@ -41,8 +41,18 @@ private:
     std::size_t size;
   };
 
+  struct Uart {
+    std::uint8_t divisor_low{1};
+    std::uint8_t divisor_high{};
+    std::uint8_t interrupt_enable{};
+    std::uint8_t line_control{};
+    std::uint8_t scratch{};
+    std::uint8_t global_control{};
+  };
+
   std::span<std::byte> memory(AccessRange range, bool loader);
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
+  std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -51,10 +61,12 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 19;
+  static constexpr std::size_t register_count = 22;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
   std::array<std::uint16_t, 3> gpio_flags_{};
+  std::uint32_t enabled_timers_{};
+  Uart uart_;
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
   bool pll_pending_{};
