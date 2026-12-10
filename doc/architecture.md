@@ -38,9 +38,12 @@ these assignments to request the corresponding core interrupt.
 
 The SPI controller uses the core's nominal cycle progress and `PLL_DIV` to
 time polled master transfers from the configured baud rate and word width.
-The receive data and its shadow currently read as zero. SPI slave responses,
-pin timing, interrupts and DMA transfers require wiring to the board model.
-[BF533 hardware reference, SPI baud and transfer modes](https://tvsat.com.pl/PDF/A/adsp-bf533_ad.pdf#page=438)
+Reading the receive buffer can queue the next transfer while a word is in
+flight. PF2 selects an M25PE80 with an initially erased 1 MiB array. It returns
+its JEDEC ID and supports reads, page program and write, and page and sector
+erase. Program and erase operations report busy for the nominal data sheet
+intervals. The flash contents are held in memory for the current run.
+[BF533 hardware reference, SPI flags and transfer modes](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=442) · [M25PE80 data sheet, timing](https://media.digikey.com/pdf/Data%20Sheets/ST%20Microelectronics%20PDFS/M25PE80.pdf#page=51)
 
 Each SPORT port has an eight-halfword transmit FIFO. A word wider than 16 bits
 takes two FIFO slots. Primary and secondary words use the same clock slot

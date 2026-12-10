@@ -21,6 +21,7 @@ add_executable(sr18-emu
   src/vi/board.cpp
   src/vi/boot.cpp
   src/vi/dma2.cpp
+  src/vi/serial_flash.cpp
   src/vi/sound_rom.cpp
   src/vi/spi.cpp
   src/vi/sport.cpp
@@ -56,6 +57,12 @@ if(BUILD_TESTING)
   target_link_libraries(sr18-timers-test PRIVATE blackfin::core)
   target_compile_options(sr18-timers-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
   add_test(NAME vi.timers COMMAND sr18-timers-test)
+
+  add_executable(sr18-spi-test test/spi.cpp src/vi/spi.cpp src/vi/serial_flash.cpp)
+  target_compile_features(sr18-spi-test PRIVATE cxx_std_23)
+  target_include_directories(sr18-spi-test PRIVATE src)
+  target_compile_options(sr18-spi-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  add_test(NAME vi.spi COMMAND sr18-spi-test)
 
   set(SR18_TEST_FIRMWARE "" CACHE FILEPATH "Optional local SR-18 v1.02 application loader for the boot regression")
   if(SR18_TEST_FIRMWARE)
