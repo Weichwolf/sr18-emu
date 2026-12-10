@@ -4,8 +4,6 @@
 
 import argparse
 from array import array
-import ctypes as c
-from ctypes.util import find_library
 from fractions import Fraction
 import json
 import math
@@ -15,6 +13,7 @@ import wave
 import numpy as np
 
 from capture_audio import FULL_SCALE, PCM_WIDTH, file_hash
+from resample_pcm import resample
 from sample_capture import RATE
 
 CORE_RATE = 400_000_000
@@ -23,17 +22,6 @@ FRAME_CYCLES = 2 * WORD_CYCLES
 RATE_RATIO = Fraction(RATE * FRAME_CYCLES, CORE_RATE)
 CHANNELS = 2
 INT24_SCALE = 1 << (8 * PCM_WIDTH - 1)
-SRC_SINC_BEST_QUALITY = 0
-FloatPointer = c.POINTER(c.c_float)
-
-
-class SrcData(c.Structure):
-    _fields_ = [
-        ("data_in", FloatPointer), ("data_out", FloatPointer),
-        ("input_frames", c.c_long), ("output_frames", c.c_long),
-        ("input_frames_used", c.c_long), ("output_frames_gen", c.c_long),
-        ("end_of_input", c.c_int), ("src_ratio", c.c_double),
-    ]
 
 
 def decode_trace(lines):
@@ -65,31 +53,6 @@ def decode_trace(lines):
     return first_cycle, words, unpaired
 
 
-def resample(frames):
-    library = find_library("samplerate")
-    if library is None:
-        raise ValueError("libsamplerate is required to render SPORT0")
-    src = c.CDLL(library)
-    src.src_simple.argtypes = [c.POINTER(SrcData), c.c_int, c.c_int]
-    src.src_simple.restype = c.c_int
-    src.src_strerror.argtypes = [c.c_int]
-    src.src_strerror.restype = c.c_char_p
-    samples = np.ascontiguousarray(frames, dtype=np.float32)
-    capacity = math.ceil(len(samples) * RATE_RATIO)
-    output = np.empty((capacity, CHANNELS), dtype=np.float32)
-    data = SrcData(
-        data_in=samples.ctypes.data_as(FloatPointer), data_out=output.ctypes.data_as(FloatPointer),
-        input_frames=len(samples), output_frames=capacity, end_of_input=1,
-        src_ratio=float(RATE_RATIO),
-    )
-    error = src.src_simple(c.byref(data), SRC_SINC_BEST_QUALITY, CHANNELS)
-    if error:
-        raise ValueError(src.src_strerror(error).decode("ascii"))
-    if data.input_frames_used != len(samples) or not data.output_frames_gen:
-        raise ValueError("resampler did not consume the complete stereo input")
-    return output[:data.output_frames_gen]
-
-
 def encode_pcm24(samples):
     quantized = np.rint(samples * INT24_SCALE)
     clipped = np.count_nonzero((quantized < -INT24_SCALE) | (quantized >= INT24_SCALE))
@@ -109,7 +72,7 @@ def render(input_path, output_path, *, swap_channels=False, invert=False, gain_d
         native = native[:, ::-1]
     if invert:
         native = -native
-    samples = resample(native)
+    samples = resample(native, RATE_RATIO)
     packed, clipped = encode_pcm24(samples.astype(np.float64) * gain)
     with output_path.open("xb") as file:
         with wave.open(file, "wb") as wav:

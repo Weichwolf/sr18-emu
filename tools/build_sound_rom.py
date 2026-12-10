@@ -3,6 +3,7 @@
 """Pack selections from local PCM WAVs into the SR-18's native sound ROM."""
 
 import argparse
+from fractions import Fraction
 from hashlib import file_digest
 import json
 import math
@@ -25,14 +26,21 @@ def name_bytes(text):
     return text.encode("latin-1")
 
 
-def scale_pcm(raw, width, channels, frames, gain_db, source):
+def source_gain(gain_db, source):
+    if type(gain_db) not in (int, float):
+        raise ValueError(f"invalid source gain for {source}")
     try:
-        scale = 10.0 ** (gain_db / 20) / (1 << (8 * (width - PCM16.size)))
+        gain = 10.0 ** (gain_db / 20)
     except OverflowError as error:
         raise ValueError(f"invalid source gain for {source}") from error
-    if not math.isfinite(scale) or scale <= 0:
+    if not math.isfinite(gain) or gain <= 0:
         raise ValueError(f"invalid source gain for {source}")
+    return gain
+
+
+def scale_pcm(raw, width, channels, frames, gain, source):
     # Scale in the input precision before rounding to signed PCM16.
+    scale = gain / (1 << (8 * (width - PCM16.size)))
     stride = width * channels
     planes = bytearray(frames * channels * PCM16.size)
     for channel in range(channels):
@@ -45,6 +53,32 @@ def scale_pcm(raw, width, channels, frames, gain_db, source):
     return planes
 
 
+def convert_pcm(raw, width, channels, output_channels, ratio, gain, source):
+    import numpy as np
+
+    if width == 2:
+        floats = np.frombuffer(raw, dtype="<i2").astype(np.float64)
+    else:
+        # Extend PCM24 to signed PCM32, then express it in PCM16 units.
+        expanded = np.zeros((len(raw) // width, 4), dtype=np.uint8)
+        expanded[:, 1:] = np.frombuffer(raw, dtype=np.uint8).reshape(-1, width)
+        floats = expanded.view("<i4").ravel().astype(np.float64) / 65536
+    samples = floats.reshape(-1, channels)
+    if output_channels != channels:
+        samples = samples.mean(axis=1, keepdims=True)
+    if ratio != 1:
+        from resample_pcm import resample
+
+        samples = resample(samples, ratio)
+    with np.errstate(over="ignore"):
+        quantized = np.rint(samples.astype(np.float64) * gain)
+    overloaded = (quantized < -32768) | (quantized > 32767)
+    if overloaded.any():
+        frame, channel = divmod(int(np.argmax(overloaded)), output_channels)
+        raise ValueError(f"source gain or conversion clips {source} at selected frame {frame}, channel {channel + 1}")
+    return len(quantized), quantized.T.astype("<i2").tobytes()
+
+
 def wave_record(spec, directory):
     source = directory / spec["wav"]
     with source.open("rb") as file:
@@ -55,10 +89,17 @@ def wave_record(spec, directory):
             rate, width, channels = audio.getframerate(), audio.getsampwidth(), audio.getnchannels()
             if not 1 <= rate <= 65535 or width not in (2, 3) or channels not in (1, 2):
                 raise ValueError(f"expected mono or stereo 16/24-bit PCM at a ROM source rate in {source}")
+            output_rate = spec.get("sample_rate_hz", rate)
+            output_channels = spec.get("channels", channels)
+            if type(output_rate) is not int or not 1 <= output_rate <= 65535:
+                raise ValueError(f"invalid ROM sample rate for {source}")
+            if type(output_channels) is not int or not 1 <= output_channels <= channels:
+                raise ValueError(f"invalid ROM channel count for {source}")
             first, end = spec["frames"]
             if not 0 <= first < end <= audio.getnframes():
                 raise ValueError(f"empty or out-of-range WAV selection in {source}")
-            if (end - first) * channels * 2 + SAMPLE.size > ROM_BYTES:
+            ratio = Fraction(output_rate, rate)
+            if math.ceil((end - first) * ratio) * output_channels * 2 + SAMPLE.size > ROM_BYTES:
                 raise ValueError(f"selected PCM in {source} exceeds the sound ROM capacity")
             audio.setpos(first)
             raw = audio.readframes(end - first)
@@ -66,15 +107,17 @@ def wave_record(spec, directory):
     loop = spec.get("loop_frame")
     if loop is not None and not first <= loop < end:
         raise ValueError(f"loop must be within the WAV selection in {source}")
+    if loop is not None and ratio != 1:
+        raise ValueError(f"use a loop prepared at the target rate for {source}")
     stride = width * channels
     frames = end - first
     if len(raw) != frames * stride:
         raise ValueError(f"truncated PCM in {source}")
-    gain_db = spec.get("source_gain_db", 0)
-    if type(gain_db) not in (int, float):
-        raise ValueError(f"invalid source gain for {source}")
-    if gain_db:
-        planes = scale_pcm(raw, width, channels, frames, gain_db, source)
+    gain = source_gain(spec.get("source_gain_db", 0), source)
+    if ratio != 1 or output_channels != channels:
+        frames, planes = convert_pcm(raw, width, channels, output_channels, ratio, gain, source)
+    elif gain != 1:
+        planes = scale_pcm(raw, width, channels, frames, gain, source)
     else:
         planes = bytearray(frames * channels * 2)
         for channel in range(channels):
@@ -83,7 +126,7 @@ def wave_record(spec, directory):
             stop = start + frames * 2
             planes[start:stop:2] = raw[source_low::stride]
             planes[start + 1:stop:2] = raw[source_low + 1::stride]
-    return SAMPLE.pack(frames, rate, channels, 2, NO_LOOP if loop is None else loop - first) + planes
+    return SAMPLE.pack(frames, output_rate, output_channels, 2, NO_LOOP if loop is None else loop - first) + planes
 
 
 def multisample_record(spec, sample_names):
@@ -183,7 +226,7 @@ def main():
         image, used = build(plan, args.plan.parent)
         with args.output.open("xb") as file:
             file.write(image)
-    except (OSError, ValueError, TypeError, KeyError, EOFError, wave.Error, StructError) as error:
+    except (OSError, ValueError, TypeError, KeyError, ImportError, EOFError, wave.Error, StructError) as error:
         parser.exit(1, f"{error}\n")
     print(f"Wrote {args.output} with {len(plan['samples'])} samples and {len(plan['multisamples'])} multisamples. "
           f"{len(image) - used} bytes free after the last record.")

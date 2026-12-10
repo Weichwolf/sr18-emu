@@ -145,9 +145,14 @@ object. Paths are relative to the plan. The output is a new 32 MiB file.
   the exclusive end frame in the WAV. `loop_frame`, if supplied, is a frame
   index in the same WAV. The writer stores the original rate, puts each
   channel into a contiguous plane and keeps the upper 16 bits of 24-bit PCM.
+  Optional `channels: 1` averages both planes of a stereo WAV. Optional
+  `sample_rate_hz` sets the stored rate by band-limited resampling. These
+  conversions require NumPy, and rate conversion also requires `libsamplerate`.
+  Supply looped samples as WAVs prepared at the target rate so the loop period
+  and seam remain under explicit control.
   Optional `source_gain_db` applies a measured correction to the selected
   PCM before rounding to 16 bits. The WAV hash still identifies the unmodified
-  take. With nonzero gain, the writer rejects a selection that would clip.
+  take. The writer rejects PCM that would clip after applying gain or conversion.
 - Each multisample has a `name`, a `kind` of `drum` or `bass`, and a `layers`
   list. The list of multisamples is in firmware index order, with bass after
   drums. An entry with empty `layers` reserves an unmeasured index. Each layer
@@ -326,6 +331,35 @@ The right channel still exceeds the 1 dB limit. At 250 ms, the same window
 agreed within 0.84 dB, with both sides below −80 dBFS. The held takes kept
 attack correlation above 0.9996. Each reconstructed sound still needs its
 own lead-in measurement.
+
+### Channel count and source-rate candidates
+
+Five dry drum indices at velocity 80 were built as stereo records at
+44.1 kHz and as mono records. The mono ROM kept index 6 at 44.1 kHz and used
+32 kHz for 26, 22.05 kHz for 445, and 11.025 kHz for 40 and 556. Their five
+records, including sample headers, shrank from 301,448 to 85,382 bytes.
+The unchanged firmware played both representations. Against two new stereo
+hardware takes per index at 44.1 kHz, the mono renders showed at most 0.081 dB
+per-channel RMS error and 0.041 dB dominant octave-band error across the first
+two 60 ms windows after attack alignment. The lowest stereo waveform
+correlation in those windows was 0.99928. The stored rates are measured
+reconstruction choices. The factory rates remain unknown.
+
+The original selection for index 6 shortened its natural tail in both ROMs.
+Extending the archive selections for 6 and 445 by 100 ms using the
+qualification noise floor restored their tails in a second mono replay.
+Across the five sounds, the worst RMS error in any audible 50 ms window of
+the held notes was then 0.147 dB per channel. The final mono records use
+98,612 bytes. The tested notes were held through their decay. Earlier
+Note Off, other velocities and pitch still need their own comparisons.
+
+Across the 583 indexed drum and percussion sounds, an estimate with one
+take per index at velocity 80 uses 42.3 MiB for sample records after screening
+channel count and source rate and locating the last active 50 ms bin with a
+20 Hz high-pass and a −80 dBFS threshold. The estimate includes an extra
+50 ms of tail where recorded. It excludes the directory, bass, other
+velocity layers and programs. Of those takes, 66 have an active bin near
+or past Note Off and need a longer hold to establish the natural decay.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
