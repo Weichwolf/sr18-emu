@@ -4,6 +4,7 @@
 #include "board.hpp"
 #include "little_endian.hpp"
 #include "midi.hpp"
+#include "panel.hpp"
 #include "serial_flash.hpp"
 #include "sound_rom.hpp"
 
@@ -12,6 +13,7 @@
 #include <blackfin/core.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <expected>
 #include <format>
 #include <span>
@@ -46,7 +48,7 @@ struct CachedBlock {
                                                           const BootOptions &options) {
     // SDRAM can hold both code and data. Check the current preparation window on reuse.
     code = code.first(std::min(code.size(), bytes.size()));
-    if (address != pc || !std::ranges::equal(code, std::span(bytes).first(size))) {
+    if (address != pc || code.size() != size || std::memcmp(code.data(), bytes.data(), size) != 0) {
       const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
       const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
       auto prepared =
