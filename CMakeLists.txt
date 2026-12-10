@@ -4,16 +4,28 @@ project(sr18_emu VERSION 0.1.0 LANGUAGES CXX)
 
 include(CTest)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+option(SR18_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
-add_executable(sr18-emu src/app/main.cpp)
+set(SR18_BLACKFIN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../blackfin" CACHE PATH "Blackfin core source checkout")
+if(SR18_BLACKFIN_SOURCE_DIR AND EXISTS "${SR18_BLACKFIN_SOURCE_DIR}/CMakeLists.txt")
+  if(NOT DEFINED BLACKFIN_SANITIZERS)
+    set(BLACKFIN_SANITIZERS ${SR18_SANITIZERS})
+  endif()
+  add_subdirectory("${SR18_BLACKFIN_SOURCE_DIR}" blackfin)
+else()
+  find_package(blackfin CONFIG REQUIRED)
+endif()
+
+add_executable(sr18-emu src/app/main.cpp src/vi/boot.cpp src/vi/board.cpp)
 set_target_properties(sr18-emu PROPERTIES
   CXX_STANDARD 23
   CXX_STANDARD_REQUIRED ON
   CXX_EXTENSIONS OFF)
 target_compile_definitions(sr18-emu PRIVATE SR18_EMU_VERSION="${PROJECT_VERSION}")
 target_compile_options(sr18-emu PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+target_include_directories(sr18-emu PRIVATE src)
+target_link_libraries(sr18-emu PRIVATE blackfin::core)
 
-option(SR18_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 if(SR18_SANITIZERS)
   target_compile_options(sr18-emu PRIVATE
     -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
@@ -21,10 +33,19 @@ if(SR18_SANITIZERS)
 endif()
 
 if(BUILD_TESTING)
+  find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
   add_test(NAME cli.help COMMAND sr18-emu --help)
   set_tests_properties(cli.help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: sr18-emu")
   add_test(NAME cli.version COMMAND sr18-emu --version)
   set_tests_properties(cli.version PROPERTIES PASS_REGULAR_EXPRESSION "sr18-emu ${PROJECT_VERSION}")
   add_test(NAME cli.invalid_option COMMAND sr18-emu --invalid)
   set_tests_properties(cli.invalid_option PROPERTIES WILL_FAIL TRUE)
+  add_test(NAME boot.loader COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/boot.py" "$<TARGET_FILE:sr18-emu>")
+  set_tests_properties(boot.loader PROPERTIES TIMEOUT 30)
+
+  set(SR18_TEST_FIRMWARE "" CACHE FILEPATH "Optional local SR-18 v1.02 application loader for the boot regression")
+  if(SR18_TEST_FIRMWARE)
+    add_test(NAME boot.sr18_v102 COMMAND sr18-emu --firmware "${SR18_TEST_FIRMWARE}" --stop-at 0x0001dd40)
+    set_tests_properties(boot.sr18_v102 PROPERTIES PASS_REGULAR_EXPRESSION "Reached 0x0001dd40" TIMEOUT 20)
+  endif()
 endif()

@@ -2,7 +2,11 @@
 
 ## Build
 
-Use CMake 3.25 or newer, Ninja and Clang 19. The strict preset compiles with
+Use CMake 3.25 or newer, Ninja, Clang 19 and the LLVM 19 development package.
+The tests use Python 3.11 or newer. CMake uses the sibling `../blackfin` source
+checkout by default. Set `SR18_BLACKFIN_SOURCE_DIR` to select a different
+checkout, or set it to an empty value and make the installed `blackfin` CMake
+package available through `CMAKE_PREFIX_PATH`. The strict preset enables
 AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ```sh
@@ -37,3 +41,21 @@ python3 tools/firmware.py --extract
 
 The LDR file is written to `build/local/firmware/`. See [firmware.md](firmware.md)
 for the update's address range, entry point and hardware evidence.
+
+## Application startup
+
+```sh
+build/strict/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr --stop-at 0x0001dd40 --trace
+```
+
+The emulator starts the preloaded firmware and stops before the instruction at
+`0x0001dd40`. Omit `--stop-at` to get the first native instruction diagnostic.
+`--trace` prints board reads and writes, synchronization, the PLL wake, and the
+populated core interrupt vectors. Supply the same local `.ldr` to CMake to
+include the original application in the test suite.
+
+```sh
+cmake --preset strict -DSR18_TEST_FIRMWARE="$PWD/build/local/firmware/sr18-v1.02.ldr"
+cmake --build --preset strict
+ctest --preset strict
+```
