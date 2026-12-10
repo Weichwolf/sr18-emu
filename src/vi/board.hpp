@@ -53,6 +53,7 @@ private:
   std::span<std::byte> memory(AccessRange range, bool loader);
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   std::uint8_t *uart_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
+  std::uint16_t *sport_register(std::uint32_t address, blackfin::MemoryWidth width) noexcept;
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -61,12 +62,13 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 22;
+  static constexpr std::size_t register_count = 23;
   std::array<Region, 5> memory_;
   std::array<Register, register_count> registers_;
   std::array<std::uint16_t, 3> gpio_flags_{};
   std::uint32_t enabled_timers_{};
   Uart uart_;
+  std::array<std::array<std::uint16_t, 8>, 2> sport_configuration_{};
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
   bool pll_pending_{};

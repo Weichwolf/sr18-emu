@@ -13,8 +13,8 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_timer_and_spi(self):
-        checkpoint = "0x0001563a"
+    def test_startup_through_sport_configuration(self):
+        checkpoint = "0x0001ae70"
         proc = subprocess.run(
             [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
             text=True,
@@ -40,8 +40,9 @@ class OriginalStartupTest(unittest.TestCase):
             "W 2 ffc00718 40",
             "R 2 ffc00700 0",
         ])
-        self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 6)
-        peripherals = [line for line in lines if re.match(r"^W [24] ffc00[456][0-9a-f]{2} ", line)]
+        self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 7)
+        setup_write = re.compile(r"^W [24] ffc00(?:[45689][0-9a-f]{2}|c88) ")
+        peripherals = [line for line in lines if setup_write.match(line)]
         self.assertEqual(peripherals, [
             "W 2 ffc00500 400",
             "W 4 ffc00628 208d5",
@@ -51,6 +52,29 @@ class OriginalStartupTest(unittest.TestCase):
             "W 2 ffc00514 29a",
             "W 2 ffc00504 ff06",
             "W 2 ffc0040c 83",
+            "W 2 ffc00404 1",
+            "W 2 ffc00400 a",
+            "W 2 ffc0040c 3",
+            "W 2 ffc00424 1",
+            "W 2 ffc00404 3",
+            "W 2 ffc00c88 0",
+            "W 2 ffc00800 0",
+            "W 2 ffc00820 0",
+            "W 2 ffc00808 17",
+            "W 2 ffc0080c 1f",
+            "W 2 ffc00828 5",
+            "W 2 ffc00804 31f",
+            "W 2 ffc00800 7e02",
+            "W 2 ffc00824 1f",
+            "W 2 ffc00820 203",
+            "W 2 ffc00928 29a",
+            "W 2 ffc0092c 1",
+            "W 2 ffc00924 1f",
+            "W 2 ffc00920 203",
+            "W 2 ffc0090c 1",
+            "W 2 ffc00908 29",
+            "W 2 ffc00904 1f",
+            "W 2 ffc00900 203",
         ])
 
         first, end = 0xFF804174, 0xFF804444

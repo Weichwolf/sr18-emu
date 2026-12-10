@@ -66,3 +66,20 @@
   [P0 + 0x04] = R0;
   R1 = W[P0 + 0x04] (Z);
   NOP;
+
+.section .text.sport,"ax",@progbits
+  P0.L = 0x0800;
+  P0.H = 0xffc0;
+  P1.L = 0x0900;
+  P1.H = 0xffc0;
+  R0 = 0x17;
+  W[P0 + 0x08] = R0;
+  R0 = 0x29 (Z);
+  W[P1 + 0x08] = R0;
+  R1 = W[P0 + 0x08] (Z);
+  R2 = W[P1 + 0x08] (Z);
+  R0 = 0x1f;
+  W[P0 + 0x24] = R0;
+  R1 = W[P0 + 0x24] (Z);
+  R1 = W[P1 + 0x24] (Z);
+  NOP;
