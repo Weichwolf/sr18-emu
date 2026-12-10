@@ -20,8 +20,8 @@ def fixture():
     pack_into("<I", image, 0x80054, 0x200)
     pack_into("<I", image, 0x80254, 1)
     pack_into("<II8s", image, 0x80258, 0x9FDA8, 0xAABBCCDD, b"velocity")
-    pack_into("<8sBBBBBBhBB", image, 0x120000, b"first\0cd", 8, 89, 1, 62, 12, 13, -300, 16, 45)
-    pack_into("<8sBBBBBBhBB", image, 0x120012, b"second", 0, 92, 63, 127, 0, 0, 150, 0, 57)
+    pack_into("<8sBBBBBBhBB", image, 0x120000, b"first\0cd", 8, 89, 1, 62, 24, 67, -300, 48, 45)
+    pack_into("<8sBBBBBBhBB", image, 0x120012, b"second", 0, 92, 63, 127, 48, 96, 150, 72, 57)
     pack_into("<BBBB", image, 0x120120, 14, 41, 77, 99)
     # These offsets are relative to the directory field, then relative to
     # each entry. Give the programs distinct MIDI numbers and table indices.
@@ -63,10 +63,12 @@ class SoundRomTest(unittest.TestCase):
         layer_a, layer_b, *empty = program["layers"]
         self.assertEqual(layer_a["sample_index"], 0)
         self.assertEqual(layer_a["tune"], -300)
-        self.assertEqual(layer_a["unidentified_bytes_hex"], "080c0d10")
+        self.assertEqual(layer_a["unidentified_bytes_hex"], "08")
+        self.assertEqual((layer_a["key_low"], layer_a["key_high"], layer_a["root_key"]), (24, 67, 48))
         self.assertEqual(layer_b["sample_index"], 1)
         self.assertEqual(layer_b["velocity_low"], 63)
         self.assertEqual(layer_b["velocity_high"], 127)
+        self.assertEqual((layer_b["key_low"], layer_b["key_high"], layer_b["root_key"]), (48, 96, 72))
         self.assertEqual(len(empty), 14)
         self.assertTrue(all(layer["sample_index"] is None for layer in empty))
 

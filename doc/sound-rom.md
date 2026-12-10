@@ -74,13 +74,20 @@ checks their limits at `0x14d54`–`0x14d80`.
 | Offset in slot | Field |
 | --- | --- |
 | `0x00`–`0x07` | Sample name |
-| `0x08` | Unidentified |
+| `0x08` | Unidentified, skipped when the loader copies the slot to RAM |
 | `0x09` | Level, 0–100 |
-| `0x0a`–`0x0b` | Low and high velocity bounds, 0–127 |
-| `0x0c`–`0x0d` | Unidentified |
-| `0x0e`–`0x0f` | Signed 16-bit tuning, absolute value at most 3600 |
-| `0x10` | Unidentified |
+| `0x0a`–`0x0b` | Inclusive low and high velocity bounds, 0–127 |
+| `0x0c`–`0x0d` | Inclusive low and high MIDI note bounds |
+| `0x0e`–`0x0f` | Signed 16-bit tuning in cents, absolute value at most 3600 |
+| `0x10` | Root MIDI note for pitched playback |
 | `0x11` | Velocity-to-tune, 0–100 |
+
+The voice engine at `0x1bac0`–`0x1baf6` and `0x1bcb2`–`0x1bcd2` counts
+the channels from each sample whose note and velocity both fall within the
+slot's ranges. The drum and percussion caller supplies note 64 for this
+selection. The bass caller supplies the played key (`0x1bd74`–`0x1bdac`).
+The pitched branch computes `100 * (played_key - root_key)` at
+`0x1bbc0`–`0x1bbdc`. Slot tuning contributes at `0x1b5aa`–`0x1b5c0`.
 
 The record ends with four bytes at `0x120`–`0x123`. The first two are
 velocity-to-start and velocity-to-filter controls, each 0–100. The firmware
@@ -129,6 +136,15 @@ selector write of `0x0100`. The simulator supplied the next bank's bytes at
 the window base for that test. A second probe ran the original program reader
 at `0x13fac` with a synthetic directory entry and confirmed the callback's
 directory name, program number, pad count, multisample name and tuning byte.
+A third probe ran the sample loader at `0x14f30` and the multisample loader at
+`0x14b22` with synthetic ROM records and a prepared RAM state. It verified the
+PCM bus reads for a stereo sample with a loop and a mono sample without a loop,
+the 32,000 and 44,100 Hz playback ratios, and both sample-name links. The probe
+provided a fixed allocation for the multisample record. Ten cases in the
+original voice engine checked both ends of the note ranges and the velocity
+layer transition. Six pitched cases confirmed −100, 0 and +100 cents around
+two different root keys.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.

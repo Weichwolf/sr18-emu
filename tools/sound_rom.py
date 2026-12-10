@@ -92,12 +92,17 @@ def read_multisample(image, index, entry, samples_by_name):
     layers = []
     for slot in range(LAYER_COUNT):
         raw = record[slot * LAYER.size : (slot + 1) * LAYER.size]
-        sample_name, byte_08, level, low, high, byte_0c, byte_0d, tune, byte_10, velocity_to_tune = (
-            LAYER.unpack(raw)
-        )
+        (
+            sample_name, byte_08, level, velocity_low, velocity_high,
+            key_low, key_high, tune, root_key, velocity_to_tune,
+        ) = LAYER.unpack(raw)
         sample_index = samples_by_name.get(name_key(sample_name))
         if sample_index is not None and (
-            level > 100 or low > 127 or high > 127 or abs(tune) > 3600 or velocity_to_tune > 100
+            level > 100
+            or velocity_low > 127
+            or velocity_high > 127
+            or abs(tune) > 3600
+            or velocity_to_tune > 100
         ):
             raise ValueError(f"invalid controls in multisample {index}, slot {slot}")
         layers.append(
@@ -106,11 +111,14 @@ def read_multisample(image, index, entry, samples_by_name):
                 "sample_index": sample_index,
                 **describe_name(sample_name),
                 "level": level,
-                "velocity_low": low,
-                "velocity_high": high,
+                "velocity_low": velocity_low,
+                "velocity_high": velocity_high,
+                "key_low": key_low,
+                "key_high": key_high,
                 "tune": tune,
+                "root_key": root_key,
                 "velocity_to_tune": velocity_to_tune,
-                "unidentified_bytes_hex": bytes((byte_08, byte_0c, byte_0d, byte_10)).hex(),
+                "unidentified_bytes_hex": bytes((byte_08,)).hex(),
             }
         )
     velocity_to_start, velocity_to_filter, instrument_type, trailer = record[-4:]
