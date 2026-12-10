@@ -6,5 +6,5 @@ MIDI and audio behavior. The current executable exposes build information and
 command-line help.
 
 [Quickstart](doc/quickstart.md) · [Architecture](doc/architecture.md) ·
-[Objective](OBJECTIVE.md) · [Qualification](ACCEPTANCE.tsv) · [License](LICENSE)
+[Objective](OBJECTIVE.md) · [Hardware qualification](doc/qualification.md) · [License](LICENSE)
 Alesis SR-18 drum machine emulator

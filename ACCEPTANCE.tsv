@@ -1,7 +1,12 @@
 id	function	stimulus_and_required_observation	status
 BOOT	Original firmware and startup display	Power on a documented board revision and compare the firmware version and ready display	pending
 PANEL	Pads and controls	Replay pad, button and encoder input and compare display and LED updates	pending
-PATTERN	Patterns, fills and songs	Play factory patterns and fills and compare transitions and recorded note timing	pending
-MIDI	Notes, clock, transport and SysEx	Replay MIDI input and compare responses and synchronization	pending
+PATTERN	Patterns, fills and songs	Compare ordered A/B transitions, fills, song changes, swing, mutes and timed events	pending
+MIDI	Notes, clock, transport and SysEx	Compare message order, channel, key, velocity, clock, program selection and backup responses	pending
 NVM	User kits, patterns and songs	Save and power-cycle, then compare recalled state and backup data	pending
-AUDIO	Drums, percussion and bass	Replay a matched sequence and compare channel routing, onset timing and captured audio	pending
+SAMPLE-CORPUS	Hardware sample coverage	Identify each captured sound, layer, velocity and repeated take; verify raw PCM and fixture hashes	pending
+CALIBRATION	Hardware and capture-chain timing	Measure fixed gain, stereo polarity and DIN/JACK delay independently of the audio holdout	pending
+ONSET	Drum, percussion and bass timing	Compare calibrated onset and gate error within 1 ms and 10–90% rise within 5 ms	pending
+AUDIO	Stereo levels, spectra and decay	Compare note RMS within 0.5 dB, audible tail within 1 dB, dominant partial or band within 1.5 dB and tonal pitch within 0.5 cent	pending
+HOLDOUT	Generalization beyond sampled inputs	Use a fresh hardware capture with different velocities, pitches, note lengths, repeated hits, kits and patterns	pending
+LIVE	JACK live execution and digital equivalence	Compare live and offline PCM bit for bit; test all frame offsets and dense load with no xruns or dropped MIDI and p99 MIDI-to-PCM at most 5 ms	pending
