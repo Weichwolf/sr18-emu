@@ -2,6 +2,7 @@
 #pragma once
 
 #include "peripheral_clock.hpp"
+#include "serial_flash.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -17,14 +18,19 @@ public:
 private:
   void begin_word(PeripheralClock clock) noexcept;
   void advance(PeripheralClock clock) noexcept;
+  void select_flash(PeripheralClock clock) noexcept;
 
+  SerialFlash flash_;
   std::uint16_t control_{};
   static constexpr std::uint16_t reset_flags = 0xff00;
   std::uint16_t flags_{reset_flags};
   std::uint16_t transmit_{};
+  std::uint16_t active_transmit_{};
+  std::uint16_t receive_{};
   std::uint16_t baud_{};
   std::uint32_t status_{1};
   std::optional<std::uint64_t> complete_at_;
+  bool read_queued_{};
 };
 
 }
