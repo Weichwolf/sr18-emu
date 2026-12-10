@@ -13,6 +13,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace sr18 {
 namespace {
@@ -24,6 +25,41 @@ constexpr auto final_block = 0x8000U;
 constexpr auto supported_flags = zero_fill | ignored | final_block;
 constexpr std::size_t halfword_size = 2;
 constexpr std::uint64_t instruction_budget = 4096;
+constexpr std::size_t block_instruction_limit = 64;
+constexpr std::size_t max_instruction_bytes = 8;
+constexpr auto block_bytes = block_instruction_limit * max_instruction_bytes;
+constexpr std::size_t cache_entries = 256;
+
+struct CachedBlock {
+  std::array<std::byte, block_bytes> bytes{};
+  std::size_t size{};
+  std::uint32_t address{};
+  blackfin::NativeImage image;
+
+  std::expected<void, blackfin::PreparationError> install(blackfin::Core &core,
+                                                          std::uint32_t pc,
+                                                          std::span<const std::byte> code,
+                                                          const BootOptions &options) {
+    // SDRAM can hold both code and data. Check the current preparation window on reuse.
+    code = code.first(std::min(code.size(), bytes.size()));
+    if (address != pc || !std::ranges::equal(code, std::span(bytes).first(size))) {
+      const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
+      const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
+      auto prepared =
+          blackfin::Core::compile({.identity = "sr18-application", .variants = variants},
+                                  {.selection = blackfin::CodeSelection::basic_blocks,
+                                   .block_instruction_limit = block_instruction_limit,
+                                   .stop_before = options.stop_before});
+      if (!prepared) { return std::unexpected(prepared.error()); }
+      std::ranges::copy(code, bytes.begin());
+      size = code.size();
+      address = pc;
+      image = std::move(*prepared);
+    }
+    static_cast<void>(core.install(image, 0));
+    return {};
+  }
+};
 
 struct LoaderBlock {
   std::uint32_t address;
@@ -116,23 +152,19 @@ std::string_view fault_detail(blackfin::FaultReason reason) {
 
 BootResult execute(Board &board, blackfin::Core &core, const BootOptions &options) {
   using blackfin::ExecutionState;
+  std::array<CachedBlock, cache_entries> blocks;
   while (options.stop_before != core.state().registers.pc) {
     const auto pc = core.state().registers.pc;
     const auto code = board.instructions(pc);
     if (code.empty()) {
       return {.stop = BootStop::diagnostic, .pc = pc, .detail = "unmapped instruction address"};
     }
-    const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
-    const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
-    const auto image = blackfin::Core::compile(
-        {.identity = "sr18-application", .variants = variants},
-        {.selection = blackfin::CodeSelection::basic_blocks, .stop_before = options.stop_before});
-    if (!image) {
+    auto &block = blocks[(pc / halfword_size) % blocks.size()];
+    if (const auto result = block.install(core, pc, code, options); !result) {
       return {.stop = BootStop::diagnostic,
-              .pc = image.error().address,
-              .detail = image.error().detail};
+              .pc = result.error().address,
+              .detail = result.error().detail};
     }
-    static_cast<void>(core.install(*image, 0));
     auto result = core.run(instruction_budget);
     while (result.execution == ExecutionState::yielded) { result = core.run(instruction_budget); }
     if (result.execution == ExecutionState::waiting) {

@@ -20,7 +20,9 @@ The native runner preloads the application's SDRAM and split L1 banks from the
 Blackfin loader records. The board lends RAM windows to Blackfin and supplies
 register I/O callbacks. Tracing routes RAM through those callbacks to record
 each access. The startup probe supplies code bytes to `Core::compile` for
-basic-block preparation and reports the resulting execution state. A PLL
+basic-block preparation and reports the resulting execution state. During each
+probe it keeps a bounded cache of prepared blocks and checks the backing bytes
+when execution returns to an entry, including in writable SDRAM. A PLL
 control change arms the wakeup. When the core executes `IDLE`, the board
 checks `SIC_IWR` and advances directly to the enabled PLL lock event in one step.
 The core owns interrupt vector accesses. [BF533 hardware reference, PLL programming](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=343)
