@@ -21,6 +21,7 @@ add_executable(sr18-emu
   src/vi/board.cpp
   src/vi/boot.cpp
   src/vi/dma2.cpp
+  src/vi/mdma.cpp
   src/vi/serial_flash.cpp
   src/vi/sound_rom.cpp
   src/vi/spi.cpp
@@ -57,6 +58,17 @@ if(BUILD_TESTING)
   target_link_libraries(sr18-timers-test PRIVATE blackfin::core)
   target_compile_options(sr18-timers-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
   add_test(NAME vi.timers COMMAND sr18-timers-test)
+
+  add_executable(sr18-mdma-test test/mdma.cpp src/vi/mdma.cpp)
+  target_include_directories(sr18-mdma-test PRIVATE src)
+  target_link_libraries(sr18-mdma-test PRIVATE blackfin::core)
+  target_compile_options(sr18-mdma-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  if(SR18_SANITIZERS)
+    target_compile_options(sr18-mdma-test PRIVATE
+      -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    target_link_options(sr18-mdma-test PRIVATE -fsanitize=address,undefined)
+  endif()
+  add_test(NAME vi.mdma COMMAND sr18-mdma-test)
 
   add_executable(sr18-spi-test test/spi.cpp src/vi/spi.cpp src/vi/serial_flash.cpp)
   target_compile_features(sr18-spi-test PRIVATE cxx_std_23)

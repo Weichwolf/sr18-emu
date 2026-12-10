@@ -69,6 +69,15 @@ AUDIO_DMA_CODE = bytes.fromhex(
     "00 97 00 e3 0c 00 8a e1 90 01 a2 e0 02 20 24 00 21 95 08 e1 20 01 01 91 04 20 "
     "07 31 18 3e 11 00 00 00"
 )
+MEMORY_DMA_CODE = bytes.fromhex(
+    "0e e1 00 00 4e e1 10 00 00 e3 0b 00 0b e1 20 01 4b e1 c0 ff 1e 91 27 95 0e 60 26 97 "
+    "11 00 08 e1 34 20 48 e1 e0 ff 07 31 00 93 08 e1 0c 01 48 e1 c0 ff 00 e1 00 00 40 e1 "
+    "20 00 00 93 80 e1 00 20 40 00 08 e1 04 00 18 60 00 97 08 e1 00 00 48 e1 10 20 80 e1 "
+    "00 01 00 97 08 e1 00 0e 48 e1 c0 ff 09 e1 40 0e 49 e1 c0 ff 10 60 80 b6 88 b6 80 e1 "
+    "00 10 08 b2 80 e1 00 11 00 b2 0c e1 28 0e 4c e1 c0 ff 00 e3 18 00 80 e1 05 44 08 b5 "
+    "80 e1 07 44 00 b5 8a e1 64 00 a2 e0 02 20 24 00 08 e1 00 20 48 e1 00 00 00 95 40 a4 "
+    "00 a5 40 a5 80 a5 20 95 04 20 07 31 18 3e 11 00 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -282,6 +291,30 @@ class ApplicationBootTest(unittest.TestCase):
             "R 2 ffc00510 0",
             "R 2 ffc00508 1",
             f"Reached {checkpoint}",
+        ])
+
+    def test_memory_dma_copies_banked_rom_and_delivers_interrupt(self):
+        source = struct.pack("<IHHIHH", 0x20000100, 0x4405, 2, 0x20000110, 0x0005, 2)
+        destination = struct.pack("<IHHIHH", 0x2000, 0x4407, 1, 0x2008, 0x0087, 3)
+        loader = block(0x1000, source) + block(0x1100, destination) + loader_fixture(MEMORY_DMA_CODE)
+        checkpoint = f"{ENTRY + len(MEMORY_DMA_CODE) - 2:#010x}"
+        with TemporaryDirectory() as directory:
+            image = Path(directory) / "MDMA sound bank.rom"
+            with image.open("wb") as stream:
+                stream.truncate(32 << 20)
+                stream.seek((1 << 20) + 0x100)
+                stream.write(struct.pack("<2H", 0xa001, 0xa002))
+                stream.seek((1 << 20) + 0x110)
+                stream.write(struct.pack("<2H", 0xb001, 0xb002))
+            result = self.launch(loader, "--sound-rom", str(image), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines.count("R 4 ffc00120 200000"), 1)
+        self.assertEqual(lines.count("R 2 ffc00e28 1"), 1)
+        self.assertEqual(lines.count("W 2 ffc00e28 1"), 1)
+        self.assertEqual(lines[-8:-2], [
+            "R 2 2000 a001", "R 2 2002 0", "R 2 2008 a002",
+            "R 2 200a b001", "R 2 200c b002", "R 2 ffc00e28 0",
         ])
 
     def test_exact_diagnostic_pc(self):

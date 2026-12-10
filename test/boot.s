@@ -330,3 +330,72 @@ dma_leave_reset:
   RTI;
 dma_finished:
   NOP;
+
+.section .text.mdma,"ax",@progbits
+  SP.L = 0;
+  SP.H = 0x10;
+  CALL mdma_setup;
+mdma_handler:
+  P3.L = 0x0120;
+  P3.H = 0xffc0;
+  R6 = [P3];
+  R7 = W[P4] (Z);
+  R6 = 1;
+  W[P4] = R6;
+  RTI;
+mdma_setup:
+  P0.L = 0x2034;
+  P0.H = 0xffe0;
+  R0 = RETS;
+  [P0] = R0;
+  P0.L = 0x010c;
+  P0.H = 0xffc0;
+  R0.L = 0;
+  R0.H = 0x20;
+  [P0] = R0;
+  R0 = 0x2000 (Z);
+  STI R0;
+  P0.L = 0x0004;
+  R0 = 3;
+  W[P0] = R0;
+  P0.L = 0;
+  P0.H = 0x2010;
+  R0 = 0x0100 (Z);
+  W[P0] = R0;
+  P0.L = 0x0e00;
+  P0.H = 0xffc0;
+  P1.L = 0x0e40;
+  P1.H = 0xffc0;
+  R0 = 2;
+  W[P0 + 0x14] = R0;
+  W[P1 + 0x14] = R0;
+  R0 = 0x1000 (Z);
+  [P1 + 0x20] = R0;
+  R0 = 0x1100 (Z);
+  [P0 + 0x20] = R0;
+  P4.L = 0x0e28;
+  P4.H = 0xffc0;
+  CALL mdma_leave_reset;
+  R0 = 0x4405 (Z);
+  W[P1 + 0x08] = R0;
+  R0 = 0x4407 (Z);
+  W[P0 + 0x08] = R0;
+  P2 = 100 (Z);
+  LSETUP(mdma_wait, mdma_wait) LC0 = P2;
+mdma_wait:
+  SSYNC;
+  P0.L = 0x2000;
+  P0.H = 0;
+  R0 = W[P0] (Z);
+  R0 = W[P0 + 2] (Z);
+  R0 = W[P0 + 8] (Z);
+  R0 = W[P0 + 10] (Z);
+  R0 = W[P0 + 12] (Z);
+  R0 = W[P4] (Z);
+  JUMP mdma_finished;
+mdma_leave_reset:
+  R0 = RETS;
+  RETI = R0;
+  RTI;
+mdma_finished:
+  NOP;

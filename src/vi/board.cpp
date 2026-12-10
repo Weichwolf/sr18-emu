@@ -85,7 +85,6 @@ constexpr std::uint32_t scratchpad = 0xffb00000;
 constexpr std::size_t sdram_size = std::size_t{16} * 1024 * 1024;
 constexpr std::size_t l1_bank_size = std::size_t{16} * 1024;
 constexpr std::size_t scratchpad_size = std::size_t{4} * 1024;
-constexpr unsigned bits_per_byte = 8;
 
 enum class FlagWrite : std::uint8_t { assign, clear, set, toggle };
 
@@ -227,6 +226,9 @@ PeripheralClock Board::peripheral_clock() noexcept {
 std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
   auto next = sport_.front().transmit_deadline();
   if (const auto timer = timers_.deadline(); timer && (!next || *timer < *next)) { next = timer; }
+  if (const auto dma = mdma_.deadline(peripheral_clock()); dma && (!next || *dma < *next)) {
+    next = dma;
+  }
   if (!next) { return maximum; }
   // The current core's longest nominal instruction takes fourteen cycles.
   constexpr auto nominal_cycle_bound = 16U;
@@ -236,7 +238,7 @@ std::uint64_t Board::instruction_budget(std::uint64_t maximum) noexcept {
 }
 
 std::uint32_t Board::peripheral_interrupts() const noexcept {
-  return timers_.interrupts() | (dma2_.done() ? dma2_source : 0U) |
+  return timers_.interrupts() | mdma_.interrupts() | (dma2_.done() ? dma2_source : 0U) |
          (dma2_.error() ? dma_error_source : 0U);
 }
 
@@ -286,7 +288,39 @@ void Board::advance_timers() {
 
 void Board::advance_peripherals() {
   advance_timers();
+  advance_mdma();
   advance_audio();
+}
+
+std::span<std::byte> Board::dma_memory(std::uint32_t address, MemoryWidth width) {
+  if (address - scratchpad < scratchpad_size) { return {}; }
+  return memory({.address = address, .size = static_cast<std::size_t>(width)}, true);
+}
+
+void Board::advance_mdma() {
+  const auto clock = peripheral_clock();
+  if (!mdma_.deadline(clock)) { return; }
+  const blackfin::Io access{.owner = this,
+                            .read =
+                                [](void *owner, auto address, auto width, auto &value) noexcept {
+                                  auto &board = *static_cast<Board *>(owner);
+                                  const auto bytes = board.dma_memory(address, width);
+                                  if (bytes.empty()) {
+                                    return board.sound_rom_.read(address, width, value);
+                                  }
+                                  value = read_little(bytes);
+                                  return true;
+                                },
+                            .write =
+                                [](void *owner, auto address, auto width, auto value) noexcept {
+                                  auto &board = *static_cast<Board *>(owner);
+                                  const auto bytes = board.dma_memory(address, width);
+                                  if (bytes.empty()) { return false; }
+                                  write_little(bytes, value);
+                                  return true;
+                                }};
+  mdma_.advance(clock, access);
+  forward_peripheral_interrupts();
 }
 
 void Board::advance_audio() {
@@ -328,6 +362,25 @@ bool Board::write_audio(MemoryWidth width, std::uint32_t address, std::uint32_t 
     pump_audio(clock);
     if (sport_.front().transmit_deadline()) { core_->request_yield(); }
   }
+  return true;
+}
+
+bool Board::write_mdma(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
+  advance_mdma();
+  const auto clock = peripheral_clock();
+  if (!mdma_.write(address, width, value, clock)) { return false; }
+  forward_peripheral_interrupts();
+  if (mdma_.deadline(clock)) { core_->request_yield(); }
+  trace_access('W', width, address, value);
+  return true;
+}
+
+bool Board::read_mdma(MemoryWidth width, std::uint32_t address, std::uint32_t &value) {
+  advance_mdma();
+  const auto result = mdma_.read(address, width);
+  if (!result) { return false; }
+  value = *result;
+  trace_access('R', width, address, value);
   return true;
 }
 
@@ -385,6 +438,8 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     const auto result = dma2_.read(address, width);
     if (!result) { return false; }
     value = *result;
+  } else if (Mdma::contains(address)) {
+    return read_mdma(width, address, value);
   } else if (const auto *reg = find_register(address, width)) {
     value = reg->value;
   } else if (!sound_rom_.read(address, width, value)) {
@@ -397,11 +452,7 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
 bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
   if (auto bytes = memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
       !bytes.empty()) {
-    auto remaining = value;
-    for (auto &byte : bytes) {
-      byte = static_cast<std::byte>(remaining);
-      remaining >>= bits_per_byte;
-    }
+    write_little(bytes, value);
   } else if (const auto flag = flag_register(address, width)) {
     write_flag(gpio_flags_[flag->group], flag->action, static_cast<std::uint16_t>(value));
   } else if (Timers::contains(address)) {
@@ -412,6 +463,8 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
     spi_.write(address, peripheral_clock(), static_cast<std::uint16_t>(value));
   } else if (Dma2::contains(address) || Sport::port(address)) {
     return write_audio(width, address, value);
+  } else if (Mdma::contains(address)) {
+    return write_mdma(width, address, value);
   } else if (width == MemoryWidth::byte && address == panel_data_latch) {
     panel_data_ = static_cast<std::uint8_t>(value);
   } else if (width == MemoryWidth::byte && address == panel_scan_latch) {
