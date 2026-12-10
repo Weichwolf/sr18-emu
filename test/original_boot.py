@@ -13,8 +13,8 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_fill_and_sdram_heap(self):
-        checkpoint = "0x00002344"
+    def test_startup_through_gpio(self):
+        checkpoint = "0x000023a6"
         proc = subprocess.run(
             [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
             text=True,
@@ -31,6 +31,16 @@ class OriginalStartupTest(unittest.TestCase):
         ]
         self.assertEqual(high_sdram_stores[:2], ["W 4 800000 200", "W 4 800000 108"])
         self.assertIn("R 4 800000 200", lines)
+        gpio_accesses = [line for line in lines if re.match(r"^[RW] 2 ffc007[0-9a-f]{2} ", line)]
+        self.assertEqual(gpio_accesses, [
+            "W 2 ffc00740 c3e0",
+            "W 2 ffc00730 3c1f",
+            "W 2 ffc00738 40",
+            "W 2 ffc0073c 40",
+            "W 2 ffc00718 40",
+            "R 2 ffc00700 0",
+        ])
+        self.assertEqual(lines.count("R 4 ffc00014 27a50cb"), 5)
 
         first, end = 0xFF804174, 0xFF804444
         actual_fill = []

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <ostream>
 #include <span>
 #include <vector>
@@ -16,13 +17,22 @@ using blackfin::MemoryWidth;
 
 constexpr std::uint32_t pll_control = 0xffc00000;
 constexpr std::uint32_t pll_divider = 0xffc00004;
+constexpr std::uint32_t chip_id = 0xffc00014;
+constexpr std::uint32_t bf531_chip_id = 0x027a50cb;
 constexpr std::uint32_t sic_wakeup = 0xffc00124;
 constexpr std::uint32_t pll_wakeup_enable = 1U;
 constexpr std::uint32_t pll_ctl_reset = 0x1400;
 constexpr std::uint32_t pll_div_reset = 0x0005;
 constexpr std::uint32_t pll_clock_selection = 0x7e01;
 constexpr std::uint32_t sic_wakeup_reset = 0xffffffff;
+constexpr std::uint32_t uart_scratch = 0xffc0041c;
 constexpr std::uint32_t spi_control = 0xffc00500;
+constexpr std::uint32_t gpio_base = 0xffc00700;
+constexpr std::uint32_t gpio_direction = 0xffc00730;
+constexpr std::uint32_t gpio_polarity = 0xffc00734;
+constexpr std::uint32_t gpio_edge = 0xffc00738;
+constexpr std::uint32_t gpio_both = 0xffc0073c;
+constexpr std::uint32_t gpio_input_enable = 0xffc00740;
 constexpr std::uint32_t dma5_configuration = 0xffc00d48;
 constexpr std::uint32_t data_test_command = 0xffe00300;
 constexpr std::uint32_t instruction_test_command = 0xffe01300;
@@ -41,6 +51,34 @@ constexpr std::size_t sdram_size = std::size_t{16} * 1024 * 1024;
 constexpr std::size_t l1_bank_size = std::size_t{16} * 1024;
 constexpr std::size_t scratchpad_size = std::size_t{4} * 1024;
 constexpr unsigned bits_per_byte = 8;
+
+enum class FlagWrite : std::uint8_t { assign, clear, set, toggle };
+
+struct FlagRegister {
+  std::size_t group;
+  FlagWrite action;
+};
+
+std::optional<FlagRegister> flag_register(std::uint32_t address, MemoryWidth width) noexcept {
+  constexpr auto register_stride = 4U;
+  constexpr auto group_stride = 16U;
+  if (width != MemoryWidth::halfword || address < gpio_base || address >= gpio_direction ||
+      (address - gpio_base) % register_stride != 0) {
+    return std::nullopt;
+  }
+  const auto offset = address - gpio_base;
+  return FlagRegister{.group = offset / group_stride,
+                      .action = static_cast<FlagWrite>((offset % group_stride) / register_stride)};
+}
+
+void write_flag(std::uint16_t &flag, FlagWrite action, std::uint16_t value) noexcept {
+  switch (action) {
+    case FlagWrite::assign: flag = value; break;
+    case FlagWrite::clear: flag = static_cast<std::uint16_t>(flag & ~value); break;
+    case FlagWrite::set: flag |= value; break;
+    case FlagWrite::toggle: flag ^= value; break;
+  }
+}
 
 }
 
@@ -69,7 +107,13 @@ Board::Board(std::ostream *trace)
           Register{.address = pll_control, .width = MemoryWidth::halfword, .value = pll_ctl_reset},
           Register{.address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
           Register{.address = sic_wakeup, .width = MemoryWidth::word, .value = sic_wakeup_reset},
+          Register{.address = uart_scratch, .width = MemoryWidth::halfword},
           Register{.address = spi_control, .width = MemoryWidth::halfword},
+          Register{.address = gpio_direction, .width = MemoryWidth::halfword},
+          Register{.address = gpio_polarity, .width = MemoryWidth::halfword},
+          Register{.address = gpio_edge, .width = MemoryWidth::halfword},
+          Register{.address = gpio_both, .width = MemoryWidth::halfword},
+          Register{.address = gpio_input_enable, .width = MemoryWidth::halfword},
           Register{.address = dma5_configuration, .width = MemoryWidth::halfword},
           Register{.address = data_test_command, .width = MemoryWidth::word},
           Register{.address = instruction_test_command, .width = MemoryWidth::word},
@@ -142,6 +186,10 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
   if (auto bytes = memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
       !bytes.empty()) {
     value = read_little(bytes);
+  } else if (address == chip_id && width == MemoryWidth::word) {
+    value = bf531_chip_id;
+  } else if (const auto flag = flag_register(address, width)) {
+    value = gpio_flags_[flag->group];
   } else if (const auto *reg = find_register(address, width)) {
     value = reg->value;
   } else {
@@ -159,12 +207,14 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
       byte = static_cast<std::byte>(remaining);
       remaining >>= bits_per_byte;
     }
+  } else if (const auto flag = flag_register(address, width)) {
+    write_flag(gpio_flags_[flag->group], flag->action, static_cast<std::uint16_t>(value));
   } else if (auto *reg = find_register(address, width)) {
     if (address == pll_control && ((reg->value ^ value) & pll_clock_selection) != 0) {
       pll_pending_ = true;
     }
     reg->value = value;
-  } else {
+  } else if (address != chip_id || width != MemoryWidth::word) {
     return false;
   }
   trace_access('W', width, address, value);
