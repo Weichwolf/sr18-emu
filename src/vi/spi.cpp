@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "spi.hpp"
 
-#include <algorithm>
+#include "peripheral_clock.hpp"
+
 #include <cstdint>
 
 namespace sr18 {
@@ -35,18 +36,14 @@ bool Spi::contains(std::uint32_t address) noexcept {
   return address >= control && address <= shadow && (address - control) % register_stride == 0;
 }
 
-void Spi::begin_word(Clock clock) noexcept {
+void Spi::begin_word(PeripheralClock clock) noexcept {
   if (complete_at_ || (control_ & enabled_master) != enabled_master || baud_ < 2) { return; }
   const auto bits = (control_ & wide_word) != 0 ? 16U : 8U;
-  const auto system_divisor = std::max(1U, clock.pll_divider & 0x0fU);
-  const auto core_divisor = 1U << ((clock.pll_divider >> 4U) & 3U);
-  const auto clocks = 2ULL * baud_ * bits * system_divisor;
-  const auto duration = (clocks + core_divisor - 1U) / core_divisor;
-  complete_at_ = clock.cycles + duration;
+  complete_at_ = clock.cycles + clock.core_cycles(2ULL * baud_ * bits);
   status_ &= ~(finished | transmit_full);
 }
 
-void Spi::advance(Clock clock) noexcept {
+void Spi::advance(PeripheralClock clock) noexcept {
   while (complete_at_ && clock.cycles >= *complete_at_) {
     const auto completion = *complete_at_;
     complete_at_.reset();
@@ -58,7 +55,7 @@ void Spi::advance(Clock clock) noexcept {
   }
 }
 
-std::uint16_t Spi::read(std::uint32_t address, Clock clock) noexcept {
+std::uint16_t Spi::read(std::uint32_t address, PeripheralClock clock) noexcept {
   advance(clock);
   switch (address) {
     case control: return control_;
@@ -76,7 +73,7 @@ std::uint16_t Spi::read(std::uint32_t address, Clock clock) noexcept {
   return 0;
 }
 
-void Spi::write(std::uint32_t address, Clock clock, std::uint16_t value) noexcept {
+void Spi::write(std::uint32_t address, PeripheralClock clock, std::uint16_t value) noexcept {
   advance(clock);
   switch (address) {
     case control:

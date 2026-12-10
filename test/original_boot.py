@@ -5,6 +5,7 @@
 import re
 import subprocess
 import sys
+from tempfile import TemporaryFile
 import unittest
 
 
@@ -13,17 +14,40 @@ del sys.argv[1:3]
 
 
 class OriginalStartupTest(unittest.TestCase):
-    def test_startup_through_first_spi_status_read(self):
-        checkpoint = "0x00012bee"
-        proc = subprocess.run(
-            [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
-            text=True,
-            capture_output=True,
-            timeout=60,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        lines = proc.stdout.splitlines()
-        self.assertIn(f"Reached {checkpoint}", lines)
+    def test_startup_through_first_sport_transmit(self):
+        checkpoint = "0x00002d88"
+        with TemporaryFile(mode="w+t") as trace:
+            proc = subprocess.run(
+                [EXE, "--firmware", LOADER, "--stop-at", checkpoint, "--trace"],
+                text=True,
+                stdout=trace,
+                stderr=subprocess.PIPE,
+                timeout=90,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            trace.seek(0)
+            lines = []
+            for line in trace:
+                lines.append(line.rstrip())
+                if line == "R 2 ffc00508 1\n":
+                    break
+            spi_bytes = []
+            sport_writes = []
+            last = ""
+            for line in trace:
+                last = line.rstrip()
+                if line.startswith("W 2 ffc0050c "):
+                    spi_bytes.append(int(line.split()[-1], 16))
+                if line.startswith("W 4 ffc00910 "):
+                    sport_writes.append(last)
+
+        self.assertEqual(last, f"Reached {checkpoint}")
+        self.assertEqual(lines[-1], "R 2 ffc00508 1")
+        # Ordered transmit data from the GNU BF531 reference through 0x00002d86.
+        self.assertEqual(spi_bytes, [0x17, 0x50, 0x10, 0x0e, 0x21, 0x80] + [0x20] * 64
+                         + [0xc0] + [0] * 64 + [0x40] + [0] * 16 + [0x29, 2, 0xa6, 0, 0xa7, 1])
+        self.assertEqual(sport_writes, ["W 4 ffc00910 7ffff"])
+
         self.assertIn("W 4 42edd8 40", lines)
         self.assertIn("W 2 ffc00a14 1", lines)
         high_sdram_stores = [
@@ -81,7 +105,8 @@ class OriginalStartupTest(unittest.TestCase):
 
         first, end = 0xFF804174, 0xFF804444
         actual_fill = []
-        for width, address, value in re.findall(r"^W (\d+) ([0-9a-f]+) ([0-9a-f]+)$", proc.stdout, re.M):
+        for width, address, value in re.findall(r"^W (\d+) ([0-9a-f]+) ([0-9a-f]+)$",
+                                                "\n".join(lines), re.M):
             address = int(address, 16)
             if first <= address < end:
                 actual_fill.append((int(width), address, int(value, 16)))
@@ -104,8 +129,6 @@ class OriginalStartupTest(unittest.TestCase):
         self.assertEqual({b - a for a, b in zip(ticks[:-1], ticks[1:], strict=True)}, {11})
         self.assertLess(ticks[-2], 400_000)
         self.assertLessEqual(400_000, ticks[-1])
-        self.assertEqual([line for line in lines if line.startswith("R 2 ffc00508 ")],
-                         ["R 2 ffc00508 1"])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ else()
   find_package(blackfin CONFIG REQUIRED)
 endif()
 
-add_executable(sr18-emu src/app/main.cpp src/vi/boot.cpp src/vi/board.cpp src/vi/spi.cpp)
+add_executable(sr18-emu src/app/main.cpp src/vi/boot.cpp src/vi/board.cpp src/vi/spi.cpp src/vi/sport.cpp)
 set_target_properties(sr18-emu PROPERTIES
   CXX_STANDARD 23
   CXX_STANDARD_REQUIRED ON
@@ -47,6 +47,6 @@ if(BUILD_TESTING)
   if(SR18_TEST_FIRMWARE)
     add_test(NAME boot.sr18_v102 COMMAND "${Python3_EXECUTABLE}"
       "${PROJECT_SOURCE_DIR}/test/original_boot.py" "$<TARGET_FILE:sr18-emu>" "${SR18_TEST_FIRMWARE}")
-    set_tests_properties(boot.sr18_v102 PROPERTIES TIMEOUT 65)
+    set_tests_properties(boot.sr18_v102 PROPERTIES TIMEOUT 95)
   endif()
 endif()

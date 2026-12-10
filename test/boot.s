@@ -159,3 +159,45 @@ spi_wait_queue:
   R1 = W[P0 + 0x10] (Z);
   R1 = W[P0 + 0x08] (Z);
   NOP;
+
+.section .text.sport_transmit,"ax",@progbits
+  P0.L = 0x0800;
+  P0.H = 0xffc0;
+  P1.L = 0x0900;
+  P1.H = 0xffc0;
+  R1 = W[P0 + 0x30] (Z);
+  R0 = 15;
+  W[P0 + 0x04] = R0;
+  P2 = 8;
+  LSETUP(sport_fill_short, sport_fill_short) LC0 = P2;
+sport_fill_short:
+  W[P0 + 0x10] = R0;
+  R1 = W[P0 + 0x30] (Z);
+  W[P0 + 0x10] = R0;
+  R1 = W[P0 + 0x30] (Z);
+  R1 = W[P1 + 0x30] (Z);
+  R0 = 31;
+  W[P1 + 0x04] = R0;
+  R0.H = 0xabcd;
+  P2 = 4;
+  LSETUP(sport_fill_long, sport_fill_long) LC0 = P2;
+sport_fill_long:
+  [P1 + 0x10] = R0;
+  R1 = W[P1 + 0x30] (Z);
+  [P1 + 0x10] = R0;
+  R1 = W[P1 + 0x30] (Z);
+  R0 = 32;
+  W[P1 + 0x30] = R0;
+  R1 = W[P1 + 0x30] (Z);
+  R0 = 3;
+  W[P1] = R0.L;
+  R1 = W[P1 + 0x30] (Z);
+  P2 = 1400 (Z);
+  LSETUP(sport_clock_wait, sport_clock_wait) LC0 = P2;
+sport_clock_wait:
+  NOP;
+  R1 = W[P1 + 0x30] (Z);
+  R0 = 16;
+  W[P1 + 0x30] = R0;
+  R1 = W[P1 + 0x30] (Z);
+  R1 = [P1 + 0x10]; // The transmit data register is write-only.
