@@ -124,13 +124,14 @@ Generate a kit reference plan with
 The plan uses the manual's factory MIDI note map for all 24 drum and percussion
 pads, bass notes 43, 52 and 60, and velocities 48, 80 and 112. The default
 channels are 10 for drums and percussion and 1 for bass, as on the reference
-unit. Set the channel options to match the device. Selection and restore send
-Bank Select and Program Change on each distinct channel in use. The last MIDI events
+unit. Set the channel options to match the device. For factory kits, selection
+and restore follow the page 48 table with Bank Select MSB 0 and LSB 0, then
+Program Change 00–99 on each distinct channel in use. The last MIDI events
 reload preset 00 by default. Set `--restore` to the preset to resume after
 the session and use the accompanying `restore.mid` after an interrupted run.
 The runner reads the same frame-timestamped `events.txt` as the dry plan.
 Split longer work into batches that fit the runner's capture duration.
-[Alesis reference manual, pp. 46 and 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+[Alesis reference manual, factory kit bank table, p. 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=48)
 
 Run `tools/capture_audio.py` on each completed batch. It keeps each program,
 layer, pad, MIDI note and velocity in the manifest along with the recording
@@ -371,6 +372,12 @@ uninterrupted session and in 1,413 steps sized for 64 frames at 44.1 kHz.
 The stepped session queued the MIDI bytes as their deadlines approached.
 It produced the same 175,991 timestamped SPORT0 records and the same rendered
 24-bit WAV. This checks the session boundary and serial event order.
+
+The direct WAV export and the offline trace renderer produced byte-identical
+files of 89,409 stereo frames for that replay. With one native frame fed per
+call, the best-quality sinc converter first emitted PCM after 145 native frames
+(3.34 ms of input). Include converter lookahead and host buffering when
+measuring live latency. [libsamplerate streaming FAQ](https://libsndfile.github.io/libsamplerate/faq.html)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
