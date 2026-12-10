@@ -6,7 +6,7 @@ The project follows the source boundaries used by `blofeld-emu`.
 | --- | --- |
 | `src/app/` | Executable, configuration and coordination of the instrument and host. |
 | `src/vi/` | SR-18 application loader, board memory and early initialization through the native Blackfin core. |
-| `src/host/` | Planned host audio, MIDI and file integration. |
+| `src/host/audio/` | SPORT0-to-PCM conversion and stereo WAV output. |
 | `tools/` | Development tools for acquiring and verifying inputs. |
 
 The SR-18 service parts list identifies the ADSP-BF531. The [firmware notes](firmware.md)
@@ -34,6 +34,11 @@ change arms the wakeup. When the core executes
 `IDLE`, the board checks `SIC_IWR` and advances directly to the enabled PLL lock
 event in one step.
 The core owns interrupt vector accesses. [BF533 hardware reference, PLL programming](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=343)
+
+The host audio stream pairs consecutive SPORT0 primary words into stereo frames
+and checks their cadence. It retains partial frames and resampler state across
+host blocks, converts the nominal firmware rate to 44.1 kHz and drains at the end
+of a finite render. The WAV writer consumes the same PCM stream. [Output sample clock](sound-rom.md#output-sample-clock)
 
 The board provides the SIC mask and three assignment registers with their
 hardware reset values. The firmware later installs its IVG7–IVG14 handlers

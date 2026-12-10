@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#ifdef SR18_HAS_WAV
+#include "host/audio/wav.hpp"
+#endif
+
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
 #include "vi/panel.hpp"
 #include "vi/serial_flash.hpp"
 #include "vi/sound_rom.hpp"
 
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -134,9 +140,48 @@ struct FilePaths {
   const char *midi_input{};
   const char *panel_input{};
   const char *sport_output{};
+  const char *wav_output{};
   const char *flash_input{};
   const char *flash_output{};
 };
+
+std::expected<std::vector<std::byte>, std::string> load_application(const char *path) {
+  constexpr auto flash_capacity = static_cast<std::streamsize>(sr18::SerialFlash::size_bytes);
+  std::ifstream file(path, std::ios::binary | std::ios::ate);
+  if (!file) { return std::unexpected(std::format("Cannot open application loader {}", path)); }
+  const auto size = file.tellg();
+  if (size <= 0 || size > flash_capacity) {
+    return std::unexpected("The application loader must fit in the 1 MiB serial flash");
+  }
+  std::vector<std::byte> loader(static_cast<std::size_t>(size));
+  if (!file.seekg(0).read(reinterpret_cast<char *>(loader.data()), size)) {
+    return std::unexpected(std::format("Cannot read application loader {}", path));
+  }
+  return loader;
+}
+
+bool requested_stop(sr18::BootStop stop) noexcept {
+  return stop == sr18::BootStop::requested_address || stop == sr18::BootStop::requested_cycle;
+}
+
+std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std::byte> loader,
+                                                             sr18::BootOptions options,
+                                                             const char *wav_path) {
+  if (wav_path == nullptr) { return sr18::run_application(loader, options); }
+#ifdef SR18_HAS_WAV
+  auto wav = sr18::host::audio::WavOutput::create(wav_path);
+  if (!wav) { return std::unexpected(std::format("{} ({})", wav.error(), wav_path)); }
+  options.sport_output = wav->input();
+  auto result = sr18::run_application(loader, options);
+  const auto status = wav->finish();
+  if (result && requested_stop(result->stop) && !status) {
+    return std::unexpected(std::format("{} ({})", status.error(), wav_path));
+  }
+  return result;
+#else
+  return std::unexpected("--wav-out requires a build with libsamplerate");
+#endif
+}
 
 int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &files) {
   std::vector<std::byte> sound_rom;
@@ -159,7 +204,8 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
     }
     flash = std::move(*image);
   } else if (files.flash_output != nullptr) {
-    flash.resize(sr18::SerialFlash::size_bytes, std::byte{0xff});
+    constexpr auto erased = std::byte{0xff};
+    flash.resize(sr18::SerialFlash::size_bytes, erased);
   }
   options.flash_image = flash;
   std::vector<sr18::MidiByte> midi_input;
@@ -183,20 +229,9 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
     options.panel_input = panel_input;
   }
 
-  constexpr auto flash_capacity = static_cast<std::streamsize>(sr18::SerialFlash::size_bytes);
-  std::ifstream file(path, std::ios::binary | std::ios::ate);
-  if (!file) {
-    std::cerr << "Cannot open application loader " << path << '\n';
-    return EXIT_FAILURE;
-  }
-  const auto size = file.tellg();
-  if (size <= 0 || size > flash_capacity) {
-    std::cerr << "The application loader must fit in the 1 MiB serial flash\n";
-    return EXIT_FAILURE;
-  }
-  std::vector<std::byte> loader(static_cast<std::size_t>(size));
-  if (!file.seekg(0).read(reinterpret_cast<char *>(loader.data()), size)) {
-    std::cerr << "Cannot read application loader " << path << '\n';
+  const auto loader = load_application(path);
+  if (!loader) {
+    std::cerr << loader.error() << '\n';
     return EXIT_FAILURE;
   }
 
@@ -209,7 +244,7 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
     }
     options.sport_out = &sport_output;
   }
-  const auto result = sr18::run_application(loader, options);
+  const auto result = launch_firmware(*loader, options, files.wav_output);
   if (sport_output.is_open()) {
     sport_output.close();
     if (!sport_output) {
@@ -221,9 +256,7 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
     std::cerr << result.error() << '\n';
     return EXIT_FAILURE;
   }
-  if (files.flash_output != nullptr &&
-      (result->stop == sr18::BootStop::requested_address ||
-       result->stop == sr18::BootStop::requested_cycle) &&
+  if (files.flash_output != nullptr && requested_stop(result->stop) &&
       !save_flash_image(files.flash_output, flash)) {
     return EXIT_FAILURE;
   }
@@ -250,26 +283,30 @@ int invalid_arguments() {
 }
 
 bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, FilePaths &files) {
+  struct FileOption {
+    std::string_view name;
+    const char *FilePaths::*path;
+  };
+
+  constexpr std::array file_options{
+      FileOption{.name = "--sound-rom", .path = &FilePaths::sound_rom},
+      FileOption{.name = "--midi-in", .path = &FilePaths::midi_input},
+      FileOption{.name = "--panel-in", .path = &FilePaths::panel_input},
+      FileOption{.name = "--flash-in", .path = &FilePaths::flash_input},
+      FileOption{.name = "--flash-out", .path = &FilePaths::flash_output},
+      FileOption{.name = "--sport-out", .path = &FilePaths::sport_output},
+      FileOption{.name = "--wav-out", .path = &FilePaths::wav_output},
+  };
   for (std::size_t index = 0; index < args.size(); ++index) {
     const std::string_view argument = args[index];
     if (argument == "--trace" && options.trace == nullptr) {
       options.trace = &std::cout;
-    } else if (argument == "--sound-rom" && files.sound_rom == nullptr && index + 1 < args.size()) {
-      files.sound_rom = args[++index];
-    } else if (argument == "--midi-in" && files.midi_input == nullptr && index + 1 < args.size()) {
-      files.midi_input = args[++index];
-    } else if (argument == "--panel-in" && files.panel_input == nullptr &&
-               index + 1 < args.size()) {
-      files.panel_input = args[++index];
-    } else if (argument == "--flash-in" && files.flash_input == nullptr &&
-               index + 1 < args.size()) {
-      files.flash_input = args[++index];
-    } else if (argument == "--flash-out" && files.flash_output == nullptr &&
-               index + 1 < args.size()) {
-      files.flash_output = args[++index];
-    } else if (argument == "--sport-out" && files.sport_output == nullptr &&
-               index + 1 < args.size()) {
-      files.sport_output = args[++index];
+    } else if (const auto *const file =
+                   std::ranges::find(file_options, argument, &FileOption::name);
+               file != file_options.end()) {
+      auto &path = files.*file->path;
+      if (path != nullptr || index + 1 >= args.size()) { return false; }
+      path = args[++index];
     } else if (argument == "--stop-at" && !options.stop_before && index + 1 < args.size()) {
       options.stop_before = address(args[++index]);
       if (!options.stop_before) { return false; }
@@ -292,7 +329,7 @@ int main(int argc, char *argv[]) {
                  "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
                  "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--midi-in FILE]\n"
                  "                [--panel-in FILE] [--flash-in FILE] [--flash-out NEW_FILE]\n"
-                 "                [--sport-out NEW_FILE] [--trace]\n"
+                 "                [--sport-out NEW_FILE] [--wav-out NEW_FILE] [--trace]\n"
                  "Load and run the original SR-18 application.\n";
     return EXIT_SUCCESS;
   }

@@ -17,6 +17,8 @@ build/strict/sr18-emu --version
 ```
 
 Use `release` in place of `strict` for the optimized build.
+Install the `libsamplerate` development package and `pkg-config` to enable
+direct WAV export.
 
 ## Local references
 
@@ -83,7 +85,7 @@ from a finite MIDI replay.
 ```sh
 build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
   --sound-rom build/local/sr18-sound.rom --midi-in build/local/notes.txt \
-  --stop-cycle 610000000 --sport-out build/local/sport0.txt
+  --stop-cycle 610000000 --sport-out build/local/sport0.txt --wav-out build/local/sport0.wav
 ```
 
 `--stop-cycle` takes an absolute decimal timestamp from boot. The run stops at
@@ -94,12 +96,14 @@ Choose a limit after the last scheduled MIDI byte with time for the release.
 unsigned raw words in transmission order. It keeps the native timing and
 amplitude for offline comparison. The SR-18 output clock and the 44.1 kHz
 hardware capture rate are documented in [sound-rom.md](sound-rom.md).
+`--wav-out` writes 24-bit stereo PCM at 44.1 kHz with unity gain and the
+original slot order and polarity. The two output options can be used independently.
 
 Use Python with NumPy and `libsamplerate` to convert a continuous firmware
 1.02 trace to a new 24-bit stereo WAV at 44.1 kHz.
 
 ```sh
-python3 tools/render_sport.py build/local/sport0.txt build/local/sport0.wav \
+python3 tools/render_sport.py build/local/sport0.txt build/local/sport0-from-trace.wav \
   > build/local/sport0.json
 ```
 
