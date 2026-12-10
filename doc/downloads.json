@@ -1,0 +1,47 @@
+{
+  "checked_on": "2026-12-10",
+  "files": [
+    {
+      "file": "sr18_v1.02.zip",
+      "description": "Alesis SR-18 application firmware update v1.02",
+      "source": "https://www.alesis.com/rscdn/919/downloads/sr18_v1.02.zip",
+      "bytes": 228060,
+      "sha256": "d0d9c08ba78aacd1869b6d4e0fcb6f12f378b452fd0e4a6c403995df89c8ef3f"
+    },
+    {
+      "file": "ld32-app-1.02.syx",
+      "description": "MIDI SysEx payload of the Alesis SR-18 v1.02 update",
+      "archive": "sr18_v1.02.zip",
+      "bytes": 407845,
+      "sha256": "01ab6ea6a5001d3afa3959c51eccc6de570aaa6baa3f1110c3422dc606197429"
+    },
+    {
+      "file": "sr18_reference_manual_reve.pdf",
+      "description": "Reference manual Rev E, including the MIDI implementation chart",
+      "source": "https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf",
+      "bytes": 3437357,
+      "sha256": "97b9a97264cc6be1f05636efea2c5f8c3e007b7e8c74923099c71ff991eb1292"
+    },
+    {
+      "file": "sr18_quickstart_guide_revc.pdf",
+      "description": "Multilingual quickstart guide Rev C, including German",
+      "source": "https://www.alesis.com/rscdn/919/documents/sr18_quickstart_guide_revc.pdf",
+      "bytes": 2807805,
+      "sha256": "c7a014a78ec5290b9220724e8e984e40d3fd25c39058af0bfcd2a9b130219776"
+    },
+    {
+      "file": "sr18_patternsoundlist.pdf",
+      "description": "Factory pattern, kit, bass and sound lists",
+      "source": "https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf",
+      "bytes": 391902,
+      "sha256": "54d5fac7209a554dd5b6e53e91ea656de16681ec27f53373b6bdaaed6cdaa4ec"
+    },
+    {
+      "file": "sr_18_2008_alesis_product_overview.pdf",
+      "description": "Alesis 2008 product overview",
+      "source": "https://www.alesis.com/rscdn/919/documents/sr_18_2008_alesis_product_overview.pdf",
+      "bytes": 697753,
+      "sha256": "984ba60aac5ae4e322f17bfb4e5829132324bea4fbd95ff9b28362e27c5c0b05"
+    }
+  ]
+}
