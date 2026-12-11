@@ -86,15 +86,14 @@ struct CachedBlock {
 class BlockCache {
 public:
   [[nodiscard]] CachedBlock *find(std::uint32_t pc) noexcept {
-    auto &set = set_for(pc);
-    for (auto &block : set.blocks) {
-      if (!block.source.empty() && block.address == pc) { return &block; }
-    }
-    return nullptr;
+    if (auto *block = set_for(pc).find(pc)) { return block; }
+    return alternate_for(pc).find(pc);
   }
 
   CachedBlock &replacement(std::uint32_t pc) noexcept {
     auto &set = set_for(pc);
+    if (auto *slot = set.empty_slot()) { return *slot; }
+    if (auto *slot = alternate_for(pc).empty_slot()) { return *slot; }
     auto &replacement = set.blocks[set.next];
     set.next = (set.next + 1) % set.blocks.size();
     return replacement;
@@ -117,9 +116,31 @@ private:
   struct Set {
     std::array<CachedBlock, 4> blocks;
     std::size_t next{};
+
+    CachedBlock *find(std::uint32_t pc) noexcept {
+      for (auto &block : blocks) {
+        if (!block.source.empty() && block.address == pc) { return &block; }
+      }
+      return nullptr;
+    }
+
+    CachedBlock *empty_slot() noexcept {
+      for (auto &block : blocks) {
+        if (block.source.empty()) { return &block; }
+      }
+      return nullptr;
+    }
   };
 
   Set &set_for(std::uint32_t pc) noexcept { return sets_[(pc / halfword_size) % set_count]; }
+
+  // Conflicting PCs share a remainder. Use the quotient to place them in
+  // different alternate sets without moving any installed native images.
+  Set &alternate_for(std::uint32_t pc) noexcept {
+    const auto word = pc / halfword_size;
+    const auto step = 1 + ((word / set_count) % (set_count - 1));
+    return sets_[(word + step) % set_count];
+  }
 
   // Leave room for the application's boot and steady-state working sets.
   // A prime index also distinguishes matching low bits in different banks.
