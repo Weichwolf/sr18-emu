@@ -1005,6 +1005,57 @@ takes was 0.956. The uncalibrated onset difference
 varied by 1.60 ms. The eight hardware takes used 2,048 frames and logged
 zero xruns or dropped MIDI events.
 
+Two refitted 4,450 Hz records extend the kick decays for those programs.
+The mono index `4` record retains its first 1,669 source frames and
+extends from 2,298 to 3,961 frames. The stereo low-velocity index `10`
+record retains its first 1,335 frames and extends from 1,848 to 4,228
+frames. The refit used the earlier effects-bypassed takes and the measured
+playback interpolation. The other 997 PCM records were checked byte for
+byte against the comparison ROM. All record endpoints and loop starts
+remained exactly zero.
+
+Six fresh velocity-80 hardware takes covered drum pad 1 in `57`–`59`.
+The original ROM exceeded the 1 dB decay limit on every take. With the
+refitted ROM the largest audible 50 ms decay error was 0.897 dB. The
+largest RMS and dominant-octave errors in the two 60 ms windows were
+0.039 and 0.047 dB. The attack windows gave the same results before
+and after extending the decays.
+
+Index `4` used the same waveform across all eight screened velocities
+from 48 through 120. A single layer now selects the record across 1–127
+in the local ROM. Eight additional takes of program `57` drum pad 1 at
+velocities 49, 70, 94 and 119 reproduced the attack within 0.038 dB RMS
+and the audible decay within 0.875 dB. The uncalibrated onset difference
+varied by 0.248 ms in those eight takes. The hardware sessions used
+44.1 kHz and 2,048 frames, with zero xruns and dropped MIDI events.
+
+The combined local 999-record image includes these kick records and
+the earlier program `53` snare refit. The four corrected PCM records
+matched their respective qualification images byte for byte. The
+combined image reproduced the six program `57`–`59` comparison scores.
+Replaying 22 calibrated snare comparisons against the previous program
+`53` recordings gave at most 0.391 dB RMS error and 0.777 dB decay error.
+
+For program `58` drum pad 1, a dense sweep between velocities 89 and
+110, with the earlier probes at 88 and 111, identified three waveform
+groups. The low group lasts through 89, the middle group covers 90–110,
+and the high group starts at 111. Each classification met 0.995
+correlation in both audible 60 ms windows against its group reference.
+Eight fresh boundary takes at velocities 89, 90, 110 and 111 reproduced
+the hardware transitions. A three-layer diagnostic ROM also played two
+fresh velocity-118 strikes. The low layer stayed within the audio limits.
+The middle layer reached 1.26 dB decay error, and the high layer reached
+2.20 dB RMS error in the second 60 ms window. These layers need further
+firmware comparison before they enter the combined bank.
+
+To test whether the new layer could share an existing slot elsewhere in
+the bank, two takes per velocity compared index `297` against index `298`
+with layer level 64. At velocities 48, 80 and 112, the largest audible
+decay error was 0.265 dB after alignment and the lowest 60 ms correlation
+was 0.9985. The uncalibrated relative onset shifted from −7.50 ms to
++0.143 ms across those velocities. The two records stay separate in the
+combined bank pending a calibrated start-position fit.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1014,6 +1065,29 @@ and seven had no consistent candidate. The three bass notes gave index
 sets still need the other velocities and the stock mix comparison. All
 four sessions ran at 44.1 kHz and 512 frames with zero xruns and zero
 dropped MIDI events.
+
+The fitted drum and percussion levels for `61`–`64` were `95/80`,
+`92/99`, `93/89` and `84/83` against program `00` drum level 98. Layer
+gain narrowed the velocity-80 screen to 62 single candidates. Another
+76 dry takes at velocities 48 and 112 yielded 90 single candidates,
+three ambiguous assignments and seven without a consistent match.
+
+The effects-bypassed comparisons yielded 65 unique level, pan and integer
+tuning fits for 95 eligible pads at 0.12 dB gain tolerance and 0.995
+waveform correlation. Of these, 62 also had a single sound index. Across
+the 20 sessions, 184 dry and 107 effects-bypassed targets supplied usable
+takes. Each accepted session logged zero xruns and dropped MIDI events.
+One capture with an xrun was repeated, and five long retakes completed
+the previously unfinished tails. The longest active bin ended at 2.50 s.
+
+Program `64` percussion pad 11 exceeded the standard attack detector's
+window in its bypass take and both retakes. The waveform detector found
+the same onset at 145.65 ms relative to the recorded MIDI schedule in
+all three takes. The lowest repeat correlation was 0.99877 in the
+aligned 60 ms windows. Its pad controls still need a comparison with a
+longer Note On and a calibrated onset. The new sessions used 44.1 kHz
+and 2,048 frames. JACK returned to 64 frames with the same routing and
+both OCTA-CAPTURE preamps at sensitivity index 28.
 
 The velocity-80 dry screen for `73`–`76` compared all 108 takes. At 0.995
 correlation in both audible 60 ms windows, 56 of the 100 assignments had
@@ -1705,6 +1779,13 @@ in four alternating warm replay pairs. Cold and warm replays preserved all
 262,796 timestamped SPORT0 words and 133,509 stereo PCM frames. Each
 candidate run exceeded the 1.451 ms period in at least 1,314 of 1,315
 steps. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/159)
+
+The wider native runs in blocks with multiple DSP products preserved the
+262,796 timestamped SPORT0 words and 133,509 stereo PCM frames. In four
+warm pairs, the median post-boot step ranged from 1.709 to 1.747 ms,
+against 1.745 to 1.789 ms for the baseline. Host instructions rose from
+19.251 to 19.291 billion. Each run still exceeded the 1.451 ms period in
+1,314 of 1,315 post-boot steps. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/161)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
