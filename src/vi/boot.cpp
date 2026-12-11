@@ -205,6 +205,7 @@ struct Application::Impl {
 
   BootResult run_until(std::optional<std::uint64_t> stop_cycle, CodePreparation preparation);
   std::optional<BootResult> install_block(CodePreparation preparation);
+  blackfin::NativeTarget lookup_block(std::uint32_t pc) noexcept;
   blackfin::RunResult run_slice(std::optional<std::uint64_t> stop_cycle);
 
   Board board;
@@ -266,11 +267,24 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
   return std::nullopt;
 }
 
+blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcept {
+  if (stop_before == pc || !board.deadline_is_current()) { return {}; }
+  const auto *block = blocks.find(pc);
+  if (block == nullptr || !block->matches(board.instructions(pc))) { return {}; }
+  board.watch_instructions(pc, block->size);
+  return {.image = &block->image, .variant = 0};
+}
+
 blackfin::RunResult Application::Impl::run_slice(std::optional<std::uint64_t> stop_cycle) {
   blackfin::RunResult result;
   if (const auto deadline = board.execution_deadline(stop_cycle)) {
-    result = *deadline > core.progress().cycles ? core.run_until(*deadline, instruction_budget)
-                                                : core.run(1);
+    const blackfin::NativeLookup lookup{.owner = this,
+                                        .find = [](void *owner, std::uint32_t pc) noexcept {
+                                          return static_cast<Impl *>(owner)->lookup_block(pc);
+                                        }};
+    result = *deadline > core.progress().cycles
+                 ? core.run_until(*deadline, instruction_budget, lookup)
+                 : core.run(1);
   } else {
     result = core.run(instruction_budget);
   }

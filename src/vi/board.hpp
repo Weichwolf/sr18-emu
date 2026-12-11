@@ -34,8 +34,12 @@ class Board {
 public:
   explicit Board(const BootOptions &options);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
-  [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
+  [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const noexcept;
   void watch_instructions(std::uint32_t address, std::size_t size) noexcept;
+
+  [[nodiscard]] bool deadline_is_current() const noexcept {
+    return !peripheral_deadline_dirty_ && !instruction_write_;
+  }
 
   [[nodiscard]] bool take_instruction_write() noexcept {
     const auto written = instruction_write_;

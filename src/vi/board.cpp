@@ -195,7 +195,7 @@ std::span<std::byte> Board::loader_memory(std::uint32_t address, std::size_t siz
   return memory({.address = address, .size = size}, true);
 }
 
-std::span<const std::byte> Board::instructions(std::uint32_t address) const {
+std::span<const std::byte> Board::instructions(std::uint32_t address) const noexcept {
   for (const auto &region : memory_) {
     const auto offset = static_cast<std::size_t>(address - region.base);
     if (region.code && offset < region.bytes.size()) {
