@@ -317,6 +317,16 @@ responses to the program changes. The capture audit now covers 2,349 of 8,100
 stock targets, with all targets for `00`–`28`. JACK returned to 44.1 kHz and
 64 frames after recording. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `29`–`32` (`HipHop3`, `HipHop4`, `HipHop5` and `Jazz01`) have all
+81 stock targets per kit. Nine-second windows captured the seven outstanding
+tails through their last active bin at 3.10 seconds. The retaken attacks
+matched above 0.99951. An earlier retake session was discarded after three
+xruns. All thirteen accepted sessions recorded zero xruns and zero dropped
+MIDI events at 44.1 kHz and 512 frames. Each pair of programs differed in
+21–25 of the 25 compared attacks at velocity 80 using a correlation threshold
+of 0.95. The capture audit now covers 2,673 of 8,100 stock targets, with all
+targets for `00`–`32`. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -652,6 +662,17 @@ compilation in nine steps, down from ten. Across the 626 fully prepared steps
 after startup, median wall time went from 6.71 to 6.51 ms and p99 from 11.86
 to 11.74 ms. All 626 steps exceeded the 1.45 ms period. The restart test also
 reused a prepared loop after data changed just beyond the loop's final jump.
+
+Scanning toward forward conditional targets across intervening transfers and
+allowing up to 96 instructions per block kept more of the branch paths in the
+subroutine at `0x13342` inside prepared code. Across the cold and warm Kit 00
+replays, after cycle 457,000,000 in each pass, transfers to the host fell from
+35,859,792 to 26,292,318. Both traces contain the same 175,991 timestamped
+SPORT0 records per replay. The MIDI-clock pattern replay also reproduced its
+262,796 timestamped SPORT0 words. In a same-CPU timed pair, the 626 fully
+prepared steps after startup went from 6.47 to 5.58 ms at the median and
+from 9.56 to 8.02 ms at p99. The prepared pass needed compilation in four
+steps, down from nine. All 626 steps still exceeded the 1.45 ms period.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
