@@ -604,6 +604,14 @@ returned the same candidate sets for programs `00`–`03`. The gain check and
 the additional notes and velocities still give `600` for `00`, `602` or `606`
 for `01`, `603` for `02`, and `615` for `03`.
 
+The velocity-80 dry screen for programs `10`–`12` recorded 81 usable takes
+at 44.1 kHz with a 512-frame JACK period, zero xruns and zero lost MIDI
+events. Both OCTA-CAPTURE inputs used sensitivity index 28. After alignment
+and the layer gain fit, 44 of 75 assignments had one candidate, 25 had
+multiple candidates and six had none. Bass notes 43, 52 and 60 gave index
+`623` for program `10`, `624` for `11`, and `622` or `625` for `12`.
+The remaining candidates need further velocities or tuning comparisons.
+
 Dry takes of drum pads 1 and 2 matched firmware multisample indices `46`
 and `135` in program `13`, and `16` and `77` in program `14`. At each of
 velocities 48, 80 and 112, each take had one match among 582 or 583 compared
@@ -1160,6 +1168,22 @@ Cold compilation and warm loading of all 3,059 blocks reproduced the
 A separate MIDI Thru replay preserved all 15 timestamped outgoing UART
 bytes and 130,418 timestamped SPORT0 words. The separately installed
 Blackfin package also passed the firmware integration tests.
+
+An address sample of 382,852 board reads in the MIDI-clock replay found
+190,054 reads of the chip ID and 192,275 reads of the SPI status or receive
+registers. Checking these addresses before the RAM and peripheral search
+reduced the replay from 61.412 to 57.375 billion host instructions. Reusing
+the already admitted Blackfin entry on a resolved transfer reduced the
+same baseline to 59.281 billion when tested separately.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/131)
+
+Together, the changes used 55.244 billion host instructions in both warm
+runs, 10.04% below the paired controls. The medians for the 1,315 post-boot
+steps were 2.741 and 2.547 ms, against 2.716 and 2.702 ms. Their p99 values
+were 5.204 and 4.410 ms, against 4.639 and 4.761 ms. Every step still
+exceeded the 1.451 ms period. The paired runs reproduced all 262,796
+timestamped SPORT0 words and 133,509 stereo PCM frames. The MIDI Thru
+replay also matched all 15 outgoing UART bytes and its complete SPORT0 trace.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
