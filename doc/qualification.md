@@ -265,6 +265,27 @@ Drum and percussion use key 64. Bass uses the played note. Template links
 can produce audio even when a factory assignment is missing. Verify the
 mapped targets separately against independent hardware recordings.
 
+Use `--mapped-from` to capture only the playable combinations of program,
+layer, pad, note and velocity. The plan and extracted manifest carry the
+image digest. For example, generate a dry bass holdout, record and extract
+it using the capture procedure, then rerun the image audit with the
+session directory.
+
+```sh
+python3 tools/preset_capture.py build/local/captures/bass-29-40 {29..40} \
+    --mapped-from build/local/factory-program-coverage.json \
+    --profile dry --layer bass --velocity 80 --bass-gate-ms 950 --window-ms 1750
+# After hardware capture and extraction
+python3 tools/program_coverage.py --zero-crossings build/local/bank-plan.json \
+    --capture build/local/captures/bass-29-40
+```
+
+Repeat `--capture` for additional sessions. The audit checks the ROM hash,
+MIDI program selection and note events, capture plan, recording hashes,
+take quality and byte equality of each clip with its raw stereo window.
+An accepted session establishes recording provenance. Compare its audio
+with the firmware separately.
+
 To record just the pending targets in a batch, pass the audit report to
 `--pending-from`. Select the same programs and velocities as the batch.
 For takes with unfinished tails, give the retake a longer window.
@@ -960,6 +981,51 @@ each at Note Off. Only the middle take met the full decay limit. Both
 new hardware sessions used 1,024 frames and logged zero xruns and zero
 dropped MIDI events. JACK returned to 64 frames with the original routes
 and sensitivity index 28 on both inputs.
+
+### Packed bass programs 29–99
+
+Across 213 dry takes at velocity 80, notes 43, 52 and 60 agreed on a
+single index per program. Programs `50`–`99` all matched index 600.
+The diagnostic image uses program `00` level 84 as a calibration reference
+and selects the closest firmware gain to each program's median offset.
+These levels are estimates. In programs `44` and `46`, even level 99
+left the first 60 ms about 2.167 dB low. Apply that correction to the
+note-60 sources of indices 627 and 626 respectively.
+
+To fit the 71 new program records, average the channels of index 601 at
+note 52. Their correlation was 0.999997 and their RMS difference was
+under 0.001 dB. The other 994 PCM records retain their original payloads.
+The image SHA-256 is
+`5a269176379fe0521f9b24462f67cda5135e3a8c6e641326619790a0e608d3e1`.
+It has 92 assigned bass programs and 99 playable bass targets. This brings
+the mapped total to 5,310 of 8,100. Another 729 targets lack a matching
+key or velocity layer and 2,061 lack an explicit assignment.
+
+After freezing this image, record every mapped bass target in programs
+`29`–`99` once at velocity 80. The four sessions used gates of 950 ms
+(`29`–`40`), 1,050 ms (`41`–`59`), 850 ms (`60`–`79`) and 1,250 ms
+(`80`–`99`). All 78 recordings passed the session and raw window checks.
+JACK initially denied RR priority 65. The launcher verified callback
+priority 15. All four 44.1 kHz sessions logged zero xruns and zero lost
+MIDI events at 1,024 frames. JACK returned to 64 frames with the original
+routes and both preamps at sensitivity index 28.
+
+Firmware 1.02 on Blackfin `8010d52` played the same MIDI selections. After
+attack alignment, all 78 met the two 60 ms RMS and dominant-band limits,
+with maximum errors of 0.245 and 0.188 dB respectively. The corrected
+programs `44` and `46` stayed within 0.016 dB RMS. The dominant partial
+from 250 to 800 ms agreed within 0.493 cent on every note. Of the 28
+notes in `29`–`49`, six also met the 1 dB decay limit, as did 36 of 50
+in `50`–`99`. All 36 failures peaked in the first 50 ms after Note Off.
+
+For index 600 at note 60 and level 84, pair the shorter dry takes with
+the longer references in `80`–`99` in program order, restarting at `80`
+for each gate duration. The paired 6 dB crossings agreed within 1 ms for
+18/20 notes at 850 ms and 1/10 at 1,050 ms. The largest absolute error
+was 2.59 ms. These comparisons leave the stock bass mix, additional
+layers, transport calibration and live performance open.
+
+### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
 percussion pads and bass notes 43, 52 and 60. At 0.995 correlation, 66 of

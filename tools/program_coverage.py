@@ -10,7 +10,8 @@ from struct import error as StructError
 import wave
 
 from build_sound_rom import build
-from preset_coverage import VELOCITIES, targets
+from capture_audio import FRAME_WIDTH, PCM_WIDTH, PRE_ROLL, RATE, file_hash, validate_manifest
+from preset_coverage import VELOCITIES, event_evidence, take_problems, targets
 from sound_rom import inspect
 
 
@@ -64,15 +65,67 @@ def program_coverage(plan, directory, programs, velocities, *, align_pcm=False):
             "counts": Counter(row["status"] for row in rows)}
 
 
+def verify_windows(folder, plan, manifest):
+    """Check that each extracted WAV contains the original frames around its MIDI event."""
+    with wave.open(str(folder / "octa-5-6-raw.wav"), "rb") as raw:
+        if raw.getparams()[:4] != (2, PCM_WIDTH, RATE, RATE * plan["seconds"]):
+            raise ValueError(f"invalid raw recording in {folder}")
+        for row in manifest["samples"]:
+            start = row["midi_frame"] - PRE_ROLL
+            count = PRE_ROLL + row["window_frames"]
+            if start < 0 or start + count > raw.getnframes() or row["first_frame"] != start:
+                raise ValueError(f"invalid sample position in {folder}")
+            raw.setpos(start)
+            source = raw.readframes(count)
+            with wave.open(str(folder / "extracted" / row["file"]), "rb") as clip:
+                if len(source) != count * FRAME_WIDTH or source != clip.readframes(count):
+                    raise ValueError(f"sample differs from raw recording in {folder}")
+
+
+def verify_capture(folder, report):
+    """Verify a mapped hardware session against a rebuilt image and its planned MIDI."""
+    path = folder / "extracted/manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    validate_manifest(path, manifest)
+    for filename, field in (("events.txt", "events_sha256"), ("capture-plan.json", "plan_sha256"),
+                            ("octa-5-6-raw.wav", "capture_sha256")):
+        if file_hash(folder / filename) != manifest[field]:
+            raise ValueError(f"hash mismatch for {folder / filename}")
+    plan = json.loads((folder / "capture-plan.json").read_text(encoding="utf-8"))
+    if any(item.get("rom_sha256") != report["rom_sha256"] for item in (plan, manifest)):
+        raise ValueError(f"ROM mismatch for {folder}")
+    if not plan["takes"] or any(plan[key] != manifest[key] for key in
+                                ("profile", "program_change_channels", "pad_properties", "effect_properties")):
+        raise ValueError(f"missing takes or inconsistent profile in {folder}")
+    fields = ("program", "layer", "pad", "note", "velocity")
+    playable = {tuple(row[k] for k in fields) for row in report["targets"] if row["status"] == "mapped"}
+    on, off = event_evidence((folder / "events.txt").read_bytes())
+    for expected, row in zip(plan["takes"], manifest["samples"], strict=True):
+        if any(row[k] != value for k, value in expected.items()):
+            raise ValueError(f"take differs from capture plan in {folder}")
+        key = tuple(row[k] for k in fields)
+        if key not in playable:
+            raise ValueError(f"unmapped target {key} in {folder}")
+        problems = take_problems(path, row, on, off)
+        if problems:
+            raise ValueError(f"invalid take {key} in {folder}: {', '.join(problems)}")
+    verify_windows(folder, plan, manifest)
+    return {"manifest": str(path), "profile": plan["profile"], "takes": len(plan["takes"]),
+            "manifest_sha256": file_hash(path)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path, help="Sound ROM build plan")
     parser.add_argument("--zero-crossings", action="store_true", help="Use the aligned ROM build")
+    parser.add_argument("--capture", type=Path, action="append", help="Verify a mapped hardware capture directory")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
         report = program_coverage(plan, args.plan.parent, range(100), VELOCITIES,
                                   align_pcm=args.zero_crossings)
+        if args.capture:
+            report["captures"] = [verify_capture(folder, report) for folder in args.capture]
     except (OSError, ValueError, TypeError, KeyError, ImportError, EOFError, wave.Error, StructError) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(report, indent=2))
