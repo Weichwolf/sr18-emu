@@ -51,6 +51,7 @@ struct BootOptions {
   std::span<const std::byte> sound_rom;
   std::ostream *trace{};
   std::ostream *sport_out{};
+  std::ostream *midi_out{};
   std::span<const MidiByte> midi_input;
   // Seed the serial flash and receive its contents at a requested stop.
   std::span<std::byte> flash_image;

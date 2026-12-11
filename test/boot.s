@@ -91,6 +91,24 @@ panel_wait:
   R1 = W[P0 + 0x04] (Z);
   NOP;
 
+.section .text.midi_out,"ax",@progbits
+  P0.L = 0x0400;
+  P0.H = 0xffc0;
+  R0 = 3;
+  W[P0 + 0x0c] = R0;
+  R0 = 1;
+  W[P0 + 0x24] = R0;
+  R0 = 0xfa (Z);
+  W[P0] = R0.L;
+midi_out_wait:
+  R1 = W[P0 + 0x14] (Z);
+  CC = BITTST(R1, 5);
+  IF !CC JUMP midi_out_wait;
+  R0 = 0xf8 (Z);
+  W[P0] = R0.L;
+midi_out_done:
+  JUMP.S midi_out_done;
+
 .section .text.sport,"ax",@progbits
   P0.L = 0x0800;
   P0.H = 0xffc0;

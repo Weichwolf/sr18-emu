@@ -31,6 +31,10 @@ TIMER_UART_CODE = bytes.fromhex(
     "08 e1 00 04 48 e1 c0 ff 18 60 80 b4 80 e1 83 00 80 b5 01 95 08 60 80 b4 50 60 00 8a "
     "81 a4 18 60 80 b5 81 a4 08 e1 40 06 28 60 00 8a 00 60 00 8a 01 91 20 60 40 b0 81 a4 00 00"
 )
+MIDI_OUT_CODE = bytes.fromhex(
+    "08 e1 00 04 48 e1 c0 ff 18 60 80 b5 08 60 40 e6 12 00 80 e1 fa 00 00 8a "
+    "81 a6 29 49 fe 13 80 e1 f8 00 00 8a 00 20"
+)
 SPORT_CODE = bytes.fromhex(
     "08 e1 00 08 48 e1 c0 ff 09 e1 00 09 49 e1 c0 ff b8 60 00 b5 80 e1 29 00 "
     "08 b5 01 a5 0a a5 f8 60 40 e6 12 00 41 e4 12 00 49 e4 12 00 00 00"
@@ -243,6 +247,31 @@ class ApplicationBootTest(unittest.TestCase):
             "R 4 ffc00114 76548230",
             f"Reached {checkpoint}",
         ])
+
+    def test_midi_out_exports_serial_frame_completions(self):
+        loader = loader_fixture(MIDI_OUT_CODE)
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "midi out.txt"
+            deadline = ("--stop-cycle", "4000")
+            args = (*deadline, "--midi-out", str(output))
+            proc = self.launch(loader, *args)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertNotIn("MIDI-TX", proc.stdout)
+            received = output.read_text()
+            records = [tuple(map(int, row.split())) for row in received.splitlines()]
+            self.assertEqual([value for _, value in records], [0xfa, 0xf8])
+            # Reset clock divider is 5, UART divisor is 1, and 8N1 uses ten bits.
+            self.assertEqual(records[1][0] - records[0][0], 5 * 16 * 10)
+
+            traced = self.launch(loader, *deadline, "--trace")
+            self.assertEqual(traced.returncode, 0, traced.stderr)
+            self.assertEqual([row for row in traced.stdout.splitlines() if row.startswith("MIDI-TX ")],
+                             [f"MIDI-TX {cycle} {value:02x}" for cycle, value in records])
+
+            refused = self.launch(loader, *args)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("Cannot create MIDI output", refused.stderr)
+            self.assertEqual(output.read_text(), received)
 
     def test_independent_sport_registers(self):
         checkpoint = f"{ENTRY + len(SPORT_CODE) - 2:#010x}"

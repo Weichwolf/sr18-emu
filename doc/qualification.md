@@ -424,6 +424,17 @@ and 512 frames. The capture audit covers 5,265 of 8,100 stock targets,
 with all targets for `00`–`64`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `65`–`68` (`Rock12` through `Rock15`) have all 81 stock targets
+per kit. Four batches overlapped pattern playback and were repeated after
+sending MIDI Stop. Seven-second windows recovered ten drum tails from
+the clean batches. Their attacks matched above 0.99915 and the last active
+50 ms bin ended 3.60 seconds after Note On. Each kit pair differed in 15–22
+of 25 velocity-80 attack comparisons at a 0.95 correlation threshold. All
+13 accepted sessions had zero xruns and zero dropped MIDI events at 44.1 kHz
+and 512 frames. The capture audit covers 5,589 of 8,100 stock targets,
+with all targets for `00`–`68`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -549,6 +560,21 @@ pad assignments and one other file of type 2. The dump reports application
 destination as User memory. Factory kit verification still uses independent
 captures from the Preset bank. [Alesis transfer instructions](https://support.alesis.com/support/solutions/articles/69000856472-alesis-sr18-how-to-transfer-song-pattern-data-between-two-sr18-s), [Alesis Trigger I/O archive](https://www.alesis.com/rscdn/919/downloads/sr18_trigger_io_setup.zip)
 
+An individual factory pattern can also be copied into an empty User slot
+before sending a backup. Use a named pattern and record the original pattern
+number, selected variation and destination slot. `SAVE TO PATT` saves the
+pattern with all its sub-patterns, while the sub-pattern copy operation copies
+the selected variation. Verify the copied pattern's timing, events and kit
+assignment against playback from the Preset bank. The sample PCM lives in
+the separate sound ROM.
+[Alesis reference manual, pp. 35 and 52](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=35)
+
+The local ALSA sequencer receiver recorded all 59,017 bytes of the Alesis
+Trigger I/O backup from a temporary local MIDI source. The received file
+matched the original byte for byte, including all 678 data packets and the
+packet-count trailer. Receiving a backup from the physical SR-18 remains
+pending a front-panel send.
+
 Of the 503 distinct pad sound names in the dump, 491 match the published
 sound list exactly and six more match after ignoring case. Slot names also
 differ from the printed Kit List at slots 34, 48 and 59. Preserve the original
@@ -604,9 +630,29 @@ An OCTA-CAPTURE probe recorded both MIDI directions and stereo audio at
 44.1 kHz. The SR-18 played the MIDI control note, and the capture reported
 zero xruns and zero dropped MIDI events. The external MIDI Start and Clock
 portion yielded no audible pattern and no MIDI return under the unit's
-current settings. Check the selected preset pattern, CLOCK IN and MIDI OUT
-on the unit before using this probe to qualify pattern playback.
-[Alesis reference manual, pp. 45–47](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+settings for that run.
+
+After MIDI OUT was connected to the OCTA-CAPTURE, an ALSA sequencer monitor
+observed 40 Note On and 40 Note Off messages for note 41 on MIDI channel 1.
+This confirms that the interface receives note messages from the SR-18.
+Pattern event order and clock timing still need a controlled comparison.
+
+For a hardware master-clock reference, route the SR-18's MIDI OUT / THRU
+to the capture interface's MIDI IN and use the front-panel PLAY and STOP
+buttons on a named preset pattern. In System Setup, enable DRUM OUT,
+PERC OUT and BASS OUT on page 3, disable CLOCK IN on page 5, enable
+CLOCKOUT on page 6, and disable MIDITHRU on page 7. Record both audio
+channels and the MIDI return on one capture timeline. Compare real-time
+clock and transport bytes as well as note messages, and log the pattern,
+tempo and layer channels for each pass. To exercise the clock-slave path,
+use CLOCK IN and send the master clock and transport to the SR-18.
+[Alesis reference manual, pp. 45–48 and 54](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=45)
+
+Use `--midi-out` for the emulator side of this comparison. It records the
+ordered decimal core-cycle timestamp and byte value at each completed MIDI
+transmit frame. The UART fixture checks that Start and Clock go out in
+order with the programmed frame interval and the same timestamps as the
+board trace.
 
 ## Audio limits
 

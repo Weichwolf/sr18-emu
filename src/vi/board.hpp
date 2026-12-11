@@ -123,6 +123,7 @@ private:
   std::vector<blackfin::Ram> ram_;
   std::ostream *trace_;
   std::ostream *sport_out_;
+  std::ostream *midi_out_;
   SportOutput sport_output_;
   blackfin::Core *core_{};
   AccessRange instruction_window_{};

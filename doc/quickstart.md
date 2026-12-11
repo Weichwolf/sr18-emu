@@ -77,6 +77,9 @@ banner sent by the instruction sequence at `0x00003864`.
 For offline MIDI replay, use `--midi-in FILE`. Each line contains a decimal
 core-cycle timestamp followed by a decimal byte from 0 to 255. The timestamp
 marks the end of that byte's serial frame. Keep timestamps in ascending order.
+Use `--midi-out NEW_FILE` to record outgoing bytes in the same two-column
+format. Timestamps mark the end of each UART transmit frame. The output can
+be used with `--midi-in` on a separate run, with a timestamp offset if needed.
 With `--trace`, each `MIDI-TX` line contains a decimal core-cycle timestamp
 and a hexadecimal byte.
 
