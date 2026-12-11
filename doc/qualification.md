@@ -628,6 +628,18 @@ open under the two-window threshold. These sessions had zero xruns, zero
 dropped MIDI events and a peak of −25.30 dBFS. Readback confirmed sensitivity
 index 28 on both inputs after the sessions.
 
+Two new runs at sensitivity index 52 recorded 32 usable repetitions each
+for indexed sound `625` and program `12` at note 52 and velocity 48. After
+fractional-frame alignment, the odd and even half-averages within each
+run correlated at 0.99738 or higher in the second 60 ms window. The two
+full averages correlated at 0.99994 in the attack and 0.95896 in the
+second window. In 10 ms bins the correlation stayed above 0.99958 through
+70 ms. The 70–80 ms bin dropped to 0.79235 with RMS levels of −85.09 dBFS
+for the indexed sound and −75.33 dBFS for the kit. The repeat averages
+retain the difference after reducing take-to-take variation. Both
+sessions ran at 44.1 kHz and 512 JACK frames with zero xruns and zero
+lost MIDI events. The preamp readback and JACK period were restored.
+
 Dry takes of drum pads 1 and 2 matched firmware multisample indices `46`
 and `135` in program `13`, and `16` and `77` in program `14`. At each of
 velocities 48, 80 and 112, each take had one match among 582 or 583 compared
@@ -1212,6 +1224,17 @@ SPORT0 words and 133,509 stereo PCM frames matched exactly. The separate
 MIDI Thru replay also reproduced all 15 timestamped UART bytes and
 130,418 SPORT0 words.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/133)
+
+Cached code entries now retain a view of their instruction storage. Each
+reuse compares it with the prepared bytes, and a restart binds the views
+to the new board before reusing any native code. The cache set index uses
+the fixed table capacity. Both warm runs used 51.135 billion host
+instructions, 2.12% below the paired controls. The post-boot medians went
+from 2.587 and 2.597 ms to 2.413 and 2.391 ms. The p99 values went from
+4.760 and 4.684 ms to 4.138 and 4.062 ms. Each candidate run had at least
+1,314 of 1,315 steps above the 1.451 ms period. The on-demand and prepared-only
+passes reproduced the complete 262,796-word SPORT0 trace and all 133,509
+stereo PCM frames.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

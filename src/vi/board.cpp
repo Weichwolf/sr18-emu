@@ -205,10 +205,6 @@ std::span<const std::byte> Board::instructions(std::uint32_t address) const noex
   return {};
 }
 
-void Board::watch_instructions(std::uint32_t address, std::size_t size) noexcept {
-  instruction_window_ = {.address = address, .size = size};
-}
-
 void Board::observe_instruction_write(MemoryWidth width, std::uint32_t address) noexcept {
   const auto end = std::uint64_t{address} + static_cast<std::size_t>(width);
   const bool in_window =

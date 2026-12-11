@@ -40,13 +40,13 @@ constexpr std::size_t max_instruction_bytes = 8;
 constexpr auto block_bytes = block_instruction_limit * max_instruction_bytes;
 
 struct CachedBlock {
-  std::array<std::byte, block_bytes> bytes{};
-  std::size_t size{};
+  std::span<const std::byte> source;
   std::uint32_t address{};
   blackfin::NativeImage image;
+  std::array<std::byte, block_bytes> bytes{};
 
-  [[nodiscard]] bool matches(std::span<const std::byte> code) const noexcept {
-    return code.size() >= size && std::memcmp(code.data(), bytes.data(), size) == 0;
+  [[nodiscard]] bool matches() const noexcept {
+    return std::memcmp(source.data(), bytes.data(), source.size()) == 0;
   }
 
   std::expected<void, blackfin::PreparationError> prepare(std::uint32_t pc,
@@ -63,8 +63,8 @@ struct CachedBlock {
                         ? blackfin::Core::compile(program, options)
                         : native_preparation.prepare(native_preparation.owner, program, options);
     if (!prepared) { return std::unexpected(prepared.error()); }
-    size = prepared->prepared_span_size({.variant = 0, .address = pc});
-    std::ranges::copy(code.first(size), bytes.begin());
+    source = code.first(prepared->prepared_span_size({.variant = 0, .address = pc}));
+    std::ranges::copy(source, bytes.begin());
     address = pc;
     image = std::move(*prepared);
     return {};
@@ -76,7 +76,7 @@ public:
   [[nodiscard]] CachedBlock *find(std::uint32_t pc) noexcept {
     auto &set = set_for(pc);
     for (auto &block : set.blocks) {
-      if (block.size != 0 && block.address == pc) { return &block; }
+      if (!block.source.empty() && block.address == pc) { return &block; }
     }
     return nullptr;
   }
@@ -88,13 +88,24 @@ public:
     return replacement;
   }
 
+  void rebind(const Board &board) noexcept {
+    for (auto &set : sets_) {
+      for (auto &block : set.blocks) {
+        const auto size = block.source.size();
+        if (size == 0) { continue; }
+        const auto code = board.instructions(block.address);
+        block.source = code.size() >= size ? code.first(size) : std::span<const std::byte>{};
+      }
+    }
+  }
+
 private:
   struct Set {
     std::array<CachedBlock, 4> blocks;
     std::size_t next{};
   };
 
-  Set &set_for(std::uint32_t pc) noexcept { return sets_[(pc / halfword_size) % sets_.size()]; }
+  Set &set_for(std::uint32_t pc) noexcept { return sets_[(pc / halfword_size) % set_count]; }
 
   // Leave room for the application's boot and steady-state working sets.
   // A prime index also distinguishes matching low bits in different banks.
@@ -237,24 +248,24 @@ BootResult Application::run_until(std::optional<std::uint64_t> cycle, CodePrepar
 
 std::optional<BootResult> Application::Impl::install_block(CodePreparation preparation) {
   const auto pc = core.state().registers.pc;
-  auto code = board.instructions(pc);
   const auto current = core.progress().cycles;
-  if (code.empty()) {
-    return BootResult{.stop = BootStop::diagnostic,
-                      .pc = pc,
-                      .detail = "unmapped instruction address",
-                      .cycles = current};
-  }
   // SDRAM can hold both code and data. Check the prepared instructions on each entry.
-  code = code.first(std::min(code.size(), block_bytes));
   auto *block = blocks.find(pc);
-  if (block == nullptr || !block->matches(code)) {
+  if (block == nullptr || !block->matches()) {
+    const auto code = board.instructions(pc);
+    if (code.empty()) {
+      return BootResult{.stop = BootStop::diagnostic,
+                        .pc = pc,
+                        .detail = "unmapped instruction address",
+                        .cycles = current};
+    }
     if (preparation == CodePreparation::prepared_only) {
       return BootResult{
           .stop = BootStop::preparation_required, .pc = pc, .detail = {}, .cycles = current};
     }
     if (block == nullptr) { block = &blocks.replacement(pc); }
-    if (const auto prepared = block->prepare(pc, code, stop_before, native_preparation);
+    if (const auto prepared = block->prepare(
+            pc, code.first(std::min(code.size(), block_bytes)), stop_before, native_preparation);
         !prepared) {
       return BootResult{.stop = BootStop::diagnostic,
                         .pc = prepared.error().address,
@@ -262,7 +273,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                         .cycles = current};
     }
   }
-  board.watch_instructions(pc, block->size);
+  board.watch_instructions(pc, block->source.size());
   core.install(block->image, 0);
   return std::nullopt;
 }
@@ -270,8 +281,8 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
 blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcept {
   if (stop_before == pc || !board.deadline_is_current()) { return {}; }
   const auto *block = blocks.find(pc);
-  if (block == nullptr || !block->matches(board.instructions(pc))) { return {}; }
-  board.watch_instructions(pc, block->size);
+  if (block == nullptr || !block->matches()) { return {}; }
+  board.watch_instructions(pc, block->source.size());
   return {.image = &block->image, .variant = 0};
 }
 
@@ -360,6 +371,7 @@ std::expected<void, std::string> Application::restart(std::span<const std::byte>
   if (!fresh) { return std::unexpected(std::move(fresh.error())); }
   if (fresh->impl_->stop_before == impl_->stop_before) {
     fresh->impl_->blocks = std::move(impl_->blocks);
+    fresh->impl_->blocks.rebind(fresh->impl_->board);
   }
   *this = std::move(*fresh);
   return {};
