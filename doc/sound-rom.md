@@ -525,6 +525,26 @@ At a −20 dB upper-band energy limit, the projection is 40.5 MiB.
 These estimates cover one velocity per drum or percussion index. The directory,
 bass, additional velocity layers and programs add to the required capacity.
 
+Twelve of the sounds flagged at both velocities 48 and 112 were held for
+at least 6.5 seconds with the dry controls. At each of the 24 combinations,
+the selected take had audible activity at least 50 ms beyond the original
+recording's Note Off. The attacks matched the archive above 0.99929.
+Index `392` reached 4.55 seconds
+at velocity 112. The first velocity-48 take of `392` failed the raw tail
+check. Two longer retakes passed and matched above 0.99967 in both aligned
+60 ms windows. The three sessions recorded zero xruns and zero dropped
+MIDI events at 44.1 kHz and 512 frames.
+
+Against the held velocity-80 takes, both 60 ms windows correlated at least
+0.98 in 18 of the 24 comparisons. Keep separate sources for index `378` at
+112, `365` at 48, and `360` and `392` at both tested extremes. The two
+extremes of `360` and `392` also differed from each other, with attack
+correlations below 0.16. For the other 18 pairs, aligning the attack and
+applying one gain factor from the first 60 ms held the RMS difference
+below 0.381 dB in every audible 50 ms window
+through the decay. This screens for PCM reuse at the measured velocities.
+Velocity boundaries and replay through the firmware still need verification.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.
