@@ -435,6 +435,16 @@ and 512 frames. The capture audit covers 5,589 of 8,100 stock targets,
 with all targets for `00`–`68`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `69`–`72` (`Rock16`, `RoomKit1`, `RoomKit2` and `Samba`) have all
+81 stock targets per kit. Seven-second windows recovered fourteen drum tails
+and one percussion tail. Their attacks matched above 0.99915 and the last
+active 50 ms bin ended 2.95 seconds after Note On. Each kit pair differed in
+21–23 of 25 velocity-80 attack comparisons at a 0.95 correlation threshold.
+The 14 accepted sessions reported zero xruns and zero dropped MIDI events at
+44.1 kHz and 512 frames. The capture audit covers 5,913 of 8,100 stock targets,
+with all targets for `00`–`72`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral

@@ -778,6 +778,18 @@ hardware's by 1.66–1.79 ms after attack alignment. The minimum-release
 comparison remains outside the acceptance limit. Absolute gate timing
 requires a separately measured MIDI and audio transport offset.
 
+A gate sweep for `600` crossed four JACK frame offsets for Note On with
+four offsets for Note Off. Thirty-two hardware strikes fitted the model and
+16 strikes in a separate capture checked it. The accepted 44.1 kHz, 512-frame
+captures had zero xruns and zero dropped MIDI events. The phase model's
+holdout RMS error was 0.636 ms, versus 0.440 ms for a single offset fitted on
+the same 32 strikes. With attack alignment, the median −6 dB release crossing
+on the hardware holdout was 0.52 ms after the scheduled gate. On four offline
+firmware controls it was 0.82 ms before the scheduled gate. The virtual MIDI
+mirror measured a Note On/Off differential of at most 0.114 ms and neither
+hardware recording returned DIN echoes. Independent DIN timing and the
+absolute gate comparison remain pending.
+
 For 14 of the 16 long-period candidates, a denser search found an earlier
 start for the same repeat period. Repeating the selected segment against
 the original held-note take gave at most 0.379 dB stereo-channel RMS error
@@ -794,6 +806,45 @@ records and loop offsets are byte-identical. A voice probe with unchanged
 firmware 1.02 found the expected PCM base address and both voice channels
 for each of the three sounds. The new records need independent waveform
 comparisons.
+
+### A diagnostic bank covering all bass indices
+
+Extending the period search on index `595` found a 1,975.51 ms candidate
+with a 500 ms lead-in. In ten comparison windows from the source hold, its
+lowest stereo-channel correlation was 0.99506 and its largest RMS error was
+0.035 dB. For `599`, a 4,737.07 ms candidate from the same lead-in replaced
+the shorter period. It had at least 0.99985 correlation and at most 0.092 dB
+RMS error in the comparison windows. The two long periods are reconstructions
+from the sampled waveforms. The factory loop points remain unknown.
+
+A conversion screen emulated the firmware's fixed-point interpolation on
+the source takes. It fit 16 additional bass records at 11,025 Hz in mono.
+Index `600` uses the existing stereo pilot unchanged. Converting ten earlier
+bass anchors to mono at their existing rates made room for all 17 additions.
+The revised 32 MiB image uses 33,518,334 bytes and retains 36,098 bytes free.
+It contains 59 bass anchors across indices `585`–`634` and an anchor for every
+drum and percussion index `1`–`583`. All drum/percussion PCM and the other
+32 existing bass PCM records are byte-identical. The ten converted records
+keep their original rates, frame counts and loop positions. Each layer
+still selects its recorded note and velocity.
+
+An unmodified firmware 1.02 sweep played one recorded note and velocity
+for each of the 50 bass indices. The voice probe matched the selected
+instrument name, sample address and channel count for all 50. It observed
+75 voice starts across the mono and stereo records.
+
+With the bank frozen, independent hardware takes of `595` and `599` held
+MIDI note 60 at velocity 80 for 15 seconds. Both sessions reported zero
+xruns and zero dropped MIDI events at 44.1 kHz and 512 frames. Compared with
+firmware 1.02, the largest RMS error in an audible 50 ms held window was
+0.218 and 0.458 dB respectively. The first-60-ms RMS errors stayed within
+0.007 dB, the worst dominant octave-band error was below 0.004 dB, and the
+strongest sustained partials differed by 0.032 and 0.020 cent.
+
+For `599`, the first 100 ms after the scheduled Note Off differed by 2.27 dB.
+The later release windows for `599` and all measured release windows for
+`595` fell below −80 dBFS. Gate timing and independent tests across other
+notes and velocities remain pending.
 
 ### Matching the firmware's playback reference
 
