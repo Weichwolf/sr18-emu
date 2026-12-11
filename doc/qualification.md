@@ -272,6 +272,18 @@ zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames. The
 capture audit covers 1,161 of 8,100 stock targets.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+The stock pass for programs `19` (`Funk01`) and `20` (`Funk02`) used a
+separate recording for each of the three velocities per kit. The six
+recordings contained all 162 attacks at 44.1 kHz with zero xruns and zero
+dropped MIDI events. At velocity 80, drum pad 2 had an aligned attack
+correlation of 0.164 between the two kits, confirming a change in the
+hardware output after bank-zero Program Change. Fourteen hits needed
+seven-second retakes. The retakes had zero xruns and zero dropped MIDI
+events, matched the earlier attacks above 0.99938, and ended within 3.95
+seconds after Note On. Both kits now have all 81 stock targets. The full
+capture audit covers 1,323 of 8,100 stock targets.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -541,6 +553,14 @@ SPORT0, timer, memory DMA or UART deadline was due after 453,148 slices
 The counters reproduced all 175,991 SPORT0 records and 89,409 PCM frames.
 The replay still executed every peripheral advance, including interrupt
 forwarding.
+
+With the board deadline cached between peripheral accesses and service
+limited to due deadlines, the same replay produced identical SPORT0 records
+and PCM frames. In a pinned before-and-after pair, the 604 fully prepared
+64-frame steps after startup went from 13.38 to 10.36 ms at the median and
+from 20.19 to 15.90 ms at p99. All 604 steps still exceeded the 1.45 ms
+period. A separate replay of the firmware UART handlers returned the same
+three MIDI bytes at the same core cycles before and after the change.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
