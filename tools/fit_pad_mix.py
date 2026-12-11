@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Recover compatible pad level and pan settings from paired SR-18 captures."""
+"""Recover compatible pad controls from paired SR-18 captures."""
 
 import argparse
 from collections import defaultdict
+from fractions import Fraction
 from hashlib import sha256
 import json
 import math
@@ -14,7 +15,11 @@ import numpy as np
 
 from capture_audio import validate_manifest
 from fit_kit_levels import level_table
-from match_preset_audio import ALIGNMENT, FLOOR, PHASES, WINDOW, MissingAttack, ReferenceAudio, load_attack, matching_blocker
+from match_preset_audio import (
+    ALIGNMENT, CLIP_FRAMES, FLOOR, PHASES, WINDOW, MissingAttack,
+    ReferenceAudio, load_attack, matching_blocker,
+)
+from resample_pcm import resample
 
 KEYS = ("program", "layer", "pad", "note", "velocity")
 MINIMUM_CORRELATION = 0.995
@@ -80,6 +85,28 @@ def fit_pair(dry, observed, ratios, tolerance):
     return {"delay_frames": float(shift[0]), "windows": windows, "candidates": candidates}
 
 
+def stretch_attack(signal, semitones):
+    ratio = Fraction(2 ** (semitones / 12)).limit_denominator(65536)
+    # Keep the detected onset at the center of the original alignment margin.
+    first = round(ALIGNMENT * (ratio - 1))
+    return resample(signal, ratio)[first:first + CLIP_FRAMES]
+
+
+def fit_tuned_pair(dry, observed, ratios, tolerance):
+    matches = []
+    candidates = []
+    for tune in range(-12, 13):
+        # Stretch the faster take so both aligned windows fit in the captured audio.
+        slow_dry = stretch_attack(dry, -tune) if tune < 0 else dry
+        slow_observed = stretch_attack(observed, tune) if tune > 0 else observed
+        result = fit_pair(slow_dry, slow_observed, ratios, tolerance)
+        settings = result.pop("candidates", [])
+        if settings:
+            matches.append({"tune": tune, **result})
+            candidates.extend({"tune": tune, **setting} for setting in settings)
+    return {"tuning_matches": matches, "candidates": candidates}
+
+
 def recordings(paths, profiles):
     for path in paths:
         manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -90,8 +117,9 @@ def recordings(paths, profiles):
             yield tuple(take[key] for key in KEYS), path, manifest, take
 
 
-def compare_pads(firmware, dry_paths, observed_paths, tolerance):
+def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False):
     gains = level_table(firmware)
+    fitter = fit_tuned_pair if fit_tune else fit_pair
     references = defaultdict(list)
     for key, path, m, take in recordings(dry_paths, ("preset-dry",)):
         if matching_blocker(take) is None:
@@ -116,8 +144,10 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance):
                 solution["reason"] = str(error)
             else:
                 controls = dry_manifest["pad_properties"][take["layer"]]
-                solution.update(fit_pair(dry_wave, observed_wave, pan_ratios(gains, controls["40"], controls["41"]),
-                                         tolerance))
+                if fit_tune and controls["42"] != 0:
+                    raise ValueError("tuning recovery requires an untransposed dry take")
+                ratios = pan_ratios(gains, controls["40"], controls["41"])
+                solution.update(fitter(dry_wave, observed_wave, ratios, tolerance))
             row["comparisons"].append(solution)
         if not row["comparisons"]:
             row["reason"] = "no comparable dry reference"
@@ -131,11 +161,13 @@ def main():
     parser.add_argument("--dry", type=Path, action="append", required=True, help="Preset-dry manifest")
     parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
     parser.add_argument("--gain-tolerance-db", type=float, default=0.12)
+    parser.add_argument("--fit-tune", action="store_true", help="Fit pad tuning from -12 to +12 semitones")
     args = parser.parse_args()
     if not math.isfinite(args.gain_tolerance_db) or args.gain_tolerance_db <= 0:
         parser.error("expected a finite positive gain tolerance")
     try:
-        result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db)
+        result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
+                              fit_tune=args.fit_tune)
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

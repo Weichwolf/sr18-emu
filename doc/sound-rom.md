@@ -210,6 +210,14 @@ drum and bass channels before the strikes.
 These estimates cover dry layer gain. The stock pad level, pan, tuning and
 effects still need comparison against the physical device.
 
+For kits `04`–`09`, 162 dry captures at velocity 80 cover every drum
+and percussion pad and bass notes 43, 52 and 60. Combining the three bass
+notes as one assignment per kit gives 150 assignments. The waveform
+screen found 84 single candidates. The layer gain fit raises the count
+to 99, with 43 assignments retaining multiple candidates and eight with
+an empty intersection. The recovered drum/percussion header levels are
+95/75, 97/80, 97/88, 98/99, 92/99 and 86/73 in program order.
+
 ### Pad level and pan from paired captures
 
 Use `tools/preset_capture.py --profile bypass` to retain the selected kit's
@@ -246,6 +254,14 @@ compares each audible channel over the same two 60 ms windows. It checks
 pad levels and pan codes against the measured gains with a 0.12 dB tolerance.
 Differences in the waveform, including changes from filter or tuning,
 can leave a pad unresolved.
+
+Pass `--fit-tune` to fit tuning, level and pan jointly against an
+untransposed dry take. Firmware 1.02 clamps the signed pad tuning byte to
+−12 through +12 at `0x1646c`–`0x1647a` and multiplies it by 100 cents at
+`0x1b5b4`–`0x1b5bc`. For each of the 25 settings, the fitter stretches
+the faster take to the slower pitch before applying the same per-channel
+gain and correlation limits. The two windows and the alignment shift are
+in the slower take's timebase. The report keeps every compatible setting.
 
 The effects-bypassed captures of programs `00`–`03` at velocity 80 produced
 74 single control pairs across 96 drum and percussion pads. The other 22
@@ -286,6 +302,29 @@ the per-channel RMS difference stayed below 0.189 dB and the stereo waveform
 correlation stayed above 0.99872. The comparison covers the first 120 ms.
 The complete tails and effects-enabled playback still need verification.
 
+The tuning search found ten additional pad settings in the archived
+programs `00`–`03` and `77`. Nine pads also had a single multisample
+candidate. Two fresh effects-bypassed velocity-80 strikes per pad compared
+against firmware 1.02 at 44.1 kHz. The largest RMS error in the two
+aligned 60 ms windows was 0.092 dB, with a minimum correlation of
+0.99930. The zero-decay diagnostic ended long sounds at the 250 ms
+Note Off. Firmware initializes decay code 99 with zero envelope decay
+step at `0x1b70c`–`0x1b72c`. A second image changes only those nine
+decay bytes to exercise the full PCM tails after Note Off.
+
+With decay code 99, all six strikes on three pads of `77` met the
+1 dB decay tolerance. On the remaining six pads, the first mismatching
+window began 350–1,600 ms after the aligned attack. The first mismatching
+window for each of those pads was below −71 dBFS on the hardware. The
+factory pad's level, pan and tuning change which part of a dry take
+remains above the audibility floor.
+
+For those six pads, extending each PCM cut by up to 250 ms within the
+original dry key-down recording preserved the missing tail. Replaying
+one strike per pad against the same hardware references brought every
+audible 50 ms window within 0.830 dB. The pad controls, gain and source
+rates were identical to the decay-99 diagnostic.
+
 For `77` Studio03, matching the dry and effects-bypassed takes at velocity 80
 gave one level and pan pair for 14 of 24 pads. Nine waveforms differed beyond
 the fit threshold and one other pad yielded no compatible pair. The diagnostic
@@ -319,6 +358,14 @@ rose from 0.92970 to 0.97113. The revised render stayed within 0.068 dB in
 the first 60 ms and 0.284 dB across audible 50 ms decay windows. The
 dominant octave-band error was at most 0.016 dB in both transient windows.
 Other velocities and the effects-enabled mix still need verification.
+
+Kit `04` yielded 17 single level, pan and tuning settings from 27
+effects-bypassed targets at velocity 80. For drum pad 8, the fit gave
+multisample 316, tune −2, level 88 and pan 50. The diagnostic also used
+decay code 99. A separate 4.8-second hardware capture contained the
+pad's complete tail. Firmware 1.02 reproduced that strike within
+0.004 dB RMS in both aligned attack windows and within 0.437 dB over
+the audible 50 ms decay windows.
 
 ## Build a local bank
 
