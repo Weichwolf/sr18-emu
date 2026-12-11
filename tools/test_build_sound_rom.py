@@ -49,6 +49,18 @@ def plan_fixture(directory):
 
 
 class BuildSoundRomTest(unittest.TestCase):
+    def test_sample_count_at_firmware_playback_limit(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = wave_fixture(root, "hit.wav", 8000, 1, 2, pack("<h", 0))
+            samples = [dict(source, name=f"S{index:03d}", frames=[0, 1]) for index in range(1000)]
+            plan = {"samples": samples[:-1], "multisamples": [], "programs": {}}
+            image, _ = build(plan, root)
+            self.assertEqual(len(inspect(image)["samples"]), 999)
+            plan["samples"] = samples
+            with self.assertRaisesRegex(ValueError, "999-entry capacity"):
+                build(plan, root)
+
     @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM edge alignment")
     def test_zero_crossing_option_preserves_the_oneshot_interior(self):
         with TemporaryDirectory() as directory:

@@ -12,6 +12,9 @@ ROM_BYTES = 0x2000000
 DIRECTORY_OFFSET = 0x80000
 DIRECTORY_BYTES = 0xB4
 SAMPLE_SECTION = 0x84
+SAMPLE_DIRECTORY_CAPACITY = 1000
+# The v1.02 voice loader at 0x14f7c requires NSamples < 1000.
+SAMPLE_PLAYBACK_CAPACITY = SAMPLE_DIRECTORY_CAPACITY - 1
 MULTISAMPLE_SECTION = 0x54
 PATTERN_SECTION = 0x64
 PATTERN_CAPACITY = 200
@@ -234,7 +237,7 @@ def inspect(image):
     if len(image) != ROM_BYTES:
         raise ValueError(f"expected a flat {ROM_BYTES}-byte sound ROM, got {len(image)} bytes")
     directory = read_at(image, DIRECTORY_OFFSET, DIRECTORY_BYTES)
-    sample_table, entries = read_entries(image, directory, SAMPLE_SECTION, capacity=1000)
+    sample_table, entries = read_entries(image, directory, SAMPLE_SECTION, capacity=SAMPLE_DIRECTORY_CAPACITY)
     samples = []
     samples_by_name = {}
     previous_name = None

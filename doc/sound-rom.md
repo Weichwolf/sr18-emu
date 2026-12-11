@@ -12,7 +12,7 @@ sound ROM. Multi-byte fields use little-endian order.
 | Data window `0x20000000` and 16-bit bank selector `0x20100000` | `0x23cc`–`0x240c` writes `bank << 8` and returns the window address plus the low 20 address bits. `0x242c` splits reads at bank boundaries. |
 | 16-bit CFI probe | `0x24b4`–`0x251a` writes `0xf0` at window offset `0x00` to reset the flash, then `0x98` at offset `0xaa` to enter query mode. It reads `Q`, `R`, `Y` at `0x20`, `0x22`, `0x24` and the size exponent `25` at `0x4e`, then resets the flash to array mode. |
 | Directory at `0x80000`, length `0xb4` | `0x147be`–`0x147ce` copies it into RAM at `0x42effc`. |
-| Sample table offset field at `0x80084`, capacity 1000 | `0x147d2`–`0x147e6` and `0x13c1a`. |
+| Sample table offset field at `0x80084`, directory limit 1,000, playback limit 999 | `0x147d2`–`0x147e6` and `0x13c1a` accept 1,000. The sample loader at `0x14f7c`–`0x14f84` requires a count below 1,000. |
 | Multisample table offset field at `0x80054`, capacity 1500 | `0x147f2`–`0x1480e`, `0x13c1a` and `0x14b24`–`0x14b58`. |
 | Preset pattern table offset field at `0x80064`, capacity 200 | `0x14830` loads the directory and `0x1436e` reads a record. |
 | Drum and percussion program table field at `0x80034`, bass program table field at `0x80014`, and special program table field at `0x80004` | `0x141d2`–`0x142ac` loads the three tables. `0x14308`–`0x14356` selects the first two by bank. |
@@ -621,7 +621,7 @@ three anchors for 310 indices and two sources cover them for 113 indices.
 The other 160 indices retain three sources in the estimate, including
 cases with insufficient evidence for reuse. Among the selected sources,
 113 recordings end too close to their Note Off to verify the natural decay.
-The 1,016-source estimate already exceeds the 1,000-entry sample table
+The 1,016-source estimate already exceeds the directory limit of 1,000 entries
 before bass and reuse between different indices. An aligned comparison at
 the recorded rate found nine cross-index candidate pairs among the 903
 selected sources with a complete tail. Their onset and level still need
@@ -1148,8 +1148,91 @@ The six cross-index drum savings and six start-control savings bring the
 estimated drum and percussion requirement to 943 records at the measured
 anchors. Combining this with the 59 separate bass anchors gives 1,002
 records. With the two bass aliases validated during the held portion, the
-estimate is 1,000 records, exactly the table capacity. The bass release
-comparison, byte budget and final image remain to be qualified.
+estimate is 1,000 records. The v1.02 playback limit requires another
+source saving. The bass release comparison also remains open.
+
+### Measured-anchor ROM budget
+
+The reconstruction plan resolves 1,749 drum and percussion assignments
+across 583 indices at velocities 48, 80 and 112. It also resolves 59 bass
+note anchors at velocity 80 across 50 indices. The plan uses 1,000 PCM
+records, including 17 drum and 57 bass records taken byte-for-byte from
+the previous firmware comparisons. There are 926 measured sources to
+encode. The blank prefix before the directory, the directory itself,
+the 635 multisample records and the three diagnostic program records use
+737,628 bytes. The preserved records use another 7,948,538 bytes,
+including their sample headers. Their bass loops keep the existing start,
+end and loop frames and PCM values.
+
+The conversion screen models the firmware's Q15 source-rate step and
+linear interpolation, quantizes to signed PCM16 and compares the result
+at 44.1 kHz. It tests both stereo and mono while checking each measured
+channel separately. The level checks use the first 60 ms, the dominant
+octave in each of the first two 60 ms windows and every audible 50 ms
+window through the measured decay. The waveform screen additionally
+requires 0.98 correlation in each channel over both the first 5 and
+60 ms. The screen compares each encode with the recording it came from.
+The full firmware path and independent strikes require separate checks.
+
+With the quiet margin retained, the cheapest passing level conversions
+project to 36,188,970 bytes. The waveform screen raises that to
+47,272,140 bytes. Testing the end of the measured decay against the
+full reference including its quiet margin reduces those figures to
+34,599,818 and 45,440,776 bytes. Each accepted cut keeps the comparisons
+within the same limits through the end of the original window.
+
+Two 32 MiB diagnostic images allow firmware tests with the initial
+waveform selections. The first covers drum and percussion indices 1–350
+and uses 26,928,208 bytes with 634 PCM records. The second covers indices
+351–583 and uses 26,834,254 bytes with 423 PCM records. Both retain all
+50 bass indices. The PCM starts, ends and retained loop points
+are zero in every stored channel.
+
+Twelve independent dry reference strikes from the two images agreed with
+firmware 1.02 within 0.182 dB attack RMS, 0.489 dB in audible 50 ms decay
+windows and 0.522 dB in the strongest near-attack octave. The smallest
+first-60-ms and first-5-ms correlations were 0.983 and 0.978 respectively
+when rounded. The comparisons align the attacks. Relative MIDI
+onset still needs separate calibration.
+
+A finer integer-rate search allows a source gain correction within
+0.75 dB and tests the same audible windows after PCM16 quantization.
+This brings the level-screen estimate to 30,797,770 bytes. The estimate
+with the additional waveform criterion is 43,053,396 bytes. Upgrading
+the least expensive records from the level solution to the waveform
+solution uses 33,551,250 bytes and meets the extra correlation screen
+for 741 of the 926 newly encoded sources.
+
+That 1,000-entry image produced silence after boot. The first firmware
+assertion at cycle 388,446,337 came from the sample loader at
+`0x15098`, with diagnostic text `tbl->NSamples < numberof(tbl->Sample)`.
+The loader accepts at most 999 entries for playback. The initial
+directory reader and inventory tool accept 1,000. The ROM builder
+enforces the playback limit.
+
+A 999-entry candidate uses drum and percussion index `40`'s PCM record
+for index `39` at all three measured velocities. The v1.02 layer level
+table provides −14.388 dB of gain at level 64, within 0.007 dB of the
+gain fit from the aligned reference attacks. The candidate retains
+the other anchor assignments and the 57 packed bass loops. It occupies
+33,549,760 bytes and leaves 4,672 bytes free.
+
+Firmware 1.02 played the 999-entry image. Twelve new dry hardware
+strikes at 44.1 kHz exercised indices `39` and `40` at all three anchor
+velocities. The OCTA-CAPTURE session used reference sensitivity index 28
+on inputs 5 and 6 and recorded zero xruns and zero dropped MIDI events
+at 1,024 frames. The maximum first-60-ms RMS error was 0.0043 dB and the
+maximum audible decay-window error was 0.094 dB. The smallest first-5-ms
+correlation was 0.99979. The paired onset residual between the two
+indices was at most 0.302 ms.
+
+Six other independent strikes exercise the compact rate selections. The
+largest first-60-ms RMS and strongest-octave errors were 0.492 dB and
+0.791 dB. Index `342` reached 1.0064 dB in an audible decay window, just
+above the 1 dB limit. Index `360` reached a first-5-ms correlation of
+0.756. The three programs in this image serve the dry diagnostics. The
+100 factory kits, patterns, bass releases and full timing qualification
+remain open.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
