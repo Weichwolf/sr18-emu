@@ -19,12 +19,15 @@ storage, memory layout, devices and timing belong to this project.
 An application session loads SDRAM and the split L1 banks from the Blackfin
 loader records. The board lends RAM windows to Blackfin and supplies register
 I/O callbacks. Tracing routes RAM through those callbacks to record each
-access. The session supplies code bytes to `Core::compile` for basic-block
-preparation and keeps a bounded four-way cache. SDRAM and L1
+access. The session supplies code bytes to `Core::compile` and keeps a bounded
+four-way cache. The instruction-only L1 banks use extended blocks that follow
+conditional fallthrough. SDRAM uses basic blocks. SDRAM and L1
 entries with matching low address bits can stay cached together. The runner
 checks the backing bytes when execution returns to an entry, including in
-writable SDRAM. When an instruction budget expires inside a block, the next
-call resumes the same native block and retains the CPU and device state.
+writable SDRAM. A memory DMA write to either instruction bank yields and
+forces the next entry to check the new bytes. When an instruction budget
+expires inside a valid block, the next call resumes it with the retained CPU
+and device state.
 
 `Application::run_until` advances to an instruction boundary at or after an
 absolute core-cycle deadline. Hosts can queue ordered future MIDI serial

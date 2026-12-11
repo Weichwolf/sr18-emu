@@ -433,6 +433,29 @@ class ApplicationBootTest(unittest.TestCase):
             "R 2 200a b001", "R 2 200c b002", "R 2 ffc00e28 0",
         ])
 
+    def test_memory_dma_replaces_the_next_prepared_instruction(self):
+        # Replace the immediate in P0.L = 0x2000 after the MDMA wait loop.
+        load_sequence = bytes.fromhex("24 00 08 e1 00 20 48 e1 00 00 00 95")
+        at = MEMORY_DMA_CODE.index(load_sequence)
+        immediate_address = ENTRY + at + 4
+        checkpoint = f"{ENTRY + at + len(load_sequence):#010x}"
+        source = struct.pack("<IHH", 0x2200, 0x0005, 1)
+        destination = struct.pack("<IHH", immediate_address, 0x0007, 1)
+        loader = (
+            block(0x1000, source) + block(0x1100, destination)
+            + block(0x2200, struct.pack("<H", 0x2100))
+            + block(0x2100, struct.pack("<H", 0xbeef)) + loader_fixture(MEMORY_DMA_CODE)
+        )
+        with TemporaryDirectory() as directory:
+            image = Path(directory) / "MDMA instruction fixture.rom"
+            with image.open("wb") as stream:
+                stream.truncate(32 << 20)
+            result = self.launch(loader, "--sound-rom", str(image), "--stop-at", checkpoint, "--trace")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        reads_and_stop = [line for line in result.stdout.splitlines()
+                          if line.startswith(("R 2 2", "Reached "))]
+        self.assertEqual(reads_and_stop, ["R 2 2100 beef", f"Reached {checkpoint}"])
+
     def test_exact_diagnostic_pc(self):
         proc = self.launch(loader_fixture(CODE))
         self.assertEqual(proc.returncode, 1)
