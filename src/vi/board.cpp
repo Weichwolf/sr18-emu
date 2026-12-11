@@ -257,15 +257,24 @@ std::optional<std::uint64_t> Board::midi_deadline() const noexcept {
   return transmit;
 }
 
-std::optional<std::uint64_t>
-Board::execution_deadline(std::optional<std::uint64_t> stop_cycle) noexcept {
+std::optional<std::uint64_t> Board::peripheral_deadline() noexcept {
+  if (!peripheral_deadline_dirty_) { return next_peripheral_; }
+
   auto next = sport_.front().transmit_deadline();
   if (const auto timer = timers_.deadline(); timer && (!next || *timer < *next)) { next = timer; }
   if (const auto dma = mdma_.deadline(peripheral_clock()); dma && (!next || *dma < *next)) {
     next = dma;
   }
   if (const auto midi = midi_deadline(); midi && (!next || *midi < *next)) { next = midi; }
-  if (stop_cycle && (!next || *stop_cycle < *next)) { next = stop_cycle; }
+  next_peripheral_ = next;
+  peripheral_deadline_dirty_ = false;
+  return next;
+}
+
+std::optional<std::uint64_t>
+Board::execution_deadline(std::optional<std::uint64_t> stop_cycle) noexcept {
+  const auto next = peripheral_deadline();
+  if (stop_cycle && (!next || *stop_cycle < *next)) { return stop_cycle; }
   return next;
 }
 
@@ -314,11 +323,13 @@ void Board::pump_audio(PeripheralClock clock) {
 }
 
 void Board::advance_timers() {
+  peripheral_deadline_dirty_ = true;
   timers_.advance(peripheral_clock());
   forward_peripheral_interrupts();
 }
 
 void Board::advance_uart() {
+  peripheral_deadline_dirty_ = true;
   if (!midi_deadline()) { return; }
   auto clock = peripheral_clock();
   const auto now = clock.cycles;
@@ -337,6 +348,9 @@ void Board::advance_uart() {
 }
 
 void Board::advance_peripherals() {
+  const auto next = peripheral_deadline();
+  if (!next || *next > core_->progress().cycles) { return; }
+
   advance_timers();
   advance_mdma();
   advance_audio();
@@ -349,6 +363,7 @@ std::span<std::byte> Board::dma_memory(std::uint32_t address, MemoryWidth width)
 }
 
 void Board::advance_mdma() {
+  peripheral_deadline_dirty_ = true;
   const auto clock = peripheral_clock();
   if (!mdma_.deadline(clock)) { return; }
   const blackfin::Io access{.owner = this,
@@ -379,6 +394,7 @@ void Board::advance_mdma() {
 }
 
 void Board::advance_audio() {
+  peripheral_deadline_dirty_ = true;
   auto &port = sport_.front();
   if (!port.transmit_deadline()) { return; }
   const auto clock = peripheral_clock();
@@ -531,6 +547,18 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
   return true;
 }
 
+void Board::write_register(Register &reg, std::uint32_t value) {
+  const auto previous = reg.value;
+  reg.value = value;
+  if (reg.address == pll_control && ((previous ^ value) & pll_clock_selection) != 0) {
+    pll_pending_ = true;
+  }
+  if (reg.address == pll_divider && previous != value) {
+    peripheral_deadline_dirty_ = true;
+    if (mdma_.deadline(peripheral_clock())) { core_->request_yield(); }
+  }
+}
+
 bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
   if (auto bytes = memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
       !bytes.empty()) {
@@ -552,10 +580,7 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
   } else if (width == MemoryWidth::byte && address == panel_scan_latch) {
     panel_scan_ = static_cast<std::uint8_t>(value);
   } else if (auto *reg = find_register(address, width)) {
-    if (address == pll_control && ((reg->value ^ value) & pll_clock_selection) != 0) {
-      pll_pending_ = true;
-    }
-    reg->value = value;
+    write_register(*reg, value);
   } else if ((width != MemoryWidth::word || (address != chip_id && address != sic_status)) &&
              !sound_rom_.write(address, width, value)) {
     return false;
@@ -604,6 +629,7 @@ bool Board::queue_midi(std::span<const MidiByte> bytes) {
     return false;
   }
   midi_input_.insert(midi_input_.end(), bytes.begin(), bytes.end());
+  peripheral_deadline_dirty_ = true;
   return true;
 }
 

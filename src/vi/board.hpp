@@ -79,6 +79,7 @@ private:
   [[nodiscard]] std::uint16_t read_flags(std::size_t group) noexcept;
   [[nodiscard]] std::uint8_t read_panel_columns() noexcept;
   [[nodiscard]] std::optional<std::uint64_t> midi_deadline() const noexcept;
+  [[nodiscard]] std::optional<std::uint64_t> peripheral_deadline() noexcept;
   void advance_uart();
   void advance_audio();
   void advance_mdma();
@@ -92,6 +93,7 @@ private:
   bool read_mdma(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
   bool write_uart(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool read_uart(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
+  void write_register(Register &reg, std::uint32_t value);
   bool write(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t value);
   bool synchronize(blackfin::Synchronization kind);
   bool read(blackfin::MemoryWidth width, std::uint32_t address, std::uint32_t &value);
@@ -122,6 +124,9 @@ private:
   std::ostream *sport_out_;
   SportOutput sport_output_;
   blackfin::Core *core_{};
+  std::optional<std::uint64_t> next_peripheral_;
+  // Device access and service invalidate the deadline before modifying their state.
+  bool peripheral_deadline_dirty_{true};
   bool pll_pending_{};
   bool instruction_write_{};
 };
