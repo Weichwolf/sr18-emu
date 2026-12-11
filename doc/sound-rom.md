@@ -165,10 +165,25 @@ authored effect parameters.
 
 With the same PCM, MIDI and pad controls, enabling an authored reverb
 through the program's ROM selector changed 289,591 of the 714,185 SPORT0
-words and kept their timestamps. Selecting the authored EQ and compressor
-records reached the compressor, which stopped at `0xffa083cc` on the
-packed `ABS (V)` instruction. The factory effect values and their audio
-comparison remain open.
+words and kept their timestamps.
+
+The EQ and compressor records played through after Blackfin gained
+packed `ABS (V)` support. In the same program `29` percussion replay,
+selecting the paired records with both enables cleared gave identical
+SPORT0 output to the original bypassed image. Enabling EQ in the ROM
+raised first-60-ms RMS by 4.00 dB in each channel. Enabling the compressor
+alongside EQ raised it by a further 10.00 dB with the authored makeup
+gain. With EQ disabled, toggling the compressor in the same records left
+the output unchanged.
+
+The firmware's compressor property table at `0x4018f0` lists enable,
+threshold, attack, release, ratio and makeup gain as IDs 20–25.
+The setters at `0xc9d6` and `0xcb0e` constrain threshold to −90 through
+0 and ratio to 1 through 50. At a threshold of −60 dB with zero makeup
+gain, ratio values 2 and 8 reduced the first strike's RMS by up to
+8.14 and 14.17 dB, respectively, in 20 ms windows against the EQ-only
+replay. Both retained all 714,185 SPORT0 timestamps. The factory effect
+values and their audio comparison remain open.
 
 Up to 24 pad slots follow at `0x18`, with a stride of 20 bytes. The first
 12 combined-program slots are drum pads and the next 12 are percussion pads.
