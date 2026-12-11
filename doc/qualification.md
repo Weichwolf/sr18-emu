@@ -835,6 +835,15 @@ covers a synthetic User kit in the emulator. Hardware backup and recall
 comparisons remain pending.
 [Alesis reference manual, pp. 52–53](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
 
+With the same User kit seeded in flash, the panel sequence from
+[Quickstart](quickstart.md) reached System Setup page 17 and started the
+original v1.02 backup sender. The 546-byte UART export contained six data
+packets and one 352-byte User Kit 07 file. The file hash and all 24 pad
+records matched the restore fixture. Flash before and after the export
+matched byte for byte. The diagnostic sound ROM supplied an empty version
+string, recorded as `null` in the inspection report. Keep the named sound
+ROM version for the comparison with a physical dump.
+
 ## Observable behavior
 
 - Compare startup version, display, LEDs and responses to the same panel and

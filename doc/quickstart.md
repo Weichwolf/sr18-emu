@@ -139,6 +139,22 @@ open), in decimal. Contacts start open. List the
 changes in ascending cycle order. A line `0 2 7 1` holds SAVE/COPY from
 power-on. A later line with state 0 releases it.
 
+To export User memory from v1.02, start from Pattern Play and press System
+Setup at row 3, column 0, then Page Up at row 3, column 1 sixteen times, then
+REC at row 5, column 0. A replay starting at cycle `560000000` used
+`64000000` cycles between presses and held each contact for `16000000`
+cycles. The tested six-packet transfer completed before cycle `2050000000`.
+Allow more time for larger dumps. Record the transfer with `--midi-out`
+and inspect the resulting log with the backup tool.
+
+```sh
+python3 tools/inspect_backup.py --from-uart build/local/backup-uart.txt
+```
+
+For a raw `.syx` backup file, omit `--from-uart`. The inspection checks
+frame order, packet count and checksums before reporting the User files
+and decoded kit assignments.
+
 ```sh
 cmake --preset strict -DSR18_TEST_FIRMWARE="$PWD/build/local/firmware/sr18-v1.02.ldr"
 cmake --build --preset strict
