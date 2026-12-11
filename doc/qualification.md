@@ -223,6 +223,17 @@ measurement threshold within three seconds. The three programs' snare
 attacks differed at pairwise correlations below 0.32. Both new sessions
 recorded zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames.
 
+Programs `00`–`06` were also recorded at velocities 48 and 112. The windows
+were 2.60 seconds for drums, 1.45 seconds for percussion and 1.60 seconds
+for bass, with the original note lengths. Twelve drum hits and one percussion
+hit needed longer windows. All bass recordings passed the tail check. The first
+velocity-48 Brushes session had two xruns. Its replacement was clean.
+The seven-second retakes matched the original attacks above 0.99943. The
+last active bin ended 3.45 seconds after Note On. The accepted sessions had
+zero xruns and zero dropped MIDI events. The capture audit now has all 81
+stock targets for each program `00`–`20`, covering 1,701 of 8,100 targets.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Programs `07` and `08` each have all 81 stock targets at velocities 48, 80,
 and 112. Four hits on drum pad 11 needed seven-second retakes. Their attacks
 matched the original takes at correlations above 0.9996, and the last active
