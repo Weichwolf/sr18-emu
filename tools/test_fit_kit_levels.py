@@ -6,10 +6,27 @@ from struct import pack
 import unittest
 from unittest.mock import patch
 
-from fit_kit_levels import fit_levels, gain_compatible_assignments, level_table
+from fit_kit_levels import bass_estimates, fit_levels, gain_compatible_assignments, level_table
 
 
 class FitKitLevelsTest(unittest.TestCase):
+    def test_bass_header_estimates_preserve_residual_and_skip_ambiguities(self):
+        gains = [0, 100, 200, 400]
+        rows = [{"program": p, "layer": "bass", "median_gain_db": db}
+                for p, db in [(1, 7), (2, -0.2), (3, 1), (4, 3)]]
+        source = {"reference_program": 0, "reference_layer": "bass", "measured": rows}
+        assignments = [{"program": p, "layer": "bass", "gain_compatible_indices": ids}
+                       for p, ids in [(1, [602]), (2, [603]), (3, [604, 605]), (4, [])]]
+        estimates = bass_estimates(gains, [source, source | {"reference_program": 5}], assignments, 2)
+        first, second = estimates["programs"]
+        self.assertEqual((first["index"], first["drum_bass_level"]), (602, 3))
+        self.assertAlmostEqual(first["residual_db"], 7 - 20 * math.log10(2))
+        self.assertEqual((second["index"], second["drum_bass_level"]), (603, 2))
+        self.assertAlmostEqual(second["residual_db"], -0.2)
+        for invalid in (0, len(gains)):
+            with self.assertRaises(ValueError):
+                bass_estimates(gains, [source], assignments, invalid)
+
     def test_loader_level_lookup_uses_the_firmware_indices(self):
         raw = [-1] * 201
         raw[0] = 0

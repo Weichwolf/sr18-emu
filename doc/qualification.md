@@ -608,6 +608,20 @@ comparison at the same note and velocity. Any still-uncompared note and
 velocity probe leaves the assignment unresolved. Use the longer stock and
 dry windows for audio qualification.
 
+Use `--layer bass` to compare only the bass probes across mixed sessions.
+To estimate program levels relative to the calibrated bass level of kit
+`00`, pass the resulting match report to the firmware gain lookup.
+
+```sh
+python3 tools/fit_kit_levels.py build/local/firmware/sr18-v1.02.ldr \
+    build/local/preset-00-matches.json --bass-reference-level 84
+```
+
+The optional `bass_estimates` section lists only measured programs with
+one gain-compatible index. For each, `residual_db` is the observed median
+offset minus the nearest achievable header gain. Verify that difference
+with firmware playback before adjusting a source.
+
 The matcher reuses the indexed source's centered power and mean for both
 windows on the sixteenth-frame grid. Across 108 dry pad and bass takes from
 kits `85`–`88`, this reduced the matching run from 207 to 91 seconds on one
@@ -1024,6 +1038,47 @@ for each gate duration. The paired 6 dB crossings agreed within 1 ms for
 18/20 notes at 850 ms and 1/10 at 1,050 ms. The largest absolute error
 was 2.59 ms. These comparisons leave the stock bass mix, additional
 layers, transport calibration and live performance open.
+
+### Additional bass assignments in programs 01–15
+
+Nine earlier bass probes at 2,048 frames had detected onsets about
+147–149 ms after the scheduled note, too late for the first three
+50 ms RMS bins. Repeating notes 43, 52 and 60 at velocities 48 and 112
+on programs `01`, `06` and `08` at 1,024 frames gave 18 usable takes.
+Across the three velocities including 80, only index 619 matched `06`.
+The earlier seven probes each for `07` and `09` identified 614 and 622.
+
+At note 52, velocities 32, 64 and 96 retained both 602 and 606 for
+`01` and `08`. At velocity 127 the lower of the two window correlations
+was 0.999996 for `01` against 602 and 0.999802 for `08` against 606.
+The opposite pairings scored 0.530 and 0.501. On `15`, fresh measurements
+at notes 43, 52 and 60 and velocities 48, 80 and 112 agreed on 632.
+The unfinished indexed note 43 at velocity 112 was repeated twice in
+4.2-second windows. Both retakes had complete tails.
+
+Program `12` retained 625 at velocity 112 on notes 52 and 60 but failed
+the two-window threshold at velocity 48 on both notes. On `13`, all four
+additional note-52 velocities retained indices 633, 634 and 635. Both
+programs remain unassigned. The 98 assigned bass programs now cover 105
+bass targets. Across all layers 5,316 targets have explicit mappings,
+777 lack matching layers and 2,007 lack explicit assignments.
+
+Use the measured program gains with kit `00` level 84. After the first
+firmware replay, adjust the source gains for 614 at note 60 by +0.728 dB,
+606 at note 60 by −0.715 dB and 622 at note 52 by −0.718 dB. The other
+994 PCM records stayed byte-identical. The new local ROM SHA-256 is
+`77eb36ecfa1a53c0908135c2ecfaaf4a62f56bc5f106b225c62b5e1a58c09b29`.
+
+Two independent 1,150 ms holds per mapped anchor used note/velocity
+60/112 for `01` and `08`, 60/48 for `06`, 60/80 for `07`, 52/80 for
+`09` and 43/80 for `15`. Original firmware playback met the aligned
+attack and pitch limits on all 12. Maximum channel RMS, dominant band
+and sustained pitch errors were 0.144 dB, 0.137 dB and 0.413 cent.
+Both takes on `06` and the first on `08` also met the decay limit.
+All nine other takes had their largest error at Note Off. The session
+logged zero xruns and no dropped MIDI at 44.1 kHz and 1,024 frames.
+JACK returned to 64 frames with the original routes and both preamps
+at sensitivity index 28.
 
 ### Factory pad measurements for programs 29–99
 

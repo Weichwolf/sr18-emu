@@ -118,14 +118,21 @@ class MatchPresetAudioTest(unittest.TestCase):
                 (another, {"requested_multisample_index": 9, "velocity": 112, "note": 36}),
             ])
             preset = root / "preset/manifest.json"
-            write_manifest(preset, "preset-dry", {"drum": {"40": 72}}, [
+            write_manifest(preset, "preset-dry", {"drum": {"40": 72}, "bass": {"40": 72}}, [
                 (np.roll(attack, 81, axis=0), {"program": 6, "velocity": 48, "note": 41}),
                 (attack, {"program": 6, "velocity": 112, "note": 41, **long_tail}),
                 (another, {"program": 6, "velocity": 48, "note": 41, **short_gate}),
                 (attack, {"program": 6, "pad": 2, "velocity": 48, "note": 38}),
                 (attack, {"program": 6, "pad": 2, "velocity": 80, "note": 38}),
+                (attack, {"program": 6, "layer": "bass", "pad": None, "velocity": 80, "note": 52}),
             ])
             report = compare_presets(root / "corpus", [preset], 0.995)
+            bass = compare_presets(root / "corpus", [preset], 0.995, layer="bass")
+            self.assertEqual(bass["takes"], [report["takes"][-1]])
+            self.assertEqual(bass["pads"], [report["pads"][-1]])
+            self.assertEqual(bass["excluded_reference_takes"], [])
+            with self.assertRaisesRegex(ValueError, "no preset probes"):
+                compare_presets(root / "corpus", [preset], 0.995, layer="percussion")
             self.assertEqual(report["pads"][0]["consistent_indices"], [8])
             self.assertEqual(report["pads"][0]["uncompared_probes"], [])
             self.assertEqual(report["pads"][1]["uncompared_probes"], [{"note": 38, "velocity": 80}])
