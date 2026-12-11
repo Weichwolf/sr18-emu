@@ -1045,8 +1045,14 @@ Eight fresh boundary takes at velocities 89, 90, 110 and 111 reproduced
 the hardware transitions. A three-layer diagnostic ROM also played two
 fresh velocity-118 strikes. The low layer stayed within the audio limits.
 The middle layer reached 1.26 dB decay error, and the high layer reached
-2.20 dB RMS error in the second 60 ms window. These layers need further
-firmware comparison before they enter the combined bank.
+2.20 dB RMS error in the second 60 ms window. The first source fit had
+applied the comparison high-pass filter during the PCM crop. Rebuilding
+the middle and high records from the raw channels removed that transfer
+error. Twelve fresh strikes at velocities 89, 90, 104, 110, 111 and 118
+gave at most 0.0271 dB RMS error, 0.0424 dB dominant-octave error and
+0.790 dB audible decay error. The lowest aligned correlation was 0.99739.
+The uncalibrated onset difference varied by 3.58 ms. The combined bank
+still needs a free record for the middle layer.
 
 To test whether the new layer could share an existing slot elsewhere in
 the bank, two takes per velocity compared index `297` against index `298`
@@ -1084,8 +1090,11 @@ Program `64` percussion pad 11 exceeded the standard attack detector's
 window in its bypass take and both retakes. The waveform detector found
 the same onset at 145.65 ms relative to the recorded MIDI schedule in
 all three takes. The lowest repeat correlation was 0.99877 in the
-aligned 60 ms windows. Its pad controls still need a comparison with a
-longer Note On and a calibrated onset. The new sessions used 44.1 kHz
+aligned 60 ms windows. Both additional strikes with a 650 ms Note On
+retained the delayed attack. Their aligned dry comparison gave one fit
+for index `422`, with level 99, pan 39 and tune 0. That gives 66 pads with
+unique control fits, 63 of which also have a single sound index. The
+relative onset still needs calibration. The new sessions used 44.1 kHz
 and 2,048 frames. JACK returned to 64 frames with the same routing and
 both OCTA-CAPTURE preamps at sensitivity index 28.
 
