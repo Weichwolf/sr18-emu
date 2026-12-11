@@ -17,7 +17,8 @@ from sound_rom import (
     PATTERN_CAPACITY, PATTERN_EVENT, PATTERN_HEADER_BYTES, PATTERN_LENGTH_OFFSET,
     PATTERN_SECTION, PATTERN_TRACK, PATTERN_TRACK_COUNT,
     PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, PROGRAM_PAD_CAPACITY,
-    PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_SECTION, U32, inspect,
+    PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_PLAYBACK_CAPACITY,
+    SAMPLE_SECTION, U32, inspect,
 )
 
 PCM16 = Struct("<h")
@@ -262,7 +263,8 @@ def table_specs(specs, capacity, *, unique=False):
 
 
 def build(plan, directory, *, align_pcm=False):
-    samples = sorted(table_specs(plan["samples"], 1000, unique=True), key=lambda item: item[0])
+    samples = sorted(table_specs(plan["samples"], SAMPLE_PLAYBACK_CAPACITY, unique=True),
+                     key=lambda item: item[0])
     sample_names = {name for name, _ in samples}
     multisamples = table_specs(plan["multisamples"], 1500, unique=True)
     kinds = [spec["kind"] for _, spec in multisamples]
