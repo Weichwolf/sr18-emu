@@ -109,6 +109,29 @@ def gain_compatible_assignments(gains, matches, sources, tolerance):
             for target, indices in remaining.items()]
 
 
+def bass_estimates(gains, sources, assignments, reference_level):
+    """Estimate header levels from kit 00, retaining the signed gain still required."""
+    if not 1 <= reference_level < len(gains):
+        raise ValueError("expected a nonzero bass reference level in the firmware table")
+    offsets = {level: 20 * math.log10(value / gains[reference_level])
+               for level, value in enumerate(gains) if value > 0}
+    indices = {row["program"]: row["gain_compatible_indices"][0] for row in assignments
+               if row["layer"] == "bass" and len(row["gain_compatible_indices"]) == 1}
+    estimates = []
+    for source in sources:
+        if (source["reference_program"], source["reference_layer"]) != (0, "bass"):
+            continue
+        for row in source["measured"]:
+            program = row["program"]
+            if row["layer"] != "bass" or program not in indices:
+                continue
+            gain = row["median_gain_db"]
+            level = min(offsets, key=lambda value: abs(offsets[value] - gain))
+            estimates.append({"program": program, "index": indices[program], "drum_bass_level": level,
+                              "residual_db": gain - offsets[level]})
+    return {"reference_level": reference_level, "programs": estimates}
+
+
 def analyze(stream, matches, tolerance):
     gains = level_table(stream)
     sources = []
@@ -129,12 +152,18 @@ def main():
     parser.add_argument("firmware", type=Path, help="Original v1.02 Blackfin loader")
     parser.add_argument("matches", type=Path, help="JSON report from match_preset_audio.py")
     parser.add_argument("--gain-tolerance-db", type=float, default=0.05)
+    parser.add_argument("--bass-reference-level", type=int, metavar="LEVEL",
+                        help="Estimate bass header levels relative to a calibrated kit 00 level")
     args = parser.parse_args()
     if not math.isfinite(args.gain_tolerance_db) or args.gain_tolerance_db <= 0:
         parser.error("expected a finite positive gain tolerance")
     try:
         evidence = args.matches.read_bytes()
-        result = analyze(args.firmware.read_bytes(), json.loads(evidence), args.gain_tolerance_db)
+        stream = args.firmware.read_bytes()
+        result = analyze(stream, json.loads(evidence), args.gain_tolerance_db)
+        if args.bass_reference_level is not None:
+            result["bass_estimates"] = bass_estimates(
+                level_table(stream), result["sources"], result["assignments"], args.bass_reference_level)
         result["matches_sha256"] = sha256(evidence).hexdigest()
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"{error}\n")
