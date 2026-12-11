@@ -45,6 +45,41 @@ class RenderSportTest(unittest.TestCase):
             [-FULL_SCALE, -FULL_SCALE], [FULL_SCALE - 256, FULL_SCALE // 8],
         ])
 
+    def test_live_response(self):
+        import numpy as np
+        from resample_pcm import live_coefficients
+
+        table = live_coefficients()
+        self.assertEqual(table.shape, (15876, 128))
+        self.assertLess(abs(table.sum(axis=1, dtype=float) - 1).max(), 1e-7)
+        indices = np.arange(0, len(table), 251)
+        response = np.fft.rfft(table[indices].astype(float), axis=1, n=8192)
+        frequency = np.fft.rfftfreq(8192, 9216 / 400_000_000)
+        level = 20 * np.log10(abs(response))
+        self.assertLess(abs(level[:, frequency <= 19000]).max(), 0.001)
+        self.assertLess(abs(level[:, frequency <= 20000]).max(), 0.65)
+        self.assertLess(level[:, frequency >= 21500].max(), -70)
+
+        # Remove the intentional fractional time shift before comparing phases.
+        omega = 2 * np.pi * frequency * 9216 / 400_000_000
+        aligned = response * np.exp(-1j * indices[:, None] * omega / len(table))
+        self.assertLess(abs(aligned - response[0])[:, frequency <= 19000].max(), 1e-5)
+        delay = -np.diff(np.unwrap(np.angle(aligned)), axis=1) / np.diff(omega)
+        self.assertLess(delay[:, frequency[1:] <= 500].max(), 3.1)
+
+    def test_live_stereo_ramp_matches_streaming_fixture(self):
+        import numpy as np
+        from resample_pcm import resample_live
+
+        ramp = (np.arange(2400) % 31 - 15) / 64
+        ramp[0] = -1
+        output = resample_live(ramp.reshape(-1, 2))
+        self.assertEqual(output.shape, (1220, 2))
+        checksum = 14695981039346656037
+        for word in output.view(np.uint32).flat:
+            checksum = ((checksum ^ int(word)) * 1099511628211) % (1 << 64)
+        self.assertEqual(checksum, 0x3e64b23e835ad283)
+
     @unittest.skipUnless(find_library("samplerate"), "libsamplerate is required by the SPORT0 renderer")
     def test_wave_keeps_trace_level_and_applies_only_explicit_calibration(self):
         import math
@@ -64,14 +99,14 @@ class RenderSportTest(unittest.TestCase):
             metadata = render(trace, raw_path)
             calibration = render(trace, calibrated_path, swap_channels=True, invert=True,
                                  gain_db=20 * math.log10(2))
-            live = render(trace, live_path, resampler="fastest")
+            live = render(trace, live_path, resampler="live")
 
             self.assertEqual(metadata["first_word_cycle"], 23)
             self.assertEqual(metadata["native_frames"], 512)
             self.assertEqual(metadata["resample_ratio"], "15876/15625")
             self.assertEqual(metadata["frames"], 521)
             self.assertEqual(metadata["resampler"], "best")
-            self.assertEqual(live["resampler"], "fastest")
+            self.assertEqual(live["resampler"], "live")
             self.assertEqual(live["frames"], metadata["frames"])
             self.assertNotEqual(live["wav_sha256"], metadata["wav_sha256"])
             self.assertEqual(metadata["clipped_samples"], 0)

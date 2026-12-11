@@ -90,8 +90,20 @@ period once.
 
 The host audio stream pairs consecutive SPORT0 primary words into stereo frames
 and checks their cadence. It retains partial frames and resampler state across
-host blocks, converts the nominal firmware rate to 44.1 kHz and drains at the end
-of a finite render. The WAV writer consumes the same PCM stream. [Output sample clock](sound-rom.md#output-sample-clock)
+host blocks and converts the [nominal firmware rate](sound-rom.md#output-sample-clock)
+to 44.1 kHz. The offline WAV writer drains the libsamplerate best-quality
+converter at the end of a finite render.
+
+JACK uses a causal 128-tap minimum-phase FIR. Before activation the host
+expands a polynomial per tap into 15,876 rows of float coefficients.
+Each output frame advances the input clock by exactly 15,625/15,876 of a
+stereo frame. A mirrored ring holds the current input frame and its 127
+predecessors, initially zero. Both channels use the same row and accumulate
+in double precision. A trace with N complete stereo frames produces
+`ceil(N × 15876 / 15625)` frames without lookahead or appended silence.
+Use `tools/render_sport.py --resampler live` to reproduce this path offline.
+Regenerate the coefficients with
+`python3 tools/design_live_filter.py > src/host/audio/live_filter.inc` using NumPy.
 
 The board provides the SIC mask and three assignment registers with their
 hardware reset values. The firmware later installs its IVG7–IVG14 handlers

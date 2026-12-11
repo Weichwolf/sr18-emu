@@ -6,6 +6,7 @@ import ctypes as c
 from ctypes.util import find_library
 from functools import cache
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -52,3 +53,31 @@ def resample(frames, ratio, *, converter=SRC_SINC_BEST_QUALITY):
     if data.input_frames_used != count or not data.output_frames_gen:
         raise ValueError("resampler did not consume the complete input and produce PCM")
     return output[:data.output_frames_gen]
+
+
+@cache
+def live_coefficients():
+    path = Path(__file__).resolve().parents[1] / "src/host/audio/live_filter.inc"
+    rows = np.array([[float(v) for v in line.strip("{},").split(",")]
+                     for line in path.read_text(encoding="ascii").splitlines()
+                     if line.startswith("{")])
+    phases = np.arange(15876) * (2 / 15876) - 1
+    return np.polynomial.polynomial.polyval(phases, rows.T).T.astype(np.float32)
+
+
+def resample_live(frames):
+    """Evaluate the causal JACK filter directly on a finite SPORT0 trace."""
+    table = live_coefficients()
+    history = table.shape[1] - 1
+    source = np.pad(np.asarray(frames, dtype=np.float32), ((history, 0), (0, 0)))
+    count = (len(frames) * 15876 + 15624) // 15625
+    output = np.empty((count, frames.shape[1]), dtype=np.float32)
+    batch = 32768
+    for start in range(0, count, batch):
+        block = output[start:start + batch]
+        time, phase = np.divmod(np.arange(start, start + len(block)) * 15625, 15876)
+        result = np.zeros(block.shape, dtype=np.float64)
+        for tap in range(history + 1):
+            result += source[time + history - tap].astype(np.float64) * table[phase, tap, None]
+        block[:] = result
+    return output

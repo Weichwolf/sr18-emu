@@ -2554,8 +2554,8 @@ additional native code.
 
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
-thread then services MIDI, runs native Blackfin blocks and converts SPORT0
-PCM with `SRC_SINC_FASTEST`. The JACK process callback reads the next
+thread in this baseline serviced MIDI, ran native Blackfin blocks and
+converted SPORT0 PCM with `SRC_SINC_FASTEST`. The JACK process callback reads the next
 64-frame stereo block with one period of buffering. It supplies silence
 for a missing block and counts that separately from server XRuns.
 
@@ -2627,6 +2627,48 @@ resampler, 288,985 of 290,329 overlapping stereo frames matched the offline
 PCM24 render exactly. This includes all 120,335 captured frames above
 839 PCM24 counts. Another 977 expected audible frames were absent.
 Neither run qualifies live playback.
+
+### Causal live conversion
+
+The JACK path now uses the [minimum-phase converter](architecture.md).
+The default offline conversion remains unchanged. For the live filter,
+an 8,192-point FFT of every 251st phase measured less than 0.001 dB
+deviation through 19 kHz, at most 0.60 dB through 20 kHz and at least
+71 dB attenuation from 21.5 kHz to native Nyquist. Group delay varies
+with frequency. After correcting the fractional offset, mean delay was
+3.07 native frames at 50 Hz and 440 Hz, 3.88 at 10 kHz and 14.37 at
+19 kHz. These are converter measurements only.
+
+The isolated JACK dummy server ran at 44,100 Hz with 64 frames per
+period. Four setup messages selected dry drum 10. The probe sent note 36
+at velocity 100 every 22,017 frames and searched each following 100 ms
+for the first stereo peak reaching −80 dBFS. In paced freewheel mode
+the twelve-hit logical p99 was 4.850 ms, down from 5.238 ms in the earlier
+run. The client counted one XRun and 481 missing periods out of 5,344.
+All 290,308 overlapping PCM24 frames matched an independent offline replay
+with one fixed alignment and `--resampler live`.
+
+At normal speed, the client received all 28 MIDI events and needed no code
+preparation. It reported 7 XRuns, 4,841 missing periods out of 4,877 and
+a worst render of 2.957 ms against a 1.451 ms deadline. None of the
+twelve attacks reached the threshold. The paced latency is a measurement
+on the sample timeline and does not establish real-time performance.
+
+A second paced run covered every offset in a 64-frame period once. All
+64 attacks arrived in 206–214 frames, with p99 and maximum both 4.853 ms.
+All 132 MIDI events arrived. The client reported two XRuns and 1,595
+missing periods out of 24,125. Of 1,435,192 overlapping frames, 1,409,923
+matched exactly, including all 630,610 captured frames above 839 PCM24
+counts. Another 16,425 expected frames above that threshold were absent.
+Detecting all attacks does not guarantee uninterrupted playback.
+
+Using the same Ethno trace, calibration and 24 independent hardware takes
+from kits 17 and 18 as in the earlier converter comparison, the maximum
+absolute per-channel RMS error in the two windows was 0.1881 dB. Relative
+to best quality, the measured 16–20 kHz band error changed by at most
+0.081 dB and dominant-band error by at most 0.0011 dB. The worst absolute
+16–20 kHz difference from hardware remained 3.754 dB (rounded up).
+Minimum attack correlation fell from 0.99878 to 0.99443.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
