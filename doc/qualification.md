@@ -1062,6 +1062,41 @@ was 0.9985. The uncalibrated relative onset shifted from −7.50 ms to
 +0.143 ms across those velocities. The two records stay separate in the
 combined bank pending a calibrated start-position fit.
 
+Screening the 942 nonlooping records in the earlier bank found other
+sources that could share PCM. A test of five replacements used 30 fresh
+dry strikes at velocities 48, 80 and 112. Index `417` shared index
+`461`'s velocity-80 PCM for its lower two anchors. Index `428` shared
+index `435`'s velocity-80 PCM at level 64, and index `558` shared index
+`554`'s velocity-80 PCM at level 85. The 18 comparisons for these three
+changes had at most 0.076 dB attack RMS error and 0.228 dB audible
+decay error. The weakest attack correlation was 0.99738.
+
+The index `402` replacement still gave an attack correlation below
+0.93 on one anchor. The index `426` replacement reached 3.68 dB decay
+error. The final bank uses separate records for those indices. The three accepted
+replacements made room for the measured middle layer of index `10`,
+bringing the combined bank to 997 PCM records. The three-layer kick
+reproduced its earlier hardware comparison scores in the combined
+bank. Its source rates, zero crossings and loop points were verified
+from the packed image.
+
+The index `297` and `298` sweep recorded 13 velocities per sound. For
+index `297` the stepped start-offset formula at depth 6 and a fitted
+source rate of 22,255 Hz matched the measured offsets within 0.092 ms.
+The first continuous reconstruction reproduced the transitions, with
+a 0.279 ms span in the uncalibrated onset differences. Its calibration
+take released the note at 1.1 seconds, leaving an incomplete natural tail.
+
+The extended record uses the longer velocity-127 take and retains
+its first 21,142 source frames from the first reconstruction. Fourteen
+new dry strikes at velocities 42, 43, 63, 64, 84, 85 and 127 used a
+2.2-second Note On. In the 997-record bank the largest attack RMS
+error was 0.0482 dB, and the largest audible 50 ms decay error was
+0.315 dB. The range of uncalibrated onset differences was 0.227 ms.
+These hardware takes used 44.1 kHz and 2,048 frames with zero xruns
+and dropped MIDI events. The same bank kept the three-layer kit `58`
+kick within 0.790 dB decay error in its twelve hardware comparisons.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1097,6 +1132,29 @@ unique control fits, 63 of which also have a single sound index. The
 relative onset still needs calibration. The new sessions used 44.1 kHz
 and 2,048 frames. JACK returned to 64 frames with the same routing and
 both OCTA-CAPTURE preamps at sensitivity index 28.
+
+For programs `65`–`68`, the initial dry screen and the subsequent
+velocity-48 and velocity-112 follow-ups yielded 93 unique assignments,
+one ambiguous assignment and six without a consistent match. The fitted
+drum and percussion levels were `85/82`, `95/87`, `93/84` and `98/99`,
+using program `00` drum level 98 as the reference. The effects-bypassed
+comparisons yielded 72 unique level, pan and integer tuning fits for the
+95 drum and percussion pads that passed the standard attack screen.
+
+Longer 650 ms Note Ons gave unique velocity-80 waveform candidates for
+two delayed pads in program `65`. Drum pad 10 pointed to index `351`
+in both takes, with the onset detector reading 142.65 ms. Percussion
+pad 11 pointed to index `422` in both dry takes. Its two bypassed takes
+gave level 94, pan 39 and tune 0, bringing the group to 73 unique
+control fits. Their onsets were 145.65 ms after the recorded MIDI
+schedule. The late pads still need calibrated onset comparisons.
+
+The capture audit counted 170 usable dry and 107 usable effects-bypassed
+targets at 44.1 kHz and 2,048 frames. Four long retakes recovered
+unfinished tails. The longest retake stayed active through 6.55 seconds
+on program `68` drum pad 10. Every accepted session logged zero xruns
+and dropped MIDI events. JACK returned to 64 frames and the original
+routing.
 
 The velocity-80 dry screen for `73`–`76` compared all 108 takes. At 0.995
 correlation in both audible 60 ms windows, 56 of the 100 assignments had
@@ -1795,6 +1853,21 @@ warm pairs, the median post-boot step ranged from 1.709 to 1.747 ms,
 against 1.745 to 1.789 ms for the baseline. Host instructions rose from
 19.251 to 19.291 billion. Each run still exceeded the 1.451 ms period in
 1,314 of 1,315 post-boot steps. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/161)
+
+The board tracks writes to the instruction-only L1 banks so a cached
+block can reuse its instruction-byte comparison when the bank version
+stays current. A fixture executes an L1 entry before and after memory DMA
+changes its first instruction. Disabling the version advance causes the
+fixture to execute the stale instruction on the second call. Four warm
+replay pairs reduced post-boot host instructions from 19.291 to 19.091
+billion. The SR-18 pattern replay preserved all timestamped SPORT0 words
+and stereo PCM frames.
+
+The Blackfin lookup shortcut for a variant's first decoded entry reduced
+the same warm workload from 19.091 to 18.690 billion host instructions
+in four further pairs. The 262,796 timestamped SPORT0 words and 133,509
+stereo PCM frames stayed identical. At least 1,314 of the 1,315 post-boot
+steps still exceeded the 1.451 ms period. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/163)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

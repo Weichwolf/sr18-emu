@@ -105,6 +105,15 @@ MEMORY_DMA_CODE = bytes.fromhex(
     "80 e1 07 44 00 b5 8a e1 64 00 a2 e0 02 20 24 00 08 e1 00 20 48 e1 00 00 00 95 40 a4 "
     "00 a5 40 a5 80 a5 20 95 04 20 07 31 18 3e 11 00 00 00"
 )
+CACHED_L1_DMA_CODE = bytes.fromhex(
+    "0e e1 00 00 4e e1 10 00 00 e3 05 00 0e 60 26 97 11 00 08 e1 34 20 48 e1 "
+    "e0 ff 07 31 00 93 08 e1 0c 01 48 e1 c0 ff 00 e1 00 00 40 e1 20 00 00 93 "
+    "80 e1 00 20 40 00 08 e1 04 00 18 60 00 97 08 e1 00 0e 09 e1 40 0e 49 e1 "
+    "c0 ff 10 60 80 b6 88 b6 80 e1 00 10 08 b2 80 e1 00 11 00 b2 0c e1 28 0e "
+    "4c e1 c0 ff 00 e3 18 00 0d e1 00 90 4d e1 a0 ff 65 00 8b e1 00 23 18 97 "
+    "80 e1 05 44 08 b5 80 e1 07 44 00 b5 8a e1 64 00 a2 e0 02 20 24 00 65 00 "
+    "58 b4 04 20 07 31 18 3e 11 00 00 00"
+)
 
 
 def block(address, payload, flags=0):
@@ -540,6 +549,20 @@ class ApplicationBootTest(unittest.TestCase):
         reads_and_stop = [line for line in result.stdout.splitlines()
                           if line.startswith(("R 2 2", "Reached "))]
         self.assertEqual(reads_and_stop, ["R 2 2100 beef", f"Reached {checkpoint}"])
+
+    def test_memory_dma_invalidates_an_already_executed_l1_entry(self):
+        callee = 0xFFA09000
+        source = struct.pack("<IHH", 0x2200, 0x0005, 1)
+        destination = struct.pack("<IHH", callee, 0x0007, 1)
+        loader = (block(0x1000, source) + block(0x1100, destination)
+                  + block(0x2200, bytes.fromhex("10 60"))  # R0 = 2
+                  + block(callee, bytes.fromhex("08 60 10 00"))
+                  + loader_fixture(CACHED_L1_DMA_CODE))
+        stop = f"{ENTRY + len(CACHED_L1_DMA_CODE) - 2:#010x}"
+        result = self.launch(loader, "--stop-at", stop, "--trace")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        writes = [line for line in result.stdout.splitlines() if line.startswith("W 2 230")]
+        self.assertEqual(writes, ["W 2 2300 1", "W 2 2302 2"])
 
     def test_exact_diagnostic_pc(self):
         proc = self.launch(loader_fixture(CODE))

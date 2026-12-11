@@ -28,10 +28,13 @@ blocks of up to 96 instructions. These follow conditional fallthrough and scan
 toward forward branch targets. SDRAM and L1 entries with
 matching low address bits can stay cached together. Before installing an entry,
 the runner checks the backing bytes for the span reported by
-`NativeImage::prepared_span_size`. While the block runs, successful mapped
-stores, traced stores and memory DMA writes that overlap those bytes request a
-yield. The next entry checks the updated bytes. Memory DMA
-writes to either instruction-only bank also request a yield. When an
+`NativeImage::prepared_span_size`. An instruction-only L1 bank can reuse the
+comparison while its version stays current. Loader and memory DMA writes
+advance the version, and a restart clears the saved versions. SDRAM uses
+direct byte comparisons at each entry. While the block runs, successful
+mapped stores, traced stores and memory DMA writes that overlap those bytes
+request a yield. Memory DMA writes to either instruction-only bank also
+request a yield. When an
 instruction budget expires inside a valid block, the next call resumes it
 with the retained CPU and device state.
 
