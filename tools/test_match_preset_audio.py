@@ -14,6 +14,26 @@ from sample_capture import RATE
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the preset matcher")
 class MatchPresetAudioTest(unittest.TestCase):
+    def test_repeat_averages_preserve_a_different_decay(self):
+        import numpy as np
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, WINDOW, repeat_correlations
+
+        rng = np.random.default_rng(12)
+        original = rng.normal(0, .04, (CLIP_FRAMES, 2)).astype(np.float32)
+        other = original.copy()
+        other[ALIGNMENT + WINDOW:] *= -1
+        factory = [np.roll(original, i, axis=0) for i in range(4)]
+        indexed = [np.roll(other, i, axis=0) for i in range(6)]
+        attack, decay = repeat_correlations(factory, indexed, .995)
+        self.assertAlmostEqual(attack["combined"], 1, places=5)
+        self.assertAlmostEqual(decay["combined"], -1, places=5)
+        self.assertAlmostEqual(decay["factory_halves"], 1, places=5)
+        self.assertAlmostEqual(decay["indexed_halves"], 1, places=5)
+        np.testing.assert_allclose(decay["cross_halves"], [-1, -1], atol=1e-5)
+        self.assertIsNone(repeat_correlations(factory, [-x for x in indexed], .995))
+        with self.assertRaises(ValueError):
+            repeat_correlations(factory[:3], indexed, .995)
+
     def test_alignment_and_second_window(self):
         import numpy as np
         from match_preset_audio import ALIGNMENT, CLIP_FRAMES, ReferenceAudio, WINDOW
@@ -96,7 +116,7 @@ class MatchPresetAudioTest(unittest.TestCase):
                     wav.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
                     wav.writeframes(pcm)
                 rows.append({
-                    "layer": "drum", "pad": 1, "repeat": 1, "usable": True, **fields,
+                    "layer": "drum", "pad": 1, "channel": 10, "repeat": 1, "usable": True, **fields,
                     "sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(), "file": wav_path.name,
                     "frames": len(samples),
                 })
@@ -124,13 +144,27 @@ class MatchPresetAudioTest(unittest.TestCase):
                 (another, {"program": 6, "velocity": 48, "note": 41, **short_gate}),
                 (attack, {"program": 6, "pad": 2, "velocity": 48, "note": 38}),
                 (attack, {"program": 6, "pad": 2, "velocity": 80, "note": 38}),
-                (attack, {"program": 6, "layer": "bass", "pad": None, "velocity": 80, "note": 52}),
+                (attack, {"program": 6, "layer": "bass", "pad": None, "channel": 1, "velocity": 80, "note": 52}),
+            ])
+            local = root / "corpus/local/extracted/manifest.json"
+            fields = {"kit": 6, "program": 6, "layer": "bass", "pad": None,
+                      "channel": 1, "velocity": 80, "note": 52}
+            write_manifest(local, "preset-indexed", {"bass": {"40": 72}}, [
+                (attack, fields | {"requested_multisample_index": 625}),
+                (attack, fields | {"requested_multisample_index": 626, "program": 7, "kit": 7}),
+                (attack, fields | {"requested_multisample_index": 627, "channel": 2}),
+                (attack, fields | {"requested_multisample_index": 628, "note": 60}),
             ])
             report = compare_presets(root / "corpus", [preset], 0.995)
             bass = compare_presets(root / "corpus", [preset], 0.995, layer="bass")
             self.assertEqual(bass["takes"], [report["takes"][-1]])
             self.assertEqual(bass["pads"], [report["pads"][-1]])
             self.assertEqual(bass["excluded_reference_takes"], [])
+            self.assertEqual(bass["takes"][0]["reference_indices_compared"], 0)
+            matched = compare_presets(root / "corpus", [preset], 0.995, layer="bass", same_program=True)
+            self.assertEqual(matched["reference_profile"], "preset-indexed")
+            self.assertEqual(matched["takes"][0]["reference_indices_compared"], 1)
+            self.assertEqual(matched["pads"][0]["consistent_indices"], [625])
             with self.assertRaisesRegex(ValueError, "no preset probes"):
                 compare_presets(root / "corpus", [preset], 0.995, layer="percussion")
             self.assertEqual(report["pads"][0]["consistent_indices"], [8])

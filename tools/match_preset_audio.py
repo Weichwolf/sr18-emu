@@ -41,7 +41,7 @@ def comparison_key(manifest, take):
     if layer not in ("drum", "percussion", "bass"):
         raise ValueError(f"unknown SR-18 instrument layer {layer!r}")
     properties = manifest["pad_properties"]
-    if manifest["profile"] == "preset-dry":
+    if manifest["profile"] in ("preset-dry", "preset-indexed"):
         properties = properties[layer]
     controls = json.dumps(
         [properties, manifest["effect_properties"], manifest["preamp"]], sort_keys=True,
@@ -214,25 +214,37 @@ class ReferenceAudio:
         return offsets - ALIGNMENT, attack, decay, gains
 
 
-def observations(paths):
+def program_key(take):
+    return take["program"], take["layer"], take["pad"], take["channel"], take["note"]
+
+
+def observations(paths, *, same_program=False):
     for path in paths:
         manifest = json.loads(path.read_text(encoding="utf-8"))
         if manifest["profile"] != "preset-dry":
             raise ValueError(f"expected a preset-dry manifest in {path}")
         validate_manifest(path, manifest)
         for take in manifest["samples"]:
-            yield comparison_key(manifest, take), path, take
+            key = comparison_key(manifest, take)
+            if same_program:
+                key += program_key(take)
+            yield key, path, take
 
 
-def references(corpus, requested):
+def references(corpus, requested, *, same_program=False):
     grouped = defaultdict(list)
+    profile = "preset-indexed" if same_program else "dry"
     for path in sorted(corpus.rglob("extracted/manifest.json")):
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        if manifest["profile"] != "dry":
+        if manifest["profile"] != profile:
             continue
         validate_manifest(path, manifest)
         for take in manifest["samples"]:
             key = comparison_key(manifest, take)
+            if same_program:
+                if take["kit"] != take["program"]:
+                    raise ValueError(f"inconsistent reference program in {path}")
+                key += program_key(take)
             if key in requested:
                 grouped[key].append((path, take))
     return grouped
@@ -273,16 +285,46 @@ def summarize_pads(by_pad):
     return pads
 
 
-def compare_presets(corpus, paths, minimum, *, layer=None):
+def repeat_correlations(factory, indexed, minimum):
+    """Align repeated attacks once and compare independent halves and full averages."""
+    if min(len(factory), len(indexed)) < 4:
+        raise ValueError("need at least four repeats on both paths")
+    signals = ReferenceAudio([*factory, *indexed])
+    offsets, attacks, _, _ = signals.compare(factory[0], fractional=True)
+    if min(attacks) < minimum:
+        return None
+    frames, phases = np.divmod(np.rint((ALIGNMENT + offsets) * PHASES).astype(int), PHASES)
+
+    def correlation(a, b):
+        a = a.mean(axis=0)
+        b = b.mean(axis=0)
+        a -= a.mean(axis=0)
+        b -= b.mean(axis=0)
+        scale = np.linalg.norm(a) * np.linalg.norm(b)
+        return float(np.vdot(a, b) / scale) if scale else None
+
+    windows = []
+    for start in (0, WINDOW):
+        aligned = signals.fractional_samples(np.arange(len(frames)), frames, phases, start)
+        a, b = np.split(aligned.astype(np.float64), [len(factory)])
+        windows.append({"start_frame": start, "combined": correlation(a, b),
+                        "factory_halves": correlation(a[::2], a[1::2]),
+                        "indexed_halves": correlation(b[::2], b[1::2]),
+                        "cross_halves": [correlation(a[i::2], b[i::2]) for i in (0, 1)]})
+    return windows
+
+
+def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False):
     groups = defaultdict(list)
-    for key, path, take in observations(paths):
+    for key, path, take in observations(paths, same_program=same_program):
         if layer is None or take["layer"] == layer:
             groups[key].append((path, take))
     if layer is not None and not groups:
         raise ValueError(f"no preset probes for layer {layer}")
-    indexed = references(corpus, groups)
+    indexed = references(corpus, groups, same_program=same_program)
     results = []
     excluded = []
+    repeats = []
     by_pad = defaultdict(list)
     for key, takes in groups.items():
         available, recordings, origins = [], [], []
@@ -304,6 +346,7 @@ def compare_presets(corpus, paths, minimum, *, layer=None):
                 recordings.append(recording)
                 origins.append(onset)
         reference_audio = ReferenceAudio(recordings) if recordings else None
+        factory = {}
         for path, take in takes:
             program, layer, pad = take["program"], take["layer"], take["pad"]
             result = {
@@ -323,14 +366,30 @@ def compare_presets(corpus, paths, minimum, *, layer=None):
                 except MissingAttack as error:
                     result["reason"] = str(error)
                 else:
+                    if same_program and take["usable"]:
+                        factory[take["sha256"]] = audio
                     ranked = score_recording(reference_audio, available, audio, onset, origins)
                     result["reference_indices_compared"] = len(ranked)
                     result["best_candidate"] = ranked[0]
                     result["candidates"] = [candidate for candidate in ranked if candidate["score"] >= minimum]
             results.append(result)
             by_pad[program, layer, pad].append(result)
+        if len(factory) >= 4:
+            candidates = defaultdict(dict)
+            for (_, ref), recording in zip(available, recordings, strict=True):
+                if ref["usable"] and ref["sha256"] not in factory:
+                    candidates[ref["requested_multisample_index"]][ref["sha256"]] = recording
+            for index, signals in candidates.items():
+                if len(signals) < 4:
+                    continue
+                windows = repeat_correlations(list(factory.values()), list(signals.values()), minimum)
+                repeats.append({"index": index, "program": program, "layer": layer, "pad": pad,
+                                "note": take["note"], "velocity": take["velocity"], "windows": windows,
+                                "factory_sha256": list(factory), "indexed_sha256": list(signals)})
     return {
         "sample_rate_hz": RATE, "minimum_correlation": minimum, "window_frames": WINDOW,
+        "reference_profile": "preset-indexed" if same_program else "dry",
+        "repeat_correlations": repeats,
         "maximum_alignment_frames": ALIGNMENT, "takes": results, "excluded_reference_takes": excluded,
         "pads": summarize_pads(by_pad),
     }
@@ -343,11 +402,14 @@ def main():
     parser.add_argument("--minimum-correlation", type=float, default=0.995)
     parser.add_argument("--layer", choices=("drum", "percussion", "bass"),
                         help="Compare only this layer across mixed preset sessions")
+    parser.add_argument("--same-program", action="store_true",
+                        help="Use only indexed references captured in the same temporary program and slot")
     args = parser.parse_args()
     if not args.corpus.is_dir() or not 0 < args.minimum_correlation <= 1:
         parser.error("expected a corpus directory and a minimum correlation in (0, 1]")
     try:
-        result = compare_presets(args.corpus, args.presets, args.minimum_correlation, layer=args.layer)
+        result = compare_presets(args.corpus, args.presets, args.minimum_correlation,
+                                 layer=args.layer, same_program=args.same_program)
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

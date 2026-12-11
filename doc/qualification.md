@@ -609,6 +609,21 @@ velocity probe leaves the assignment unresolved. Use the longer stock and
 dry windows for audio qualification.
 
 Use `--layer bass` to compare only the bass probes across mixed sessions.
+To hold the program gain fixed, repeat a dry preset capture with
+`--profile dry --layer bass --reference-index 625`. This selects the
+candidate in the temporary edit buffer and labels the result
+`preset-indexed`. Run the matcher on the original dry preset manifest
+with `--layer bass --same-program`. It requires the same program, pad,
+channel and note in addition to the normal controls. Keep using the
+kit-00 references for absolute level estimates.
+
+With four or more distinct usable recordings on each side, the report
+also compares aligned means and alternating halves. It excludes shared
+hashes from the indexed set. All attacks must match the first factory
+attack at the requested threshold for these averages to be reported.
+The second window keeps the attack alignment. These diagnostics leave
+the individual scores and the candidate intersection unchanged.
+
 To estimate program levels relative to the calibrated bass level of kit
 `00`, pass the resulting match report to the firmware gain lookup.
 
@@ -1079,6 +1094,35 @@ All nine other takes had their largest error at Note Off. The session
 logged zero xruns and no dropped MIDI at 44.1 kHz and 1,024 frames.
 JACK returned to 64 frames with the original routes and both preamps
 at sensitivity index 28.
+
+### Bass comparisons within programs 12 and 13
+
+At notes 43, 52 and 60 in program 12, only 625 of the two candidates
+622 and 625 matched at velocity 112 (minimum correlation 0.99993).
+Both matched at 80. At 48 the second 60 ms window for 625 scored
+0.99093, 0.96338 and 0.99531 respectively. Repeating velocity 48 with
+both preamps at sensitivity 52 gave eight usable takes per note on
+each path. The aligned means scored 0.99979, 0.99766 and 0.99966 in
+that window. On note 52 even the two halves of the factory recordings
+scored only 0.98051 against one another. The individual comparisons
+remain inconclusive. Keep 625 provisional and retain the 98 assigned
+programs as the baseline.
+
+Program 13 matched both 633 and 634 at note 28 and velocities 48 and
+112. Notes 76 and 84 produced no measurable attack on any of the three
+paths. This leaves the two candidates unresolved.
+
+For a private trial of 625 on program 12, set the bass level to 99 and
+adjust B625N052 by −0.724 dB using a separate training recording. The
+other 996 PCM records stayed unchanged. The trial ROM SHA-256 is
+`b4d32d69e35ea738168a227bad7eddc51fef08527b4c873561b1f1d35ab5fb56`.
+Two independent 1,350 ms holds at note 52 and velocity 80 gave maximum
+aligned RMS, dominant band and sustained pitch errors of 0.005 dB,
+0.0063 dB and 0.011 cent with firmware 1.02. The 50 ms window starting
+at Note Off exceeded the 1 dB decay limit in both takes, with errors
+of 4.681 and 1.150 dB. The 44.1 kHz recording sessions used 1,024 frames
+and logged zero xruns and zero dropped MIDI events. JACK returned to
+64 frames with the original routes and preamp indices 28 on inputs 5/6.
 
 ### Factory pad measurements for programs 29–99
 
