@@ -22,10 +22,11 @@ I/O callbacks. Tracing routes RAM through those callbacks to record each
 access. The session supplies code bytes to `Core::compile` and keeps a bounded
 four-way cache. The instruction-only L1 banks use extended blocks that follow
 conditional fallthrough, as does writable SDRAM. SDRAM and L1 entries with
-matching low address bits can stay cached together. The runner checks the
-backing bytes before installing an entry. While the block runs, successful
-mapped stores, traced stores and memory DMA writes that overlap its instruction
-window request a yield. The next entry checks the updated bytes. Memory DMA
+matching low address bits can stay cached together. Before installing an entry,
+the runner checks the backing bytes for the span reported by
+`NativeImage::prepared_span_size`. While the block runs, successful mapped
+stores, traced stores and memory DMA writes that overlap those bytes request a
+yield. The next entry checks the updated bytes. Memory DMA
 writes to either instruction-only bank also request a yield. When an
 instruction budget expires inside a valid block, the next call resumes it
 with the retained CPU and device state.

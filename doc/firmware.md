@@ -59,10 +59,13 @@ emulated board backs the application-visible window. The capacity of the fitted
 SDRAM in the reference unit is still unverified. [BF533 family hardware reference, table 17-6](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=744)
 
 The application sets GPIO input enable to `0xc3e0`, direction to `0x3c1f`,
-and edge, both-edge and interrupt mask A to `0x0040`. It reads `CHIPID` between
-GPIO accesses. The board model uses the BF531 revision-0 identifier returned
-by GNU BF531 and starts with clear GPIO output latches. Pin wiring and the fitted
-silicon revision remain to be checked against the physical unit. [ADSP-BF531 family data sheet, GPIO](https://www.analog.com/media/en/technical-documentation/data-sheets/adsp-bf531_bf532_bf533.pdf#page=10)
+and edge, both-edge and interrupt mask A to `0x0040`. It reads `CHIPID` at
+`0xffc00014` between GPIO accesses. Analog Devices gives this register address
+in anomaly 05000283. Its boundary-scan model gives the family ID with a version
+field of 2. The board model uses the same family ID bits with version zero,
+matching the GNU BF531 probe, and starts with clear GPIO output latches. Pin
+wiring and the fitted silicon revision remain to be checked on the physical
+unit. [ADSP-BF531 family data sheet, GPIO](https://www.analog.com/media/en/technical-documentation/data-sheets/adsp-bf531_bf532_bf533.pdf#page=10), [Analog Devices anomaly 05000283](https://www.analog.com/media/en/dsp-documentation/integrated-circuit-anomalies/adsp-bf531_bf532_bf533_anomaly.pdf#page=14), [Analog Devices boundary-scan model](https://www.analog.com/media/en/simulation-models/bsdl-model-files/ADSP_BF533_mbga.bsdl.txt)
 
 Startup masks bit 9 of the flag data register and stores the inverted value
 at `0x0042ebe4`. The display routine at `0x3864` uses this byte to select the

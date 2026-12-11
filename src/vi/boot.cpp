@@ -46,7 +46,7 @@ struct CachedBlock {
   blackfin::NativeImage image;
 
   [[nodiscard]] bool matches(std::span<const std::byte> code) const noexcept {
-    return code.size() == size && std::memcmp(code.data(), bytes.data(), size) == 0;
+    return code.size() >= size && std::memcmp(code.data(), bytes.data(), size) == 0;
   }
 
   std::expected<void, blackfin::PreparationError> prepare(
@@ -58,8 +58,8 @@ struct CachedBlock {
                                              .block_instruction_limit = block_instruction_limit,
                                              .stop_before = stop_before});
     if (!prepared) { return std::unexpected(prepared.error()); }
-    std::ranges::copy(code, bytes.begin());
-    size = code.size();
+    size = prepared->prepared_span_size({.variant = 0, .address = pc});
+    std::ranges::copy(code.first(size), bytes.begin());
     address = pc;
     image = std::move(*prepared);
     return {};
@@ -237,7 +237,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                       .detail = "unmapped instruction address",
                       .cycles = current};
   }
-  // SDRAM can hold both code and data. Check the preparation window on each entry.
+  // SDRAM can hold both code and data. Check the prepared instructions on each entry.
   code = code.first(std::min(code.size(), block_bytes));
   auto *block = blocks.find(pc);
   if (block == nullptr || !block->matches(code)) {
@@ -253,7 +253,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                         .cycles = current};
     }
   }
-  board.watch_instructions(pc, code.size());
+  board.watch_instructions(pc, block->size);
   core.install(block->image, 0);
   return std::nullopt;
 }
