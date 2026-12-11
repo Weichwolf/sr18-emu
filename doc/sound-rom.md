@@ -964,6 +964,37 @@ The largest error across all audible 50 ms windows during the hold was
 0.595 dB. The windows evaluated through 750 ms after Note Off were below
 −80 dBFS on both paths. The ROM was frozen before the hardware recordings.
 
+### Sharing PCM across native sound indices
+
+A new comparison of the 955 selected drum and percussion sources found
+nine candidate pairs across indices. Five groups with less than 1 ms of
+source-alignment shift were packed both with separate records and with a
+shared record per group. The shared image uses six fewer PCM entries and
+655,504 fewer bytes in this diagnostic layout. Both images use the same
+program settings and were frozen before 11 fresh 44.1 kHz hardware takes
+at the recorded anchor velocities. All three sessions ran at 1,024 frames
+with zero xruns and zero dropped MIDI events.
+
+With the shared records, firmware 1.02 matched the hardware within 0.0053 dB
+RMS and 0.0054 dB in the strongest octave band over the first 60 ms. The
+largest error in any audible 50 ms decay window was 0.282 dB. Compared with
+the separate records, the onset change was at most 0.146 ms. The 10–90% rise
+error stayed within 0.516 ms with the MyWS envelope measurement. The two
+candidate pairs with larger onset offsets still require a timing solution.
+
+The existing bass bank was also rebuilt with index `634` referencing the
+two PCM records from `633` for notes 43 and 52. The rebuilt image uses 640
+records, two fewer than the frozen control image. All retained audio and
+program bytes are identical. Eight independent 44.1 kHz takes exercised
+both indices at velocity 80 with a 3.8-second hold. The shared image stayed
+within 0.015 dB in audible held RMS windows and 0.006 cent in the strongest
+partial. The largest release-window errors were 3.48 dB for the shared
+image and 3.72 dB for the separate image. Both still exceeded the 1 dB
+release tolerance. The −6 dB release crossing, measured with a 10 ms RMS
+window, moved by at most 0.032 ms between the two firmware renders. The two
+recording sessions had zero xruns and zero dropped MIDI events at 1,024
+frames.
+
 ### Matching the firmware's playback reference
 
 Two diagnostic ROMs played the same source captures with the same firmware
@@ -1093,7 +1124,32 @@ of 4.69 frames. The offset scales imply source rates near 22.05 and 32 kHz,
 respectively. `557` fit depth 10 at roughly 22.1 kHz, with a p95 residual of
 39.63 frames across twelve offsets. The sweep used two short pre-release
 windows in the 200–4,000 Hz band. Full-band and decay comparisons in firmware
-are still needed for these three sounds.
+are still needed for the sweep-derived fits.
+
+The complete-decay archive supports a separate start-control test at the
+three captured velocities. For nine candidates, a positive start offset
+determined a depth and stored rate for a pair of velocities. The diagnostic
+ROM pads the earlier source and uses the firmware's start control to select
+the later position. The remaining anchor retains its own source. The bank
+was frozen before 27 new hardware strikes at velocities 48, 80 and 112.
+All six sessions at 44.1 kHz and 1,024 frames had zero xruns and zero dropped
+MIDI events.
+
+Indices `92`, `126`, `128`, `306`, `317` and `557` met the measured anchor
+tolerances with two records each. Across those 18 strikes the largest RMS
+error was 0.255 dB in the first 60 ms and 0.221 dB over the key-down interval.
+The largest audible 50 ms decay-window error was 0.603 dB. The 10–90% rise
+error was at most 2.016 ms. Within each sound, the onset error varied by
+at most 0.735 ms across the three velocities. The other three instruments
+exceeded the attack RMS limit. The fitted depth and rate pairs describe
+these anchor tests. Continuous velocity ranges still need separate tests.
+
+The six cross-index drum savings and six start-control savings bring the
+estimated drum and percussion requirement to 943 records at the measured
+anchors. Combining this with the 59 separate bass anchors gives 1,002
+records. With the two bass aliases validated during the held portion, the
+estimate is 1,000 records, exactly the table capacity. The bass release
+comparison, byte budget and final image remain to be qualified.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
