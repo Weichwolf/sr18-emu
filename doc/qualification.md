@@ -834,6 +834,28 @@ takes at 44.1 kHz and 1,024 frames. Each used OCTA-CAPTURE sensitivity
 index 28 on inputs 5 and 6 and logged zero xruns, dropped MIDI events,
 clipping and unfinished tails. JACK returned to 64 frames after recording.
 
+The velocity-80 dry screen for programs `45`–`48` compared 108 takes
+covering the 24 drum and percussion pads and bass notes 43, 52 and 60
+in each kit. At 0.995 correlation with the layer gains applied,
+62 of 100 assignments had one candidate, 30 had several and eight
+had none. Against program `00` drum level 98, drum and percussion
+header levels fit `88/70`, `85/99`, `99/99` and `93/93`. The three
+bass notes per kit identified indices `620`, `626`, `630` and `631`.
+
+The 76 follow-up takes at velocities 48 and 112 yielded 84 single
+candidates, eight ambiguous assignments and eight without a consistent
+match. At velocity 80 with the master effects bypassed, 72 of 96 drum
+and percussion pads had one level, pan and integer tuning combination
+at 0.12 dB gain tolerance and 0.995 waveform correlation. Of those,
+63 also had a single sound index.
+
+The 17 accepted sessions yielded 184 dry takes and 108 effects-bypassed
+takes at 44.1 kHz and 1,024 frames, with OCTA-CAPTURE sensitivity index
+28 on inputs 5 and 6. Every session logged zero xruns and dropped MIDI
+events. An 8.5-second window captured the four previously unfinished
+percussion tails in program `46`, through 2.65 seconds on pad 12.
+JACK returned to 64 frames after recording.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -925,6 +947,28 @@ aligned waveform correlation was over 0.999 for both notes. Both sessions
 reported JACK xruns at 44.1 kHz and 64 frames. Include the additional
 programs when determining the physical kit inventory, and verify their
 displayed names directly on the unit. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf), [Alesis reference manual, p. 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
+### Individual master effects on program 42
+
+Four drum pads in `42` were recorded at velocity 80 with stock settings,
+each master effect bypassed separately, all three bypassed, and stock
+settings restored. The first 60 ms of the restored attacks agreed with
+stock to within 0.001 dB RMS and had correlation above 0.99996. The
+all-bypassed attacks agreed with the preceding effects-bypassed session
+to within 0.010 dB RMS.
+
+Bypassing EQ accounted for most of the attack change. The EQ-bypassed
+attacks matched the all-bypassed attacks within 0.075 dB RMS and at least
+0.99776 correlation. Bypassing only the compressor reduced first-60-ms
+RMS by 8.975–9.045 dB while retaining at least 0.9990 correlation with
+stock. Bypassing only reverb changed that RMS by at most 0.029 dB. These
+measurements constrain attack processing. The effect parameter values
+and the reverb decay remain open.
+
+All 24 attacks passed clipping and onset detection at 44.1 kHz and
+1,024 frames with zero xruns or dropped MIDI events. The last 50 ms of
+the all-bypassed snare window was still active. Its attack is included
+in the comparisons above.
 
 ## User memory backups
 

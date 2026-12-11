@@ -19,6 +19,9 @@ MULTISAMPLE_SECTION = 0x54
 PATTERN_SECTION = 0x64
 PATTERN_CAPACITY = 200
 PROGRAM_SECTIONS = {"drum_percussion": 0x34, "bass": 0x14, "metronome": 0x04}
+EFFECT_SECTIONS = {"eq": 0x44, "compressor": 0x24, "reverb": 0x74}
+EFFECT_CAPACITY = 50
+EFFECT_RECORD_BYTES = {"eq": (62, 121), "compressor": (37, 66), "reverb": (102, 209)}
 NO_LOOP = 0xFFFFFFFF
 PLAYER_RATE = 43403
 
@@ -199,8 +202,23 @@ def read_program(image, group, index, entry, multisamples_by_name):
         "perc_synth": perc_synth,
         "midi_program_number": midi_program,
         "pad_count": pad_count,
+        "reverb_preset": record[0x16],
+        "eq_compressor_preset": record[0x17],
         "header_hex": record[:PROGRAM_HEADER_BYTES].hex(),
         "pads": pads,
+    }
+
+
+def read_effect_preset(image, index, entry):
+    entry_offset, offset, size, name = entry
+    data = read_at(image, offset, size)
+    return {
+        "preset_index": index + 1,
+        "directory_entry_offset": entry_offset,
+        **describe_name(name),
+        "offset": offset,
+        "bytes": size,
+        "sysex_hex": data.hex(),
     }
 
 
@@ -266,6 +284,14 @@ def inspect(image):
                 for index, entry in enumerate(entries)
             ],
         }
+    effects = {}
+    for group, section in EFFECT_SECTIONS.items():
+        table, entries = read_entries(image, directory, section, EFFECT_CAPACITY)
+        effects[group] = {
+            "table_offset": table,
+            "presets": [read_effect_preset(image, index, entry)
+                        for index, entry in enumerate(entries)],
+        }
     pattern_table, entries = read_entries(image, directory, PATTERN_SECTION, PATTERN_CAPACITY)
     return {
         "bytes": len(image),
@@ -279,6 +305,7 @@ def inspect(image):
         "multisamples": multisamples,
         "first_bass_multisample_index": sum(entry["instrument_type"] == 0 for entry in multisamples),
         "program_tables": programs,
+        "effect_tables": effects,
         "pattern_table_offset": pattern_table,
         "patterns": [read_pattern(image, index, entry) for index, entry in enumerate(entries)],
     }

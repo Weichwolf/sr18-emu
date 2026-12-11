@@ -15,6 +15,7 @@ sound ROM. Multi-byte fields use little-endian order.
 | Sample table offset field at `0x80084`, directory limit 1,000, playback limit 999 | `0x147d2`–`0x147e6` and `0x13c1a` accept 1,000. The sample loader at `0x14f7c`–`0x14f84` requires a count below 1,000. |
 | Multisample table offset field at `0x80054`, capacity 1500 | `0x147f2`–`0x1480e`, `0x13c1a` and `0x14b24`–`0x14b58`. |
 | Preset pattern table offset field at `0x80064`, capacity 200 | `0x14830` loads the directory and `0x1436e` reads a record. |
+| Compressor, EQ and reverb preset tables at fields `0x80024`, `0x80044` and `0x80074`, capacity 50 each | `0x148b0`–`0x14938` loads these tables through `0x13cc2`. |
 | Drum and percussion program table field at `0x80034`, bass program table field at `0x80014`, and special program table field at `0x80004` | `0x141d2`–`0x142ac` loads the three tables. `0x14308`–`0x14356` selects the first two by bank. |
 
 For each of these tables, add the `u32` directory field to the byte address
@@ -135,6 +136,24 @@ count at `0x15`. `0x142d6`–`0x1434e` passes each entry's table index
 to the preset program manager. `0x14286`–`0x142ac` passes the first record from
 the special table with program ID −1 for the metronome.
 
+Byte `0x16` selects the reverb preset. Byte `0x17` selects the EQ and
+compressor presets together. Zero selects off and positive values index the
+corresponding tables starting at one. The program reader checks the indices
+at `0xa494`–`0xa4bc`. Program changes apply the selected presets at
+`0xa894`–`0xa8d6`. The effect table entries use the directory entry's second
+word as a byte length. `0x13d34`–`0x13d84` reads that many bytes from the
+entry-relative record address. `0x13772` recognizes the SysEx framing and
+hands the payload to the firmware's property handler.
+The Alesis property packets are 62 bytes for EQ, 37 for compression and
+102 for reverb. The legacy packets accepted by `0x146d8`–`0x14766` are
+121, 66 and 209 bytes, respectively. The next record starts on an even
+address. The directory length excludes any padding after the packet.
+With authored test presets, firmware 1.02 selected the 102-byte reverb
+packet from header byte `0x16`. Header byte `0x17` selected the 62-byte
+EQ packet followed by the 37-byte compressor packet. This verifies the
+table and selector layout. The factory effect values and the rendered
+effect response remain open.
+
 Up to 24 pad slots follow at `0x18`, with a stride of 20 bytes. The first
 12 combined-program slots are drum pads and the next 12 are percussion pads.
 The bass engine uses the one active `PercSynth` slot. The program loader
@@ -158,6 +177,11 @@ fields to its 504-byte `record` template. Supply only measured controls and
 known multisample names. The builder retains the other bytes from the template.
 Pad edits use the one-based slot in the record. In a combined drum and
 percussion program, slots 1–12 are drum pads and slots 13–24 are percussion pads.
+The optional `effect_presets` object lists named SysEx `record` files under
+`eq`, `compressor` and `reverb`. Set `eq_compressor_preset` and `reverb_preset`
+in a program's `header` to select the corresponding records. The EQ and
+compressor tables must have the same names in the same order. The firmware
+checks those pairs at `0x14a6e`–`0x14aee`.
 
 ```json
 {
@@ -1376,6 +1400,28 @@ repeats was 0.187 dB at sensitivity index 28 and 0.333 dB across the two
 gain settings. This establishes repeatability of the decay levels that
 the extended ROM still needs to reproduce. The OCTA-CAPTURE returned to
 sensitivity index 28 on inputs 5 and 6, and JACK returned to 64 frames.
+
+### Refit using the factory pad recordings
+
+The later portions of four PCM records were rebuilt from the program `35`
+percussion repeats. The fit aligned and calibrated the repeats against the
+original PCM during the attack. It used the best-aligned high-gain repeat
+for index `465` when the two alignments differed. The refit
+retains the original PCM for at least 350 ms, then blends into the newly
+fitted decay over 60 ms. It retains the prior source rates, zero endpoints
+and the PCM of the other 995 records. The image uses another 48,642 bytes
+and leaves 224,712 bytes free in its 32 MiB address window.
+
+The previous and refitted images were frozen before 12 new effects-bypassed
+takes at velocities 48, 80 and 112. The takes cover program `35` percussion
+pads 9, 10 and 12, and program `30` drum pad 10, which shares index `465`.
+Two comparisons met the 1 dB decay tolerance with the previous image. All
+12 met it with the refit, with a largest audible 50 ms error of 0.499 dB.
+The largest RMS and dominant-octave errors in the 60 ms attack windows were
+0.295 and 0.491 dB. The lowest first-window waveform correlation was
+0.738 for program `35` percussion pad 12. The comparison aligns attacks.
+Relative onset and stock effects remain open for these pads. The OCTA-CAPTURE
+session ran at 44.1 kHz and 1,024 frames with zero xruns or dropped MIDI events.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update

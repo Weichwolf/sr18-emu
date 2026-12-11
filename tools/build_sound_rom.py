@@ -12,7 +12,8 @@ from struct import Struct, error as StructError
 import wave
 
 from sound_rom import (
-    DIRECTORY_BYTES, DIRECTORY_OFFSET, ENTRY, LAYER, LAYER_COUNT,
+    DIRECTORY_BYTES, DIRECTORY_OFFSET, EFFECT_CAPACITY, EFFECT_RECORD_BYTES, EFFECT_SECTIONS,
+    ENTRY, LAYER, LAYER_COUNT,
     MULTISAMPLE_BYTES, MULTISAMPLE_SECTION, NO_LOOP, PROGRAM_BYTES,
     PATTERN_CAPACITY, PATTERN_EVENT, PATTERN_HEADER_BYTES, PATTERN_LENGTH_OFFSET,
     PATTERN_SECTION, PATTERN_TRACK, PATTERN_TRACK_COUNT,
@@ -30,6 +31,8 @@ PROGRAM_HEADER_FIELDS = {
     "perc_synth": (19, 0, 1),
     "midi_program_number": (20, 0, 127),
     "pad_count": (21, 0, PROGRAM_PAD_CAPACITY),
+    "reverb_preset": (22, 0, EFFECT_CAPACITY),
+    "eq_compressor_preset": (23, 0, EFFECT_CAPACITY),
 }
 PROGRAM_PAD_FIELDS = {
     "level": (9, 0, 99),
@@ -262,6 +265,21 @@ def table_specs(specs, capacity, *, unique=False):
     return named
 
 
+def effect_record(spec, directory, group):
+    data = (directory / spec["record"]).read_bytes()
+    alesis, legacy = EFFECT_RECORD_BYTES[group]
+    if (len(data) == alesis and data.startswith(b"\xf0\x00\x00\x0e\x2d\x07") and
+            data[-1] == 0xF7 and all(value < 0x80 for value in data[1:-1])):
+        return data
+    if len(data) == legacy and data.startswith(b"\xf0\x47\x6e") and data[-1] == 0xF7:
+        return data
+    raise ValueError(f"invalid {group} SysEx record {spec['name']}")
+
+
+def aligned_size(data):
+    return (len(data) + 1) & ~1
+
+
 def place_samples_before_directory(samples, overflow):
     if overflow <= 0:
         return {}
@@ -305,6 +323,20 @@ def build(plan, directory, *, align_pcm=False):
     programs = plan["programs"]
     if programs.keys() - PROGRAM_SECTIONS.keys():
         raise ValueError("unknown program table")
+    effects = plan.get("effect_presets", {})
+    if effects.keys() - EFFECT_SECTIONS.keys():
+        raise ValueError("unknown effect preset table")
+    eq_names = [preset["name"] for preset in effects.get("eq", [])]
+    compressor_names = [preset["name"] for preset in effects.get("compressor", [])]
+    if eq_names != compressor_names:
+        raise ValueError("EQ and compressor tables need the same names in the same order")
+    limits = {"eq_compressor_preset": len(eq_names),
+              "reverb_preset": len(effects.get("reverb", []))}
+    for program in (spec for group in programs.values() for spec in group):
+        header = program.get("header", {})
+        for field, limit in limits.items():
+            if field in header and type(header[field]) is int and header[field] > limit:
+                raise ValueError(f"program {program['name']} uses missing {field} {header[field]}")
     tables = [
         (SAMPLE_SECTION, samples, lambda spec: wave_record(spec, directory, align_pcm=align_pcm), 0),
         (MULTISAMPLE_SECTION, multisamples, lambda spec: multisample_record(spec, sample_names), 0),
@@ -315,12 +347,16 @@ def build(plan, directory, *, align_pcm=False):
     if "patterns" in plan:
         tables.append((PATTERN_SECTION, table_specs(plan["patterns"], PATTERN_CAPACITY),
                        pattern_record, None))
+    for group, section in EFFECT_SECTIONS.items():
+        if group in effects:
+            tables.append((section, table_specs(effects[group], EFFECT_CAPACITY),
+                           lambda spec, effect=group: effect_record(spec, directory, effect), None))
 
     records = [(section, [(name, encode(spec)) for name, spec in entries], word)
                for section, entries, encode, word in tables]
     table_at = DIRECTORY_OFFSET + DIRECTORY_BYTES
     data_at = table_at + sum(U32.size + len(entries) * ENTRY.size for _, entries, _ in records)
-    data_bytes = sum(len(data) for _, entries, _ in records for _, data in entries)
+    data_bytes = sum(aligned_size(data) for _, entries, _ in records for _, data in entries)
     before_directory = place_samples_before_directory(records[0][1], data_at + data_bytes - ROM_BYTES)
     image = bytearray(ROM_BYTES)
     for section, entries, word in records:
@@ -332,7 +368,7 @@ def build(plan, directory, *, align_pcm=False):
             offset = before_directory.get(name) if section == SAMPLE_SECTION else None
             if offset is None:
                 offset = data_at
-                data_at += len(data)
+                data_at += aligned_size(data)
             relative = (offset - table_at) & U32_MASK
             ENTRY.pack_into(image, table_at, relative, len(data) if word is None else word, name)
             image[offset:offset + len(data)] = data

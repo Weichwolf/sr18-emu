@@ -13,6 +13,7 @@ from unittest.mock import patch
 import wave
 
 from build_sound_rom import build, place_samples_before_directory, program_record, wave_record
+from sample_capture import property_message
 from sound_rom import NO_LOOP, SAMPLE, U32, inspect
 
 
@@ -50,6 +51,46 @@ def plan_fixture(directory):
 
 
 class BuildSoundRomTest(unittest.TestCase):
+    def test_effect_records_and_program_selections_round_trip(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            (root / "kit.bin").write_bytes(bytes(504))
+            packets = {"eq": property_message(dict.fromkeys(range(26, 37), 0)),
+                       "compressor": property_message(dict.fromkeys(range(20, 26), 0)),
+                       "reverb": (property_message(dict.fromkeys(range(1, 12), 0))[:-1] +
+                                  property_message(dict.fromkeys(range(12, 20), 0))[6:])}
+            plan["effect_presets"] = {}
+            for group, packet in packets.items():
+                (root / f"{group}.syx").write_bytes(packet)
+                name = "REV" if group == "reverb" else "DYN"
+                plan["effect_presets"][group] = [{"name": name, "record": f"{group}.syx"}]
+            header = plan["programs"]["drum_percussion"][0].setdefault("header", {})
+            header.update(eq_compressor_preset=1, reverb_preset=0)
+            image, _ = build(plan, root)
+            decoded = inspect(image)
+            for group, packet in packets.items():
+                preset, = decoded["effect_tables"][group]["presets"]
+                self.assertEqual(preset["preset_index"], 1)
+                self.assertEqual(preset["offset"] % 2, 0)
+                self.assertEqual(preset["bytes"], len(packet))
+                self.assertEqual(preset["sysex_hex"], packet.hex())
+            program, = decoded["program_tables"]["drum_percussion"]["programs"]
+            self.assertEqual(bytes.fromhex(program["header_hex"])[0x16:0x18], b"\x00\x01")
+            self.assertEqual(program["eq_compressor_preset"], 1)
+            self.assertEqual(program["reverb_preset"], 0)
+            plan["effect_presets"]["eq"][0]["name"] = "OTHER"
+            with self.assertRaisesRegex(ValueError, "same names in the same order"):
+                build(plan, root)
+            plan["effect_presets"]["eq"][0]["name"] = "DYN"
+            header["reverb_preset"] = 2
+            with self.assertRaisesRegex(ValueError, "missing reverb_preset 2"):
+                build(plan, root)
+            header["reverb_preset"] = 1
+            (root / "reverb.syx").write_bytes(property_message({1: 0}))
+            with self.assertRaisesRegex(ValueError, "invalid reverb SysEx record"):
+                build(plan, root)
+
     def test_sample_can_wrap_to_the_space_before_the_directory(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
