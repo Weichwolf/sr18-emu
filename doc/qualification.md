@@ -1121,6 +1121,22 @@ Cold compilation and warm reuse of all 3,059 objects produced the same
 the 1,315 prepared post-boot steps had a 2.985 ms median and a 4.869 ms p99.
 Every step still exceeded the 1.451 ms deadline for the 64-frame period.
 
+Grouping native RAM loads with register instructions reduced the prepared
+MIDI-clock replay from 71.912 to 68.106 billion user-mode host instructions
+in both paired runs, a further 5.29% reduction. Both versions reproduced
+the 262,796 timestamped SPORT0 words and 133,509 stereo PCM frames, and
+each warm run loaded all 3,059 cached objects without compilation.
+
+On the same pinned CPU, the medians for the 1,315 prepared post-boot
+steps went from 3.088 to 3.021 ms and from 3.174 to 2.934 ms. The p99
+measurements went from 5.587 to 5.215 ms and from 5.512 to 5.277 ms.
+Every measured step exceeded the 1.451 ms period. These are offline
+execution times.
+
+With MIDI Thru enabled in a separate firmware replay, the installed
+Blackfin package reproduced all 15 timestamped outgoing UART bytes
+and the complete SPORT0 trace of the prior core. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/127)
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero
