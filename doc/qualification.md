@@ -856,6 +856,30 @@ events. An 8.5-second window captured the four previously unfinished
 percussion tails in program `46`, through 2.65 seconds on pad 12.
 JACK returned to 64 frames after recording.
 
+The velocity-80 dry screen for programs `49`–`52` compared all 108
+takes of the 24 drum and percussion pads and bass notes 43, 52 and 60
+per kit. At 0.995 waveform correlation with the layer gains applied,
+78 of the 100 assignments had a single candidate, 15 had several and
+seven had none. Against program `00` drum level 98, the drum and
+percussion levels fit `99/99`, `99/99`, `90/99` and `79/89`. The three
+bass notes per kit pointed to indices `588`, `600`, `600` and `600`.
+
+The 44 follow-up takes at velocities 48 and 112 yielded 91 single
+candidates, two ambiguous assignments and seven without a consistent
+match. Percussion pad 7 in both `49` and `50` retained indices `408`
+and `411`.
+
+With master effects bypassed at velocity 80, 86 of the 96 drum and
+percussion pads had one level, pan and integer tuning combination
+at 0.12 dB gain tolerance and 0.995 waveform correlation. Of those,
+83 also had a single sound index.
+
+The 14 sessions yielded 152 dry and 108 effects-bypassed takes at
+44.1 kHz and 1,024 frames. They used OCTA-CAPTURE sensitivity index
+28 on inputs 5 and 6. The captures logged zero xruns and dropped MIDI
+events and all 260 takes passed the onset, clipping and tail checks.
+JACK returned to 64 frames with the same audio and MIDI routes.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,

@@ -151,8 +151,24 @@ address. The directory length excludes any padding after the packet.
 With authored test presets, firmware 1.02 selected the 102-byte reverb
 packet from header byte `0x16`. Header byte `0x17` selected the 62-byte
 EQ packet followed by the 37-byte compressor packet. This verifies the
-table and selector layout. The factory effect values and the rendered
-effect response remain open.
+table and selector layout.
+
+A program `29` replay kept the PCM and MIDI fixed while adding the effect
+tables. With the master effects bypassed, the original and extended ROM
+images produced the same 714,185 timestamped SPORT0 words, including the
+audible percussion strikes. Direct MIDI writes to enable reverb and set
+the pad send changed the rendered waveform. Direct writes to enable EQ
+and set the coefficients exercised a saturating 32-bit shift in the
+firmware. With that instruction implemented, the first 60 ms RMS rose
+by 4.00 dB in both channels against the bypassed replay. The tests use
+authored effect parameters.
+
+With the same PCM, MIDI and pad controls, enabling an authored reverb
+through the program's ROM selector changed 289,591 of the 714,185 SPORT0
+words and kept their timestamps. Selecting the authored EQ and compressor
+records reached the compressor, which stopped at `0xffa083cc` on the
+packed `ABS (V)` instruction. The factory effect values and their audio
+comparison remain open.
 
 Up to 24 pad slots follow at `0x18`, with a stride of 20 bytes. The first
 12 combined-program slots are drum pads and the next 12 are percussion pads.
