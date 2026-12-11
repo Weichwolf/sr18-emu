@@ -745,6 +745,32 @@ recorded zero xruns and zero dropped MIDI events at 44.1 kHz and 1,024
 frames. JACK returned to 64 frames with its original routes and OCTA-CAPTURE
 sensitivity index 28 on inputs 5 and 6.
 
+The six bass programs were repeated at 1,250, 850, 1,650 and 1,250 ms
+per note, with velocity 80. All 24 takes passed the recording checks at
+44.1 kHz and 1,024 frames. JACK returned to 64 frames with the original
+routes and preamp levels. The [release comparison](../tools/release_audio.py)
+uses the mean power from 250 to 50 ms before Note Off as the reference
+for a centered 10 ms stereo RMS envelope. It interpolates the first
+−6 dB crossing sustained for 30 consecutive 1 ms measurements.
+With attack alignment, 12 of 24 crossings agreed within 1 ms. The largest
+difference was 7.09 ms. These are relative diagnostics pending independent
+transport calibration.
+
+In the first 100 ms after Note Off, 16 pairs had at least one channel
+at or above −80 dBFS. Their largest channel errors ranged from 1.79 to
+18.01 dB. All three later windows through 750 ms were below threshold.
+This screen uses the longer qualification windows, so a brief release
+that registers in a 50 ms window can fall below threshold here.
+
+The first six captures supplied gain corrections of +0.6985 dB for the
+packed anchor of index 605 and +0.6884 dB for 587. With only these two
+source gains changed, the original firmware met the attack RMS and
+dominant-octave limits on all 24 new takes, up from 16. The eight affected
+notes had at most 0.005 dB attack RMS error and 0.008 dB RMS error in
+the 200 ms sustain reference. The corrected replay still exceeded 1 dB
+in all 17 audible first release windows. Program 14 also differed by up
+to 2.24 dB in the sustain reference.
+
 Against the 243 stock captures at the same input sensitivity, 171 bypassed
 takes differed by more than 0.5 dB in first-60-ms RMS on at least one
 channel. This included all 108 drum pads and 27 bass notes, and 36 of the
