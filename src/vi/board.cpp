@@ -519,11 +519,14 @@ void Board::trace_access(char direction,
 }
 
 bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value) {
-  if (auto bytes = memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
-      !bytes.empty()) {
-    value = read_little(bytes);
-  } else if (address == chip_id && width == MemoryWidth::word) {
+  if (address == chip_id && width == MemoryWidth::word) {
     value = bf531_chip_id;
+  } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
+    value = spi_.read(address, peripheral_clock());
+  } else if (auto bytes =
+                 memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
+             !bytes.empty()) {
+    value = read_little(bytes);
   } else if (address == panel_inputs && width == MemoryWidth::byte) {
     value = read_panel_columns();
   } else if (address == sic_status && width == MemoryWidth::word) {
@@ -538,8 +541,6 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
     value = *result;
   } else if (Uart::contains(address)) {
     return read_uart(width, address, value);
-  } else if (width == MemoryWidth::halfword && Spi::contains(address)) {
-    value = spi_.read(address, peripheral_clock());
   } else if (const auto port = Sport::port(address)) {
     if (*port == 0) { advance_audio(); }
     const auto result = sport_[*port].read(address, width, peripheral_clock());
