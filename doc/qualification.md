@@ -2526,6 +2526,32 @@ linear and circular updates, wraparound in both directions, flag
 preservation and an index update issued alongside a load.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/177)
 
+### Prepared instruction cache conflicts
+
+In the 64-frame pattern replay, five of 2,952 distinct block addresses
+mapped to the same four slots. The primary cache therefore prepared some
+addresses again even with identical MIDI after restart. With the alternate
+set, the first pass loaded 2,952 objects from disk instead of 2,958.
+The prepared pass needed zero fallbacks in each of four runs. The
+regression in `test/stream.cpp` also changes the fifth block after restart
+and checks that execution stops for preparation at the modified PC.
+
+Four interleaved runs per configuration on logical CPU 0 reproduced all
+262,796 timestamped SPORT0 words and 133,509 PCM frames. Each row reports
+the median of the per-run post-boot medians and p99 values. Late counts
+are ranges. The step timings omit periods with fallback preparation.
+One of the four previous fallback periods was after startup.
+
+| Configuration | Fallback periods | Post-boot steps | Median ms | p99 ms | Late steps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SR-18 `5939670`, Blackfin `8010d52` | 4 | 1,314 | 1.397 | 2.926 | 333–642 |
+| Same SR-18 with [loop retirement](https://github.com/Weichwolf/blackfin/pull/183) | 4 | 1,314 | 1.433 | 2.339 | 461–620 |
+| Loop retirement and alternate sets | 0 | 1,315 | 1.375 | 2.289 | 286–731 |
+
+The 44.1 kHz period is 1.451 ms. These offline measurements still miss
+deadlines and only cover the prepared sequence. New live input may need
+additional native code.
+
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
 thread then services MIDI, runs native Blackfin blocks and converts SPORT0

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "vi/board.hpp"
 #include "vi/boot.hpp"
+#include "vi/little_endian.hpp"
 #include "vi/midi.hpp"
 
 #include <algorithm>
@@ -145,6 +146,45 @@ bool check_prepared_restart() {
   return application->run_until(final_cycle).stop == BootStop::requested_address;
 }
 
+bool check_colliding_entries() {
+  // Five JUMP.L sites in the two L1 banks share a four-way cache set.
+  // Skip the unmapped gap, then branch to the final instruction itself.
+  constexpr std::uint32_t stride = 4093;
+  constexpr std::array offsets{0U, 1U, 2U, 5U, 6U};
+  constexpr std::size_t record = 14;
+  constexpr auto final_flag = 0x8000U;
+  constexpr auto jump_long = 0xe200U;
+  constexpr auto deadline = 64U;
+  std::array<std::byte, record * offsets.size()> image{};
+  for (std::size_t i = 0; i < offsets.size(); ++i) {
+    const auto bytes = std::span(image).subspan(i * record, record);
+    const bool last = i + 1 == offsets.size();
+    const auto words = last ? 0U : (offsets[i + 1] - offsets[i]) * stride;
+    sr18::write_little(bytes.first<4>(), sr18::application_entry + (2 * offsets[i] * stride));
+    sr18::write_little(bytes.subspan<4, 4>(), 4);
+    sr18::write_little(bytes.subspan<8, 2>(), last ? final_flag : 0);
+    sr18::write_little(bytes.subspan<10, 2>(), jump_long);
+    sr18::write_little(bytes.subspan<12, 2>(), words);
+  }
+  auto application = sr18::Application::create(image);
+  if (!application) { return false; }
+  const auto first = application->run_until(deadline);
+  constexpr auto final_pc = sr18::application_entry + (2 * offsets.back() * stride);
+  if (first.stop != sr18::BootStop::requested_cycle || first.pc != final_pc ||
+      !application->restart(image)) {
+    return false;
+  }
+  constexpr auto prepared = sr18::CodePreparation::prepared_only;
+  const auto replay = application->run_until(deadline, prepared);
+  if (replay.stop != first.stop || replay.cycles != first.cycles || replay.pc != first.pc) {
+    return false;
+  }
+  image[image.size() - 2] = std::byte{2};
+  if (!application->restart(image)) { return false; }
+  const auto changed = application->run_until(deadline, prepared);
+  return changed.stop == sr18::BootStop::preparation_required && changed.pc == final_pc;
+}
+
 bool check_dma_deadline_changes() {
   sr18::Board board({});
   const auto io = board.io();
@@ -181,6 +221,10 @@ int main() {
   }
   if (!check_prepared_restart()) {
     std::cerr << "Reset did not preserve exactly the reusable native blocks\n";
+    return EXIT_FAILURE;
+  }
+  if (!check_colliding_entries()) {
+    std::cerr << "Colliding instruction blocks were evicted or reused after modification\n";
     return EXIT_FAILURE;
   }
   if (!check_dma_deadline_changes()) {

@@ -24,7 +24,13 @@ This allows native loads within the primary SDRAM window to read its backing
 bytes directly. The board supplies register I/O callbacks. Tracing routes RAM
 through those callbacks to record each access. The session supplies code
 bytes to `Core::compile` and keeps a bounded
-four-way cache. The instruction-only L1 banks and writable SDRAM use extended
+cache with 4,093 sets of four blocks. If the primary set is full, the
+runner looks for an empty slot in a second set selected from the quotient
+of the halfword address and the set count. A lookup probes that set only
+on a primary miss. When both sets are full the primary set evicts blocks
+in round-robin order. Installed images stay in place during native execution.
+
+The instruction-only L1 banks and writable SDRAM use extended
 blocks of up to 96 instructions. These follow conditional fallthrough and scan
 toward forward branch targets. SDRAM and L1 entries with
 matching low address bits can stay cached together. Before installing an entry,
