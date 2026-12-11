@@ -327,6 +327,16 @@ MIDI events at 44.1 kHz and 512 frames. Each pair of programs differed in
 of 0.95. The capture audit now covers 2,673 of 8,100 stock targets, with all
 targets for `00`–`32`. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `33`–`36` (`Jazz02`–`Jazz05`) have all 81 stock targets per kit.
+Nine-second retakes covered nine drum and three percussion tails. Their
+attacks matched above 0.99943 and the last active bin ended 5.15 seconds after
+Note On. The first `Jazz05` velocity-48 pass and the first tail session were
+discarded after xruns. All thirteen accepted sessions recorded zero xruns
+and zero dropped MIDI events at 44.1 kHz and 512 frames. Each pair of programs
+differed in 19–21 of 25 attack comparisons at velocity 80 using a correlation
+threshold of 0.95. The capture audit now covers 2,997 of 8,100 stock targets,
+with all targets for `00`–`36`. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
