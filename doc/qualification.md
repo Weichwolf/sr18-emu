@@ -906,6 +906,61 @@ and 4/10 bass notes. All ten sustained pitch estimates were within
 error occurred in the window beginning at note-off (3.89–15.36 dB).
 These aligned diagnostics leave timing and stock effects unqualified.
 
+### Bass release against a held note
+
+The 10 ms envelope can fall below its earlier mean during a sustained
+note. To isolate the effect of Note Off, use
+`release_audio.measure_paired_release(short, held, gate, held_gate)`
+separately on each path. Supply stereo float arrays with the same gain,
+approximate attack origin and gate positions in frames. Use a second
+take at the same program, note and velocity held at least 125 ms longer
+after alignment. Only the longer take moves. The 60 ms attack correlation
+must reach 0.995 and the difference power from −50 to −25 ms must be at
+most 1% of reference power. Search from −20 to +100 ms for a 6 dB drop
+relative to the simultaneous held signal in a centered 89-frame window.
+Confirm the drop in the next 10 ms. Missing crossings remain unresolved.
+This diagnostic leaves the original gate and decay scores unchanged.
+
+For the six programs tested at four durations, pair each shorter note
+with the 1,650 ms take. Four of 18 paired crossings agreed within 1 ms.
+For programs `19`–`28`, ten fresh 1,650 ms takes supplied the references
+for the previous 1,250 ms notes. Five of ten crossings agreed within
+1 ms, with firmware minus hardware ranging from −1.16 to +3.02 ms.
+The maximum channel RMS error from −50 to −10 ms was 0.151 dB across
+these ten notes. All ten exceeded 1 dB from 0 to 10 ms. Both paths fell
+below −80 dBFS in the 10–50 and 50–100 ms windows. The short diagnostic
+windows expose errors that the longer decay windows can average out.
+
+### Sustained bass in program 14
+
+Index 608 at note 43, velocity 80, repeated from about 325 ms while
+the device continued to decay. A separate 1,600 ms dry capture gave
+899.212 frames per cycle at 44.1 kHz by interpolating the correlation
+peak across twelve cycles. The prior stereo channels correlated at
+0.999989. Average the dry channels, retain 1 ms before the detected
+attack, and fit the firmware's linear interpolator with a gain of
+13.621 dB (including the −0.485 dB correction from the first calibration
+take). Choose a packed rate between 25,700 and 27,849 Hz minimizing the
+four-cycle period error under the firmware's fixed-point playback step.
+Capture and comparison stay at 44.1 kHz.
+
+The rebuilt local image has SHA-256
+`aa2e3ca9c38d3d70188b56e3cc4dca14fe692ee11b2f3d53283a1bd4ae7be5bd`.
+The mono record uses 38,819 frames at 25,761 Hz with its zero-crossing
+loop at frame 36,718. All 996 other PCM payloads and all 8,100 target
+mappings remained unchanged. Firmware 1.02 on Blackfin `8010d52` replayed
+the same four MIDI notes with both images. Maximum absolute pitch error
+fell from 0.923 to 0.019 cent. In complete 50 ms windows ending at least
+10 ms before Note Off, the largest RMS error fell from 2.373 to 0.103 dB.
+
+Three independent takes at 1,050, 1,550 and 2,450 ms gave absolute pitch
+errors below 0.014 cent and at most 0.248 dB error in those held windows.
+The worst 50 ms errors were 4.003, 0.135 and 1.0024 dB respectively,
+each at Note Off. Only the middle take met the full decay limit. Both
+new hardware sessions used 1,024 frames and logged zero xruns and zero
+dropped MIDI events. JACK returned to 64 frames with the original routes
+and sensitivity index 28 on both inputs.
+
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
 percussion pads and bass notes 43, 52 and 60. At 0.995 correlation, 66 of
 the 100 assignments had one candidate, 27 had several and seven had none.
