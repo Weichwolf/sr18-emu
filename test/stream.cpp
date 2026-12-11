@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "vi/board.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
 
 #include <array>
+#include <blackfin/core.hpp>
+#include <blackfin/memory.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <span>
 
 namespace {
@@ -126,6 +130,33 @@ bool check_prepared_restart() {
   return application->run_until(final_cycle).stop == BootStop::requested_address;
 }
 
+bool check_dma_deadline_changes() {
+  sr18::Board board({});
+  const auto io = board.io();
+  blackfin::Core core(board.memory_binding(), &io);
+  board.set_core(core);
+
+  constexpr auto destination_config = 0xffc00e08U;
+  constexpr auto source_config = 0xffc00e48U;
+  constexpr auto pll_divider = 0xffc00004U;
+  constexpr auto halfword = blackfin::MemoryWidth::halfword;
+  const auto write = [&](auto address, auto value) {
+    return io.write(io.owner, address, halfword, value);
+  };
+  if (board.execution_deadline(std::nullopt) || !write(source_config, 0x0005U) ||
+      !write(destination_config, 0x0007U)) {
+    return false;
+  }
+
+  const auto initial = board.execution_deadline(std::nullopt);
+  if (!initial || *initial == 0 || !write(pll_divider, 0x0001U) ||
+      board.execution_deadline(std::nullopt) != *initial / 5 || board.execution_deadline(1) != 1 ||
+      !write(source_config, 0U)) {
+    return false;
+  }
+  return !board.execution_deadline(std::nullopt);
+}
+
 }
 
 int main() {
@@ -135,6 +166,10 @@ int main() {
   }
   if (!check_prepared_restart()) {
     std::cerr << "Reset did not preserve exactly the reusable native blocks\n";
+    return EXIT_FAILURE;
+  }
+  if (!check_dma_deadline_changes()) {
+    std::cerr << "The board deadline did not follow memory DMA configuration and PLL_DIV\n";
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
