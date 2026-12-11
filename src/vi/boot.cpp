@@ -35,7 +35,7 @@ constexpr auto final_block = 0x8000U;
 constexpr auto supported_flags = zero_fill | ignored | final_block;
 constexpr std::size_t halfword_size = 2;
 constexpr std::uint64_t instruction_budget = 4096;
-constexpr std::size_t block_instruction_limit = 64;
+constexpr std::size_t block_instruction_limit = 96;
 constexpr std::size_t max_instruction_bytes = 8;
 constexpr auto block_bytes = block_instruction_limit * max_instruction_bytes;
 

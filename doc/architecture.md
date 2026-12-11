@@ -20,8 +20,9 @@ An application session loads SDRAM and the split L1 banks from the Blackfin
 loader records. The board lends RAM windows to Blackfin and supplies register
 I/O callbacks. Tracing routes RAM through those callbacks to record each
 access. The session supplies code bytes to `Core::compile` and keeps a bounded
-four-way cache. The instruction-only L1 banks use extended blocks that follow
-conditional fallthrough, as does writable SDRAM. SDRAM and L1 entries with
+four-way cache. The instruction-only L1 banks and writable SDRAM use extended
+blocks of up to 96 instructions. These follow conditional fallthrough and scan
+toward forward branch targets. SDRAM and L1 entries with
 matching low address bits can stay cached together. Before installing an entry,
 the runner checks the backing bytes for the span reported by
 `NativeImage::prepared_span_size`. While the block runs, successful mapped
