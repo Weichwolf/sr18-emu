@@ -729,6 +729,36 @@ velocity-48 hit on drum pad 4 in `25` after activity reached the end of
 the first window. Both OCTA-CAPTURE inputs used sensitivity index 28, with
 a maximum peak of −18.08 dBFS. JACK returned to 64 frames after recording.
 
+The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
+percussion pads and bass notes 43, 52 and 60. At 0.995 correlation, 66 of
+the 100 assignments had one candidate, 27 had several and seven had none.
+Layer gain fits narrowed ten more. Against program `00` drum level 98, the
+drum/percussion header levels fit `89/88`, `99/98`, `90/84` and `97/95`.
+The three bass notes pointed to indices `609`, `610`, `611` and `612`.
+All 108 dry takes passed the attack, clipping and decay checks.
+
+Another 48 dry takes tested the 24 open assignments at velocities 48 and
+112. The combined comparison and gain fits gave 85 single candidates, six
+ambiguous assignments and nine without a consistent match. Percussion pad
+7 in `30`, `31` and `32` retained indices `408` and `411`. Drum pad 11 in
+`30` and pad 10 in `31` retained `404` and `406`. Drum pad 6 in `31`
+retained `216` and `218`.
+
+The velocity-80 effects-bypassed takes yielded one compatible level, pan
+and integer tuning combination for 73 of the 96 drum and percussion pads
+at 0.12 dB gain tolerance and 0.995 waveform correlation. Of those, 66
+pads also had one sound index. The pad control fit remains open for all
+12 bass note comparisons.
+Only one of the 108 stock takes fit the same level, pan and tuning model
+with the master effects enabled. Stock processing needs separate qualification.
+
+Seventeen sessions produced 156 usable dry takes and 108 usable
+effects-bypassed takes at 44.1 kHz and 512 frames. All sessions used
+OCTA-CAPTURE sensitivity index 28 on inputs 5 and 6 and logged zero xruns
+and zero dropped MIDI events. Seven-second retakes captured the remaining
+effects-bypassed cymbal tails in `30` and `31` through 2.15 and 2.40 seconds.
+JACK returned to 64 frames after recording.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1360,6 +1390,16 @@ and 2.130 ms. The p99 values were 3.252 and 3.603 ms, against 3.923 and
 Cold compilation and warm loading of all 3,059 objects reproduced all
 262,796 timestamped SPORT0 words and 133,509 stereo PCM frames.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/139)
+
+Allowing a conditional branch to close a guarded Blackfin run reduced
+post-boot host instructions from 23.196 to 22.341 billion in two paired
+warm replays on the same CPU. Guarding for the slower branch outcome keeps
+the actual cycle count and selected PC at retirement. The medians for the
+1,315 prepared steps went from 2.703 to 2.574 ms and from 2.621 to 2.522 ms.
+The p99 times were 4.730 and 4.415 ms, against 4.595 and 4.698 ms. All
+1,315 steps in both candidate runs exceeded the 1.451 ms period. The
+replays preserved all 262,796 timestamped SPORT0 words and 133,509 stereo
+PCM frames. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/141)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
