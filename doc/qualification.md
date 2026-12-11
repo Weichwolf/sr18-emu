@@ -261,8 +261,16 @@ pilot and the independent 2.5-second recordings had aligned attack
 correlations above 0.9987. In the longer recordings, the last active bin for
 each probe was within its pilot window. The longer recordings form the stock
 reference. The accepted sessions recorded zero xruns and zero dropped MIDI
-events. Programs `15` and `16` each have all 81 stock targets, bringing the
-capture audit to 999 of 8,100 targets.
+events. Programs `15` and `16` each have all 81 stock targets.
+
+Programs `17` (`Ethno01`) and `18` (`EthnoTek`) each have all 81 stock targets.
+The first EthnoTek run reported one xrun. Three velocity-specific passes
+provided clean replacements. Six hits across both kits needed seven-second
+retakes. Their attacks matched the earlier recordings above 0.9994, and the
+last active bin ended within 3.15 seconds. The accepted sessions recorded
+zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames. The
+capture audit covers 1,161 of 8,100 stock targets.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
@@ -339,6 +347,13 @@ the two aligned 60 ms windows differed by at most 0.101 dB RMS per channel,
 with waveform correlation above 0.9989. This comparison covers the first
 120 ms under dry settings. Full tails, other velocities and the stock mix
 remain to be compared for these pads.
+
+For programs `17` and `18`, the same dry procedure identified firmware
+multisample indices `47` and `473` for drum pads 1 and 2 in `17`, and `33`
+and `123` in `18`. Each pad had one candidate across velocities 48, 80 and
+112, with correlations above 0.9988 across both comparison windows.
+Relative to program `00`, the measured drum gains fit header levels `90`
+for `17` and `85` for `18`.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
@@ -512,6 +527,12 @@ instruction. The separate store loop measured 11.36 and 11.33 ns.
 In one same-CPU firmware replay pair, the 598 prepared steps after startup
 took 17.40 and 17.50 ms at the median, with p99 times of 23.85 and 31.02 ms,
 before and after the change, respectively.
+
+Extended blocks in the instruction-only L1 banks reproduced the same 175,991
+SPORT0 records and 89,409 rendered stereo frames. Across 1,413 steps, the
+basic-block replay needed preparation in 70 steps and the extended-block
+replay needed it in 59. In the extended replay, the 604 fully prepared steps
+after startup had a median wall time of 13.23 ms and a p99 of 20.24 ms.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

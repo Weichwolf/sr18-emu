@@ -35,6 +35,14 @@ public:
   explicit Board(const BootOptions &options);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
+  [[nodiscard]] static bool instruction_ram(std::uint32_t address) noexcept;
+
+  [[nodiscard]] bool take_instruction_write() noexcept {
+    const auto written = instruction_write_;
+    instruction_write_ = false;
+    return written;
+  }
+
   [[nodiscard]] blackfin::Memory memory_binding() const;
   [[nodiscard]] blackfin::Io io() noexcept;
   void set_core(blackfin::Core &core) noexcept;
@@ -115,6 +123,7 @@ private:
   SportOutput sport_output_;
   blackfin::Core *core_{};
   bool pll_pending_{};
+  bool instruction_write_{};
 };
 
 }

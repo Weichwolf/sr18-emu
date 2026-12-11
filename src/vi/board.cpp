@@ -204,6 +204,10 @@ std::span<const std::byte> Board::instructions(std::uint32_t address) const {
   return {};
 }
 
+bool Board::instruction_ram(std::uint32_t address) noexcept {
+  return address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
+}
+
 Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) {
   for (auto &reg : registers_) {
     if (reg.address == address && reg.width == width) { return &reg; }
@@ -364,6 +368,10 @@ void Board::advance_mdma() {
                                   const auto bytes = board.dma_memory(address, width);
                                   if (bytes.empty()) { return false; }
                                   write_little(bytes, value);
+                                  if (!board.instruction_write_ && instruction_ram(address)) {
+                                    board.instruction_write_ = true;
+                                    board.core_->request_yield();
+                                  }
                                   return true;
                                 }};
   mdma_.advance(clock, access);

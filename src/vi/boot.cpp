@@ -53,8 +53,10 @@ struct CachedBlock {
       std::uint32_t pc, std::span<const std::byte> code, std::optional<std::uint32_t> stop_before) {
     const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
     const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
+    const auto selection = Board::instruction_ram(pc) ? blackfin::CodeSelection::extended_blocks
+                                                      : blackfin::CodeSelection::basic_blocks;
     auto prepared = blackfin::Core::compile({.identity = "sr18-application", .variants = variants},
-                                            {.selection = blackfin::CodeSelection::basic_blocks,
+                                            {.selection = selection,
                                              .block_instruction_limit = block_instruction_limit,
                                              .stop_before = stop_before});
     if (!prepared) { return std::unexpected(prepared.error()); }
@@ -280,10 +282,13 @@ BootResult Application::Impl::run_until(std::optional<std::uint64_t> stop_cycle,
       if (auto stop = install_block(preparation)) { return std::move(*stop); }
     }
     blackfin::RunResult result;
+    bool instruction_written{};
     do {
       result = run_slice(stop_cycle);
-    } while (result.execution == ExecutionState::yielded && !reached_cycle_limit());
-    resume_block = result.execution == ExecutionState::yielded;
+      instruction_written = board.take_instruction_write();
+    } while (result.execution == ExecutionState::yielded && !instruction_written &&
+             !reached_cycle_limit());
+    resume_block = result.execution == ExecutionState::yielded && !instruction_written;
     if (result.execution == ExecutionState::fault) {
       return {.stop = BootStop::diagnostic,
               .pc = result.fault.address,
