@@ -248,6 +248,23 @@ batch. The report measures acquisition coverage. The comparison against
 the emulator and the device's response to program selection have separate
 evidence.
 
+Audit the local ROM plan against the same 8,100 targets. Use the same
+zero-crossing setting as the ROM build and compare the reported SHA-256
+with the image used for firmware playback.
+
+```sh
+python3 tools/program_coverage.py --zero-crossings build/local/bank-plan.json \
+    > build/local/factory-program-coverage.json
+```
+
+The report counts a mapping only when the plan explicitly assigns a
+multisample to the active slot, the program number matches the table
+position, and the layer and pad have nonzero levels. It checks resolved
+PCM links and inclusive key and velocity ranges in the rebuilt image.
+Drum and percussion use key 64. Bass uses the played note. Template links
+can produce audio even when a factory assignment is missing. Verify the
+mapped targets separately against independent hardware recordings.
+
 To record just the pending targets in a batch, pass the audit report to
 `--pending-from`. Select the same programs and velocities as the batch.
 For takes with unfinished tails, give the retake a longer window.
@@ -843,6 +860,51 @@ zero xruns and zero dropped MIDI events. A seven-second take replaced the
 velocity-48 hit on drum pad 4 in `25` after activity reached the end of
 the first window. Both OCTA-CAPTURE inputs used sensitivity index 28, with
 a maximum peak of −18.08 dBFS. JACK returned to 64 frames after recording.
+
+Across programs `19`–`28`, the combined dry screen used 405 takes.
+The gain fit left one index for 227 of 250 assignments, two for nine
+and none for 14. The ten bass programs each had a single index. At
+note 60 and velocity 80, the aligned first 60 ms of the original
+firmware playback matched the dry recordings used for the fit within
+0.17 dB per channel.
+
+The effects-bypassed pass preserved the factory pad controls at velocity
+80. Fourteen drum takes needed 6.5-second windows. The ten initial sessions
+and six retake sessions supplied all 270 targets with complete tails at
+44.1 kHz and 1,024 frames, with zero xruns and zero dropped MIDI events.
+Against the stock captures, first-60-ms RMS changed by more than 0.5 dB
+on at least one channel for all 120 drum pads, all 30 bass notes and
+96 of the 120 percussion pads.
+
+The bypassed measurements resolved level, pan and integer tuning for
+205 of the 240 pads. Of these, 198 also had a unique sound index. The
+combined image now has 1,737 fitted drum and percussion assignments
+across all 100 programs. The other 663 slots still use template data.
+The stock recording audit verified all 8,100 hardware targets.
+
+Rebuilding the aligned image gave SHA-256
+`1c0686aeb78445d665c1a5f04e7804dbafbdee67f70cbfb30a19688453250965`
+with 997 PCM records and 57 loops. Of the same 8,100 targets, 5,232
+have explicit playable mappings (2,505 drum, 2,706 percussion and 21
+bass). Another 168 bass targets lack a matching key or velocity layer.
+The other 2,700 targets lack explicit assignments.
+
+For each program in `19`–`28`, compare one drum and one percussion pad
+at decay 0 and 99 against the fitting takes. The fit selected 99 for
+16 pads. Freeze the image before recording independent velocity-80
+hits with 160 or 410 ms gates and bass note 60 with a 1,250 ms gate.
+All 30 new captures had complete tails, zero xruns and no lost MIDI.
+Firmware 1.02 on Blackfin `bd41e92` used the image above for both runs.
+
+After onset alignment, 18/20 pads and 10/10 bass notes met the 0.5 dB
+RMS and 1.5 dB dominant-band limits in both initial 60 ms windows.
+Drum pad 2 in `21` differed by 0.72 dB in the second window. Percussion
+pad 4 in `25` played about 5.21 dB too loud in both. Requiring the
+1 dB limit in every audible 50 ms window as well left 13/20 pads
+and 4/10 bass notes. All ten sustained pitch estimates were within
+0.02 cent. For bass in `20`, `22`, `23`, `26`, `27` and `28` the largest
+error occurred in the window beginning at note-off (3.89–15.36 dB).
+These aligned diagnostics leave timing and stock effects unqualified.
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
 percussion pads and bass notes 43, 52 and 60. At 0.995 correlation, 66 of
