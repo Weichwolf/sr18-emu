@@ -290,9 +290,11 @@ blackfin::RunResult Application::Impl::run_slice(std::optional<std::uint64_t> st
   blackfin::RunResult result;
   if (const auto deadline = board.execution_deadline(stop_cycle)) {
     const blackfin::NativeLookup lookup{.owner = this,
-                                        .find = [](void *owner, std::uint32_t pc) noexcept {
-                                          return static_cast<Impl *>(owner)->lookup_block(pc);
-                                        }};
+                                        .find =
+                                            [](void *owner, std::uint32_t pc) noexcept {
+                                              return static_cast<Impl *>(owner)->lookup_block(pc);
+                                            },
+                                        .images_stable_for_run = true};
     result = *deadline > core.progress().cycles
                  ? core.run_until(*deadline, instruction_budget, lookup)
                  : core.run(1);

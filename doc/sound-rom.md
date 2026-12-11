@@ -1311,6 +1311,36 @@ velocities. The largest errors appeared between 200 and 300 ms after the
 aligned onset. All 12 hardware takes were usable at 44.1 kHz with zero
 xruns and zero dropped MIDI events at 512 frames.
 
+### Decay after applying the factory pad gain
+
+On kit `29` percussion pad 1, both 120 ms and 1,000 ms Note On lengths
+produced audible decay through 300 ms. The bypassed pad was about
+11.4 dB louder than the dry pad in the attack. Part of the decay was
+below the dry reference threshold and became audible at the factory
+level.
+
+Retaining the extra 50 ms from each of the three archived takes of
+index `443` added 1,336 bytes. The samples are still mono PCM16 at
+4,450 Hz and have zero endpoints. The 999-entry image uses 33,551,096
+bytes and leaves 3,336 bytes free. Firmware 1.02 loaded this image and
+played the three revised records through SPORT0.
+
+The preceding and extended images were frozen before six new
+effects-bypassed hardware takes at velocities 48, 80 and 112, each with
+120 ms and 1,000 ms Note On lengths. The largest audible 50 ms decay
+error went from 6.275 to 0.208 dB. All six comparisons met the 1 dB
+decay limit with the extended records. Attack RMS and dominant-octave
+errors stayed within 0.027 and 0.022 dB, respectively. The six hardware
+takes ran at 44.1 kHz and 1,024 frames with zero xruns or dropped MIDI
+events.
+
+A cutoff calculation applied the recovered pad and header gains from
+kits `29`–`36` to 324 untuned note and velocity combinations. It found
+50 packed PCM records where the omitted tail could exceed the 1 dB
+limit at factory gain. Keeping those windows at the current rates
+would add approximately 208 kB. Those projections need hardware
+replays and must be weighed against the ROM budget.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.

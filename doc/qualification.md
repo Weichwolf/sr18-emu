@@ -785,6 +785,34 @@ first `36` percussion follow-up was discarded after an xrun. The 7.5-second
 retake of the effects-bypassed `34` drum pad 11 captured the decay through
 4.20 seconds. JACK returned to 64 frames after recording.
 
+The velocity-80 dry screen for programs `37`–`40` compared 108 takes
+covering the 24 drum and percussion pads and bass notes 43, 52 and 60 per
+kit. With 0.995 correlation and the layer gain fits, 82 of 100 assignments
+had one candidate, nine had several and nine had none. With program `00`
+drum level 98 as reference, the drum/percussion header levels fit `97/81`,
+`99/84`, `99/99` and `99/90`. All three bass notes in each kit pointed to
+indices `621`, `585`, `586` and `601`, respectively.
+
+The 36 follow-up takes at velocities 48 and 112 yielded 88 single
+candidates, two ambiguous assignments and ten without a consistent
+match. Drum pad 6 in `38` retained `216` and `218`. Percussion pad 7 in
+`39` retained `408` and `411`.
+
+The effects-bypassed screen at velocity 80 found a unique level, pan and
+integer tuning combination for 62 of 96 drum and percussion pads at
+0.12 dB gain tolerance and 0.995 waveform correlation. Of those, 60
+also had a single sound index. The bass mix and stock effects remain
+open.
+
+The 18 accepted sessions yielded 144 dry takes and 108 effects-bypassed
+takes at 44.1 kHz, with OCTA-CAPTURE sensitivity index 28 on inputs 5 and
+6. Every accepted session logged zero xruns or dropped MIDI events.
+Three dry screens ran at 512 frames. The other sessions ran at 1,024
+frames, including the retakes after xruns in the `38` dry screen and
+`40` drum follow-up. The 7.5-second bypass retakes captured the decay of
+three percussion pads and one drum pad, through 3.20 seconds on `39`
+drum pad 12. JACK returned to 64 frames after recording.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1436,6 +1464,17 @@ compilation and warm replays yielded the same 262,796 timestamped SPORT0
 words and 133,509 stereo PCM frames. At least 1,314 of the 1,315 measured
 steps per candidate replay exceeded the 1.451 ms period.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/143)
+
+The board keeps all native lookup images stable throughout each core run.
+Borrowing those images reduced post-boot host instructions from 21.308
+to 20.808 billion in two paired warm replays on the same CPU. The medians
+for the 1,315 post-boot steps were 1.961 and 1.888 ms, against 1.904 and
+1.903 ms. The p99 values were 3.609 and 3.184 ms, against 3.398 and
+3.013 ms. Both candidate runs had 1,314 steps above the 1.451 ms period.
+Cold compilation and warm loading of all 3,059 native objects preserved
+all 262,796 timestamped SPORT0 words and 133,509 stereo PCM frames. The
+separate MIDI Thru and User backup replays preserved UART, audio and flash.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/145)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
