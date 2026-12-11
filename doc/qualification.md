@@ -18,8 +18,10 @@ the device. [Alesis reference manual](https://www.alesis.com/rscdn/919/documents
   status. Keep the captures and machine-readable reports in `build/local/`.
 - Use a single timebase for JACK MIDI and PCM. Measure fixed interface and MIDI
   transport delay using a separate loopback calibration. Include the DIN
-  serialization time when the fixture is defined at the start of the packet.
-  Preserve the calibrated gain, polarity and alignment for the full batch.
+  serialization time when the fixture is defined at the start of the packet. Use
+  that same timestamp convention to measure the MIDI-to-audio offset of each
+  path on a separate stimulus. Preserve the calibrated gain, polarity and
+  offsets for the full batch.
 - Keep the capture used to build a replacement sample library separate from
   qualification captures. Freeze the library before running a holdout with
   different velocities, repeated hits, note lengths, pitches, kits and patterns.
@@ -445,6 +447,16 @@ The 14 accepted sessions reported zero xruns and zero dropped MIDI events at
 with all targets for `00`–`72`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `73`–`76` (`Solid1`, `Stndrd1`, `Studio01` and `Studio02`) have all
+81 stock targets per kit. Seven-second windows recovered three drum tails
+and four percussion tails. Their attacks matched above 0.99896 and the last
+active 50 ms bin ended 2.60 seconds after Note On. Each kit pair differed in
+11–19 of 25 velocity-80 attack comparisons at a 0.95 correlation threshold.
+The 13 accepted sessions reported zero xruns and zero dropped MIDI events at
+44.1 kHz and 512 frames. The capture audit covers 6,237 of 8,100 stock targets,
+with all targets for `00`–`76`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -537,6 +549,18 @@ and seven had no consistent candidate. The three bass notes gave index
 sets still need the other velocities and the stock mix comparison. All
 four sessions ran at 44.1 kHz and 512 frames with zero xruns and zero
 dropped MIDI events.
+
+The velocity-80 dry screen for `73`–`76` compared all 108 takes. At 0.995
+correlation in both audible 60 ms windows, 56 of the 100 assignments had
+one candidate, 39 had multiple candidates and five had no consistent
+candidate. Comparing levels with `tools/fit_kit_levels.py` narrowed five
+more assignments to one candidate, for 61 single candidates and 34 still
+ambiguous. The three bass notes in each program pointed to index `600`.
+The drum and percussion fit against the kit `00` drum reference gave
+levels `92/80`, `99/99`, `87/99` and `99/94` for the four programs in
+order. Each session ran at 44.1 kHz and 512 frames with zero xruns and
+zero dropped MIDI events. Other velocities and the stock mix still need
+comparison against firmware playback.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
@@ -666,6 +690,12 @@ board trace.
 
 ## Audio limits
 
+Measure and report actual MIDI-to-audio latency separately for the hardware
+and emulator. The emulator may respond earlier. Apply each path's independently
+calibrated fixed offset only in the comparison, keeping note lengths, event
+spacing and timing variation in the results. The live latency limit applies
+to the emulator's measured response before alignment.
+
 Use matched dry and stock-effect passes. Measure stereo level and channel routing
 before alignment. For each intended hit, use a 1 ms RMS envelope and a threshold
 relative to its pre-note floor. Measure 10–90% rise with a 10 ms RMS envelope. At
@@ -676,7 +706,7 @@ retain the unfiltered results.
 
 | Measurement | Initial limit, derived from MyWS |
 | --- | --- |
-| Onset and gate error | At most 1 ms after independent calibration |
+| Relative onset and gate error | At most 1 ms after removing each path's independently calibrated fixed offset |
 | 10–90% rise error | At most 5 ms |
 | Per-channel note-window RMS difference | At most 0.5 dB |
 | Audible tail-window RMS difference | At most 1 dB |

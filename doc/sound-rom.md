@@ -875,6 +875,32 @@ windows by at most 0.014 dB. The 15-second hardware holdouts still differed
 from the firmware by at most 0.458 dB while held. The measured first release
 window of `599` still differed by 2.27 dB.
 
+Fresh dry hardware takes checked the frozen cut bank at 44.1 kHz with
+firmware 1.02. The three 512-frame recording sessions reported zero xruns
+and zero dropped MIDI events. At velocity 48, drum indices `267` and `299`
+agreed within 0.046 dB RMS in the first 60 ms and 0.123 dB in audible 50 ms
+windows through the decay. Bass indices `604`, `610`, `620` and `626` were
+held for 3.6 seconds at MIDI note 60 and velocity 80. Their first-60-ms RMS
+errors stayed within 0.021 dB and their audible 50 ms held windows within
+0.401 dB. Repeat rate and strongest-partial pitch differed by under 0.050
+cent. In the first 100 ms after the scheduled Note Off, all four exceeded
+the 1 dB release limit with errors of 2.88–8.01 dB. The measured later
+release windows fell below −80 dBFS. These recordings were attack-aligned
+for waveform comparison. Gate timing still requires separate calibration.
+
+Percussion index `392` at velocity 80 matched the attack shape with 0.99670
+correlation. Its aligned first-60-ms RMS and worst audible decay window
+were 7.36 dB and 7.61 dB apart in the original diagnostic program. The
+stored anchor was built from the same sound played on the drum layer.
+Changing only the diagnostic percussion level from 69 to 89 used a
+7.315 dB gain step from the firmware table. With that image frozen,
+three fresh percussion strikes at velocity 80 covered `392`, `393` and
+`394`. The 44.1 kHz, 512-frame session had zero xruns and zero dropped
+MIDI events. The first-60-ms RMS error was at most 0.251 dB and the worst
+audible 50 ms window differed by 0.364 dB. The PCM records and loop
+boundaries are identical in the two images. This level calibrates the
+diagnostic program. Stock kit levels have their own comparisons.
+
 ### Matching the firmware's playback reference
 
 Two diagnostic ROMs played the same source captures with the same firmware
