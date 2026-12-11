@@ -1362,6 +1362,21 @@ remain open.
 
 ### Transferring packed anchors to a factory program
 
+The indexed drum gain calibration used a diagnostic program with header
+level 84. The factory-kit level fits use kit `00` at level 98. Both levels
+use the same firmware gain table. Their ratio gives a −5.20058 dB change
+when transferring the PCM between those reference levels.
+
+The diagnostic bank for programs `81`–`88` applies the correction to 900
+previously uncorrected drum and percussion records. These records come
+from the original packed conversion and the tail extensions made with the
+same gain calibration. Across 56 paired diagnostic renders, the median
+signed attack error moved from +5.056 to −0.147 dB. After the correction,
+48 records were within 0.5 dB in both aligned attack windows. Eight records
+exceeded that limit in at least one window. All 997 PCM records
+start and end at zero. The 57 looped records are byte-identical to the
+prior bank and keep the phase of their zero-crossing joins.
+
 A diagnostic program for kit `29` retains the packed PCM for indices `51`,
 `64`, `443` and `518` and applies the recovered pad and layer controls.
 Eight new velocity-80 hardware takes with master effects bypassed gave
