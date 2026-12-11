@@ -681,6 +681,36 @@ preceding loop put the aligned −6 dB release crossing up to 1.56 ms
 apart. The gate timing criterion still requires an independent measurement
 of the hardware MIDI and audio transport.
 
+A separate sustain screen compared all 150 dry takes at MIDI note 60.
+Of those, 24 at velocity 48, 24 at velocity 80 and 26 at velocity 112
+passed the same repeat-correlation and gain criteria. These cover 28
+requested indices. Eight indices lacked an anchor in the previous pack.
+
+A follow-up image adds one note-60 anchor for each of those eight indices.
+It uses velocity 80 when that take passes the loop screen and the shortest
+qualifying take for the remaining indices. The 37 bass
+records now cover 28 requested indices. All 612 earlier drum, percussion
+and bass PCM records remain byte-identical. The tables and PCM use
+33,460,270 bytes, leaving 94,162 bytes of address space. The assembled
+records cover only their original note and velocity.
+
+Three independent 1.75-second notes at velocities 48, 80 and 112 checked
+indices `619`, `588` and `602` respectively. The 44.1 kHz session had
+zero xruns and zero dropped MIDI events at 512 frames. Using firmware
+1.02, the first-60-ms RMS and dominant octave-band errors were within
+0.009 dB. The worst sustain-window RMS error was 0.354 dB. The repeating
+waveform of `588` deviated by 0.600 cent. The other two stayed within
+0.007 cent. The first 50 ms after Note Off exceeded the 1 dB limit on all
+three cases, with a maximum error of 17.22 dB. The aligned −6 dB
+release crossings differed by up to 4.41 ms.
+
+The revised `588` record fits a later loop from its original source across
+both halves of the remaining held note. A new independent 1.9-second take
+at velocity 80 measured 0.0011 cent of repeat-period deviation and at most
+0.0051 dB RMS error in the sustain windows. Its first 50 ms after Note Off
+still differed by 10.38 dB. The other seven note-60 PCM records remain
+byte-identical. The revised image uses 33,470,426 bytes of the 32 MiB space.
+
 ### Matching the firmware's playback reference
 
 Two diagnostic ROMs played the same source captures with the same firmware

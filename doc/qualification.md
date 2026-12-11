@@ -26,6 +26,20 @@ the device. [Alesis reference manual](https://www.alesis.com/rscdn/919/documents
   Record hashes of the waveform, events, configuration and emulator revision in
   each result. Missing stimuli or unidentified sounds leave the case pending.
 
+For bass index `621` at MIDI note 52, a 48-note probe swept four Note On
+and four Note Off phases within the 512-frame JACK period, repeating each
+phase pair three times. The ALSA Midi Through route echoed all 96 note
+events. Its median round-trip delay was approximately 34.9 ms, with at
+most 0.159 ms difference between the two edges of a note. The acoustic
+difference between the attack-aligned gate and the scheduled length
+ranged from −1.427 to +1.549 ms, measured at the −6 dB release crossing.
+On the third repeat, the phase-based estimate left 0.465 ms RMS error
+and the software-echo estimate left 0.502 ms, compared with 0.488 ms for
+a fixed offset. A physical DIN return and an independent audio-path
+calibration are still needed to assign the residual. The same 85-second
+probe and a repeat at 64 frames logged 10 and 8 xruns, respectively.
+The timing analysis uses the intact 512-frame capture.
+
 ## Sample capture
 
 Sample one labeled pad at a time, with repeat takes at each velocity and enough
@@ -388,6 +402,15 @@ and zero dropped MIDI events at 44.1 kHz and 512 frames. Each pair of kits
 differed in 12–23 of 25 velocity-80 attack comparisons at a 0.95
 correlation threshold. The capture audit covers 4,617 of 8,100 targets,
 with all targets for `00`–`56`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
+Programs `57`–`60` (`Rock04` through `Rock07`) have all 81 stock targets per
+kit. Seven-second windows recovered five drum tails. Their attacks matched
+above 0.99966 and the last active bin ended 2.70 seconds after Note On.
+Each kit pair differed in 6–20 of 25 velocity-80 attack comparisons at a
+0.95 correlation threshold. All 13 sessions had zero xruns and zero dropped
+MIDI events at 44.1 kHz and 512 frames. The capture audit covers 4,941 of
+8,100 stock targets, with all targets for `00`–`60`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
@@ -764,6 +787,14 @@ replays, the p99 for the prepared steps went from 9.80 to 12.62 ms and from
 8.96 to 12.55 ms. Background load varied during these pairs. The associated
 Blackfin regression exercises a cross-window transfer and a subsequent RAM
 rebind through the same bus callbacks.
+
+Skipping writes to the disabled guest cycle counter preserved all 175,991
+timestamped SPORT0 words and 89,409 PCM frames in the Kit 00 replay. In
+two same-CPU pairs, the p99 wall time across 626 prepared steps after
+startup fell from 10.213 to 9.855 ms and from 9.859 to 9.459 ms. The median
+rose from 5.870 to 6.159 ms in the first pair and fell from 6.090 to
+5.692 ms in the second. All 626 steps exceeded the 1.45 ms callback period
+in both pairs.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
