@@ -117,7 +117,10 @@ original slot order and polarity. The two output options can be used independent
 ## JACK live input and output
 
 Run JACK at 44.1 kHz with a 64-frame period. Pass the sound ROM alongside the
-original application loader. An installed AOT cache can shorten warm-up.
+original application loader. Reuse the same `--aot-cache` directory for
+offline renders and live sessions. Before activation, the client loads
+matching blocks from previous runs and reports the additional block count.
+A new input sequence can still require native compilation during playback.
 
 ```sh
 build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
@@ -130,7 +133,9 @@ desired audio inputs or playback ports. The program prints the actual port
 names after activation. The sound ROM determines the factory assignments
 available to the firmware. Use `Ctrl+C` to close the client and view counts
 for XRuns, unavailable audio periods, lost MIDI events, and over-budget
-renders. The summary also gives the first JACK frame to anchor a MIDI replay.
+renders. The preparation period count reports how many renders needed
+additional native blocks after activation. The summary also gives the first
+JACK frame to anchor a MIDI replay.
 Live MIDI begins at guest cycle 800,000,000. The live path is under
 [qualification](qualification.md#live-qualification).
 

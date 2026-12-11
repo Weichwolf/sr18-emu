@@ -86,6 +86,10 @@ public:
   Application &operator=(Application &&) noexcept;
   ~Application();
 
+  // Populate a free slot without installing the image or advancing the board.
+  [[nodiscard]] bool preload(std::uint32_t pc, NativePreparation load);
+  // Index decoded continuation PCs before starting a live render.
+  void index_prepared_entries();
   [[nodiscard]] std::uint64_t cycles() const noexcept;
   // Replace the CPU and board state, retaining matching prepared blocks.
   std::expected<void, std::string> restart(std::span<const std::byte> loader,

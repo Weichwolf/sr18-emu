@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "cache.hpp"
 
+#include "vi/boot.hpp"
+
 #include <blackfin/core.hpp>
 #include <cerrno>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -12,6 +15,7 @@
 #include <format>
 #include <fstream>
 #include <ios>
+#include <set>
 #include <span>
 #include <string>
 #include <system_error>
@@ -87,6 +91,38 @@ std::expected<Cache, std::string> Cache::open(const std::filesystem::path &direc
 
 std::expected<blackfin::NativeImage, blackfin::PreparationError>
 Cache::prepare(const blackfin::CodeImage &image, blackfin::CompileOptions options) {
+  return resolve(image, options, true);
+}
+
+std::size_t Cache::preload(Application &application) {
+  constexpr std::size_t digits = 8;
+  constexpr int hex = 16;
+  std::set<std::uint32_t> addresses;
+  std::error_code error;
+  for (std::filesystem::directory_iterator it(directory_, error), end; !error && it != end;
+       it.increment(error)) {
+    const auto name = it->path().filename().string();
+    if (!name.ends_with(".bfa") || name.size() <= digits || name[digits] != '-') { continue; }
+    std::uint32_t address{};
+    const auto *last = name.data() + digits;
+    const auto parsed = std::from_chars(name.data(), last, address, hex);
+    if (parsed.ec == std::errc{} && parsed.ptr == last) { addresses.insert(address); }
+  }
+  // Directory entries only suggest PCs. Resolve the exact path from the
+  // booted board and require Core::load to validate the complete artifact.
+  const NativePreparation load{.owner = this,
+                               .prepare = [](void *owner, const auto &image, const auto &options) {
+                                 return static_cast<Cache *>(owner)->resolve(image, options, false);
+                               }};
+  std::size_t loaded{};
+  for (const auto address : addresses) {
+    if (application.preload(address, load)) { ++loaded; }
+  }
+  return loaded;
+}
+
+std::expected<blackfin::NativeImage, blackfin::PreparationError> Cache::resolve(
+    const blackfin::CodeImage &image, blackfin::CompileOptions options, bool compile_missing) {
   const auto span = image.variants.front().spans.front();
   const auto stop = options.stop_before ? std::format("{:08x}", *options.stop_before) : "none";
   const auto path = directory_ / std::format("{:08x}-{:016x}-{:x}-{:x}-{}.bfa",
@@ -101,6 +137,10 @@ Cache::prepare(const blackfin::CodeImage &image, blackfin::CompileOptions option
       ++stats_.loaded;
       return loaded;
     }
+  }
+  if (!compile_missing) {
+    return std::unexpected(blackfin::PreparationError{.address = span.address,
+                                                      .detail = "No matching native artifact"});
   }
   options.retain_artifact = true;
   auto compiled = blackfin::Core::compile(image, options);

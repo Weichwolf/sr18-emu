@@ -2592,6 +2592,42 @@ The longest render was 10.51 ms. In that run, 1,991 renders exceeded the
 JACK server recorded 97 xruns. All 28 MIDI messages arrived, and the output
 stayed below −80 dBFS. Live playback and latency qualification remain open.
 
+### Native preparation before JACK activation
+
+A separate offline run of the configured drum at velocity 100 populated
+3,075 disk artifacts under Blackfin `ab855ef`. To test different input,
+delay the entire sequence by 577 frames and change the twelve Note Ons
+to velocity 96. Start each run from the same disk cache contents. After
+booting to cycle 800,000,000, advance the firmware at 64-frame deadlines
+on the 44.1 kHz timeline. Count each period that needs additional native
+code once. The last step ends at the fixed stop cycle. This diagnostic
+captures SPORT0 before PCM conversion.
+
+| Preparation after boot | Periods needing code out of 4,581 | Disk loads during replay | Compilations during replay |
+| --- | ---: | ---: | ---: |
+| On demand | 60 | 315 | 27 |
+| Preload 347 matching blocks | 25 | 0 | 27 |
+| Preload and index interior entries | 0 | 0 | 0 |
+
+All three traces reproduced the same 748,628 timestamped SPORT0 words.
+The last configuration took 84.95 ms to preload and index on this host.
+Its longest measured firmware step took 3.14 ms.
+
+With the same initial cache, the isolated JACK dummy server at 44.1 kHz
+and 64 frames received all 28 MIDI events with zero preparation periods.
+The unpaced run had 19 XRuns, 4,807 unavailable periods out of 4,858 and
+a maximum render time of 4.233 ms. None of the twelve 100 ms onset windows
+reached −80 dBFS.
+
+In a separate paced freewheel run the client again reported zero
+preparation periods and no dropped MIDI. All twelve attacks were present,
+with a logical p99 of 5.238 ms. The client reported one XRun and 552
+unavailable periods out of 5,354. With one fixed offset and the live
+resampler, 288,985 of 290,329 overlapping stereo frames matched the offline
+PCM24 render exactly. This includes all 120,335 captured frames above
+839 PCM24 counts. Another 977 expected audible frames were absent.
+Neither run qualifies live playback.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero

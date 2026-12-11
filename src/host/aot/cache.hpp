@@ -3,9 +3,14 @@
 
 #include <blackfin/core.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <string>
+
+namespace sr18 {
+class Application;
+}
 
 namespace sr18::host::aot {
 
@@ -23,9 +28,15 @@ public:
   std::expected<blackfin::NativeImage, blackfin::PreparationError>
   prepare(const blackfin::CodeImage &image, blackfin::CompileOptions options);
 
+  // Load matching artifacts into unused application slots before live activation.
+  [[nodiscard]] std::size_t preload(Application &application);
+
   [[nodiscard]] CacheStats stats() const noexcept { return stats_; }
 
 private:
+  std::expected<blackfin::NativeImage, blackfin::PreparationError>
+  resolve(const blackfin::CodeImage &image, blackfin::CompileOptions options, bool compile_missing);
+
   explicit Cache(std::filesystem::path directory);
 
   std::filesystem::path directory_;
