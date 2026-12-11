@@ -49,6 +49,60 @@ def plan_fixture(directory):
 
 
 class BuildSoundRomTest(unittest.TestCase):
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM edge alignment")
+    def test_zero_crossing_option_preserves_the_oneshot_interior(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            samples = [200, 800, 900, -220, -450, -500, 170]
+            spec = {"frames": [0, len(samples)],
+                    **wave_fixture(root, "hit.wav", 8000, 1, 2, pack("<7h", *samples))}
+            record = wave_record(spec, root, align_pcm=True)
+            self.assertEqual(SAMPLE.unpack_from(record), (7, 8000, 1, 2, NO_LOOP))
+            self.assertEqual(record[SAMPLE.size:], pack("<7h", 0, *samples[1:-1], 0))
+
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM edge alignment")
+    def test_stereo_loop_moves_both_endpoints_at_the_same_phase(self):
+        import numpy as np
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            loop, period = 160, 320
+            phase = 2 * np.pi * (np.arange(loop + period) - loop) / period + np.pi / 2
+            signal = np.sin(phase)
+            stereo = np.rint(np.column_stack((4000 * signal, 3000 * signal))).astype("<i2")
+            spec = {"frames": [0, len(stereo)], "loop_frame": loop,
+                    **wave_fixture(root, "held.wav", 8000, 2, 2, stereo.tobytes())}
+            record = wave_record(spec, root, align_pcm=True)
+            frames, rate, channels, width, start = SAMPLE.unpack_from(record)
+            self.assertEqual((rate, channels, width), (8000, 2, 2))
+            self.assertEqual(frames - start, period)
+            self.assertIn(start, (80, 81))
+            planes = np.frombuffer(record, dtype="<i2", offset=SAMPLE.size).reshape(2, frames)
+            np.testing.assert_array_equal(planes[:, [0, start, -1]], 0)
+            np.testing.assert_array_equal(planes[:, 1:10], stereo[1:10].T)
+            self.assertTrue(np.all(planes[:, -2] < 0) and np.all(planes[:, start + 1] > 0))
+
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM edge alignment")
+    def test_forward_loop_cut_keeps_frames_and_preserves_the_period(self):
+        import numpy as np
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            period = 320
+            phase = 2 * np.pi * np.arange(period) / period + np.pi / 2
+            mono = np.rint(4000 * np.sin(phase)).astype("<i2")
+            spec = {"frames": [0, period], "loop_frame": 0,
+                    **wave_fixture(root, "from-start.wav", 8000, 1, 2, mono.tobytes())}
+            record = wave_record(spec, root, align_pcm=True)
+            frames, _, _, _, start = SAMPLE.unpack_from(record)
+            self.assertEqual(frames - start, period)
+            self.assertIn(start, (80, 81))
+            packed = np.frombuffer(record, dtype="<i2", offset=SAMPLE.size)
+            np.testing.assert_array_equal(packed[[0, start, -1]], 0)
+            np.testing.assert_array_equal(packed[1:70], mono[1:70])
+            self.assertGreater(packed[-2], 0)
+            self.assertLess(packed[start + 1], 0)
+
     def test_source_gain_scales_full_input_precision_before_packing(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

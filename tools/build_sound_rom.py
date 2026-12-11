@@ -104,7 +104,7 @@ def convert_pcm(raw, width, channels, output_channels, ratio, gain, source):
     return len(quantized), quantized.T.astype("<i2").tobytes()
 
 
-def wave_record(spec, directory):
+def wave_record(spec, directory, *, align_pcm=False):
     source = directory / spec["wav"]
     with source.open("rb") as file:
         if file_digest(file, "sha256").hexdigest() != spec["sha256"]:
@@ -151,7 +151,13 @@ def wave_record(spec, directory):
             stop = start + frames * 2
             planes[start:stop:2] = raw[source_low::stride]
             planes[start + 1:stop:2] = raw[source_low + 1::stride]
-    return SAMPLE.pack(frames, output_rate, output_channels, 2, NO_LOOP if loop is None else loop - first) + planes
+    loop_index = None if loop is None else loop - first
+    if align_pcm:
+        from pcm_edges import zero_crossings
+
+        frames, planes, loop_index = zero_crossings(planes, frames, output_channels, output_rate, loop_index)
+    loop_word = NO_LOOP if loop_index is None else loop_index
+    return SAMPLE.pack(frames, output_rate, output_channels, 2, loop_word) + planes
 
 
 def multisample_record(spec, sample_names):
@@ -255,7 +261,7 @@ def table_specs(specs, capacity, *, unique=False):
     return named
 
 
-def build(plan, directory):
+def build(plan, directory, *, align_pcm=False):
     samples = sorted(table_specs(plan["samples"], 1000, unique=True), key=lambda item: item[0])
     sample_names = {name for name, _ in samples}
     multisamples = table_specs(plan["multisamples"], 1500, unique=True)
@@ -266,7 +272,7 @@ def build(plan, directory):
     if programs.keys() - PROGRAM_SECTIONS.keys():
         raise ValueError("unknown program table")
     tables = [
-        (SAMPLE_SECTION, samples, lambda spec: wave_record(spec, directory), 0),
+        (SAMPLE_SECTION, samples, lambda spec: wave_record(spec, directory, align_pcm=align_pcm), 0),
         (MULTISAMPLE_SECTION, multisamples, lambda spec: multisample_record(spec, sample_names), 0),
     ]
     for group, section in PROGRAM_SECTIONS.items():
@@ -306,10 +312,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path, help="JSON plan with source paths relative to the plan")
     parser.add_argument("output", type=Path, help="New 32 MiB ROM image")
+    parser.add_argument("--zero-crossings", action="store_true", help="Align PCM endpoints and loop seams")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
-        image, used = build(plan, args.plan.parent)
+        image, used = build(plan, args.plan.parent, align_pcm=args.zero_crossings)
         with args.output.open("xb") as file:
             file.write(image)
     except (OSError, ValueError, TypeError, KeyError, ImportError, EOFError, wave.Error, StructError) as error:
