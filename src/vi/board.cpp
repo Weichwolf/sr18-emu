@@ -134,9 +134,10 @@ Board::Board(const BootOptions &options)
                      .code = false,
                      .data = true,
                      .bytes = std::vector<std::byte>(scratchpad_size)}},
+      pll_divider_register_{
+          .address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
       registers_{
           Register{.address = pll_control, .width = MemoryWidth::halfword, .value = pll_ctl_reset},
-          Register{.address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
           Register{.address = sic_interrupt_mask, .width = MemoryWidth::word},
           Register{.address = sic_assignment0,
                    .width = MemoryWidth::word,
@@ -219,6 +220,9 @@ void Board::observe_instruction_write(MemoryWidth width, std::uint32_t address) 
 }
 
 Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) {
+  if (address == pll_divider_register_.address && width == pll_divider_register_.width) {
+    return &pll_divider_register_;
+  }
   for (auto &reg : registers_) {
     if (reg.address == address && reg.width == width) { return &reg; }
   }
@@ -226,8 +230,7 @@ Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) 
 }
 
 PeripheralClock Board::peripheral_clock() noexcept {
-  return {.cycles = core_->progress().cycles,
-          .pll_divider = find_register(pll_divider, MemoryWidth::halfword)->value};
+  return {.cycles = core_->progress().cycles, .pll_divider = pll_divider_register_.value};
 }
 
 std::uint16_t Board::read_flags(std::size_t group) noexcept {
