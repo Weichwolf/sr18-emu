@@ -707,6 +707,50 @@ and `123` in `18`. Each pad had one candidate across velocities 48, 80 and
 Relative to program `00`, the measured drum gains fit header levels `90`
 for `17` and `85` for `18`.
 
+The velocity-80 pass for `10`–`18` left the factory pad envelopes and
+filters in place and bypassed all three master effects. Seventeen drum
+tails needed longer takes. The six retake sessions used 4.3-second windows
+and brought the set to all 243 targets with complete tails, covering
+all 24 drum and percussion pads and three bass notes per program. The last
+active 50 ms bin ended at 4.0 seconds. The additional dry passes supplied
+162 usable velocity-80 takes and 76 usable takes at velocities 48 and 112,
+with 700 ms or 1,650 ms note holds for the follow-ups. All 35 sessions ran
+at 44.1 kHz and 1,024 frames with zero xruns and zero dropped MIDI events.
+
+The dry gain fit gave one sound index for 195 of 225 assignments, several
+for 13 and none for 17. Six bass programs had a unique index. Programs
+`12` and `15` still have no consistent match across the recorded pitches
+and velocities, and `13` has three gain-compatible indices.
+
+The bypassed takes gave 160 unique level, pan and integer tuning fits.
+Of those, 150 also had a unique sound index. The combined ROM now has
+1,539 fitted drum and percussion pads across 90 programs. It retains all
+997 packed PCM records byte for byte, including their 57 loop positions.
+
+A Decay 0 and 99 comparison used earlier recordings to fit pad settings
+before the ROM was frozen. Independent velocity-80 takes used 160 ms and
+410 ms holds on one drum pad and one percussion pad per program. All 18
+takes met the attack RMS and dominant-octave limits, with worst errors of
+0.204 dB and 0.194 dB in the aligned 60 ms windows. Thirteen also met
+the 1 dB decay limit. Drum pad 1 in both `13` and `14` still had audible
+hardware tails after the corresponding emulator output had ended.
+
+Six independent dry bass takes used pitches and velocities already in the
+bank, with 1,250 ms holds. The original firmware played all six through
+MIDI program selection. Four met the attack limits and five met the
+0.5-cent dominant-partial pitch limit. The largest bass pitch error was
+0.904 cent on `14`. All six exceeded the decay limit, with their largest
+errors in the first 50 ms window from Note Off. Both independent sessions
+recorded zero xruns and zero dropped MIDI events at 44.1 kHz and 1,024
+frames. JACK returned to 64 frames with its original routes and OCTA-CAPTURE
+sensitivity index 28 on inputs 5 and 6.
+
+Against the 243 stock captures at the same input sensitivity, 171 bypassed
+takes differed by more than 0.5 dB in first-60-ms RMS on at least one
+channel. This included all 108 drum pads and 27 bass notes, and 36 of the
+108 percussion pads. The stock effects remain to be compared with firmware
+playback.
+
 For programs `19` and `20`, the velocity-80 dry screen covered every drum
 and percussion pad and bass notes 43, 52 and 60. At a correlation threshold
 of 0.995, the 50 assignments yielded 35 single candidates, 12 ambiguous
@@ -2128,6 +2172,12 @@ core test covers the full pointer and index address sequence and an index
 increment issued alongside a load from the original index.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/175)
 
+Adding the signed index-modify forms preserved the same 262,796 timed
+SPORT0 words and 133,509 stereo PCM frames. The new core test covers
+linear and circular updates, wraparound in both directions, flag
+preservation and an index update issued alongside a load.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/177)
+
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
 thread then services MIDI, runs native Blackfin blocks and converts SPORT0
@@ -2152,6 +2202,21 @@ and a populated disk cache delivered all 28 MIDI events. JACK reported 44
 xruns and the emulator missed 4,877 of 4,879 audio periods. The twelve
 scheduled drum hits produced no samples above the −80 dBFS detection
 threshold in their 100 ms observation windows.
+
+An isolated test pre-ran the firmware, then restarted the emulated board
+with its native images retained before activating JACK. With a populated
+object cache, the baseline's longest render was 674 ms. Preparing another
+half-second of idle firmware reduced that to 408 ms. A separate pattern
+replay reduced it to 370 ms. Even preparing the test's own drum MIDI
+sequence left a 974 ms render in its run. Each test accepted all 28 MIDI
+messages and produced no audio above −80 dBFS in its observation windows.
+
+Preparing with the same 64-frame render boundaries and the same MIDI
+timing as the live fixture left two renders that needed native preparation.
+The longest render was 10.51 ms. In that run, 1,991 renders exceeded the
+1.45 ms budget, and 5,024 of 5,068 audio periods were missing. The isolated
+JACK server recorded 97 xruns. All 28 MIDI messages arrived, and the output
+stayed below −80 dBFS. Live playback and latency qualification remain open.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
