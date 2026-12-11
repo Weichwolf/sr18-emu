@@ -657,6 +657,29 @@ the firmware render 2.59 to 8.13 dB quieter. At velocities 105, 110, 111 and
 127 a later window still reached the -80 dBFS threshold on the hardware
 after the render had become effectively silent.
 
+The source session's extraction thresholds were about -75.6 dBFS, so the
+first two-source bank cropped both records to approximately 2.36 seconds.
+In the full recordings at velocities 110 and 127, the two takes per velocity
+still correlated above 0.979 in both channels from 2.50 to 2.55 seconds.
+At 3.00 seconds, their correlation was within 0.05 of zero and the level was
+about -97 dBFS. A follow-up ROM kept 3.05 seconds of the same two records,
+with a raised-cosine fade from 2.85 seconds. It used the same interpolation
+fit, source gain and multisample controls. The first 2.30 seconds of both
+packed PCM records were byte-identical. The extra PCM used 175,768 bytes.
+The decay comparison applies the fixed -80 dBFS criterion to both takes
+independently of the capture marker.
+
+Eight fresh 44.1 kHz hardware recordings tested velocities 48, 68, 80, 105,
+109, 110, 111 and 127 with a 3.2-second gate. Both ROMs were frozen before
+recording. Both capture sessions recorded zero xruns and zero dropped MIDI
+events at 512 frames. Using the same MIDI events with firmware 1.02, the
+shorter ROM exceeded 1 dB in at least one active 50 ms window at six of the
+eight velocities. The extended ROM kept every active window through 2.55
+seconds within 0.426 dB. From 150 ms onward, the largest error was 0.163 dB.
+Across the first 60 ms, the maximum RMS and dominant octave-band errors were
+0.406 and 0.256 dB, respectively. Velocity 111 still had the weakest attack
+correlation at 0.89073.
+
 The original narrow alignment screen flagged 601 anchor pairs with different
 attacks. A wider search across those pairs found 41 stable start-offset
 candidates across 27 native indices, including `360`. A candidate had to

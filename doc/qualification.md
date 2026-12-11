@@ -347,6 +347,16 @@ differed in 24–25 of 25 attack comparisons at velocity 80 using a correlation
 threshold of 0.95. The capture audit now covers 3,321 of 8,100 stock targets,
 with all targets for `00`–`40`. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `41`–`44` (`Jungle04`, `Latin01`, `Latin02` and `Latin03`) have all
+81 stock targets per kit. Seven-second retakes covered five drum tails. Their
+attacks matched above 0.99947 and the last active bin ended 2.85 seconds after
+Note On. All thirteen sessions recorded zero xruns and zero dropped MIDI events
+at 44.1 kHz and 512 frames. At velocity 80, `Latin02` and `Latin03` differed
+in 11 of 25 attack comparisons. The other pairs differed in 18–24, using the
+same correlation threshold of 0.95. The capture audit now covers 3,645 of
+8,100 stock targets, with all targets for `00`–`44`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -700,6 +710,13 @@ PCM frames in the Kit 00 replay. In two offline pairs pinned to the same CPU,
 the p99 wall time across the 626 prepared steps after startup fell from
 11.34 to 8.80 ms and from 13.51 to 10.51 ms. All 626 steps exceeded the
 1.45 ms period in both pairs.
+
+A prototype with direct host branches for decoded guest targets reproduced
+the same Kit 00 SPORT0 and PCM output. Across two same-CPU pairs of 626
+prepared steps, p99 changed from 11.98 to 13.21 ms and from 9.71 to 9.05 ms.
+Both timings exceeded the callback budget. A separate Blackfin regression
+checks that expiry of the core timer at branch retirement enters the handler
+before executing the destination and saves that destination in `RETI`.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
