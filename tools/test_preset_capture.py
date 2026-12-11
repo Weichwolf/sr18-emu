@@ -114,6 +114,21 @@ class PresetCaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no pending"):
             acquisition(*args, pending=set())
 
+    def test_layer_windows_preserve_tails_and_schedule_the_next_note(self):
+        args = ([15], {"drum": 10, "percussion": 10, "bass": 1}, [1], [52], [80],
+                1, 2550, 650, 0, ["drum", "percussion", "bass"])
+        _, plan = acquisition(*args, layer_windows_ms={"percussion": 1150, "bass": 1400})
+        drum, percussion, bass = plan["takes"]
+        for take, duration in zip((drum, percussion, bass), (2550, 1150, 1400), strict=True):
+            self.assertEqual(take["window_frames"], RATE * duration // 1000)
+        for previous, current in ((drum, percussion), (percussion, bass)):
+            self.assertEqual(current["midi_frame"] - previous["midi_frame"],
+                             previous["window_frames"] + RATE // 10)
+        self.assertEqual(bass["window_frames"] - (bass["note_off_frame"] - bass["midi_frame"]),
+                         RATE * 750 // 1000)
+        with self.assertRaisesRegex(ValueError, "750 ms after every note-off"):
+            acquisition(*args, layer_windows_ms={"bass": 1399})
+
 
 if __name__ == "__main__":
     unittest.main()

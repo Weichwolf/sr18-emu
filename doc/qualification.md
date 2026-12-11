@@ -147,6 +147,19 @@ retain audible decays at the end of the recording window. A silent main
 output at an expected pad remains unresolved until routing and assignment
 are checked on the reference unit.
 
+The default capture window is 2,500 ms. Use layer-specific windows when a
+layer needs more time to decay, or to test shorter windows against separate
+long recordings. The plan keeps at least 750 ms after each Note Off.
+
+```sh
+python3 tools/preset_capture.py build/local/captures/first-15-16 15 16 \
+    --drum-window-ms 3500 --percussion-window-ms 2500 --bass-window-ms 2500
+```
+
+Truncating 372 earlier percussion takes to 1,150 ms and 93 bass takes to
+1,400 ms let three takes with later above-threshold activity pass the tail
+check. The late bins ended between 1,250 and 2,250 ms after Note On.
+
 Audit the stock recordings against the 8,100 factory capture targets after
 each batch. This includes 24 pad notes and three bass notes per kit at each
 of the three velocities.
@@ -213,8 +226,23 @@ Seventeen hits needed seven-second retakes. Their attacks matched the first
 pass at waveform correlations above 0.9994. The last active bin ended within
 4.30 seconds.
 Both stock sessions had zero xruns and zero dropped MIDI events at 44.1 kHz
-and 512 frames. The capture audit covers 837 of the 8,100 stock targets.
+and 512 frames.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
+Programs `15` (`ElecTR08`) and `16` (`ElecTR09`) used a 2.55-second drum window.
+Nine hits needed seven-second retakes. Their attacks matched the first pass at
+waveform correlations above 0.9993. The last active bin ended within 3.85
+seconds after Note On. Both drum sessions recorded zero xruns and zero dropped
+MIDI events at 44.1 kHz and 512 frames.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
+Across 90 percussion and bass probes for these two kits, the short-window
+pilot and the independent 2.5-second recordings had aligned attack
+correlations above 0.9987. In the longer recordings, the last active bin for
+each probe was within its pilot window. The longer recordings form the stock
+reference. The accepted sessions recorded zero xruns and zero dropped MIDI
+events. Programs `15` and `16` each have all 81 stock targets, bringing the
+capture audit to 999 of 8,100 targets.
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
@@ -440,6 +468,11 @@ Replaying with the Blackfin instruction-start index preserved all SPORT0
 records and PCM frames again. In one same-CPU pair of runs, the 598 prepared
 steps after startup took 22.8 ms at the median with the previous core and
 19.9 ms with the index. The indexed run measured 32.6 ms at p99.
+
+Selecting each prepared Blackfin variant without copying the compilation
+report preserved the same SPORT0 words and 44.1 kHz PCM frames. In an isolated
+benchmark alternating two prepared images, the median installation time went
+from 18.05 ns to 4.48 ns per call.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
