@@ -117,7 +117,12 @@ The plan includes `restore.mid` with the alternate-kit and original-kit
 selection for use if the recording stops before the scheduled restore. Send it
 through the same DIN output after the recorder stops. Keep `capture.log`, the
 plan and events, `preamp.json` with the two input settings, and the continuous
-`octa-5-6-raw.wav`. Run `python3 tools/capture_audio.py CAPTURE_DIRECTORY` to
+`octa-5-6-raw.wav`. Read both channels with `octa-state` from `~/Git/octa-capture`
+before recording. For a level adjustment, set the sensitivity on each input
+with `octa-control INPUT sensitivity INDEX` and read both channels back. Use
+the same adjustment for the stereo pair, check peak headroom on a pilot take,
+and restore and verify the two starting values after the session. Run
+`python3 tools/capture_audio.py CAPTURE_DIRECTORY` to
 write `extracted/manifest.json` and unmodified 24-bit stereo takes with 10 ms
 pre-roll. The manifest records hashes, the capture settings, the frame offsets
 and the outcome of attack, clipping and tail checks. Retake hits that are
@@ -1136,6 +1141,25 @@ execution times.
 With MIDI Thru enabled in a separate firmware replay, the installed
 Blackfin package reproduced all 15 timestamped outgoing UART bytes
 and the complete SPORT0 trace of the prior core. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/127)
+
+Reusing verified Blackfin blocks within each peripheral deadline reduced
+the number of times the replay returned to the outer loop to install a block.
+After startup, 26,716,097 of 26,719,941 block transitions continued within the
+same core run. The remaining 3,844 returned to service the board. Reuse
+checks each target against the current instruction bytes.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/129)
+
+In both paired warm runs on the same pinned CPU, host instructions fell
+from 68.106 to 61.412 billion, a 9.83% reduction. The median for the 1,315
+prepared post-boot steps went from 2.966 to 2.527 ms and from 3.051 to
+2.520 ms. The p99 went from 5.412 to 4.723 ms and from 5.333 to 4.281 ms.
+Every measured step still exceeded the 1.451 ms period at 44.1 kHz.
+
+Cold compilation and warm loading of all 3,059 blocks reproduced the
+262,796 timestamped SPORT0 words and 133,509 stereo PCM frames exactly.
+A separate MIDI Thru replay preserved all 15 timestamped outgoing UART
+bytes and 130,418 timestamped SPORT0 words. The separately installed
+Blackfin package also passed the firmware integration tests.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
