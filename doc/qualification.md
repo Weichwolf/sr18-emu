@@ -357,6 +357,17 @@ same correlation threshold of 0.95. The capture audit now covers 3,645 of
 8,100 stock targets, with all targets for `00`–`44`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `45`–`48` (`LiveKit1`, `Metal`, `NuJack` and `Piccolo2`) have all
+81 stock targets per kit. Seven-second retakes covered ten drum, twenty-seven
+percussion and nine bass tails. Forty of these retakes were for `Metal`.
+The retaken attacks matched above 0.99925 and the last active bin ended
+4.10 seconds after Note On. All sixteen sessions recorded zero xruns and
+zero dropped MIDI events at 44.1 kHz and 512 frames. At velocity 80, each
+pair of kits differed in 21–25 of 25 attack comparisons at a correlation
+threshold of 0.95. The capture audit covers 3,969 of 8,100 stock targets,
+with all targets for `00`–`48`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -717,6 +728,12 @@ prepared steps, p99 changed from 11.98 to 13.21 ms and from 9.71 to 9.05 ms.
 Both timings exceeded the callback budget. A separate Blackfin regression
 checks that expiry of the core timer at branch retirement enters the handler
 before executing the destination and saves that destination in `RETI`.
+
+Reusing the memory bus binding for each Blackfin core reproduced the same
+Kit 00 SPORT0 and PCM output. An isolated prepared branch and transfer took
+41.25 to 39.74 ns in one pair and 41.48 to 38.84 ns in the second. The Kit 00
+p99 times for the 626 prepared steps moved from 10.24 to 10.94 ms and from
+9.70 to 9.66 ms. All steps in both pairs exceeded the 1.45 ms period.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
