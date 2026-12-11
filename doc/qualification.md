@@ -337,6 +337,16 @@ differed in 19–21 of 25 attack comparisons at velocity 80 using a correlation
 threshold of 0.95. The capture audit now covers 2,997 of 8,100 stock targets,
 with all targets for `00`–`36`. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `37`–`40` (`Jazz06`, `Jungle01`, `Jungle02` and `Jungle03`) have all
+81 stock targets per kit. Seven-second retakes covered eleven drum, eleven
+percussion and two bass tails. Their attacks matched above 0.99953 and the
+last active bin ended 3.85 seconds after Note On. Five initial sessions were
+discarded after xruns. All fourteen accepted sessions recorded zero xruns and
+zero dropped MIDI events at 44.1 kHz and 512 frames. Each pair of programs
+differed in 24–25 of 25 attack comparisons at velocity 80 using a correlation
+threshold of 0.95. The capture audit now covers 3,321 of 8,100 stock targets,
+with all targets for `00`–`40`. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -683,6 +693,13 @@ SPORT0 records per replay. The MIDI-clock pattern replay also reproduced its
 prepared steps after startup went from 6.47 to 5.58 ms at the median and
 from 9.56 to 8.02 ms at p99. The prepared pass needed compilation in four
 steps, down from nine. All 626 steps still exceeded the 1.45 ms period.
+
+Skipping host interrupt service at prepared entry when the timer and
+interrupt latch are idle preserved all 175,991 SPORT0 records and 89,409
+PCM frames in the Kit 00 replay. In two offline pairs pinned to the same CPU,
+the p99 wall time across the 626 prepared steps after startup fell from
+11.34 to 8.80 ms and from 13.51 to 10.51 ms. All 626 steps exceeded the
+1.45 ms period in both pairs.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

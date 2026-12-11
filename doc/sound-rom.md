@@ -631,7 +631,50 @@ matched above 0.99941 in the attack and above 0.99952 in the next 60 ms.
 A local candidate ROM uses those two sources and `velocity_to_start = 20`.
 The candidate stores PCM at 31,940 Hz based on the measured offset scale.
 The ROM inventory verifies the two references and the start control.
-Playback and independent comparisons of that candidate remain open.
+
+A second ROM recovers the two PCM sources by fitting the recorded output
+through the firmware's linear interpolation step of 24,113/32,768 at the
+43,403 Hz reference. The fit is regularized toward the directly resampled
+sources. Both ROMs keep the same velocity ranges, sample rate, gain and
+start depth. With the original recordings used for calibration, the largest
+first-window RMS error across eight velocities fell from 2.18 to 0.41 dB.
+The weakest attack correlation rose from 0.87014 to 0.89062, both at the
+velocity-111 changeover.
+
+Both ROMs were frozen before new 44.1 kHz hardware recordings at velocities
+20, 48, 64, 80, 105, 110, 111 and 127. The firmware 1.02 renders used the
+same MIDI events and fixed output gain. With the interpolation fit, the
+maximum first-window RMS error fell from 2.181 to 0.406 dB and the maximum
+dominant octave-band error was 0.257 dB. The weakest attack correlation was
+0.89070 at velocity 111. Repeated hardware strikes at that velocity matched
+at 0.99956.
+
+Only velocities 20, 48 and 64 met the 1 dB limit across all measured
+50 ms decay windows. The first failed window was 2.30 seconds after the
+attack at velocity 80 and 2.35 seconds at the four highest velocities.
+Hardware levels at these first failures ranged from -80 to -77 dBFS, with
+the firmware render 2.59 to 8.13 dB quieter. At velocities 105, 110, 111 and
+127 a later window still reached the -80 dBFS threshold on the hardware
+after the render had become effectively silent.
+
+The original narrow alignment screen flagged 601 anchor pairs with different
+attacks. A wider search across those pairs found 41 stable start-offset
+candidates across 27 native indices, including `360`. A candidate had to
+correlate at least 0.98 in the 200–4,000 Hz band in two 60 ms windows before
+Note Off, with the two recovered shifts agreeing within eight frames.
+Thirty-seven of the candidate pairs had decay evidence on both takes.
+This screen identifies sounds for a velocity sweep. Their full-band
+waveforms, gain and sample-start controls still need verification before
+sharing PCM records or revising the storage estimate.
+
+Fresh velocity sweeps gave additional start-offset candidates for `92`, `357`
+and `557`. For `92`, nine accepted offsets fit depth 15 with a p95 residual
+of 3.03 frames at 44.1 kHz. For `357`, ten fit depth 25 with a p95 residual
+of 4.69 frames. The offset scales imply source rates near 22.05 and 32 kHz,
+respectively. `557` fit depth 10 at roughly 22.1 kHz, with a p95 residual of
+39.63 frames across twelve offsets. The sweep used two short pre-release
+windows in the 200–4,000 Hz band. Full-band and decay comparisons in firmware
+are still needed for these three sounds.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
