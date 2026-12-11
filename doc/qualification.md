@@ -1180,13 +1180,42 @@ The velocity-80 dry screen for `73`–`76` compared all 108 takes. At 0.995
 correlation in both audible 60 ms windows, 56 of the 100 assignments had
 one candidate, 39 had multiple candidates and five had no consistent
 candidate. Comparing levels with `tools/fit_kit_levels.py` narrowed five
-more assignments to one candidate, for 61 single candidates and 34 still
-ambiguous. The three bass notes in each program pointed to index `600`.
+more assignments to one candidate. Follow-ups at velocities 48 and 112
+brought the totals to 84 single candidates, ten ambiguous assignments
+and six without a consistent match. The three bass notes in each program
+pointed to index `600`.
 The drum and percussion fit against the kit `00` drum reference gave
 levels `92/80`, `99/99`, `87/99` and `99/94` for the four programs in
-order. Each session ran at 44.1 kHz and 512 frames with zero xruns and
-zero dropped MIDI events. Other velocities and the stock mix still need
-comparison against firmware playback.
+order. The bypass comparisons fitted level, pan and integer tuning
+uniquely for 83 pads, including 72 with a unique sound index.
+
+Program `76` percussion pad 11 again matched index `422` across three
+650 ms dry Note Ons. The lowest attack correlation was 0.99868 and the
+onset detector found all three at 146.64 ms. The three bypassed repeats
+had onsets at 144.65–153.63 ms and left the control fit open.
+
+The standard attack audit accepted 186 dry and 107 effects-bypassed
+targets over 18 sessions. The four earlier dry sessions used 512 frames
+and the 14 follow-up sessions used 2,048 frames. All used 44.1 kHz with
+zero JACK xruns and zero dropped MIDI events. Every accepted take captured
+its full audible tail.
+
+A diagnostic ROM used the recovered assignments and controls for 72 pads
+with the reconstructed PCM. The independent hardware pass recorded 32
+effects-bypassed hits on eight pads at velocities 80 and 112, and ran at
+44.1 kHz with zero xruns or dropped MIDI events. Using the earlier fixed
+capture gain and polarity calibration, six pads were approximately 5.2 dB
+louder in firmware playback. Their seven PCM records still used the
+level-84 diagnostic normalization.
+
+Applying the documented level-84 to level-98 correction of −5.20058 dB to
+those seven PCM records gave at most 0.113 dB RMS error and 0.037 dB
+dominant-octave error in the two 60 ms attack windows of the 16 replayed
+holdout cases. Twelve met the 1 dB decay limit. The remaining four used
+index `21`. The physical unit still had a tail in the 350–400 ms window,
+where the corresponding reconstructed PCM was effectively silent. The
+diagnostic image retained 997 PCM records, 635 multisamples and 57 loops
+with zero-crossing endpoints.
 
 The velocity-80 dry screen for `77`–`80` compared all 108 takes. At 0.995
 correlation in both audible 60 ms windows, 64 of the 100 assignments had one
@@ -1888,6 +1917,12 @@ the same warm workload from 19.091 to 18.690 billion host instructions
 in four further pairs. The 262,796 timestamped SPORT0 words and 133,509
 stereo PCM frames stayed identical. At least 1,314 of the 1,315 post-boot
 steps still exceeded the 1.451 ms period. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/163)
+
+Grouping load-only DSP bundles reduced host instructions from 18.631 to
+18.387 billion in four alternating pairs with the same replay on logical
+CPU 2. The candidate preserved all 262,796 timed SPORT0 words and 133,509
+stereo PCM frames. It exceeded the 1.451 ms period in 1,313 of the 1,314
+prepared steps in each run. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/165)
 
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
