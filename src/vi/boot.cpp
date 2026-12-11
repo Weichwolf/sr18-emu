@@ -253,7 +253,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                         .cycles = current};
     }
   }
-  static_cast<void>(core.install(block->image, 0));
+  core.install(block->image, 0);
   return std::nullopt;
 }
 
