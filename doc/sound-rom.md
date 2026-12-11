@@ -21,9 +21,10 @@ For each of these tables, add the `u32` directory field to the byte address
 of that field. The result points to a `u32` entry count followed by 16-byte
 entries. Each entry holds a `u32` data offset relative to the beginning of
 that entry at `+0x00`, an unidentified `u32` at `+0x04`, and an eight-byte
-name at `+0x08`. The resulting record address is even. Sample names are strictly
-ascending under an eight-byte `strncmp`. See `0x13c30`–`0x13c72`,
-`0x14f30`–`0x14f52` and `0x15006`–`0x15022`.
+name at `+0x08`. The firmware adds offsets with 32-bit arithmetic, so a
+sample entry can point to an even address before its table or directory.
+Sample names are strictly ascending under an eight-byte `strncmp`.
+See `0x13c30`–`0x13c72`, `0x14f30`–`0x14f52` and `0x15006`–`0x15022`.
 
 The directory has further tables. At `0x800a4` it references a single record
 partly read at `0x14874`–`0x148a0`. A separate variable-length record loader at
@@ -1340,6 +1341,41 @@ kits `29`–`36` to 324 untuned note and velocity combinations. It found
 limit at factory gain. Keeping those windows at the current rates
 would add approximately 208 kB. Those projections need hardware
 replays and must be weighed against the ROM budget.
+
+### PCM storage before the directory
+
+Moving the three index `443` records into offsets starting at `0x20000`
+preserved all 1,039,706 timestamped SPORT0 words through the three test
+strikes. The ROM builder now places whole sample records below `0x80000`
+when the records would otherwise exceed the window above the directory.
+
+The extended 999-entry image adds 254,270 bytes to the 50 identified PCM
+records. It preserves the original PCM through 10 ms before each former
+cutoff and retains the source rates and zero endpoints. The image places
+the 390,528-byte bass sample `B614N060` at offset zero and has 273,354
+bytes free across both storage areas. The relocated sample retains its
+loop and every PCM frame. A six-second hold of MIDI note 60 using index
+`614` produced the same 1,126,511 timestamped SPORT0 words before and
+after relocation, with audible playback beyond the first loop wrap.
+
+Two factory-program replays compared the compact and extended samples
+against 12 new effects-bypassed hardware takes at 44.1 kHz. All three
+takes of program `34` drum pad 1 and three takes across program `35`
+percussion pads 9 and 10 met the 1 dB decay limit in the extended
+image. Across all 12 takes, the largest attack RMS error was 0.295 dB
+and the largest dominant-octave error was 0.498 dB. Six decays remain
+outside the tolerance, including all three velocities of program `35`
+percussion pad 12. The hardware session used 1,024 frames and recorded
+zero xruns or dropped MIDI events.
+
+The three program `35` pads were recorded twice more at each velocity.
+Six additional recordings of pad 12 used sensitivity index 40 to raise
+the tail above the capture noise. After aligning attacks and calibrating
+their RMS, the largest audible 50 ms difference between hardware
+repeats was 0.187 dB at sensitivity index 28 and 0.333 dB across the two
+gain settings. This establishes repeatability of the decay levels that
+the extended ROM still needs to reproduce. The OCTA-CAPTURE returned to
+sensitivity index 28 on inputs 5 and 6, and JACK returned to 64 frames.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update

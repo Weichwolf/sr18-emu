@@ -18,7 +18,7 @@ from sound_rom import (
     PATTERN_SECTION, PATTERN_TRACK, PATTERN_TRACK_COUNT,
     PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, PROGRAM_PAD_CAPACITY,
     PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_PLAYBACK_CAPACITY,
-    SAMPLE_SECTION, U32, inspect,
+    SAMPLE_SECTION, U32, U32_MASK, inspect,
 )
 
 PCM16 = Struct("<h")
@@ -262,6 +262,38 @@ def table_specs(specs, capacity, *, unique=False):
     return named
 
 
+def place_samples_before_directory(samples, overflow):
+    if overflow <= 0:
+        return {}
+    needed = (overflow + 1) // 2
+    capacity = DIRECTORY_OFFSET // 2
+    candidates = sorted(((name, len(data) // 2) for name, data in samples
+                         if len(data) <= DIRECTORY_OFFSET), key=lambda entry: -entry[1])
+    if needed > capacity:
+        raise ValueError(f"sound ROM cannot pack its records in {ROM_BYTES} bytes")
+
+    # Bit N marks a placement of N halfwords. Keep the prefix states so the
+    # selected total can be traced back to whole sample records.
+    mask = (1 << (capacity + 1)) - 1
+    reachable = [1]
+    for _, length in candidates:
+        previous = reachable[-1]
+        reachable.append(previous | ((previous << length) & mask))
+        fits = reachable[-1] >> needed
+        if fits:
+            remaining = needed + (fits & -fits).bit_length() - 1
+            break
+    else:
+        raise ValueError(f"sound ROM cannot pack its records in {ROM_BYTES} bytes")
+
+    offsets = {}
+    for (name, length), previous in reversed(list(zip(candidates, reachable[:-1]))):
+        if (previous >> remaining) & 1 == 0:
+            remaining -= length
+            offsets[name] = 2 * remaining
+    return offsets
+
+
 def build(plan, directory, *, align_pcm=False):
     samples = sorted(table_specs(plan["samples"], SAMPLE_PLAYBACK_CAPACITY, unique=True),
                      key=lambda item: item[0])
@@ -284,22 +316,26 @@ def build(plan, directory, *, align_pcm=False):
         tables.append((PATTERN_SECTION, table_specs(plan["patterns"], PATTERN_CAPACITY),
                        pattern_record, None))
 
-    image = bytearray(ROM_BYTES)
+    records = [(section, [(name, encode(spec)) for name, spec in entries], word)
+               for section, entries, encode, word in tables]
     table_at = DIRECTORY_OFFSET + DIRECTORY_BYTES
-    data_at = table_at + sum(U32.size + len(entries) * ENTRY.size for _, entries, _, _ in tables)
-    for section, entries, encode, word in tables:
+    data_at = table_at + sum(U32.size + len(entries) * ENTRY.size for _, entries, _ in records)
+    data_bytes = sum(len(data) for _, entries, _ in records for _, data in entries)
+    before_directory = place_samples_before_directory(records[0][1], data_at + data_bytes - ROM_BYTES)
+    image = bytearray(ROM_BYTES)
+    for section, entries, word in records:
         field = DIRECTORY_OFFSET + section
         U32.pack_into(image, field, table_at - field)
         U32.pack_into(image, table_at, len(entries))
         table_at += U32.size
-        for name, spec in entries:
-            data = encode(spec)
-            end = data_at + len(data)
-            if end > ROM_BYTES:
-                raise ValueError(f"sound ROM exceeds {ROM_BYTES} bytes at {spec['name']} (needs {end})")
-            ENTRY.pack_into(image, table_at, data_at - table_at, len(data) if word is None else word, name)
-            image[data_at:end] = data
-            data_at = end
+        for name, data in entries:
+            offset = before_directory.get(name) if section == SAMPLE_SECTION else None
+            if offset is None:
+                offset = data_at
+                data_at += len(data)
+            relative = (offset - table_at) & U32_MASK
+            ENTRY.pack_into(image, table_at, relative, len(data) if word is None else word, name)
+            image[offset:offset + len(data)] = data
             table_at += ENTRY.size
 
     inventory = inspect(image)
