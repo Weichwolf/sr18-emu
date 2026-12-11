@@ -23,6 +23,7 @@ NO_LOOP = 0xFFFFFFFF
 PLAYER_RATE = 43403
 
 U32 = Struct("<I")
+U32_MASK = (1 << 32) - 1
 ENTRY = Struct("<II8s")
 SAMPLE = Struct("<IHBBI")
 LAYER = Struct("<8sBBBBBBhBB")
@@ -54,7 +55,8 @@ def describe_name(raw):
 
 
 def read_entries(image, directory, section, capacity):
-    count_offset = DIRECTORY_OFFSET + section + U32.unpack_from(directory, section)[0]
+    field = DIRECTORY_OFFSET + section
+    count_offset = (field + U32.unpack_from(directory, section)[0]) & U32_MASK
     count = U32.unpack(read_at(image, count_offset, U32.size))[0]
     if count > capacity:
         raise ValueError(f"table at 0x{count_offset:x} has {count} entries, capacity {capacity}")
@@ -63,7 +65,7 @@ def read_entries(image, directory, section, capacity):
     raw_entries = read_at(image, first_entry, count * ENTRY.size)
     for index, (relative_offset, word, name) in enumerate(ENTRY.iter_unpack(raw_entries)):
         entry_offset = first_entry + index * ENTRY.size
-        data_offset = entry_offset + relative_offset
+        data_offset = (entry_offset + relative_offset) & U32_MASK
         if data_offset % 2:
             raise ValueError(f"unaligned record offset 0x{data_offset:x} at 0x{entry_offset:x}")
         entries.append((entry_offset, data_offset, word, name))

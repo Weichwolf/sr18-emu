@@ -9,10 +9,11 @@ from pathlib import Path
 from struct import pack, pack_into
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import wave
 
-from build_sound_rom import build, program_record, wave_record
-from sound_rom import NO_LOOP, SAMPLE, inspect
+from build_sound_rom import build, place_samples_before_directory, program_record, wave_record
+from sound_rom import NO_LOOP, SAMPLE, U32, inspect
 
 
 def wave_fixture(directory, name, rate, channels, width, payload):
@@ -49,6 +50,34 @@ def plan_fixture(directory):
 
 
 class BuildSoundRomTest(unittest.TestCase):
+    def test_sample_can_wrap_to_the_space_before_the_directory(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            large = wave_fixture(root, "large.wav", 8000, 1, 2, bytes(2500))
+            small = wave_fixture(root, "small.wav", 8000, 1, 2, pack("<h", -37) * 256)
+            plan = {"samples": [dict(large, name="LARGE", frames=[0, 1250]),
+                                dict(small, name="SMALL", frames=[0, 256])],
+                    "multisamples": [], "programs": {}}
+            with (patch.multiple("build_sound_rom", ROM_BYTES=0x1000, DIRECTORY_OFFSET=0x400),
+                  patch.multiple("sound_rom", ROM_BYTES=0x1000, DIRECTORY_OFFSET=0x400)):
+                image, _ = build(plan, root)
+                large_sample, small_sample = inspect(image)["samples"]
+                plan["samples"][1] = dict(large, name="SMALL", frames=[0, 1250])
+                with self.assertRaisesRegex(ValueError, "cannot pack its records in 4096 bytes"):
+                    build(plan, root)
+
+        self.assertGreater(large_sample["offset"], 0x400)
+        self.assertEqual(small_sample["offset"], 0)
+        entry = small_sample["directory_entry_offset"]
+        self.assertEqual(U32.unpack_from(image, entry)[0], (1 << 32) - entry)
+        self.assertEqual(image[SAMPLE.size:SAMPLE.size + 512], pack("<h", -37) * 256)
+
+    def test_sample_placement_can_fit_two_smaller_records(self):
+        with patch("build_sound_rom.DIRECTORY_OFFSET", 22):
+            offsets = place_samples_before_directory(
+                [("large", bytes(14)), ("first", bytes(10)), ("second", bytes(10))], 20)
+        self.assertEqual(offsets, {"first": 0, "second": 10})
+
     def test_sample_count_at_firmware_playback_limit(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
