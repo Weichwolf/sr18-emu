@@ -207,16 +207,27 @@ std::span<const std::byte> Board::instructions(std::uint32_t address) const noex
   return {};
 }
 
-void Board::observe_instruction_write(MemoryWidth width, std::uint32_t address) noexcept {
-  const auto end = std::uint64_t{address} + static_cast<std::size_t>(width);
-  const bool in_window =
-      address < std::uint64_t{instruction_window_.address} + instruction_window_.size &&
-      instruction_window_.address < end;
-  const bool instruction_ram =
-      address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
-  if (!instruction_write_ && (in_window || instruction_ram)) {
+void Board::watch_instructions(std::uint32_t address, std::size_t size) noexcept {
+  // CPU data mappings can write SDRAM. The separate L1 instruction banks
+  // are checked on DMA writes regardless of the current instruction window.
+  instruction_window_ =
+      address < sdram_size
+          ? blackfin::MappedWriteRange{.first = address, .end = std::uint64_t{address} + size}
+          : blackfin::MappedWriteRange{};
+}
+
+void Board::invalidate_instructions() noexcept {
+  if (!instruction_write_) {
     instruction_write_ = true;
     core_->request_yield();
+  }
+}
+
+void Board::observe_instruction_write(MemoryWidth width, std::uint32_t address) noexcept {
+  const bool instruction_ram =
+      address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
+  if (instruction_ram || instruction_window_.overlaps(address, width)) {
+    invalidate_instructions();
   }
 }
 
@@ -639,10 +650,11 @@ blackfin::Io Board::io() noexcept {
                 return static_cast<Board *>(owner)->synchronize(kind);
               },
           .on_mapped_write =
-              [](void *owner, auto address, auto width) noexcept {
-                static_cast<Board *>(owner)->observe_instruction_write(width, address);
+              [](void *owner, auto, auto) noexcept {
+                static_cast<Board *>(owner)->invalidate_instructions();
               },
-          .register_reads = trace_ == nullptr ? views : std::array<blackfin::RegisterRead, 3>{}};
+          .register_reads = trace_ == nullptr ? views : std::array<blackfin::RegisterRead, 3>{},
+          .mapped_write_range = &instruction_window_};
 }
 
 void Board::set_core(blackfin::Core &core) noexcept {

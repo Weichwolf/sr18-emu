@@ -37,9 +37,7 @@ public:
   // Instruction storage has a fixed address and size for the lifetime of the board.
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const noexcept;
 
-  void watch_instructions(std::uint32_t address, std::size_t size) noexcept {
-    instruction_window_ = {.address = address, .size = size};
-  }
+  void watch_instructions(std::uint32_t address, std::size_t size) noexcept;
 
   [[nodiscard]] bool deadline_is_current() const noexcept {
     return !peripheral_deadline_dirty_ && !instruction_write_;
@@ -82,6 +80,7 @@ private:
 
   std::span<std::byte> memory(AccessRange range, bool loader);
   std::span<std::byte> dma_memory(std::uint32_t address, blackfin::MemoryWidth width);
+  void invalidate_instructions() noexcept;
   void observe_instruction_write(blackfin::MemoryWidth width, std::uint32_t address) noexcept;
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
@@ -135,7 +134,7 @@ private:
   std::ostream *midi_out_;
   SportOutput sport_output_;
   blackfin::Core *core_{};
-  AccessRange instruction_window_{};
+  blackfin::MappedWriteRange instruction_window_{};
   std::optional<std::uint64_t> next_peripheral_;
   // Device access and service invalidate the deadline before modifying their state.
   bool peripheral_deadline_dirty_{true};

@@ -759,6 +759,32 @@ and zero dropped MIDI events. Seven-second retakes captured the remaining
 effects-bypassed cymbal tails in `30` and `31` through 2.15 and 2.40 seconds.
 JACK returned to 64 frames after recording.
 
+The velocity-80 dry screen for programs `33`–`36` recorded all 24 drum and
+percussion pads and bass notes 43, 52 and 60 per kit. At 0.995 correlation,
+59 of the 100 assignments had one candidate, 34 had several and seven had
+none. Layer gain fits narrowed nine more. With the program `00` drum level
+at 98, the inferred drum and percussion levels were `96/88`, `99/86`,
+`98/99` and `99/92`. All three bass notes pointed to indices `613`, `610`,
+`628` and `629`, respectively.
+
+The 64 follow-up takes at velocities 48 and 112 gave 89 single candidates,
+three ambiguous assignments and eight without a consistent match. All 25
+assignments in `33` had one candidate. Percussion pad 7 in `34`–`36` still
+matched both `408` and `411`.
+
+With master effects bypassed at velocity 80, 70 of the 96 drum and
+percussion pads had a unique level, pan and integer tuning combination
+under the same 0.12 dB and 0.995 comparison limits. Of those, 64 also had
+a single sound candidate. The bass settings and master effects still
+need their own qualification.
+
+The 17 accepted sessions produced 172 dry and 108 effects-bypassed takes
+at 44.1 kHz and 512 frames. Each used OCTA-CAPTURE sensitivity index 28 on
+inputs 5 and 6 and logged zero xruns and zero dropped MIDI events. The
+first `36` percussion follow-up was discarded after an xrun. The 7.5-second
+retake of the effects-bypassed `34` drum pad 11 captured the decay through
+4.20 seconds. JACK returned to 64 frames after recording.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1400,6 +1426,16 @@ The p99 times were 4.730 and 4.415 ms, against 4.595 and 4.698 ms. All
 1,315 steps in both candidate runs exceeded the 1.451 ms period. The
 replays preserved all 262,796 timestamped SPORT0 words and 133,509 stereo
 PCM frames. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/141)
+
+The board now binds the current SDRAM instruction window to Blackfin's
+mapped write notification range. Native and scalar mapped stores check the
+range after committing their bytes. The board checks DMA writes to its L1
+instruction banks separately. Two paired warm replays used 21.308 billion
+host instructions after startup, down from 22.341 billion. Both cold
+compilation and warm replays yielded the same 262,796 timestamped SPORT0
+words and 133,509 stereo PCM frames. At least 1,314 of the 1,315 measured
+steps per candidate replay exceeded the 1.451 ms period.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/143)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
