@@ -880,6 +880,44 @@ The 14 sessions yielded 152 dry and 108 effects-bypassed takes at
 events and all 260 takes passed the onset, clipping and tail checks.
 JACK returned to 64 frames with the same audio and MIDI routes.
 
+The velocity-80 dry screen for programs `53`–`56` compared all 108
+takes of the 24 drum and percussion pads and three bass notes per kit.
+At 0.995 waveform correlation with the layer gains applied, 64 of 100
+assignments had a single candidate, 29 had several and seven had none.
+Against program `00` drum level 98, the drum and percussion levels fit
+`90/82`, `85/85`, `99/88` and `91/85`. All three bass notes in each kit
+pointed to index `600`.
+
+The 72 follow-up takes at velocities 48 and 112 yielded 88 single
+candidates, four ambiguous assignments and eight without a consistent
+match. With master effects bypassed at velocity 80, 77 of 96 drum and
+percussion pads had one level, pan and integer tuning combination at
+0.12 dB gain tolerance and 0.995 waveform correlation. Of those,
+71 also had a single sound index.
+
+The dry and effects-bypassed comparison used 17 sessions at 44.1 kHz
+and 1,024 frames, with OCTA-CAPTURE sensitivity index 28 on inputs 5
+and 6. The sessions yielded 180 usable dry and 108 usable bypassed
+takes with zero xruns and dropped MIDI events. The initial window for
+program `54` percussion pad 6 had activity in its final bin. The
+8.5-second retake matched the attack at 0.99995 correlation and was
+below the tail threshold after 200 ms. JACK returned to 64 frames
+with its original audio and MIDI routes.
+
+Six additional effects-bypassed hardware takes of program `53` drum
+pads 1 and 2 used velocities 56, 96 and 120. The ROM with ranges limited
+to the recorded anchors 48, 80 and 112 returned silence for all six.
+A second image kept the PCM and mapped index `61` across 1–127, with
+a provisional split of 1–64 and 65–127 for index `88`. It played all six
+strikes. The largest 60 ms attack RMS and dominant-octave errors were
+0.135 and 0.054 dB after alignment. All three pad 1 decays were within
+0.065 dB. The pad 2 decays exceeded the 1 dB limit at all three
+velocities. At 96 and 120 the 7,100 Hz sample record reached its end
+before the hardware's last active bins at 650 and 700 ms. The factory velocity
+split and calibrated onset comparison remain open. The hardware
+session used 44.1 kHz and 1,024 frames with zero xruns or dropped
+MIDI events.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
