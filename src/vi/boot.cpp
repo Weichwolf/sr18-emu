@@ -49,14 +49,19 @@ struct CachedBlock {
     return code.size() >= size && std::memcmp(code.data(), bytes.data(), size) == 0;
   }
 
-  std::expected<void, blackfin::PreparationError> prepare(
-      std::uint32_t pc, std::span<const std::byte> code, std::optional<std::uint32_t> stop_before) {
+  std::expected<void, blackfin::PreparationError> prepare(std::uint32_t pc,
+                                                          std::span<const std::byte> code,
+                                                          std::optional<std::uint32_t> stop_before,
+                                                          NativePreparation native_preparation) {
     const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
     const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
-    auto prepared = blackfin::Core::compile({.identity = "sr18-application", .variants = variants},
-                                            {.selection = blackfin::CodeSelection::extended_blocks,
-                                             .block_instruction_limit = block_instruction_limit,
-                                             .stop_before = stop_before});
+    const blackfin::CodeImage program{.identity = "sr18-application", .variants = variants};
+    const blackfin::CompileOptions options{.selection = blackfin::CodeSelection::extended_blocks,
+                                           .block_instruction_limit = block_instruction_limit,
+                                           .stop_before = stop_before};
+    auto prepared = native_preparation.prepare == nullptr
+                        ? blackfin::Core::compile(program, options)
+                        : native_preparation.prepare(native_preparation.owner, program, options);
     if (!prepared) { return std::unexpected(prepared.error()); }
     size = prepared->prepared_span_size({.variant = 0, .address = pc});
     std::ranges::copy(code.first(size), bytes.begin());
@@ -193,7 +198,8 @@ struct Application::Impl {
       : board(options),
         io(board.io()),
         core(board.memory_binding(), &io),
-        stop_before(options.stop_before) {
+        stop_before(options.stop_before),
+        native_preparation(options.native_preparation) {
     board.set_core(core);
   }
 
@@ -206,6 +212,7 @@ struct Application::Impl {
   blackfin::Core core;
   BlockCache blocks;
   const std::optional<std::uint32_t> stop_before;
+  const NativePreparation native_preparation;
   bool resume_block{};
 };
 
@@ -246,7 +253,8 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
           .stop = BootStop::preparation_required, .pc = pc, .detail = {}, .cycles = current};
     }
     if (block == nullptr) { block = &blocks.replacement(pc); }
-    if (const auto prepared = block->prepare(pc, code, stop_before); !prepared) {
+    if (const auto prepared = block->prepare(pc, code, stop_before, native_preparation);
+        !prepared) {
       return BootResult{.stop = BootStop::diagnostic,
                         .pc = prepared.error().address,
                         .detail = prepared.error().detail,

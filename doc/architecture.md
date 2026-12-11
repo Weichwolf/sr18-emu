@@ -6,6 +6,7 @@ The project follows the source boundaries used by `blofeld-emu`.
 | --- | --- |
 | `src/app/` | Executable, configuration and coordination of the instrument and host. |
 | `src/vi/` | SR-18 application loader, board memory and early initialization through the native Blackfin core. |
+| `src/host/aot/` | Optional private disk storage for native Blackfin blocks. |
 | `src/host/audio/` | SPORT0-to-PCM conversion and stereo WAV output. |
 | `tools/` | Development tools for acquiring and verifying inputs. |
 
@@ -52,6 +53,13 @@ change arms the wakeup. When the core executes
 `IDLE`, the board checks `SIC_IWR` and advances directly to the enabled PLL lock
 event in one step.
 The core owns interrupt vector accesses. [BF533 hardware reference, PLL programming](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=343)
+
+During on-demand preparation the host can look up a persistent artifact using
+the current block bytes, entry address and compilation options. The CLI enables
+this with `--aot-cache`. The host calls `Core::load` for a candidate and uses
+`Core::compile` on a cache miss. It publishes a compiled artifact by renaming a
+completed temporary file in the same directory. Prepared-only execution
+uses the session's in-memory native blocks.
 
 The host audio stream pairs consecutive SPORT0 primary words into stereo frames
 and checks their cadence. It retains partial frames and resampler state across

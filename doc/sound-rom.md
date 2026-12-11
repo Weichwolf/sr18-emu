@@ -305,8 +305,20 @@ Firmware 1.02 replayed the frozen program against two fresh effects-bypassed
 takes per pad. The 44.1 kHz sessions at 1,024 frames reported zero xruns and
 zero dropped MIDI events. The eight strikes differed by at most 0.250 dB RMS
 in the first 60 ms and 0.685 dB in audible 50 ms windows through the decay.
-Drum pad 2 reached 0.636 dB in the second 60 ms window. Its transient shape,
-the other pads and velocities, and the effects-enabled mix still need work.
+Drum pad 2 reached 0.636 dB in the second 60 ms window.
+
+A second diagnostic image rebuilt only the pad 2 velocity-80 stereo anchor
+from the same indexed hardware take, raising the stored rate from 11,025 Hz
+to 16,000 Hz. The first and last PCM values are zero in both channels of
+the 4,640-frame record. The 32 MiB image holds 642 sample records and has
+974 bytes free. Both images were frozen before two new effects-bypassed
+hardware strikes at 44.1 kHz. The 1,024-frame session reported zero xruns and zero
+dropped MIDI events. In the second 60 ms window the worst per-channel RMS
+error fell from 0.636 to 0.258 dB and the lowest stereo waveform correlation
+rose from 0.92970 to 0.97113. The revised render stayed within 0.068 dB in
+the first 60 ms and 0.284 dB across audible 50 ms decay windows. The
+dominant octave-band error was at most 0.016 dB in both transient windows.
+Other velocities and the effects-enabled mix still need verification.
 
 ## Build a local bank
 
