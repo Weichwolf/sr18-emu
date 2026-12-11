@@ -1322,6 +1322,17 @@ two corrected source directories. Program `82` percussion pad 11 also
 had a velocity-48 attack error above tolerance. Relative timing and the
 effects-enabled factory mix remain open.
 
+A new independent matrix for `81`–`88` used 160 ms and 410 ms holds at
+velocities 80 and 112 on 12 pads. For index `443`, it used both holds
+at velocities 48, 80 and 112, with two repetitions per case. The frozen
+ROM uses the five corrected PCM records and Decay 99 on ten more pads,
+selected by comparing Decay 0, 98 and 99 against the preceding recordings.
+All 60 new strikes met the 0.5 dB attack RMS and 1.5 dB dominant-octave
+limits. In 46, all audible 50 ms decay windows also met the 1 dB limit.
+For index `443`, the largest attack RMS error was 0.018 dB. Eight of its
+12 decay comparisons met the limit. Index `171` still exceeded the decay
+limit on all four strikes, despite the longer recorded tail.
+
 The velocity-80 dry screen for `89`–`99` compared all 297 takes. At 0.995
 correlation in both audible 60 ms windows, 186 of the 275 assignments had
 one candidate, 68 had multiple candidates and 21 had no consistent
@@ -1331,8 +1342,58 @@ Using level 98 on the kit `00` drum reference, the fitted drum and
 percussion levels in program order were `88/96`, `92/92`, `90/92`, `88/90`,
 `95/98`, `93/90`, `88/99`, `92/92`, `99/99`, `99/88` and `94/99`. The 11
 dry sessions ran at 44.1 kHz and 1,024 frames with zero xruns and zero dropped
-MIDI events. Other velocities, long dry tails and the stock mix require
-separate comparisons against firmware playback.
+MIDI events. A follow-up captured the same 297 targets with only the
+master effects bypassed. These recordings retain the factory pad envelope
+and filter. The indexed sample sources use a separate dry configuration
+with Attack 0, Decay 0 and MIDI holds long enough for the entire tail.
+
+With the added velocity-48 and velocity-112 dry takes, 248 of the 275
+assignments had one gain-compatible index, six were ambiguous and 21 had
+no consistent match. Of the 264 drum and percussion pads, 202 had a unique
+level, pan and integer tuning fit. 194 also had a unique sound index.
+The standard capture audit accepted 399 dry and 293 effects-bypassed
+targets with complete tails. The 64 accepted sessions ran at 44.1 kHz
+with zero xruns and dropped MIDI events. JACK returned to 64 frames
+with the original routes and input sensitivity index 28 on both channels.
+
+The standard attack screen rejected ten longer dry retakes. Examining
+their isolated attacks before Note Off found six unique matches above
+0.998 correlation, beginning 144.6–149.6 ms after the scheduled MIDI
+onset. Four matched sound `422` on percussion pad 11 in `93`, `94` and
+`96`. Two matched sound `466` on `90` percussion pad 11 and `99`
+percussion pad 6. These diagnostic matches still need a calibrated
+timing comparison and were kept out of the standard fit counts.
+
+The next independent comparison included one drum pad and one percussion
+pad from each program `89`–`99`, covering 22 distinct sounds. The two
+velocity-80 strikes per program used 160 ms and 410 ms holds, with master
+effects bypassed. All 22 captures had full tails and no xruns or dropped
+MIDI events at 44.1 kHz and 2,048 frames. With the original v1.02 firmware,
+21 met the attack RMS and dominant-octave limits, 17 met the decay limit,
+and 16 met all three limits. The comparison aligned attacks and leaves
+the absolute transport and relative gate timing tests open.
+
+The diagnostic ROM now combines the recovered pad settings from programs
+`29`–`99` in one image. A pad enters the combined set when its
+multisample index is unique after the gain fit and its level, pan and
+integer tuning fit uniquely in a valid effects-bypassed take. The ROM
+contains all 100 program slots, including 1,215 fitted pad settings
+across 71 programs. It adds 850 pads with no conflicts and retains
+the packed PCM and loop points. To check the merge, the original v1.02
+firmware rendered one fitted pad from each of programs `29`–`88`. In 46
+of the 60 comparisons, both stereo channels reached 0.98 correlation in
+both 60 ms attack windows. In 45, the RMS errors also stayed within
+0.5 dB in both windows. This merge check used the recordings that
+supplied the pad fits.
+
+Across `89`–`99`, 249 complete velocity-80 drum and percussion takes could
+be paired with the stock captures. Bypassing all master effects changed
+first-60-ms RMS by more than 0.5 dB on at least one channel of 201 pairs.
+Separate effect toggles on `89` drum pad 5 and `99` drum pad 1 showed an
+approximately 7 dB drop when bypassing the compressor alone. On those two
+pads the restored stock attacks matched within 0.001 dB and at least 0.9994
+correlation. The two percussion probes did not reproduce their stock
+attack shapes after restoration and need repeated captures.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
@@ -2010,6 +2071,12 @@ while retired host instructions rose from 17.781 to 18.056 billion. The
 replay preserved 262,796 timed SPORT0 words and 133,509 stereo PCM frames.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/171)
 
+Adding the Blackfin PC-relative register forms of `CALL` and `JUMP`
+preserved the 262,796 timed SPORT0 words and 133,509 stereo PCM frames in
+the same SR-18 replay. The core tests cover forward and backward targets,
+a call from the bottom of a hardware loop, and an unaligned target.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/173)
+
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
 thread then services MIDI, runs native Blackfin blocks and converts SPORT0
@@ -2028,6 +2095,12 @@ all twelve. In a further paced replay, all 106,554 captured stereo frames
 above the onset threshold matched the offline 24-bit render exactly after
 one fixed sample offset. That replay still had missing audio periods.
 Sustained real-time playback and whole-run digital comparison remain open.
+
+Repeating the unpaced dummy-server test with the PC-relative branch core
+and a populated disk cache delivered all 28 MIDI events. JACK reported 44
+xruns and the emulator missed 4,877 of 4,879 audio periods. The twelve
+scheduled drum hits produced no samples above the −80 dBFS detection
+threshold in their 100 ms observation windows.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

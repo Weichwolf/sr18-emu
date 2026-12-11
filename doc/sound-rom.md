@@ -1377,6 +1377,13 @@ exceeded that limit in at least one window. All 997 PCM records
 start and end at zero. The 57 looped records are byte-identical to the
 prior bank and keep the phase of their zero-crossing joins.
 
+A follow-up applies the same −5.20058 dB correction to the three extended
+records for index `443`. The velocity-80 and velocity-112 records for
+index `171` retain the original attack and use the aligned tail of a
+longer held capture. Each record grows from 6,919 to 14,430 frames at
+26 kHz. The five changes preserve exact zero endpoints. All 57 looped
+records are byte-identical to the preceding image.
+
 A diagnostic program for kit `29` retains the packed PCM for indices `51`,
 `64`, `443` and `518` and applies the recovered pad and layer controls.
 Eight new velocity-80 hardware takes with master effects bypassed gave
