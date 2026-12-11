@@ -16,3 +16,5 @@ protocol](doc/qualification.md) and record each comparison in
 - Compare MIDI note handling, clock, transport and SysEx behavior to hardware.
 - Compare audio timing, routing and output to captures from the reference unit at
   44,100 Hz for the whole qualification workflow.
+- Allow an earlier MIDI-to-audio response than the physical unit. Calibrate the
+  two paths separately when comparing relative note and sequencer timing.
