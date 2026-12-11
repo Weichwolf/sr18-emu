@@ -379,6 +379,17 @@ comparisons at a correlation threshold of 0.95. The audit covers 4,293 of
 8,100 stock targets, with all targets for `00`–`52`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `53`–`56` (`RegTon03`, `Rock01`, `Rock02` and `Rock03`) have all
+81 stock targets per kit. Two velocity-112 sessions were repeated after an
+xrun. Seven-second windows recovered 15 drum and three percussion tails.
+The retaken attacks matched above 0.99938 and the last active bin ended
+3.45 seconds after Note On. The 14 accepted sessions recorded zero xruns
+and zero dropped MIDI events at 44.1 kHz and 512 frames. Each pair of kits
+differed in 12–23 of 25 velocity-80 attack comparisons at a 0.95
+correlation threshold. The capture audit covers 4,617 of 8,100 targets,
+with all targets for `00`–`56`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
