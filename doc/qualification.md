@@ -348,6 +348,13 @@ with waveform correlation above 0.9989. This comparison covers the first
 120 ms under dry settings. Full tails, other velocities and the stock mix
 remain to be compared for these pads.
 
+For programs `17` and `18`, the same dry procedure identified firmware
+multisample indices `47` and `473` for drum pads 1 and 2 in `17`, and `33`
+and `123` in `18`. Each pad had one candidate across velocities 48, 80 and
+112, with correlations above 0.9988 across both comparison windows.
+Relative to program `00`, the measured drum gains fit header levels `90`
+for `17` and `85` for `18`.
+
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
 and Program Change on both channels, the corresponding stock recordings
