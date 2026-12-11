@@ -998,7 +998,10 @@ windows was 0.0462 dB, and the largest dominant-octave error was 0.0516 dB.
 Both program `60` decays met the 1 dB limit. Programs `57` and `59` had
 audible decay errors of up to 2.94 dB. In both program `58` takes the left
 channel still had about −76.4 dBFS at 600 ms, after the ROM playback had
-fallen below the comparison floor. The uncalibrated onset difference
+fallen below the comparison floor. The earlier bypass take and both
+comparison takes had the same strongest component near 125 Hz in that
+window. The minimum aligned correlation across both channels of the three
+takes was 0.956. The uncalibrated onset difference
 varied by 1.60 ms. The eight hardware takes used 2,048 frames and logged
 zero xruns or dropped MIDI events.
 
