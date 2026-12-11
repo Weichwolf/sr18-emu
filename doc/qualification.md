@@ -612,6 +612,22 @@ multiple candidates and six had none. Bass notes 43, 52 and 60 gave index
 `623` for program `10`, `624` for `11`, and `622` or `625` for `12`.
 The remaining candidates need further velocities or tuning comparisons.
 
+Six follow-up sessions recorded 66 usable takes at velocities 48 and 112
+for the unresolved pads. All sessions used 44.1 kHz and a 512-frame JACK
+period. Each had zero xruns and zero dropped MIDI events. Combining them
+with the velocity-80 takes raised the number of single candidates from 44
+to 60 of 75. Seven assignments had multiple candidates and eight had no
+common candidate. The 16 additional single candidates were percussion pads.
+For the bass in program `12`, index `625` matched notes 43, 52 and 60 at
+velocity 112. Two velocity-48 comparisons fell below the 0.995 threshold.
+At sensitivity index 52 on both OCTA inputs, 12 further takes compared
+notes 52 and 60 with indexed sounds `622` and `625` at velocity 48. Index
+`625` matched all four factory attacks above 0.99967. Their second 60 ms
+window correlations ranged from 0.93848 to 0.99059. The assignment remains
+open under the two-window threshold. These sessions had zero xruns, zero
+dropped MIDI events and a peak of −25.30 dBFS. Readback confirmed sensitivity
+index 28 on both inputs after the sessions.
+
 Dry takes of drum pads 1 and 2 matched firmware multisample indices `46`
 and `135` in program `13`, and `16` and `77` in program `14`. At each of
 velocities 48, 80 and 112, each take had one match among 582 or 583 compared
@@ -1184,6 +1200,18 @@ were 5.204 and 4.410 ms, against 4.639 and 4.761 ms. Every step still
 exceeded the 1.451 ms period. The paired runs reproduced all 262,796
 timestamped SPORT0 words and 133,509 stereo PCM frames. The MIDI Thru
 replay also matched all 15 outgoing UART bytes and its complete SPORT0 trace.
+
+Skipping the RAM scan for accesses outside all stable RAM windows reduced
+host instructions from 55.244 to 52.241 billion in both warm runs, a 5.44%
+reduction. The median post-boot times were 2.331 and 2.324 ms, against
+2.275 and 2.356 ms. The p99 values were 3.977 and 4.039 ms, against
+3.441 and 3.993 ms. Each run had 1,314 of 1,315 steps above the 1.451 ms
+period. A cold run rebuilt all 3,059 native objects, and each warm run
+loaded them without compilation. In both cases the 262,796 timestamped
+SPORT0 words and 133,509 stereo PCM frames matched exactly. The separate
+MIDI Thru replay also reproduced all 15 timestamped UART bytes and
+130,418 SPORT0 words.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/133)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
