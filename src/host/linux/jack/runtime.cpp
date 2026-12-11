@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "host/linux/jack/runtime.hpp"
 
+#include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
@@ -242,7 +243,11 @@ std::expected<void, std::string> Runtime::render(Application &application, audio
   if (!application.queue_midi(pending)) {
     return std::unexpected("Live MIDI arrived after its guest cycle");
   }
-  const auto stop = application.run_until(deadline);
+  auto stop = application.run_until(deadline, CodePreparation::prepared_only);
+  if (stop.stop == BootStop::preparation_required) {
+    ++stats.preparation_periods;
+    stop = application.run_until(deadline);
+  }
   if (stop.stop != BootStop::requested_cycle) {
     return std::unexpected(std::format("Firmware stopped at 0x{:08x} ({})", stop.pc, stop.detail));
   }
@@ -296,7 +301,8 @@ std::expected<void, std::string> open_ports(Runtime &state) {
 
 }
 
-std::expected<RunStats, std::string> run(std::span<const std::byte> loader, BootOptions options) {
+std::expected<RunStats, std::string>
+run(std::span<const std::byte> loader, BootOptions options, aot::Cache *cache) {
   Runtime state;
   if (!state.midi || !state.audio) { return std::unexpected("Cannot allocate JACK queues"); }
   std::unique_ptr<jack_client_t, decltype(&jack_client_close)> client(
@@ -321,6 +327,12 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader, Boot
   }
   if (!pcm->process()) { return std::unexpected(std::string(pcm->error())); }
   if (!state.pcm_ready) { return std::unexpected("Firmware did not initialize SPORT0 audio"); }
+  if (cache != nullptr) {
+    const auto loaded = cache->preload(*application);
+    std::cerr << std::format("Preloaded {} additional native blocks before JACK activation\n",
+                             loaded);
+  }
+  application->index_prepared_entries();
   state.collecting = true;
   state.pending.reserve((guest_cycles(period_frames + 1) / midi_byte_cycles) + 1);
   interrupted = 0;

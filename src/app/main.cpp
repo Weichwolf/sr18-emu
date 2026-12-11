@@ -206,16 +206,18 @@ std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std
 
 int execute_live(std::span<const std::byte> loader,
                  sr18::BootOptions options,
-                 const char *flash_output) {
+                 const char *flash_output,
+                 sr18::host::aot::Cache *cache) {
 #ifdef SR18_HAS_JACK
-  const auto result = sr18::host::jack::run(loader, options);
+  const auto result = sr18::host::jack::run(loader, options, cache);
   if (!result) {
     std::cerr << result.error() << '\n';
     return EXIT_FAILURE;
   }
   std::cerr << std::format(
       "JACK first frame: {}; periods: {}; XRuns: {}; missing audio periods: {}; MIDI events: {}; "
-      "dropped MIDI events: {}; over-budget renders: {}; max render: {} us\n",
+      "dropped MIDI events: {}; over-budget renders: {}; max render: {} us; preparation periods: "
+      "{}\n",
       result->first_frame,
       result->periods,
       result->xruns,
@@ -223,7 +225,8 @@ int execute_live(std::span<const std::byte> loader,
       result->midi_events,
       result->dropped_midi_events,
       result->over_budget_periods,
-      result->max_render_us);
+      result->max_render_us,
+      result->preparation_periods);
   if (flash_output != nullptr && !save_flash_image(flash_output, options.flash_image)) {
     return EXIT_FAILURE;
   }
@@ -235,6 +238,7 @@ int execute_live(std::span<const std::byte> loader,
   static_cast<void>(loader);
   static_cast<void>(options);
   static_cast<void>(flash_output);
+  static_cast<void>(cache);
   std::cerr << "--jack requires a build with JACK and libsamplerate\n";
   return EXIT_FAILURE;
 #endif
@@ -257,7 +261,9 @@ int execute_firmware(std::span<const std::byte> loader,
         }};
   }
 
-  if (files.jack) { return execute_live(loader, options, files.flash_output); }
+  if (files.jack) {
+    return execute_live(loader, options, files.flash_output, aot_cache ? &*aot_cache : nullptr);
+  }
 
   std::ofstream sport_output;
   std::ofstream midi_output;

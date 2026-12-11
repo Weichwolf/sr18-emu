@@ -73,6 +73,21 @@ this with `--aot-cache`. The host calls `Core::load` for a candidate and uses
 completed temporary file in the same directory. Prepared-only execution
 uses the session's in-memory native blocks.
 
+After boot and before JACK activation, the host enumerates candidate PCs
+in the selected compiler cache. It resolves each path again using the
+current instruction bytes, entry and options and calls `Core::load`.
+This pass skips missing or invalid objects and fills only vacant slots.
+It leaves the booted PC, cycles and memory in place.
+
+The session indexes interior instruction boundaries in resident images with
+[`NativeImage::accepts_entry`](https://github.com/Weichwolf/blackfin/pull/185).
+An exact PC hit takes priority. An interior hit must still pass the current
+slot's entry check and the backing byte check for the full prepared span.
+The mapped write watch also covers that entire span. Restart clears the
+index. A live period first runs with prepared code. On a miss it resumes
+at the same PC with normal on-demand preparation and counts the affected
+period once.
+
 The host audio stream pairs consecutive SPORT0 primary words into stereo frames
 and checks their cadence. It retains partial frames and resampler state across
 host blocks, converts the nominal firmware rate to 44.1 kHz and drains at the end

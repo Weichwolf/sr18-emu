@@ -89,6 +89,16 @@ if(BUILD_TESTING)
   add_test(NAME boot.loader COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/boot.py" "$<TARGET_FILE:sr18-emu>")
   set_tests_properties(boot.loader PROPERTIES TIMEOUT 30)
 
+  add_executable(sr18-preload-test test/preload.cpp src/host/aot/cache.cpp)
+  set_target_properties(sr18-preload-test PROPERTIES CXX_EXTENSIONS OFF)
+  target_link_libraries(sr18-preload-test PRIVATE sr18_vi)
+  target_compile_options(sr18-preload-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  if(SR18_SANITIZERS)
+    target_compile_options(sr18-preload-test PRIVATE
+      -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  endif()
+  add_test(NAME host.preload COMMAND sr18-preload-test)
+
   add_executable(sr18-stream-test test/stream.cpp)
   set_target_properties(sr18-stream-test PROPERTIES CXX_EXTENSIONS OFF)
   target_link_libraries(sr18-stream-test PRIVATE sr18_vi)

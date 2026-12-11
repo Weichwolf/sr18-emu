@@ -22,6 +22,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -90,16 +91,47 @@ public:
     return alternate_for(pc).find(pc);
   }
 
+  void index_entries() {
+    continuations_.clear();
+    for (auto &set : sets_) {
+      for (auto &block : set.blocks) {
+        for (std::size_t offset = halfword_size; offset < block.source.size();
+             offset += halfword_size) {
+          const auto pc = block.address + static_cast<std::uint32_t>(offset);
+          if (block.image.accepts_entry({.variant = 0, .address = pc})) {
+            continuations_.try_emplace(pc, &block);
+          }
+        }
+      }
+    }
+  }
+
+  [[nodiscard]] CachedBlock *find_entry(std::uint32_t pc) noexcept {
+    if (auto *block = find(pc)) { return block; }
+    if (continuations_.empty()) { return nullptr; }
+    const auto position = continuations_.find(pc);
+    if (position == continuations_.end()) { return nullptr; }
+    // The slot may have been replaced since indexing. Recheck the current
+    // image's instruction boundary before the caller validates its bytes.
+    auto *block = position->second;
+    return block->image.accepts_entry({.variant = 0, .address = pc}) ? block : nullptr;
+  }
+
+  CachedBlock *empty_slot(std::uint32_t pc) noexcept {
+    if (auto *slot = set_for(pc).empty_slot()) { return slot; }
+    return alternate_for(pc).empty_slot();
+  }
+
   CachedBlock &replacement(std::uint32_t pc) noexcept {
+    if (auto *slot = empty_slot(pc)) { return *slot; }
     auto &set = set_for(pc);
-    if (auto *slot = set.empty_slot()) { return *slot; }
-    if (auto *slot = alternate_for(pc).empty_slot()) { return *slot; }
     auto &replacement = set.blocks[set.next];
     set.next = (set.next + 1) % set.blocks.size();
     return replacement;
   }
 
   void rebind(const Board &board) noexcept {
+    continuations_.clear();
     for (auto &set : sets_) {
       for (auto &block : set.blocks) {
         const auto size = block.source.size();
@@ -146,6 +178,7 @@ private:
   // A prime index also distinguishes matching low bits in different banks.
   static constexpr std::size_t set_count = 4093;
   std::vector<Set> sets_ = std::vector<Set>(set_count);
+  std::unordered_map<std::uint32_t, CachedBlock *> continuations_;
 };
 
 struct LoaderBlock {
@@ -269,6 +302,27 @@ Application::Application(Application &&) noexcept = default;
 Application &Application::operator=(Application &&) noexcept = default;
 Application::~Application() = default;
 
+bool Application::preload(std::uint32_t pc, NativePreparation load) {
+  if (load.prepare == nullptr || pc % halfword_size != 0 || impl_->stop_before == pc ||
+      impl_->blocks.find(pc) != nullptr) {
+    return false;
+  }
+  auto *slot = impl_->blocks.empty_slot(pc);
+  const auto code = impl_->board.instructions(pc);
+  if (slot == nullptr || code.empty()) { return false; }
+  return slot
+      ->prepare(pc,
+                code.first(std::min(code.size(), block_bytes)),
+                impl_->board,
+                impl_->stop_before,
+                load)
+      .has_value();
+}
+
+void Application::index_prepared_entries() {
+  impl_->blocks.index_entries();
+}
+
 std::uint64_t Application::cycles() const noexcept {
   return impl_->core.progress().cycles;
 }
@@ -289,7 +343,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
   const auto pc = core.state().registers.pc;
   const auto current = core.progress().cycles;
   // SDRAM can hold both code and data. Check the prepared instructions on each entry.
-  auto *block = blocks.find(pc);
+  auto *block = blocks.find_entry(pc);
   if (block == nullptr || !block->matches()) {
     const auto code = board.instructions(pc);
     if (code.empty()) {
@@ -302,7 +356,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
       return BootResult{
           .stop = BootStop::preparation_required, .pc = pc, .detail = {}, .cycles = current};
     }
-    if (block == nullptr) { block = &blocks.replacement(pc); }
+    if (block == nullptr || block->address != pc) { block = &blocks.replacement(pc); }
     if (const auto prepared = block->prepare(pc,
                                              code.first(std::min(code.size(), block_bytes)),
                                              board,
@@ -315,16 +369,16 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                         .cycles = current};
     }
   }
-  board.watch_instructions(pc, block->source.size());
+  board.watch_instructions(block->address, block->source.size());
   core.install(block->image, 0);
   return std::nullopt;
 }
 
 blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcept {
   if (stop_before == pc || !board.deadline_is_current()) { return {}; }
-  auto *block = blocks.find(pc);
+  auto *block = blocks.find_entry(pc);
   if (block == nullptr || !block->matches()) { return {}; }
-  board.watch_instructions(pc, block->source.size());
+  board.watch_instructions(block->address, block->source.size());
   return {.image = &block->image, .variant = 0};
 }
 
