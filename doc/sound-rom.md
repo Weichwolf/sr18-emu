@@ -901,6 +901,18 @@ audible 50 ms window differed by 0.364 dB. The PCM records and loop
 boundaries are identical in the two images. This level calibrates the
 diagnostic program. Stock kit levels have their own comparisons.
 
+The earlier velocity screen found compatible takes at velocities 48, 80 and
+112 for 309 packed drum and percussion anchors. A diagnostic image extends
+their selection range from 48 through 112 by changing the two bounds in each
+multisample. All PCM and loop data remain byte-identical. Fresh dry hardware
+strikes at velocities 64 and 96 checked indices `108`, `176`, `294` and `469`
+through the drum layer. The 44.1 kHz session at 512 frames reported zero xruns
+and zero dropped MIDI events. The eight matched firmware renders differed by at most
+0.189 dB RMS in the first 60 ms, 0.033 dB in the dominant octave band and
+0.448 dB in any audible 50 ms window through the decay. This verifies the
+eight tested strikes. Other indices and velocity settings still need
+independent comparisons.
+
 ### Matching the firmware's playback reference
 
 Two diagnostic ROMs played the same source captures with the same firmware

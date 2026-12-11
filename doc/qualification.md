@@ -457,6 +457,16 @@ The 13 accepted sessions reported zero xruns and zero dropped MIDI events at
 with all targets for `00`–`76`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `77`–`80` (`Studio03`, `Techno01`, `Techno02` and `Techno03`) have
+all 81 stock targets per kit. Seven-second windows recovered eight drum
+tails. Their attacks matched above 0.99923 and the last active 50 ms bin
+ended 2.90 seconds after Note On. Each kit pair differed in 20–25 of 25
+velocity-80 attack comparisons at a 0.95 correlation threshold. The 13
+accepted sessions reported zero xruns and zero dropped MIDI events at
+44.1 kHz and 512 frames. The capture audit covers 6,561 of 8,100 stock
+targets, with all targets for `00`–`80`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -562,6 +572,19 @@ order. Each session ran at 44.1 kHz and 512 frames with zero xruns and
 zero dropped MIDI events. Other velocities and the stock mix still need
 comparison against firmware playback.
 
+The velocity-80 dry screen for `77`–`80` compared all 108 takes. At 0.995
+correlation in both audible 60 ms windows, 64 of the 100 assignments had one
+candidate, 31 had multiple candidates and five had no consistent candidate.
+The layer gain fit narrowed eight more assignments, leaving 72 single
+candidates and 23 ambiguous assignments. The three bass notes in each
+program pointed to index `600`. Against the kit `00` drum reference, the
+fitted drum and percussion levels were `99/75`, `80/75`, `94/80` and `99/85`
+in program order. All four accepted sessions ran at 44.1 kHz and 512 frames
+with zero xruns and zero dropped MIDI events. The direct stock-to-dry fit
+found waveform differences at 95 of 96 drum and percussion pads. The last
+pad also yielded no compatible level and pan pair. Comparison with
+effects-bypassed recordings remains pending for these kits.
+
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
 and Program Change on both channels, the corresponding stock recordings
@@ -614,6 +637,22 @@ sound list exactly and six more match after ignoring case. Slot names also
 differ from the printed Kit List at slots 34, 48 and 59. Preserve the original
 names for comparison and verify any proposed alias against the hardware.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
+The published sound numbers combined with the archive's pad names pointed to
+19 of 156 single waveform candidates across Preset programs `00`–`03`,
+`61`–`64` and `73`–`76`. A fitted offset between printed numbers and native
+indices used programs `00`–`03` and `61`–`64` as training evidence. Applied
+to the separate `73`–`76` recordings, it found 35 of the 52 single waveform
+candidates, including 15 of 25 for names absent from training. The offsets
+can prioritize candidate comparisons. Preset assignment requires independent
+waveform, velocity and timing evidence.
+
+A refit through `76` was frozen before matching programs `77`–`80`. Among
+the 59 single waveform candidates with a unique printed sound number, the
+refit pointed to 34. It matched 15 of the 37 single candidates with names
+absent from training. Directly using the printed sound number agreed with
+seven of the 59 candidates. Keep recording-based assignments for further
+firmware tests.
 
 The v1.02 backup sender at `0x00000004` emits commands `04`, `05` and `06`
 using the Alesis SysEx prefix `f0 00 00 0e 2d`. Command `04` supplies two
@@ -920,6 +959,15 @@ post-startup steps changed from 10.427 to 10.263 ms and from 10.599 to
 latch an interrupt at the instruction where the exact cycle deadline is
 reached. The regression verifies the read result, event handler PC and
 saved continuation.
+
+Grouping straight-line Blackfin register instructions under one retirement
+guard preserved all 175,991 SPORT0 records and 89,409 stereo PCM frames in
+the Kit 00 replay. The MIDI-clock pattern replay also matched all 262,796
+timestamped SPORT0 words. Four alternating pairs on the same CPU gave p99
+times of 16.619 to 15.509 ms, 16.030 to 13.352 ms, 14.768 to 11.303 ms and
+12.438 to 11.178 ms across each set of 626 prepared steps after startup.
+Every measured step exceeded the 1.451 ms callback period. The comparison
+measures offline execution time per step.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
