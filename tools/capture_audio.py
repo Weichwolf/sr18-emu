@@ -166,6 +166,8 @@ def extract(folder):
         }
         if "program_change_channels" in plan:
             manifest["program_change_channels"] = plan["program_change_channels"]
+        if "rom_sha256" in plan:
+            manifest["rom_sha256"] = plan["rom_sha256"]
         with (output_dir / "manifest.json").open("w", encoding="utf-8") as output:
             json.dump(manifest, output, indent=2)
             output.write("\n")

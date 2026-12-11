@@ -1,15 +1,59 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Check factory mapping coverage independently of valid template links."""
 
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+import wave
 
-from program_coverage import program_coverage
+from capture_audio import RATE, extract, file_hash
+from preset_capture import acquisition
+from program_coverage import program_coverage, verify_capture
+from sample_capture import write_plan
 from test_build_sound_rom import plan_fixture
 
 
 class ProgramCoverageTest(unittest.TestCase):
+    def test_capture_is_bound_to_playable_target_and_image(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory) / "session"
+            events, plan = acquisition([29], {"drum": 10, "bass": 1}, [1], [43], [80],
+                                       1, 1500, 650, 0, ["bass"], dry=True)
+            plan["rom_sha256"] = "a" * 64
+            write_plan(folder, events, plan, 10, 0, [1])
+            frames = plan["seconds"] * RATE
+            (folder / "preamp.json").write_text(json.dumps([{"sensitivity_index": 28}] * 2))
+            (folder / "capture.log").write_text(
+                f"JACK period 1024\nWrote {frames} frames, 0 xruns, 0 dropped MIDI events\n")
+            take, = plan["takes"]
+            with wave.open(str(folder / "octa-5-6-raw.wav"), "wb") as wav:
+                wav.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                wav.writeframes(bytes(6 * take["midi_frame"]))
+                wav.writeframes(b"\x00\x00\x10" * 2000)
+                wav.writeframes(bytes(6 * (frames - take["midi_frame"] - 1000)))
+            extract(folder)
+            report = {"rom_sha256": plan["rom_sha256"], "targets": [take | {"status": "mapped"}]}
+            self.assertEqual(verify_capture(folder, report)["takes"], 1)
+            with self.assertRaisesRegex(ValueError, "ROM mismatch"):
+                verify_capture(folder, report | {"rom_sha256": "b" * 64})
+            with self.assertRaisesRegex(ValueError, "unmapped"):
+                verify_capture(folder, report | {"targets": []})
+            path = folder / "extracted/manifest.json"
+            manifest = json.loads(path.read_text())
+            row, = manifest["samples"]
+            clip = path.parent / row["file"]
+            altered = bytearray(clip.read_bytes())
+            altered[-1] ^= 1
+            clip.write_bytes(altered)
+            row["sha256"] = file_hash(clip)
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "differs from raw"):
+                verify_capture(folder, report)
+            (folder / "events.txt").write_text("")
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                verify_capture(folder, report)
+
     def test_explicit_slots_and_layer_ranges(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

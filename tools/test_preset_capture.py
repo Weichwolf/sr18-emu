@@ -8,10 +8,46 @@ import unittest
 import wave
 
 from capture_audio import PRE_ROLL, RATE, write_takes
-from preset_capture import acquisition, pending_targets
+from preset_capture import acquisition, mapped_targets, pending_targets
 
 
 class PresetCaptureTest(unittest.TestCase):
+    def test_mapped_dry_notes_follow_each_program_and_velocity(self):
+        rows = [
+            dict(program=29, layer="bass", note=43, pad=None, velocity=80,
+                 status="mapped", sample_indices=[0]),
+            dict(program=29, layer="bass", note=52, pad=None, velocity=80, status="missing_layer"),
+            dict(program=30, layer="bass", note=43, pad=None, velocity=80, status="no_explicit_assignment"),
+            dict(program=31, layer="bass", note=52, pad=None, velocity=48,
+                 status="mapped", sample_indices=[3]),
+        ]
+        with TemporaryDirectory() as folder:
+            report = Path(folder) / "coverage.json"
+            report.write_text(json.dumps({"rom_sha256": "a" * 64, "targets": rows}))
+            digest, mapped = mapped_targets(report)
+        self.assertEqual(digest, "a" * 64)
+        args = ([29, 30, 31], {"drum": 10, "bass": 1}, [1], [43, 52], [48, 80],
+                1, 1800, 650, 0, ["bass"])
+        events, plan = acquisition(*args, dry=True, mapped=mapped)
+        self.assertEqual(plan["programs"], [29, 31])
+        self.assertEqual([event[2:] for event in events if event[2] == 0x90],
+                         [(0x90, 43, 80), (0x90, 52, 48)])
+        with self.assertRaisesRegex(ValueError, "no mapped"):
+            acquisition(*args, mapped=set())
+        with self.assertRaisesRegex(ValueError, "choose"):
+            acquisition(*args, pending=set(), mapped=mapped)
+
+    def test_mapped_report_requires_digest_unique_keys_and_samples(self):
+        row = dict(program=29, layer="bass", note=43, pad=None, velocity=80,
+                   status="mapped", sample_indices=[0])
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "bad.json"
+            for digest, rows in [("bad", [row]), ("b" * 64, [row, row]),
+                                 ("b" * 64, [dict(row, sample_indices=[])])]:
+                path.write_text(json.dumps({"rom_sha256": digest, "targets": rows}))
+                with self.assertRaises(ValueError):
+                    mapped_targets(path)
+
     def test_program_selection_and_pad_order(self):
         events, plan = acquisition(
             [100, 2], {"drum": 10, "percussion": 10, "bass": 1}, range(1, 13), [43],

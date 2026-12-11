@@ -5,6 +5,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 
 from sample_capture import (
     DRY_EFFECT_PROPERTIES, RATE, dry_pad_properties, pad_selection, preset_schedule,
@@ -31,9 +32,33 @@ def pending_targets(path):
         raise ValueError("expected a factory coverage report with pending capture targets") from error
 
 
+def mapped_targets(path):
+    """Select explicit playable layers from a program_coverage report."""
+    report = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        digest = report["rom_sha256"]
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not isinstance(report["targets"], list):
+            raise ValueError("invalid program coverage report")
+        selected = set()
+        seen = set()
+        for row in report["targets"]:
+            key = tuple(row[field] for field in ("program", "layer", "pad", "note", "velocity"))
+            if key in seen:
+                raise ValueError("duplicate program coverage target")
+            seen.add(key)
+            if row["status"] == "mapped":
+                indices = row["sample_indices"]
+                if not isinstance(indices, list) or not indices or any(type(i) is not int or i < 0 for i in indices):
+                    raise ValueError("mapped target needs valid sample indices")
+                selected.add(key)
+        return digest, selected
+    except (KeyError, TypeError) as error:
+        raise ValueError("expected a program coverage report with ROM hash and targets") from error
+
+
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
                 bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False, pending=None,
-                layer_windows_ms=None):
+                layer_windows_ms=None, mapped=None):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -46,6 +71,9 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         raise ValueError("expected velocities from 1 through 127 and at least one repeat")
     if not 0 <= restore <= 99:
         raise ValueError("expected a restore preset from 0 through 99")
+    if pending is not None and mapped is not None:
+        raise ValueError("choose pending factory captures or mapped playback targets")
+    selected = pending if mapped is None else mapped
     if pending is not None and (dry or bypass_effects):
         raise ValueError("factory coverage tracks stock captures")
     windows = dict.fromkeys(channels, window_ms)
@@ -81,7 +109,7 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         for layer, pad, note, gate in targets:
             selected_velocities = [
                 velocity for velocity in velocities
-                if pending is None or (program, layer, pad, note, velocity) in pending
+                if selected is None or (program, layer, pad, note, velocity) in selected
             ]
             if selected_velocities:
                 selected_targets.append((layer, pad, note, gate, selected_velocities))
@@ -116,6 +144,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
                     })
                     time_ms += duration + 100
     if not takes:
+        if mapped is not None:
+            raise ValueError("no mapped playback targets match the selection")
         raise ValueError("no pending factory capture targets match the selection")
     select(time_ms, 0 if restore else 10)
     select(time_ms + 300, restore)
@@ -145,8 +175,11 @@ def main():
     parser.add_argument("--bass-gate-ms", type=int, default=650)
     parser.add_argument("--profile", choices=("stock", "dry", "bypass"), default="stock",
                         help="Use stock controls, neutralize the pads, or bypass only the master effects")
-    parser.add_argument("--pending-from", type=Path, metavar="REPORT",
-                        help="Capture only matching pending targets in a factory coverage report")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--pending-from", type=Path, metavar="REPORT",
+                           help="Capture only matching pending targets in a factory coverage report")
+    selection.add_argument("--mapped-from", type=Path, metavar="REPORT",
+                           help="Capture only playable targets in a program coverage report")
     parser.add_argument("--drum-channel", type=int, default=10, help="Drum kit selection and note channel")
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
@@ -157,12 +190,16 @@ def main():
     layer_windows_ms = {layer: duration for layer, duration in overrides.items() if duration is not None}
     try:
         pending = pending_targets(args.pending_from) if args.pending_from else None
+        digest, mapped = mapped_targets(args.mapped_from) if args.mapped_from else (None, None)
         events, plan = acquisition(
             args.programs, channels, args.pad or range(1, 13), args.bass_note or BASS_NOTES,
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
             bypass_effects=args.profile == "bypass", pending=pending, layer_windows_ms=layer_windows_ms,
+            mapped=mapped,
         )
+        if digest:
+            plan["rom_sha256"] = digest
         write_plan(args.output, events, plan, args.drum_channel, args.restore, plan["program_change_channels"])
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
