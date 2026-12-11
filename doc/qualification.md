@@ -505,6 +505,11 @@ PCM. The median time per guest instruction in an isolated RAM load and branch
 loop went from 9.36 ns to 7.66 ns. The firmware replay still exceeded the
 64-frame callback deadline.
 
+Using fixed-width little-endian transfers for mapped Blackfin RAM preserved
+all 175,991 SPORT0 records and 89,409 rendered stereo frames. In a pinned
+word-load and branch loop, the median went from 12.53 to 11.02 ns per guest
+instruction. The separate store loop measured 11.36 and 11.33 ns.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero

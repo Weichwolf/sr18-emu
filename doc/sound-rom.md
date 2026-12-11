@@ -481,13 +481,22 @@ the held notes was then 0.147 dB per channel. The final mono records use
 98,612 bytes. The tested notes were held through their decay. Earlier
 Note Off, other velocities and pitch still need their own comparisons.
 
-Across the 583 indexed drum and percussion sounds, an estimate with one
-take per index at velocity 80 uses 42.3 MiB for sample records after screening
-channel count and source rate and locating the last active 50 ms bin with a
-20 Hz high-pass and a −80 dBFS threshold. The estimate includes an extra
-50 ms of tail where recorded. It excludes the directory, bass, other
-velocity layers and programs. Of those takes, 66 have an active bin near
-or past Note Off and need a longer hold to establish the natural decay.
+The initial velocity-80 screen across 583 indexed drum and percussion sounds
+estimated 42.3 MiB for sample records. It flagged 66 takes with activity near
+or past Note Off. Re-recording those sounds with a 6.5-second gate showed
+that 63 decayed at least 50 ms beyond the old gate. Their attacks matched the
+archive with correlations above 0.9975. Index `392` had the longest measured
+decay, with the last active bin ending 3.95 seconds after Note On.
+Two nine-second holds confirmed the 2.05-second endpoint for index `342`,
+whose first take had a borderline raw tail level. All four sessions recorded
+zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames.
+
+The updated estimate is 46.5 MiB for velocity-80 sample records at a −30 dB
+upper-band energy limit. It applies a 20 Hz high-pass and a −80 dBFS threshold
+to locate the final active 50 ms bin and keeps an extra 50 ms where available.
+At a −20 dB upper-band energy limit, the projection is 40.5 MiB.
+These estimates cover one velocity per drum or percussion index. The directory,
+bass, additional velocity layers and programs add to the required capacity.
 
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
