@@ -413,6 +413,17 @@ MIDI events at 44.1 kHz and 512 frames. The capture audit covers 4,941 of
 8,100 stock targets, with all targets for `00`–`60`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `61`–`64` (`Rock08` through `Rock11`) have all 81 stock targets
+per kit. Retakes recovered nine drum tails and one percussion tail. One
+target needed a nine-second window after a seven-second retake. The
+retaken attacks matched above 0.99964 and the last active bin ended 6.80
+seconds after Note On. Each pair of kits differed in 11–20 of 25
+velocity-80 attack comparisons at a 0.95 correlation threshold. All 14
+accepted sessions had zero xruns and zero dropped MIDI events at 44.1 kHz
+and 512 frames. The capture audit covers 5,265 of 8,100 stock targets,
+with all targets for `00`–`64`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -495,6 +506,16 @@ and `123` in `18`. Each pad had one candidate across velocities 48, 80 and
 112, with correlations above 0.9988 across both comparison windows.
 Relative to program `00`, the measured drum gains fit header levels `90`
 for `17` and `85` for `18`.
+
+Dry recordings of all 24 drum and percussion pad assignments and three
+bass notes per kit screened programs `61`–`64` at velocity 80. All 108
+takes were compared. At 0.995 correlation in both audible 60 ms windows,
+57 of the 100 assignments had one candidate, 36 had multiple candidates
+and seven had no consistent candidate. The three bass notes gave index
+`600` as the sole candidate for each of the four programs. These candidate
+sets still need the other velocities and the stock mix comparison. All
+four sessions ran at 44.1 kHz and 512 frames with zero xruns and zero
+dropped MIDI events.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
@@ -795,6 +816,24 @@ startup fell from 10.213 to 9.855 ms and from 9.859 to 9.459 ms. The median
 rose from 5.870 to 6.159 ms in the first pair and fell from 6.090 to
 5.692 ms in the second. All 626 steps exceeded the 1.45 ms callback period
 in both pairs.
+
+In a separate instrumented Kit 00 run, 2,233 user-space cycle samples
+from the prepared phase attributed 12.05% to the Blackfin runtime
+dispatcher, 8.84% to the mapped-memory read callback and 6.76% to the
+consumer's prepared-block installation. The timed phase breakdown of the
+same 626 post-startup steps gave medians of 21.43 ms for firmware
+execution and 0.24 ms for PCM conversion. Background work and the profiler
+were active. The output still matched the 175,991 timestamped SPORT0
+words and 89,409 PCM frames of the reference.
+
+A prototype combined the native conditions for pending events and an
+exhausted cycle budget. The Kit 00 replay preserved the same SPORT0 words
+and PCM frames. In two pinned pairs the p99 wall time for 626 prepared
+post-startup steps changed from 10.427 to 10.263 ms and from 10.599 to
+11.175 ms. The associated regression checks that a peripheral read can
+latch an interrupt at the instruction where the exact cycle deadline is
+reached. The regression verifies the read result, event handler PC and
+saved continuation.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
