@@ -1278,6 +1278,50 @@ program order. All four sessions ran at 44.1 kHz and 1,024 frames with zero
 xruns and zero dropped MIDI events. Other velocities and the stock mix still
 need comparison against firmware playback.
 
+The additional velocity-48 and velocity-112 dry comparisons for `81`–`88`
+gave 171 unique assignments, four ambiguous assignments and 25 without
+a consistent candidate. Effects-bypassed captures fitted level, pan and
+integer tuning uniquely for 137 pads. Of those, 133 also had a unique
+sound assignment. These counts use the standard attack screen.
+
+Longer 650 ms notes on program `82` drum pad 8 matched index `539` in
+two of three dry takes, both at about 145.65 ms after the scheduled MIDI
+onset. The bypassed repeats left the control fit open. On program `83`
+percussion pad 11, one of three dry takes matched index `422` at 0.99986
+correlation. All three bypass repeats fitted level 94, pan 39 and tune 0.
+On program `85` percussion pad 11, all three dry takes matched index
+`422` and all three bypass takes fitted level 92, pan 50 and tune 0.
+The late onsets still need independent timing calibration.
+
+The audit covered 302 dry and 214 effects-bypassed targets with full
+tails under the standard attack screen. All 44 sessions passed the
+44.1 kHz capture checks with zero xruns and zero dropped MIDI events.
+The session set includes the eight earlier 1,024-frame dry captures.
+The follow-ups used 2,048 frames. JACK returned to 64 frames with the
+original graph and input sensitivity index 28 on both channels.
+
+The local diagnostic image applies the [packed PCM gain correction](sound-rom.md#transferring-packed-anchors-to-a-factory-program)
+and the fitted pad controls. A sweep tested Decay values 0, 96 and 99
+against the earlier velocity-80 bypassed captures. Six pads used Decay 99
+in the image frozen for the independent comparison.
+
+The two independent sessions recorded 48 strikes on 16 pads with 16
+different assigned sounds. The three cases per pad used velocity 48 at
+650 ms, velocity 80 at 250 ms and velocity 112 at 120 ms. The sessions
+had zero xruns or lost MIDI events. Attack alignment yielded 44 cases
+within 0.5 dB RMS and 1.5 dB dominant-octave error. Thirty also stayed
+within 1 dB in all audible 50 ms decay windows. At velocity 112 and
+120 ms, three of the 16 cases met the decay limit. In several of those
+comparisons, the hardware tail stayed audible after emulator output
+had ended.
+
+The three strikes on program `85` percussion pad 1 reproduced the attack
+shape for index `443` but were about 5.2 dB too loud in firmware playback.
+Its three extended PCM records came from a separate prototype outside the
+two corrected source directories. Program `82` percussion pad 11 also
+had a velocity-48 attack error above tolerance. Relative timing and the
+effects-enabled factory mix remain open.
+
 The velocity-80 dry screen for `89`–`99` compared all 297 takes. At 0.995
 correlation in both audible 60 ms windows, 186 of the 275 assignments had
 one candidate, 68 had multiple candidates and 21 had no consistent
@@ -1956,6 +2000,15 @@ median of the post-boot step medians fell from 1.745 to 1.579 ms. The
 candidate preserved 262,796 timed SPORT0 words and 133,509 stereo PCM
 frames. Between 1,214 and 1,313 of the 1,314 steps still exceeded the
 64-frame period. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/169)
+
+Giving LLVM the expected branch frequencies improved the host layout of
+prepared blocks. In four warm replay pairs the median of the post-boot
+step medians moved from 1.502 to 1.458 ms and the median p99 from 2.730 to
+2.607 ms. The median number of steps above the 1.451 ms period fell from
+899 to 690 of 1,314. Median host cycles fell from 7.828 to 7.659 billion
+while retired host instructions rose from 17.781 to 18.056 billion. The
+replay preserved 262,796 timed SPORT0 words and 133,509 stereo PCM frames.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/171)
 
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
