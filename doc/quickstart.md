@@ -16,7 +16,8 @@ ctest --preset strict
 build/strict/sr18-emu --version
 ```
 
-Use `release` in place of `strict` for the optimized build.
+Use `release` in place of `strict` for the optimized build. Release uses
+link-time optimization when supported by the compiler and linker.
 Install the `libsamplerate` development package and `pkg-config` to enable
 direct WAV export.
 

@@ -1245,6 +1245,15 @@ from 2.587 and 2.597 ms to 2.413 and 2.391 ms. The p99 values went from
 passes reproduced the complete 262,796-word SPORT0 trace and all 133,509
 stereo PCM frames.
 
+Using release ThinLTO, reading the current PLL divider directly and
+servicing SPI status reads at the same transfer deadline reduced host
+instructions from 51.135 to 48.642 billion in two paired warm replays on
+the same CPU, a 4.88% reduction. The replays matched all 262,796 timestamped
+SPORT0 words and 133,509 stereo PCM frames bit for bit. Across the 1,315
+prepared post-boot steps, the medians fell from 2.168 and 2.178 ms to 2.161
+and 2.142 ms. The p99 values fell from 3.873 and 3.736 ms to 3.736 and
+3.573 ms. In each candidate run 1,314 steps exceeded the 1.451 ms period.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero

@@ -5,18 +5,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace sr18 {
 namespace {
 
-constexpr auto control = 0xffc00500U;
 constexpr auto flags = 0xffc00504U;
-constexpr auto status = 0xffc00508U;
 constexpr auto transmit = 0xffc0050cU;
 constexpr auto receive = 0xffc00510U;
 constexpr auto baud = 0xffc00514U;
-constexpr auto shadow = 0xffc00518U;
-constexpr auto register_stride = 4U;
 
 constexpr auto finished = 1U;
 constexpr auto transmit_full = 1U << 3U;
@@ -43,10 +40,6 @@ Spi::Spi(std::span<const std::byte> flash_image) : flash_(flash_image) {}
 std::span<const std::byte> Spi::flash_image(PeripheralClock clock) noexcept {
   advance(clock);
   return flash_.image(clock.cycles);
-}
-
-bool Spi::contains(std::uint32_t address) noexcept {
-  return address >= control && address <= shadow && (address - control) % register_stride == 0;
 }
 
 void Spi::begin_word(PeripheralClock clock) noexcept {
@@ -89,12 +82,11 @@ void Spi::advance(PeripheralClock clock) noexcept {
   }
 }
 
-std::uint16_t Spi::read(std::uint32_t address, PeripheralClock clock) noexcept {
+std::uint16_t Spi::read_register(std::uint32_t address, PeripheralClock clock) noexcept {
   advance(clock);
   switch (address) {
     case control: return control_;
     case flags: return flags_;
-    case status: return static_cast<std::uint16_t>(status_);
     case transmit: return transmit_;
     case baud: return baud_;
     case receive:
@@ -129,7 +121,7 @@ void Spi::write(std::uint32_t address, PeripheralClock clock, std::uint16_t valu
       flags_ = value;
       select_flash(clock);
       break;
-    case status: status_ &= ~(value & sticky_errors); break;
+    case status_address: status_ &= ~(value & sticky_errors); break;
     case transmit:
       transmit_ = value;
       status_ |= transmit_full;

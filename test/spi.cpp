@@ -43,7 +43,8 @@ bool identify_flash_with_queued_receive() {
   static_cast<void>(spi.read(receive, clock(0)));
   spi.write(transmit, clock(1), 0);
   static_cast<void>(spi.read(receive, clock(1)));
-  if (spi.read(status, clock(word_cycles)) != 0x20 ||
+  if (spi.read(status, clock(word_cycles - 1)) != 0x08 ||
+      spi.read(status, clock(word_cycles)) != 0x20 ||
       spi.read(shadow, clock(word_cycles)) != erased) {
     return false;
   }
