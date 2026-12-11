@@ -17,6 +17,7 @@
 namespace {
 
 using sr18::host::audio::pcm_channels;
+using sr18::host::audio::PcmMode;
 using sr18::host::audio::PcmOutput;
 using sr18::host::audio::PcmStream;
 
@@ -41,9 +42,11 @@ struct Capture {
   [[nodiscard]] PcmOutput output() noexcept { return {.owner = this, .write = write}; }
 };
 
-bool matches_offline(std::span<const std::int32_t> words, std::size_t words_per_cut) {
+bool matches_reference(std::span<const std::int32_t> words,
+                       std::size_t words_per_cut,
+                       PcmMode mode = PcmMode::offline) {
   Capture capture;
-  auto stream = PcmStream::create(capture.output());
+  auto stream = PcmStream::create(capture.output(), mode);
   if (!stream) { return false; }
   const auto input = stream->input();
   std::uint64_t cycle = cadence;
@@ -67,7 +70,8 @@ bool matches_offline(std::span<const std::int32_t> words, std::size_t words_per_
   data.input_frames = static_cast<long>(words.size() / pcm_channels);
   data.output_frames = static_cast<long>(reference.size() / pcm_channels);
   data.src_ratio = ratio;
-  return src_simple(&data, SRC_SINC_BEST_QUALITY, static_cast<int>(pcm_channels)) == 0 &&
+  const auto converter = mode == PcmMode::live ? SRC_SINC_FASTEST : SRC_SINC_BEST_QUALITY;
+  return src_simple(&data, converter, static_cast<int>(pcm_channels)) == 0 &&
          capture.used == static_cast<std::size_t>(data.output_frames_gen) * pcm_channels &&
          std::ranges::equal(std::span(capture.samples).first(capture.used),
                             std::span(reference).first(capture.used));
@@ -98,9 +102,9 @@ int main() {
     words[index] = (static_cast<std::int32_t>(index % period) - 15) * amplitude;
   }
   constexpr std::size_t irregular_cut = 127;
-  if (!matches_offline(two_words, 1) || !matches_offline(words, 1) ||
-      !matches_offline(words, irregular_cut) || !matches_offline(words, words.size()) ||
-      !rejects_broken_cadence()) {
+  if (!matches_reference(two_words, 1) || !matches_reference(words, 1) ||
+      !matches_reference(words, irregular_cut) || !matches_reference(words, words.size()) ||
+      !matches_reference(words, irregular_cut, PcmMode::live) || !rejects_broken_cadence()) {
     std::cerr << "Streaming SPORT0 PCM differs from the offline reference\n";
     return EXIT_FAILURE;
   }

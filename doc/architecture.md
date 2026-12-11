@@ -8,6 +8,7 @@ The project follows the source boundaries used by `blofeld-emu`.
 | `src/vi/` | SR-18 application loader, board memory and early initialization through the native Blackfin core. |
 | `src/host/aot/` | Optional private disk storage for native Blackfin blocks. |
 | `src/host/audio/` | SPORT0-to-PCM conversion and stereo WAV output. |
+| `src/host/linux/jack/` | MIDI input and stereo PCM output against the JACK clock. |
 | `tools/` | Development tools for acquiring and verifying inputs. |
 
 The SR-18 service parts list identifies the ADSP-BF531. The [firmware notes](firmware.md)

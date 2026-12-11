@@ -92,6 +92,8 @@ public:
                                            const BootOptions &options = {});
   // Appends ordered serial frame completions strictly after the current cycle.
   [[nodiscard]] bool queue_midi(std::span<const MidiByte> bytes);
+  // The view belongs to this session and includes completed flash operations.
+  [[nodiscard]] std::span<const std::byte> flash_contents() noexcept;
   // Stop at an instruction boundary at or after the deadline.
   // Prepared-only execution can stop earlier at a PC that needs compilation.
   BootResult run_until(std::optional<std::uint64_t> cycle,

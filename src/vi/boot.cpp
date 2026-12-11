@@ -256,6 +256,10 @@ bool Application::queue_midi(std::span<const MidiByte> bytes) {
   return impl_->board.queue_midi(bytes);
 }
 
+std::span<const std::byte> Application::flash_contents() noexcept {
+  return impl_->board.flash_image();
+}
+
 BootResult Application::run_until(std::optional<std::uint64_t> cycle, CodePreparation preparation) {
   return impl_->run_until(cycle, preparation);
 }
@@ -404,7 +408,7 @@ std::expected<BootResult, std::string> run_application(std::span<const std::byte
   auto result = application->run_until(options.stop_cycle);
   if (!options.flash_image.empty() &&
       (result.stop == BootStop::requested_address || result.stop == BootStop::requested_cycle)) {
-    std::ranges::copy(impl.board.flash_image(), options.flash_image.begin());
+    std::ranges::copy(application->flash_contents(), options.flash_image.begin());
   }
   const auto &state = impl.core.state();
   if (options.trace != nullptr) {

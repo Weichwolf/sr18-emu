@@ -127,11 +127,11 @@ bool PcmStream::Impl::finish() noexcept {
   return true;
 }
 
-std::expected<PcmStream, std::string> PcmStream::create(PcmOutput output) {
+std::expected<PcmStream, std::string> PcmStream::create(PcmOutput output, PcmMode mode) {
   if (output.write == nullptr) { return std::unexpected("Missing PCM destination"); }
   int status{};
-  Converter converter(src_new(SRC_SINC_BEST_QUALITY, static_cast<int>(pcm_channels), &status),
-                      src_delete);
+  const auto converter_type = mode == PcmMode::live ? SRC_SINC_FASTEST : SRC_SINC_BEST_QUALITY;
+  Converter converter(src_new(converter_type, static_cast<int>(pcm_channels), &status), src_delete);
   if (!converter) { return std::unexpected(src_strerror(status)); }
   return PcmStream(std::make_unique<Impl>(std::move(converter), output));
 }

@@ -19,7 +19,8 @@ build/strict/sr18-emu --version
 Use `release` in place of `strict` for the optimized build. Release uses
 link-time optimization when supported by the compiler and linker.
 Install the `libsamplerate` development package and `pkg-config` to enable
-direct WAV export.
+direct WAV export. Install the JACK development package as well to enable
+`--jack`.
 
 ## Local references
 
@@ -113,6 +114,28 @@ hardware capture rate are documented in [sound-rom.md](sound-rom.md).
 `--wav-out` writes 24-bit stereo PCM at 44.1 kHz with unity gain and the
 original slot order and polarity. The two output options can be used independently.
 
+## JACK live input and output
+
+Run JACK at 44.1 kHz with a 64-frame period. Pass the sound ROM alongside the
+original application loader. An installed AOT cache can shorten warm-up.
+
+```sh
+build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
+  --sound-rom build/local/sr18-sound.rom --aot-cache build/local/sr18-aot --jack
+```
+
+After the firmware initializes audio, connect a JACK MIDI source to
+`sr18-emu:midi_in` and route `sr18-emu:left` and `sr18-emu:right` to the
+desired audio inputs or playback ports. The program prints the actual port
+names after activation. The sound ROM determines the factory assignments
+available to the firmware. Use `Ctrl+C` to close the client and view counts
+for XRuns, unavailable audio periods, lost MIDI events, and over-budget
+renders. The summary also gives the first JACK frame to anchor a MIDI replay.
+Live MIDI begins at guest cycle 800,000,000. The live path is under
+[qualification](qualification.md#live-qualification).
+
+## Offline audio conversion and board state
+
 Use Python with NumPy and `libsamplerate` to convert a continuous firmware
 1.02 trace to a new 24-bit stereo WAV at 44.1 kHz.
 
@@ -127,6 +150,7 @@ counted in the JSON report. The report also records the first word cycle,
 resampling ratio, file hashes and any samples clipped during PCM conversion.
 The default is unity gain and the original slot order and polarity. Apply
 measured calibration with `--swap-channels`, `--invert` and `--gain-db`.
+Use `--resampler fastest` to select the same converter used by JACK.
 
 Use `--flash-out NEW_FILE` to export the 1 MiB serial flash at a requested
 stop. Pass that file as `--flash-in FILE` on the next boot. Supply the

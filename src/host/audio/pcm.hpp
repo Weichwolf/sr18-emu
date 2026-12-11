@@ -4,6 +4,7 @@
 #include "vi/boot.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <span>
@@ -21,9 +22,12 @@ struct PcmOutput {
   bool (*write)(void *owner, std::span<const float> samples) noexcept;
 };
 
+enum class PcmMode : std::uint8_t { offline, live };
+
 class PcmStream {
 public:
-  static std::expected<PcmStream, std::string> create(PcmOutput output);
+  static std::expected<PcmStream, std::string> create(PcmOutput output,
+                                                      PcmMode mode = PcmMode::offline);
   PcmStream(PcmStream &&) noexcept;
   PcmStream &operator=(PcmStream &&) noexcept;
   ~PcmStream();
