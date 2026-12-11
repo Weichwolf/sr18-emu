@@ -12,6 +12,23 @@ from preset_capture import acquisition, mapped_targets, pending_targets
 
 
 class PresetCaptureTest(unittest.TestCase):
+    def test_temporary_reference_preserves_program_and_changes_only_sound_selection(self):
+        args = ([12], {"drum": 10, "bass": 1}, [1], [52, 60], [48, 112], 1, 1800, 750, 0, ["bass"])
+        original, dry = acquisition(*args, dry=True)
+        events, reference = acquisition(*args, dry=True, reference_index=625)
+        self.assertEqual(reference["profile"], "preset-indexed")
+        self.assertEqual(reference["kit"], 0)
+        self.assertEqual(reference["takes"], [row | {"kit": 12, "requested_multisample_index": 625}
+                                              for row in dry["takes"]])
+        differences = [(before, after) for before, after in zip(original, events, strict=True) if before != after]
+        self.assertEqual(len(differences), 2)
+        for before, after in differences:
+            self.assertEqual(before[0], after[0])
+            self.assertEqual(bytes(after[2:]), bytes(before[2:-1]) + bytes([2, 39, 113, 4, 0, 247]))
+        for options in ({}, {"dry": True, "mapped": set()}, {"dry": True, "bypass_effects": True}):
+            with self.assertRaisesRegex(ValueError, "indexed reference"):
+                acquisition(*args, reference_index=625, **options)
+
     def test_mapped_dry_notes_follow_each_program_and_velocity(self):
         rows = [
             dict(program=29, layer="bass", note=43, pad=None, velocity=80,

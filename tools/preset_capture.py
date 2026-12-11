@@ -9,7 +9,7 @@ import re
 
 from sample_capture import (
     DRY_EFFECT_PROPERTIES, RATE, dry_pad_properties, pad_selection, preset_schedule,
-    property_message, write_plan,
+    property_message, sound_message, write_plan,
 )
 
 # Alesis SR-18 reference manual, page 46, in panel-pad order.
@@ -58,7 +58,7 @@ def mapped_targets(path):
 
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
                 bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False, pending=None,
-                layer_windows_ms=None, mapped=None):
+                layer_windows_ms=None, mapped=None, reference_index=None):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -74,6 +74,9 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     if pending is not None and mapped is not None:
         raise ValueError("choose pending factory captures or mapped playback targets")
     selected = pending if mapped is None else mapped
+    if reference_index is not None and (
+            not dry or bypass_effects or selected is not None or len(layers) != 1):
+        raise ValueError("an indexed reference needs one dry layer without a coverage filter")
     if pending is not None and (dry or bypass_effects):
         raise ValueError("factory coverage tracks stock captures")
     windows = dict.fromkeys(channels, window_ms)
@@ -128,7 +131,9 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
             time_ms += 150
         for layer, pad, note, gate, selected_velocities in selected_targets:
             if dry:
-                emit(time_ms, property_message(pad_selection(layer, pad or 1)))
+                selection = (property_message(pad_selection(layer, pad or 1)) if reference_index is None
+                             else sound_message(layer, pad or 1, reference_index))
+                emit(time_ms, selection)
                 emit(time_ms + 90, property_message(pad_properties[layer]))
                 time_ms += 320
             channel = channels[layer]
@@ -142,6 +147,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
                         "note": note, "velocity": velocity, "repeat": repeat, "midi_frame": on,
                         "note_off_frame": off, "window_frames": duration * RATE // 1000,
                     })
+                    if reference_index is not None:
+                        takes[-1].update(requested_multisample_index=reference_index, kit=program)
                     time_ms += duration + 100
     if not takes:
         if mapped is not None:
@@ -151,7 +158,7 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     select(time_ms + 300, restore)
     profile = "preset-bypass" if bypass_effects else "stock"
     if dry:
-        profile = "preset-dry"
+        profile = "preset-dry" if reference_index is None else "preset-indexed"
     return events, {
         "sample_rate_hz": RATE, "inputs": [5, 6], "seconds": (time_ms + 1999) // 1000,
         "kit": restore, "profile": profile, "programs": scheduled_programs, "takes": takes,
@@ -165,6 +172,8 @@ def main():
     parser.add_argument("output", type=Path, help="New local capture directory")
     parser.add_argument("programs", type=int, nargs="+", help="Bank-zero MIDI program numbers")
     parser.add_argument("--layer", choices=(*PAD_NOTES, "bass"), action="append")
+    parser.add_argument("--reference-index", type=int,
+                        help="Substitute this sound in the temporary program for a dry reference")
     parser.add_argument("--pad", type=int, action="append", help="Limit the selected drum and percussion pads")
     parser.add_argument("--bass-note", type=int, action="append")
     parser.add_argument("--velocity", type=int, action="append")
@@ -196,7 +205,7 @@ def main():
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
             bypass_effects=args.profile == "bypass", pending=pending, layer_windows_ms=layer_windows_ms,
-            mapped=mapped,
+            mapped=mapped, reference_index=args.reference_index,
         )
         if digest:
             plan["rom_sha256"] = digest
