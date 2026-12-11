@@ -586,6 +586,22 @@ projections exclude the remaining 113 sources, bass, programs and the
 directory. The 32 MiB bank still needs further reduction even if the
 projected conversions pass their independent audio comparisons.
 
+For the same 903 sources, an ideal low-pass screen picked the lowest tested
+rate that retained attack RMS, the dominant octave-band levels and audible
+50 ms decay-window levels within the qualification tolerances. With the
+existing mono candidates, this projected 31.32 MiB. Simulating a band-limited
+conversion, 16-bit PCM quantization and the firmware's fixed-point linear
+interpolation raised the rate for 473 sources and the projection to 44.45 MiB.
+Fitting the source PCM through that interpolation before quantization let
+466 of the sources use a lower rate again. The resulting records project to
+32.02 MiB, already 25,006 bytes above the flash capacity before the omitted
+sources, bass and tables. Adding the earlier 0.98 attack-correlation screen
+raised the rate for another 226 sources and the projection to 36.22 MiB.
+The rate conversion compares against the recordings used as inputs and
+carries forward 674 mono candidates from the earlier screen. Mono routing,
+firmware gains and independent hardware comparisons still need verification
+for these selections.
+
 The velocity-80 screen flagged two outstanding decays at indices `267`
 and `299`. New 6.5-second holds confirmed that both decayed by the 1.55-second
 bin. There is now a usable decay capture at velocity 80 for every one of
@@ -679,6 +695,29 @@ seconds within 0.426 dB. From 150 ms onward, the largest error was 0.163 dB.
 Across the first 60 ms, the maximum RMS and dominant octave-band errors were
 0.406 and 0.256 dB, respectively. Velocity 111 still had the weakest attack
 correlation at 0.89073.
+
+Within the upper source range, the start formula at depth 20 selects frame
+86 for velocities 111–114 and frame zero for 115–127. After time alignment,
+the 250–3,800 Hz correlation of hardware strikes at velocities 111–114
+against a velocity-127 strike was below 0.90 in the 5–21 ms window, and
+above 0.98 in the 100–116 ms window. A joint calibration fit using the
+same PCM for both starts improved the first 10 ms at velocity 111, with a
+corresponding loss of correlation at velocity 127.
+
+A diagnostic ROM instead uses a PCM record from an earlier velocity-111
+take for 111–114. It prefixes 86 frames so the existing start control lands
+at the beginning of that capture. Velocities 115–127 keep the same source.
+The extra record uses 390,040 bytes. This tests the waveform of the two
+start positions independently. The number of records in the factory bank
+for this sound remains unknown.
+
+Both ROMs were frozen before new 44.1 kHz recordings at velocities 111,
+114, 115 and 127. The session recorded zero xruns and zero dropped MIDI
+events at 512 frames. On firmware 1.02, the separate record raised the
+first-5-ms correlation from about 0.727 to 0.980 at velocities 111 and 114.
+Their first-60-ms correlations rose from about 0.892 to 0.954. The maximum
+first-60-ms RMS error across the four strikes was 0.4674 dB, and the maximum
+error in any audible 50 ms window through 2.50 seconds was 0.4869 dB.
 
 The original narrow alignment screen flagged 601 anchor pairs with different
 attacks. A wider search across those pairs found 41 stable start-offset
