@@ -662,6 +662,31 @@ and `123` in `18`. Each pad had one candidate across velocities 48, 80 and
 Relative to program `00`, the measured drum gains fit header levels `90`
 for `17` and `85` for `18`.
 
+For programs `19` and `20`, the velocity-80 dry screen covered every drum
+and percussion pad and bass notes 43, 52 and 60. At a correlation threshold
+of 0.995, the 50 assignments yielded 35 single candidates, 12 ambiguous
+assignments and three without a match. Layer gain fits narrowed four more.
+Against program `00` drum level 98, the inferred drum/percussion header
+levels were `88/90` for `19` and `90/75` for `20`. All three bass pitches
+pointed to index `590` in `19` and index `593` in `20`.
+
+The 22 further percussion takes at velocities 48 and 112, combined with
+the velocity-80 comparison and gain fit, gave 47 single candidates across
+the two programs. In both programs percussion pads 2, 4, 7 and 8 narrowed
+to indices `420`, `431`, `409` and `409`, respectively. Both pad-6 assignments
+remain open. On four velocity-80 retakes per program, index `424` matched
+their first 60 ms above 0.99926, with lower and varying late-window scores.
+For percussion pad 11 in program `19`, index `422` matched at velocities
+48 and 112 and in three of four velocity-80 retakes. Two velocity-80
+recordings across the original screen and retakes remain unexplained.
+
+All 88 accepted takes ran at 44.1 kHz with a 512-frame JACK period and
+OCTA-CAPTURE sensitivity index 28 on inputs 5 and 6. The six sessions
+reported zero xruns and zero dropped MIDI events. Two attempted follow-up
+sessions at 64 frames reported five and three xruns. The comparison uses
+the 512-frame retakes. Full velocity, tail and stock-mix qualification
+against firmware playback remains open for both programs.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1253,6 +1278,20 @@ SPORT0 words and 133,509 stereo PCM frames bit for bit. Across the 1,315
 prepared post-boot steps, the medians fell from 2.168 and 2.178 ms to 2.161
 and 2.142 ms. The p99 values fell from 3.873 and 3.736 ms to 3.736 and
 3.573 ms. In each candidate run 1,314 steps exceeded the 1.451 ms period.
+
+In a profile of the complete replay, 52.0% of sampled user-mode cycles
+were in generated Blackfin code. The largest single block, starting at
+`0x00012c04`, accounted for 11.9%. The firmware reads SPI status and the
+chip ID inside its hardware polling loops there.
+
+Precomputing width-specific RAM bounds in Blackfin reduced the prepared
+MIDI-clock replay from 48.642 to 47.523 billion host instructions in both
+pairs. The 1,315 post-boot steps had medians of 2.138 and 2.164 ms,
+against 2.172 and 2.228 ms. The p99 values were 3.608 and 3.437 ms,
+against 3.826 and 3.999 ms. Both candidate runs had 1,314 steps above the
+1.451 ms period. Cold compilation and warm reload of all 3,059 native
+objects preserved all 262,796 timestamped SPORT0 words and 133,509 stereo
+PCM frames. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/135)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
