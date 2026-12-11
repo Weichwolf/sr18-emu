@@ -153,6 +153,15 @@ Band-limited transposition from note 43 to 60 gave correlations of at least
 for reusable source material and retain the separate pitch recordings when
 the comparison gives insufficient evidence.
 
+The indexed archive has WAVs with verified hashes and matching event-file
+hashes for all 1,749 combinations of drum and percussion requests `1`–`583`
+and velocities 48, 80 and 112. It also has all 450 combinations of bass
+requests `585`–`634`, those three velocities and notes 43, 52 and 60. For
+1,645 drum and percussion probes, at least one accepted take went quiet
+at least 50 ms before its gate ended. The other 104 still need a longer
+hold to establish the natural decay. Bass loop and release verification
+requires separate held-note comparisons.
+
 Verify each of the 100 factory kits selected by preset MIDI programs `00`–`99`
 using independent hardware takes. Compare drum and percussion pad mappings and
 bass across quiet, midrange and hard velocities, with extra probes when a layer
@@ -489,6 +498,20 @@ dropped MIDI events. The capture audit covers 7,209 of 8,100 stock targets,
 with all targets for `00`–`88`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `89`–`99` add all 891 remaining stock targets at velocities 48,
+80 and 112. Seven-second windows recovered 22 drum tails and ten percussion
+tails. Their aligned attacks matched above 0.9866, and the last active
+50 ms bin ended 4.45 seconds after Note On. The 36 accepted sessions at
+44.1 kHz and 1,024 frames reported zero xruns and zero dropped MIDI events.
+The archive audit verified the selection events, WAV hashes and complete
+windows for all 8,100 targets across programs `00`–`99`.
+
+Every pair among the 100 programs differed on at least one of five drum
+pads at velocity 80. Across the 4,950 kit pairs, the distinguishing attacks
+had correlations below 0.95 over the first aligned 60 ms. This checks the
+hardware response to program selection. The emulator comparison still
+requires the reconstructed assignments and stock processing.
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -522,6 +545,13 @@ the candidates across comparable takes. A repeat can supply a missing
 comparison at the same note and velocity. Any still-uncompared note and
 velocity probe leaves the assignment unresolved. Use the longer stock and
 dry windows for audio qualification.
+
+The matcher reuses the indexed source's centered power and mean for both
+windows on the sixteenth-frame grid. Across 108 dry pad and bass takes from
+kits `85`–`88`, this reduced the matching run from 207 to 91 seconds on one
+pinned host CPU. The compared indices, candidate ordering, aligned offsets
+and final pad assignments agreed. The largest correlation difference was
+below `3e-12`.
 
 In the initial whole-frame comparison of program 00 at velocity 80, the dry
 kick and snare matched indices 1 and 92 with correlation above 0.9999. Bass note 52
@@ -628,6 +658,18 @@ drum and percussion levels were `94/99`, `98/91`, `99/98` and `70/77` in
 program order. All four sessions ran at 44.1 kHz and 1,024 frames with zero
 xruns and zero dropped MIDI events. Other velocities and the stock mix still
 need comparison against firmware playback.
+
+The velocity-80 dry screen for `89`–`99` compared all 297 takes. At 0.995
+correlation in both audible 60 ms windows, 186 of the 275 assignments had
+one candidate, 68 had multiple candidates and 21 had no consistent
+candidate. The layer gain fit gave 219 single candidates and 35 ambiguous
+assignments. All three bass notes in each kit pointed to index `600`.
+Using level 98 on the kit `00` drum reference, the fitted drum and
+percussion levels in program order were `88/96`, `92/92`, `90/92`, `88/90`,
+`95/98`, `93/90`, `88/99`, `92/92`, `99/99`, `99/88` and `94/99`. The 11
+dry sessions ran at 44.1 kHz and 1,024 frames with zero xruns and zero dropped
+MIDI events. Other velocities, long dry tails and the stock mix require
+separate comparisons against firmware playback.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
@@ -1035,6 +1077,22 @@ pairs, a reduction of 0.74%. The prior binding measured 7.02 and 7.23 ms
 at p99 after startup. The fixed binding measured 6.96 and 9.06 ms.
 All 1,315 prepared steps after startup in each run exceeded the 1.451 ms
 period.
+
+Direct native targets for static branches and guarded loop-bottom retirement
+preserved the same SPORT0 and stereo WAV outputs in the CLI from both cold
+and reloaded caches. The warm CLI linked all 3,059 objects and compiled none.
+In two alternating pairs pinned to the same host CPU, prepared replay retired
+105.623 billion user-mode host instructions before the changes and 95.868
+billion after, a reduction of 9.24%. The p99 time for the 1,315 prepared
+steps after startup fell from 7.604 to 4.574 ms and from 8.328 to 5.539 ms.
+Each step still exceeded the 1.451 ms callback period.
+
+Extending native Blackfin loads to all three fixed SR-18 RAM regions reduced
+the prepared replay to 81.753 billion user-mode host instructions, a further
+14.72% reduction. A consumer built against the installed Blackfin package
+reproduced the 262,796 timestamped SPORT0 words and 133,509 stereo PCM frames
+with both an empty cache and 3,059 reloaded objects. The prepared firmware
+steps still exceeded the 1.451 ms callback period on the test host.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

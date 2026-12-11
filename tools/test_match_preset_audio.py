@@ -48,6 +48,27 @@ class MatchPresetAudioTest(unittest.TestCase):
         np.testing.assert_allclose(decay, [1], atol=1e-5)
         np.testing.assert_allclose(gain, [0], atol=1e-3)
 
+    def test_reused_fractional_metrics_match_centered_windows(self):
+        import numpy as np
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, PHASES, ReferenceAudio, WINDOW
+
+        rng = np.random.default_rng(101)
+        quiet_decay = rng.normal(0.1, 0.015, (CLIP_FRAMES, 2))
+        quiet_decay[WINDOW:] *= 1e-4
+        signals = [quiet_decay, rng.normal(-0.15, 0.02, (CLIP_FRAMES, 2)),
+                   np.full((CLIP_FRAMES, 2), 0.25)]
+        comparison = ReferenceAudio(signals)
+        comparison.prepare_subframes()
+        starts = np.array([0, ALIGNMENT * PHASES + 5, 2 * ALIGNMENT * PHASES])
+        probe = rng.normal(0.19, 0.06, (WINDOW, 2))
+        for window in (0, 1):
+            centered = comparison.fractional_window(starts, window * WINDOW)
+            expected_dots = (centered * probe).sum(axis=(1, 2))
+            expected_power = np.square(centered).sum(axis=(1, 2))
+            dots, power = comparison.fractional_metrics(starts, probe, window)
+            np.testing.assert_allclose(dots, expected_dots, rtol=1e-9, atol=1e-10)
+            np.testing.assert_allclose(power, expected_power, rtol=1e-9, atol=1e-10)
+
     def test_aliases_survive_until_another_velocity_distinguishes_them(self):
         import numpy as np
         from match_preset_audio import compare_presets

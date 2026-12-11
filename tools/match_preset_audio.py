@@ -95,27 +95,64 @@ class ReferenceAudio:
             0, totals[:, WINDOW:] - totals[:, :-WINDOW] - WINDOW * np.square(means).sum(axis=2),
         )
         self.subframes = None
+        self.fractional_power = None
+        self.fractional_mean = None
 
     def prepare_subframes(self):
         if self.subframes is not None:
             return
         width = CLIP_FRAMES * PHASES
         self.subframes = np.empty((len(self.samples), PHASES, CLIP_FRAMES, 2), dtype=np.float32)
+        # Record centering and energy for both windows at every candidate offset.
+        # Their values depend on the indexed source, so reuse them across pads.
+        starts = 2 * ALIGNMENT + 1
+        self.fractional_power = np.empty((len(self.samples), PHASES, 2, starts), dtype=np.float64)
+        self.fractional_mean = np.empty((len(self.samples), PHASES, 2, starts, 2), dtype=np.float64)
         for first in range(0, len(self.samples), 16):
             block = self.spectrum[first:first + 16].copy()
             # Zero padding turns the original Nyquist bin into a conjugate pair.
             block[:, -1] *= 0.5
             interpolated = np.fft.irfft(block, FFT_FRAMES * PHASES, axis=1)
             phase_grid = interpolated[:, :width].reshape(-1, CLIP_FRAMES, PHASES, 2)
-            self.subframes[first:first + len(block)] = phase_grid.swapaxes(1, 2) * PHASES
+            batch = slice(first, first + len(block))
+            self.subframes[batch] = phase_grid.swapaxes(1, 2) * PHASES
+            samples = self.subframes[batch]
+            sums = np.pad(
+                np.cumsum(samples, axis=2, dtype=np.float64), ((0, 0), (0, 0), (1, 0), (0, 0)),
+            )
+            squares = np.square(samples, dtype=np.float64).sum(axis=3)
+            totals = np.pad(np.cumsum(squares, axis=2), ((0, 0), (0, 0), (1, 0)))
+            for window in (0, 1):
+                start = window * WINDOW
+                stop = start + WINDOW
+                means = (sums[:, :, stop:stop + starts] - sums[:, :, start:start + starts]) / WINDOW
+                raw_power = totals[:, :, stop:stop + starts] - totals[:, :, start:start + starts]
+                self.fractional_mean[batch, :, window] = means
+                self.fractional_power[batch, :, window] = np.maximum(
+                    0, raw_power - WINDOW * np.square(means).sum(axis=3),
+                )
+
+    def fractional_samples(self, rows, frames, phases, additional_frames):
+        positions = frames[:, None] + additional_frames + np.arange(WINDOW)
+        return self.subframes[rows[:, None], phases[:, None], positions]
 
     def fractional_window(self, starts, additional_frames=0):
         frames, phases = np.divmod(starts, PHASES)
         rows = np.arange(len(starts))
-        positions = frames[:, None] + additional_frames + np.arange(WINDOW)
-        window = self.subframes[rows[:, None], phases[:, None], positions].astype(np.float64)
+        window = self.fractional_samples(rows, frames, phases, additional_frames).astype(np.float64)
         window -= window.mean(axis=1, keepdims=True)
         return window
+
+    def fractional_metrics(self, starts, observation, window):
+        frames, phases = np.divmod(starts, PHASES)
+        rows = np.arange(len(starts))
+        shifted = self.fractional_samples(rows, frames, phases, window * WINDOW)
+        dots = np.einsum("nfc,fc->n", shifted, observation, dtype=np.float64)
+        # Subtract the reference means from the dot product without making
+        # a centered copy of each candidate window.
+        means = self.fractional_mean[rows, phases, window, frames]
+        dots -= np.einsum("nc,c->n", means, observation.sum(axis=0))
+        return dots, self.fractional_power[rows, phases, window, frames]
 
     def refine_alignment(self, offsets, early):
         self.prepare_subframes()
@@ -126,10 +163,9 @@ class ReferenceAudio:
         early_power = np.square(early).sum()
         for phase in range(-PHASES // 2, PHASES // 2 + 1):
             start = np.clip(integer + phase, 0, 2 * ALIGNMENT * PHASES)
-            shifted = self.fractional_window(start)
-            power = np.square(shifted).sum(axis=(1, 2))
+            products, power = self.fractional_metrics(start, early, 0)
             with np.errstate(divide="ignore", invalid="ignore"):
-                score = (shifted * early).sum(axis=(1, 2)) / np.sqrt(power * early_power)
+                score = products / np.sqrt(power * early_power)
             better = score > best_score
             best_start[better] = start[better]
             best_score[better] = score[better]
@@ -158,16 +194,16 @@ class ReferenceAudio:
         late_power = np.square(late).sum()
         if fractional:
             starts, attack, aligned_power = self.refine_alignment(offsets, early)
-            shifted = self.fractional_window(starts, WINDOW)
-            late_reference_power = np.square(shifted).sum(axis=(1, 2))
+            late_products, late_reference_power = self.fractional_metrics(starts, late, 1)
             offsets = starts / PHASES
         else:
             shifted = self.samples[rows[:, None], offsets[:, None] + WINDOW + np.arange(WINDOW)]
             late_reference_power = self.power[rows, offsets + WINDOW]
+            late_products = (shifted * late).sum(axis=(1, 2))
         audibility = FLOOR**2 * 2 * WINDOW
         with np.errstate(divide="ignore", invalid="ignore"):
             gains = 10 * np.log10(early_power / aligned_power)
-            decay = (shifted * late).sum(axis=(1, 2)) / np.sqrt(late_reference_power * late_power)
+            decay = late_products / np.sqrt(late_reference_power * late_power)
         decay = np.clip(decay, -1, 1)
         # A silent decay contributes no shape evidence. If just one decay is audible,
         # the pair fails that window even if the attack follows the same waveform.
