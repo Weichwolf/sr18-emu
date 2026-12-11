@@ -918,6 +918,51 @@ split and calibrated onset comparison remain open. The hardware
 session used 44.1 kHz and 1,024 frames with zero xruns or dropped
 MIDI events.
 
+An effects-bypassed sweep of the same snare covered 39 velocities,
+including every value from 48 through 80. The apparent attack changes
+at 51 and 77 aligned to the low-velocity source at 79 in both later
+waveform windows after shifting by the measured start positions.
+The smallest aligned correlation in those windows was 0.9957.
+Both start steps fit a velocity-to-start depth of 5 and an effective
+low-source rate near 22,950 Hz. The change at 80 persisted after
+alignment and identifies the high-velocity source.
+
+The refitted ROM uses the measured split at 80, a 22,950 Hz low source
+recovered from the velocity-79 strike, and an extended 7,100 Hz high
+source. The latter retains its first 390 ms of stored PCM, then blends
+into the decay fitted from the earlier velocity-80 kit recording.
+The two records add 32,714 PCM bytes. The original 999-entry count,
+the other 997 PCM records and the zero sample endpoints and loop
+points were verified after packing.
+
+The control and refitted ROMs were frozen before 20 new hardware takes
+at velocities 48, 50, 51, 56, 76, 77, 79, 80, 96 and 120. All 20
+refitted decays met the 1 dB limit. The largest audible 50 ms error fell
+from 44.618 to 0.802 dB. The largest first-60-ms attack RMS and dominant
+octave errors were 0.399 and 0.034 dB after alignment, and the weakest
+attack correlation was 0.94956. The 39 sweep and 20 comparison takes
+used 44.1 kHz and 1,024 frames with zero xruns or dropped MIDI events.
+JACK returned to 64 frames. The uncalibrated onset difference varied
+by 3.04 ms across the new strikes.
+
+The low-velocity follow-up observed the predicted start change at 26.
+For velocities below 26, the first-60-ms RMS was up to 0.617 dB higher
+than hardware. A further ROM reduces the low source by 0.24 dB.
+It was frozen before 24 new takes at sensitivity index 56. Two
+velocity-80 strikes served as gain references and measured a capture
+gain increase of 13.593 dB over index 28. The other 22 comparisons
+covered velocities 1 through 120 at eleven selected values. Both
+aligned 60 ms windows met the 0.5 dB RMS limit, with a maximum of
+0.391 dB, and the largest audible 50 ms decay error was 0.778 dB.
+The standard attack detector missed both velocity-1 strikes and
+detected an early transient in one velocity-7 take. The waveform
+comparison through velocity 7 used the attack window established by
+the velocity-2 takes. The weakest attack correlation was 0.92270.
+The uncalibrated onset difference varied by 2.91 ms, and the relative
+onset acceptance test remains open. The session logged zero xruns or
+dropped MIDI events. JACK returned to 64 frames and both preamps
+returned to sensitivity index 28.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
