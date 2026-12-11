@@ -640,6 +640,47 @@ and `299`. New 6.5-second holds confirmed that both decayed by the 1.55-second
 bin. There is now a usable decay capture at velocity 80 for every one of
 the 583 native drum and percussion indices in the corpus.
 
+### Bass anchors in the packed bank
+
+A second 32 MiB test image replaces the single provisional bass record with
+29 stereo anchors at velocity 80. It covers 20 requested bass indices, with
+13 anchors at MIDI note 43 and 16 at note 52. The 583 drum and percussion
+records retain byte-identical PCM and layer settings. The tables and PCM use
+32,646,206 bytes, leaving 908,226 bytes of address space.
+
+The bass reconstruction uses dry 44.1 kHz takes with decay set to sustain
+and minimum release. The Alesis manual describes those envelope controls on
+page 26. A repeated segment had to match successive periods above 0.995
+correlation and within 0.5 dB before Note Off. Each PCM record keeps the
+original attack, the measured lead-up to periodic sustain and one fitted
+loop period. Its source rate uses the firmware's integer playback step to
+keep the inferred period within 0.011 of a 44.1 kHz output frame. The test
+layers select only the recorded pitch and velocity. The actual factory
+source rates, loop boundaries and layers still require evidence.
+[Alesis reference manual, p. 26](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=26)
+
+A MIDI sweep through firmware 1.02 selected the expected PCM address on
+both channels for each of the 29 anchors. The probe logged 58 voice starts
+with the expected instrument names and velocities.
+
+The ROM and firmware runner were frozen before independent recordings of
+indices `585`, `621` and `633` at both pitches. Each velocity-80 note was
+held for 2.4 seconds. Both hardware sessions recorded zero xruns and zero
+dropped MIDI events at 44.1 kHz and 512 frames. With firmware 1.02 and
+attack alignment, the largest first-60-ms RMS error was 0.009 dB, and the
+largest RMS error in the four 100 ms sustain windows was 0.013 dB. The
+weakest correlation across those sustain windows was 0.99996. The largest
+first-window dominant octave-band error was 0.013 dB. Comparing the
+repeating waveform from 650 to 2,350 ms gave a maximum pitch deviation of
+0.0063 cent.
+
+The first 50 ms window after Note Off exceeded 1 dB on four of the six
+notes, with a maximum error of 6.41 dB. Both sides fell below −80 dBFS in
+the subsequent 50 ms windows. An envelope estimate using each note's
+preceding loop put the aligned −6 dB release crossing up to 1.56 ms
+apart. The gate timing criterion still requires an independent measurement
+of the hardware MIDI and audio transport.
+
 ### Matching the firmware's playback reference
 
 Two diagnostic ROMs played the same source captures with the same firmware
