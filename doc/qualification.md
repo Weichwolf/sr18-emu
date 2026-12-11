@@ -223,6 +223,17 @@ measurement threshold within three seconds. The three programs' snare
 attacks differed at pairwise correlations below 0.32. Both new sessions
 recorded zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames.
 
+Programs `00`–`06` were also recorded at velocities 48 and 112. The windows
+were 2.60 seconds for drums, 1.45 seconds for percussion and 1.60 seconds
+for bass, with the original note lengths. Twelve drum hits and one percussion
+hit needed longer windows. All bass recordings passed the tail check. The first
+velocity-48 Brushes session had two xruns. Its replacement was clean.
+The seven-second retakes matched the original attacks above 0.99943. The
+last active bin ended 3.45 seconds after Note On. The accepted sessions had
+zero xruns and zero dropped MIDI events. The capture audit now has all 81
+stock targets for each program `00`–`20`, covering 1,701 of 8,100 targets.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Programs `07` and `08` each have all 81 stock targets at velocities 48, 80,
 and 112. Four hits on drum pad 11 needed seven-second retakes. Their attacks
 matched the original takes at correlations above 0.9996, and the last active
@@ -568,6 +579,26 @@ L1 loop at `0xffa09786`–`0xffa097aa` accounted for 14.5%. Its forward
 conditional branch skips an indirect call and falls into a backward branch
 to the loop head. The instrumented replay preserved the timestamped SPORT0
 records from the uninstrumented replay.
+
+The same replay entered 5,434 distinct preparation addresses within the
+first 128 KiB of SDRAM. Before core cycle 457,000,000, the CPU wrote to that
+region 2,497 times. No write overlapped the window installed at the time.
+The replay recorded no CPU or memory DMA writes to that region at or after
+that cycle. A separate loader test overwrites an instruction later in the
+installed window and exercises its replacement after `SSYNC` and `CSYNC`.
+It passes with mapped RAM and traced I/O when the runner invalidates the
+active block on the store.
+
+Extended blocks in SDRAM with write monitoring preserved all 175,991 SPORT0
+records and 89,409 PCM frames. In the 1,413-step offline replay, the prepared
+pass needed compilation in 10 steps, down from 59. Across the 626 fully
+prepared steps after startup, median wall time was 6.62 ms and p99 was
+9.21 ms. The preceding replay with basic blocks in SDRAM measured 10.22 ms
+and 17.26 ms over 604 fully prepared steps after startup.
+In a separate instrumented run, transfers to the host after startup fell
+from 34,312,675 to 17,929,896 while the SPORT0 trace stayed identical.
+The MIDI-clock replay of the diagnostic preset pattern also reproduced
+all 262,796 timestamped SPORT0 words.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

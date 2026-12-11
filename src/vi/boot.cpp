@@ -53,10 +53,8 @@ struct CachedBlock {
       std::uint32_t pc, std::span<const std::byte> code, std::optional<std::uint32_t> stop_before) {
     const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
     const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
-    const auto selection = Board::instruction_ram(pc) ? blackfin::CodeSelection::extended_blocks
-                                                      : blackfin::CodeSelection::basic_blocks;
     auto prepared = blackfin::Core::compile({.identity = "sr18-application", .variants = variants},
-                                            {.selection = selection,
+                                            {.selection = blackfin::CodeSelection::extended_blocks,
                                              .block_instruction_limit = block_instruction_limit,
                                              .stop_before = stop_before});
     if (!prepared) { return std::unexpected(prepared.error()); }
@@ -255,6 +253,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                         .cycles = current};
     }
   }
+  board.watch_instructions(pc, code.size());
   core.install(block->image, 0);
   return std::nullopt;
 }
