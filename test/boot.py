@@ -141,6 +141,51 @@ class ApplicationBootTest(unittest.TestCase):
             "Reached 0xffa08026",
         ])
 
+    def test_native_artifacts_reopen_and_repair(self):
+        loader = loader_fixture(CODE)
+        args = ("--stop-at", "0xffa08026", "--trace")
+        reference = self.launch(loader, *args)
+        self.assertEqual(reference.returncode, 0, reference.stderr)
+        with TemporaryDirectory() as directory:
+            cache = Path(directory) / "native objects"
+
+            def run():
+                proc = self.launch(loader, *args, "--aot-cache", str(cache))
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stdout, reference.stdout)
+                return proc.stderr
+
+            self.assertRegex(run(), r"AOT cache: 0 loaded, [1-9]\d* compiled, 0 write failures")
+            artifacts = list(cache.glob("*/*.bfa"))
+            self.assertGreater(len(artifacts), 1)
+            warm = f"AOT cache: {len(artifacts)} loaded, 0 compiled, 0 write failures"
+            self.assertIn(warm, run())
+
+            damaged = artifacts[0]
+            damaged.write_bytes(b"interrupted write")
+            self.assertIn(
+                f"AOT cache: {len(artifacts) - 1} loaded, 1 compiled, 0 write failures",
+                run(),
+            )
+            self.assertIn(warm, run())
+
+    def test_native_artifact_write_failure_keeps_firmware_running(self):
+        loader = loader_fixture(CODE)
+        with TemporaryDirectory() as directory:
+            args = ("--stop-at", "0xffa08026", "--aot-cache", directory)
+            cold = self.launch(loader, *args)
+            self.assertEqual(cold.returncode, 0, cold.stderr)
+            artifacts = list(Path(directory).glob("*/*.bfa"))
+            self.assertGreater(len(artifacts), 0)
+            blocked = artifacts[0]
+            blocked.unlink()
+            blocked.mkdir()
+            result = self.launch(loader, *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, cold.stdout)
+            self.assertIn("1 compiled, 1 write failures", result.stderr)
+            self.assertEqual(sorted(blocked.parent.iterdir()), sorted(artifacts))
+
     def test_masked_wake(self):
         # Encode R0 = 0 in the place of R0 = 1, keeping the PLL wake disabled.
         masked = CODE[:8] + bytes.fromhex("00 60") + CODE[10:]

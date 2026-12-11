@@ -27,7 +27,7 @@ add_library(sr18_vi STATIC
   src/vi/sport.cpp
   src/vi/timers.cpp
   src/vi/uart.cpp)
-add_executable(sr18-emu src/app/main.cpp)
+add_executable(sr18-emu src/app/main.cpp src/host/aot/cache.cpp)
 target_compile_features(sr18_vi PUBLIC cxx_std_23)
 set_target_properties(sr18_vi sr18-emu PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_definitions(sr18-emu PRIVATE SR18_EMU_VERSION="${PROJECT_VERSION}")

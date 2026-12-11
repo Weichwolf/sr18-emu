@@ -3,6 +3,7 @@
 #include "host/audio/wav.hpp"
 #endif
 
+#include "host/aot/cache.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
 #include "vi/panel.hpp"
@@ -136,6 +137,7 @@ bool save_flash_image(const char *path, std::span<const std::byte> image) {
 }
 
 struct FilePaths {
+  const char *aot_cache{};
   const char *sound_rom{};
   const char *midi_input{};
   const char *midi_output{};
@@ -198,6 +200,70 @@ std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std
 #endif
 }
 
+int execute_firmware(std::span<const std::byte> loader,
+                     sr18::BootOptions options,
+                     const FilePaths &files) {
+  std::optional<sr18::host::aot::Cache> aot_cache;
+  if (files.aot_cache != nullptr) {
+    auto cache = sr18::host::aot::Cache::open(files.aot_cache);
+    if (!cache) {
+      std::cerr << cache.error() << '\n';
+      return EXIT_FAILURE;
+    }
+    aot_cache.emplace(std::move(*cache));
+    options.native_preparation = {
+        .owner = &*aot_cache, .prepare = [](void *owner, const auto &image, const auto &settings) {
+          return static_cast<sr18::host::aot::Cache *>(owner)->prepare(image, settings);
+        }};
+  }
+
+  std::ofstream sport_output;
+  std::ofstream midi_output;
+  if (!open_output(sport_output, files.sport_output, "SPORT0") ||
+      !open_output(midi_output, files.midi_output, "MIDI")) {
+    return EXIT_FAILURE;
+  }
+  if (sport_output.is_open()) { options.sport_out = &sport_output; }
+  if (midi_output.is_open()) { options.midi_out = &midi_output; }
+  const auto result = launch_firmware(loader, options, files.wav_output);
+  if (aot_cache) {
+    const auto stats = aot_cache->stats();
+    std::cerr << std::format("AOT cache: {} loaded, {} compiled, {} write failures\n",
+                             stats.loaded,
+                             stats.compiled,
+                             stats.write_failures);
+  }
+  const auto sport_ok = close_output(sport_output, files.sport_output, "SPORT0");
+  const auto midi_ok = close_output(midi_output, files.midi_output, "MIDI");
+  if (!sport_ok || !midi_ok) { return EXIT_FAILURE; }
+  if (!result) {
+    std::cerr << result.error() << '\n';
+    return EXIT_FAILURE;
+  }
+  if (files.flash_output != nullptr && requested_stop(result->stop) &&
+      !save_flash_image(files.flash_output, options.flash_image)) {
+    return EXIT_FAILURE;
+  }
+  switch (result->stop) {
+    case sr18::BootStop::requested_address:
+      std::cout << std::format("Reached 0x{:08x}\n", result->pc);
+      return EXIT_SUCCESS;
+    case sr18::BootStop::requested_cycle:
+      std::cout << std::format("Reached cycle {} at 0x{:08x}\n", result->cycles, result->pc);
+      return EXIT_SUCCESS;
+    case sr18::BootStop::waiting_for_wakeup:
+      std::cerr << std::format("Waiting for a board wakeup at 0x{:08x}\n", result->pc);
+      return EXIT_FAILURE;
+    case sr18::BootStop::preparation_required:
+      std::cerr << std::format("Native preparation required at 0x{:08x}\n", result->pc);
+      return EXIT_FAILURE;
+    case sr18::BootStop::diagnostic:
+      std::cerr << std::format("Stopped at 0x{:08x} with {}\n", result->pc, result->detail);
+      return EXIT_FAILURE;
+  }
+  return EXIT_FAILURE;
+}
+
 int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &files) {
   std::vector<std::byte> sound_rom;
   if (files.sound_rom != nullptr) {
@@ -249,45 +315,7 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
     std::cerr << loader.error() << '\n';
     return EXIT_FAILURE;
   }
-
-  std::ofstream sport_output;
-  std::ofstream midi_output;
-  if (!open_output(sport_output, files.sport_output, "SPORT0") ||
-      !open_output(midi_output, files.midi_output, "MIDI")) {
-    return EXIT_FAILURE;
-  }
-  if (sport_output.is_open()) { options.sport_out = &sport_output; }
-  if (midi_output.is_open()) { options.midi_out = &midi_output; }
-  const auto result = launch_firmware(*loader, options, files.wav_output);
-  const auto sport_ok = close_output(sport_output, files.sport_output, "SPORT0");
-  const auto midi_ok = close_output(midi_output, files.midi_output, "MIDI");
-  if (!sport_ok || !midi_ok) { return EXIT_FAILURE; }
-  if (!result) {
-    std::cerr << result.error() << '\n';
-    return EXIT_FAILURE;
-  }
-  if (files.flash_output != nullptr && requested_stop(result->stop) &&
-      !save_flash_image(files.flash_output, flash)) {
-    return EXIT_FAILURE;
-  }
-  switch (result->stop) {
-    case sr18::BootStop::requested_address:
-      std::cout << std::format("Reached 0x{:08x}\n", result->pc);
-      return EXIT_SUCCESS;
-    case sr18::BootStop::requested_cycle:
-      std::cout << std::format("Reached cycle {} at 0x{:08x}\n", result->cycles, result->pc);
-      return EXIT_SUCCESS;
-    case sr18::BootStop::waiting_for_wakeup:
-      std::cerr << std::format("Waiting for a board wakeup at 0x{:08x}\n", result->pc);
-      return EXIT_FAILURE;
-    case sr18::BootStop::preparation_required:
-      std::cerr << std::format("Native preparation required at 0x{:08x}\n", result->pc);
-      return EXIT_FAILURE;
-    case sr18::BootStop::diagnostic:
-      std::cerr << std::format("Stopped at 0x{:08x} with {}\n", result->pc, result->detail);
-      return EXIT_FAILURE;
-  }
-  return EXIT_FAILURE;
+  return execute_firmware(*loader, options, files);
 }
 
 int invalid_arguments() {
@@ -302,6 +330,7 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
   };
 
   constexpr std::array file_options{
+      FileOption{.name = "--aot-cache", .path = &FilePaths::aot_cache},
       FileOption{.name = "--sound-rom", .path = &FilePaths::sound_rom},
       FileOption{.name = "--midi-in", .path = &FilePaths::midi_input},
       FileOption{.name = "--midi-out", .path = &FilePaths::midi_output},
@@ -341,6 +370,7 @@ int main(int argc, char *argv[]) {
   if (argc == 1 || option == "--help" || option == "-h") {
     std::cout << "Usage: sr18-emu [--help | --version]\n"
                  "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
+                 "                [--aot-cache DIRECTORY]\n"
                  "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--panel-in FILE]\n"
                  "                [--midi-in FILE] [--midi-out NEW_FILE]\n"
                  "                [--flash-in FILE] [--flash-out NEW_FILE]\n"

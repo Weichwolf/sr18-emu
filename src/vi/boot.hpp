@@ -13,6 +13,13 @@
 #include <span>
 #include <string>
 
+namespace blackfin {
+class NativeImage;
+struct CodeImage;
+struct CompileOptions;
+struct PreparationError;
+}
+
 namespace sr18 {
 
 enum class BootStop : std::uint8_t {
@@ -44,6 +51,15 @@ struct SportOutput {
   void (*emit)(void *owner, SportWord word) noexcept {};
 };
 
+struct NativePreparation {
+  using Prepare = std::expected<blackfin::NativeImage, blackfin::PreparationError> (*)(
+      void *owner, const blackfin::CodeImage &image, const blackfin::CompileOptions &options);
+
+  void *owner{};
+  // Called for a single firmware block during on-demand preparation.
+  Prepare prepare{};
+};
+
 struct BootOptions {
   std::optional<std::uint32_t> stop_before;
   // The one-shot runner uses this deadline. A session supplies each deadline to run_until.
@@ -57,11 +73,13 @@ struct BootOptions {
   std::span<std::byte> flash_image;
   std::span<const PanelContact> panel_input;
   SportOutput sport_output;
+  NativePreparation native_preparation;
 };
 
 class Application {
 public:
-  // The sound ROM, panel schedule and output destinations must outlive the session.
+  // The sound ROM, panel schedule, output destinations and preparation owner must outlive the
+  // session.
   static std::expected<Application, std::string> create(std::span<const std::byte> loader,
                                                         const BootOptions &options = {});
   Application(Application &&) noexcept;
