@@ -604,6 +604,51 @@ returned the same candidate sets for programs `00`–`03`. The gain check and
 the additional notes and velocities still give `600` for `00`, `602` or `606`
 for `01`, `603` for `02`, and `615` for `03`.
 
+Programs `00`–`09` had a separate velocity-80 pass with the three master
+effects bypassed. It kept the factory pad envelope and filter. The first pass
+compared 270 targets at 44.1 kHz and a 2,048-frame JACK period. The dry passes
+identified sounds at the same sensitivity settings. Follow-ups used
+velocities 48 and 112 for open sound assignments, and longer windows for
+unfinished bypassed tails. The additional dry notes were held for 700 ms.
+
+The 1,024-frame retakes brought the effects-bypassed set to 270 usable
+targets, covering all 24 pads and three bass pitches in each program. The
+25 additional dry sessions supplied 178 usable targets of 188. All 48
+sessions passed the 44.1 kHz capture checks with zero xruns and dropped
+MIDI events. In 24 matched retakes, the recorded onset was 67.48–70.48 ms
+earlier at 1,024 frames than at 2,048 frames. These comparisons measure the
+change between capture settings and leave absolute calibration open.
+
+Across the three dry velocities, 222 of 250 assignments had one
+gain-compatible sound index, 13 had several and 15 had none. The
+effects-bypassed recordings gave 187 unique level, pan and integer tuning
+fits. In 174 of those cases, the sound index was also unique. The local
+100-slot program image now contains 1,389 fitted drum and percussion
+pads across 81 programs. All 997 PCM records, including the 57 looped
+records, are byte-identical to the preceding image.
+
+The independent comparison recorded one drum pad and one percussion pad
+per program with 160 ms and 410 ms holds. The image was frozen after testing
+Decay 0 and 99 against the previous recordings. On 20 new strikes, 15 met
+the attack RMS and dominant-octave limits, 17 met the 1 dB decay limit, and
+14 met all three. The program `09` percussion pad 10 replay was about
+5.2 dB too loud. Applying the stored-gain correction to index `492` gave
+at most 0.036 dB attack RMS error and 0.168 dB decay error across three
+fresh strikes at velocities 48, 80 and 112.
+
+Five additional dry bass strikes covered programs `00`, `02`, `03`, `04`
+and `05` at pitches and velocities already present in the bank. A diagnostic
+image uses the recovered assignments and estimates of the dry program level.
+With all bass records loadable, the unmodified firmware played all five
+notes using MIDI program selection. Four met the attack limits and three
+also stayed within the decay limit. The release and the stock settings
+remain open for these bass programs.
+
+The 240 velocity-80 drum and percussion pairs from the physical unit
+compare the stock mix with all master effects bypassed. Of those, 204
+differed by more than 0.5 dB in first-60-ms RMS on at least one channel.
+The stock effect settings still require firmware replay comparisons.
+
 The velocity-80 dry screen for programs `10`–`12` recorded 81 usable takes
 at 44.1 kHz with a 512-frame JACK period, zero xruns and zero lost MIDI
 events. Both OCTA-CAPTURE inputs used sensitivity index 28. After alignment
@@ -2076,6 +2121,12 @@ preserved the 262,796 timed SPORT0 words and 133,509 stereo PCM frames in
 the same SR-18 replay. The core tests cover forward and backward targets,
 a call from the bottom of a hardware loop, and an unaligned target.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/173)
+
+The same replay with Blackfin reverse-carry addressing preserved all
+262,796 SPORT0 words and 133,509 stereo PCM frames bit for bit. The new
+core test covers the full pointer and index address sequence and an index
+increment issued alongside a load from the original index.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/175)
 
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
