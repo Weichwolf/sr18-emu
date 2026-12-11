@@ -138,6 +138,7 @@ bool save_flash_image(const char *path, std::span<const std::byte> image) {
 struct FilePaths {
   const char *sound_rom{};
   const char *midi_input{};
+  const char *midi_output{};
   const char *panel_input{};
   const char *sport_output{};
   const char *wav_output{};
@@ -162,6 +163,20 @@ std::expected<std::vector<std::byte>, std::string> load_application(const char *
 
 bool requested_stop(sr18::BootStop stop) noexcept {
   return stop == sr18::BootStop::requested_address || stop == sr18::BootStop::requested_cycle;
+}
+
+bool open_output(std::ofstream &stream, const char *path, std::string_view name) {
+  if (path == nullptr) { return true; }
+  stream.open(path, std::ios::noreplace);
+  if (!stream) { std::cerr << std::format("Cannot create {} output {}\n", name, path); }
+  return static_cast<bool>(stream);
+}
+
+bool close_output(std::ofstream &stream, const char *path, std::string_view name) {
+  if (!stream.is_open()) { return true; }
+  stream.close();
+  if (!stream) { std::cerr << std::format("Cannot write {} output {}\n", name, path); }
+  return static_cast<bool>(stream);
 }
 
 std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std::byte> loader,
@@ -236,22 +251,17 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
   }
 
   std::ofstream sport_output;
-  if (files.sport_output != nullptr) {
-    sport_output.open(files.sport_output, std::ios::noreplace);
-    if (!sport_output) {
-      std::cerr << std::format("Cannot create SPORT0 output {}\n", files.sport_output);
-      return EXIT_FAILURE;
-    }
-    options.sport_out = &sport_output;
+  std::ofstream midi_output;
+  if (!open_output(sport_output, files.sport_output, "SPORT0") ||
+      !open_output(midi_output, files.midi_output, "MIDI")) {
+    return EXIT_FAILURE;
   }
+  if (sport_output.is_open()) { options.sport_out = &sport_output; }
+  if (midi_output.is_open()) { options.midi_out = &midi_output; }
   const auto result = launch_firmware(*loader, options, files.wav_output);
-  if (sport_output.is_open()) {
-    sport_output.close();
-    if (!sport_output) {
-      std::cerr << std::format("Cannot write SPORT0 output {}\n", files.sport_output);
-      return EXIT_FAILURE;
-    }
-  }
+  const auto sport_ok = close_output(sport_output, files.sport_output, "SPORT0");
+  const auto midi_ok = close_output(midi_output, files.midi_output, "MIDI");
+  if (!sport_ok || !midi_ok) { return EXIT_FAILURE; }
   if (!result) {
     std::cerr << result.error() << '\n';
     return EXIT_FAILURE;
@@ -294,6 +304,7 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
   constexpr std::array file_options{
       FileOption{.name = "--sound-rom", .path = &FilePaths::sound_rom},
       FileOption{.name = "--midi-in", .path = &FilePaths::midi_input},
+      FileOption{.name = "--midi-out", .path = &FilePaths::midi_output},
       FileOption{.name = "--panel-in", .path = &FilePaths::panel_input},
       FileOption{.name = "--flash-in", .path = &FilePaths::flash_input},
       FileOption{.name = "--flash-out", .path = &FilePaths::flash_output},
@@ -330,8 +341,9 @@ int main(int argc, char *argv[]) {
   if (argc == 1 || option == "--help" || option == "-h") {
     std::cout << "Usage: sr18-emu [--help | --version]\n"
                  "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
-                 "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--midi-in FILE]\n"
-                 "                [--panel-in FILE] [--flash-in FILE] [--flash-out NEW_FILE]\n"
+                 "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--panel-in FILE]\n"
+                 "                [--midi-in FILE] [--midi-out NEW_FILE]\n"
+                 "                [--flash-in FILE] [--flash-out NEW_FILE]\n"
                  "                [--sport-out NEW_FILE] [--wav-out NEW_FILE] [--trace]\n"
                  "Load and run the original SR-18 application.\n";
     return EXIT_SUCCESS;

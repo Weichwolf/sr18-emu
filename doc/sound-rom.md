@@ -760,9 +760,40 @@ At index `600`, the 414.76 ms period begins after 4.5 seconds in the
 capture. The test layout therefore has a substantial lead-in. A
 32,048 Hz inverse-interpolation fit keeps its stereo record and table
 entry to 625,192 bytes. The simulated playback fit predicted at most
-0.002 dB RMS error in an audible 50 ms window within the source interval. The separate pilot bank that includes it uses 33,517,020
-bytes. It still needs firmware playback and a fresh hardware comparison
-at index `600`.
+0.002 dB RMS error in an audible 50 ms window within the source interval.
+The separate pilot bank that includes it uses 33,517,020 bytes.
+
+Unmodified firmware 1.02 played the frozen pilot at MIDI note 60 and
+velocity 80. Two fresh hardware takes held that note for 5.8 and 6.7 seconds
+at 44.1 kHz with zero xruns and zero dropped MIDI events. After attack
+alignment, the first-60-ms RMS error was at most 0.003 dB and the dominant
+octave-band error was at most 0.005 dB. The held 50 ms windows differed by
+at most 0.466 dB per channel, including the repeated section. The inferred
+repeat rate differed by at most 0.00020 cent.
+
+The first 100 ms after the scheduled Note Off differed by 3.55 and
+12.59 dB respectively, with subsequent measured release windows below
+−80 dBFS on both sides. The emulator's −6 dB envelope crossing led the
+hardware's by 1.66–1.79 ms after attack alignment. The minimum-release
+comparison remains outside the acceptance limit. Absolute gate timing
+requires a separately measured MIDI and audio transport offset.
+
+For 14 of the 16 long-period candidates, a denser search found an earlier
+start for the same repeat period. Repeating the selected segment against
+the original held-note take gave at most 0.379 dB stereo-channel RMS error
+and at least 0.9952 correlation across the audible 50 ms windows. The
+earlier starts remove a combined 24.43 seconds of lead-in, or about 3.13 MB
+at 32,048 Hz with two 16-bit channels. This screen compares the source
+waveforms before firmware interpolation. The complete set of 16 stereo
+records would still use about 6.55 MB at that common storage rate.
+
+A separate 32 MiB pilot image applies the shorter lead-ins to `604`, `610`
+and `626` at MIDI note 60 and velocity 80. The three records and their table
+entries use 515,892 bytes and leave 146,712 bytes in the image. Existing PCM
+records and loop offsets are byte-identical. A voice probe with unchanged
+firmware 1.02 found the expected PCM base address and both voice channels
+for each of the three sounds. The new records need independent waveform
+comparisons.
 
 ### Matching the firmware's playback reference
 

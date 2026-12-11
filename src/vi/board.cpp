@@ -168,6 +168,7 @@ Board::Board(const BootOptions &options)
       spi_(options.flash_image),
       trace_(options.trace),
       sport_out_(options.sport_out),
+      midi_out_(options.midi_out),
       sport_output_(options.sport_output) {
   ram_.reserve(memory_.size());
   for (auto &region : memory_) {
@@ -349,8 +350,11 @@ void Board::advance_uart() {
   while (const auto next = midi_deadline()) {
     if (*next > now) { break; }
     clock.cycles = *next;
-    if (const auto byte = uart_.service(clock); byte && trace_ != nullptr) {
-      *trace_ << std::format("MIDI-TX {} {:02x}\n", byte->cycle, byte->value);
+    if (const auto byte = uart_.service(clock)) {
+      if (trace_ != nullptr) {
+        *trace_ << std::format("MIDI-TX {} {:02x}\n", byte->cycle, byte->value);
+      }
+      if (midi_out_ != nullptr) { *midi_out_ << std::format("{} {}\n", byte->cycle, byte->value); }
     }
     if (!midi_input_.empty() && midi_input_.front().cycle == *next) {
       uart_.receive(midi_input_.front().value);
