@@ -981,6 +981,46 @@ these ten notes. All ten exceeded 1 dB from 0 to 10 ms. Both paths fell
 below −80 dBFS in the 10–50 and 50–100 ms windows. The short diagnostic
 windows expose errors that the longer decay windows can average out.
 
+### Bass release repeatability
+
+Repeat the independent 1,150 ms gates in programs 01, 06, 07, 08, 09
+and 15 and the 1,350 ms gates in the program 12 trial. Keep both
+scheduled attacks per program. For a third pass move only the Note Off
+messages 250 ms later. The four new hardware sessions yielded 28 usable
+takes with zero xruns and no MIDI drops at 44.1 kHz and 1,024 frames.
+JACK returned to 64 frames, the original routes and sensitivity 28 on
+both inputs.
+
+For a hardware-only control, align the two new attacks to the first
+hardware capture using the 60 ms matcher. Apply the same 20 Hz high-pass
+filter to all three takes. Use `release_audio.compare_gate_repeats` with
+the two short takes and the held control. Exclude program 15 from the
+acoustic summary because the first attack comparison reached the
+six-millisecond alignment boundary and failed the 0.995 threshold.
+
+Across the other 12 pairs, maximum channel RMS variation was 0.008 dB
+from −50 to −10 ms. Three pairs differed by more than 1 ms at the
+paired −6 dB crossing, with the largest difference at 2.744 ms in
+program 12. Of ten audible pairs in the first 50 ms after Note Off,
+six differed by more than 1 dB (median absolute error across the ten
+1.983 dB, maximum 9.908 dB). No pair reached −80 dBFS at 50–100 ms.
+These measurements include MIDI transport and the hardware audio path.
+
+The repeated firmware runs reproduced both complete SPORT0 trace hashes
+and both rendered WAV files exactly. Use `first_sport_difference` on
+the short and extended `render_sport.decode_trace` results, with the
+cycle of the last Note Off byte. All 14 pairs had identical primary
+words for 5 ms before that byte. The first difference occurred in slot
+zero of a native stereo frame divisible by eight, 111,972–177,252 core
+cycles (0.280–0.443 ms) later. The acoustic −6 dB crossing
+is measured separately.
+
+With attacks aligned to firmware as in the original scoring, 10 of 12
+original and 12 of 12 repeated hardware crossings differed from firmware
+by more than 1 ms outside program 15. The observed hardware variation
+does not account for every mismatch. Keep the gate and decay limits and
+the original scores unchanged.
+
 ### Sustained bass in program 14
 
 Index 608 at note 43, velocity 80, repeated from about 325 ms while

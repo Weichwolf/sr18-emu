@@ -43,20 +43,32 @@ def release_crossing(region):
     return None
 
 
-def compare_release(hardware, firmware, hardware_gate, firmware_gate):
-    """Use the caller's calibrated gates without shifting either signal to fit its tail."""
-    reference = gate_region(hardware, hardware_gate)
-    rendered = gate_region(firmware, firmware_gate)
+def window_errors(reference, rendered, gate, ranges):
+    """Absolute stereo power errors at the original gate, with inaudible channels omitted."""
+    if any(signal.ndim != 2 or signal.shape[1] != 2 for signal in (reference, rendered)):
+        raise ValueError("expected stereo samples")
     windows = []
-    for first, last in zip(WINDOWS_MS, WINDOWS_MS[1:]):
-        start = RATE // 4 + round(first * RATE / 1000)
-        end = RATE // 4 + round(last * RATE / 1000)
-        levels = np.array([np.mean(signal[start:end] ** 2, axis=0)
+    for first, last in ranges:
+        start = gate + round(first * RATE / 1000)
+        end = gate + round(last * RATE / 1000)
+        if start < 0 or end <= start or end > min(len(reference), len(rendered)):
+            raise ValueError("incomplete release window")
+        levels = np.array([np.mean(np.square(signal[start:end], dtype=np.float64), axis=0)
                            for signal in (reference, rendered)])
+        if not np.isfinite(levels).all():
+            raise ValueError("expected finite release levels")
         db = 10 * np.log10(np.maximum(levels, 1e-30))
         errors = [float(abs(db[0, ch] - db[1, ch])) if levels[:, ch].max() >= AUDIBLE_POWER
                   else None for ch in range(2)]
         windows.append({"start_ms": first, "end_ms": last, "error_db": errors})
+    return windows
+
+
+def compare_release(hardware, firmware, hardware_gate, firmware_gate):
+    """Use the caller's calibrated gates without shifting either signal to fit its tail."""
+    reference = gate_region(hardware, hardware_gate)
+    rendered = gate_region(firmware, firmware_gate)
+    windows = window_errors(reference, rendered, RATE // 4, zip(WINDOWS_MS, WINDOWS_MS[1:]))
     return {"hardware_crossing_ms": release_crossing(reference),
             "firmware_crossing_ms": release_crossing(rendered), "windows": windows}
 
@@ -124,3 +136,48 @@ def measure_paired_release(short, held, gate, held_gate):
     aligned = np.column_stack([np.interp(positions, frames, channel) for channel in held.T])
     report["crossing_ms"] = paired_release_ms(short, aligned, gate)
     return report
+
+
+def compare_gate_repeats(first, second, held, gate, held_gate):
+    """Compare two attack-aligned short takes against a shared longer control.
+
+    Use the same calibrated gain and attack origin for all three arrays.
+    Both short takes keep their original positions throughout the measurement.
+    """
+    crossings = [measure_paired_release(signal, held, gate, held_gate)
+                 for signal in (first, second)]
+    a, b = (item["crossing_ms"] for item in crossings)
+    windows = window_errors(first, second, gate, ((-50, -10), (0, 50), (50, 100)))
+    return {"takes": crossings, "crossing_delta_ms": None if a is None or b is None else b - a,
+            "windows": windows}
+
+
+def first_sport_difference(short_trace, held_trace, gate_cycle):
+    """Locate the first changed SPORT0 word near the final MIDI Note Off byte.
+
+    Supply two decode_trace results. Require 5 ms of identical output before
+    the gate and search the next 10 ms, before resampling or attack alignment.
+    """
+    from render_sport import CORE_RATE, WORD_CYCLES
+
+    start, short, _ = short_trace
+    other_start, held, _ = held_trace
+    if start != other_start:
+        raise ValueError("SPORT0 traces have different origins")
+    # Bound the interval using the first word at or after each cycle.
+    def word(cycle):
+        return -((start - cycle) // WORD_CYCLES)
+
+    first = word(gate_cycle - CORE_RATE // 200)
+    gate = word(gate_cycle)
+    end = word(gate_cycle + CORE_RATE // 100)
+    if first < 0 or end > min(short.size, held.size):
+        raise ValueError("incomplete SPORT0 gate interval")
+    changes = np.flatnonzero(short.reshape(-1)[first:end] != held.reshape(-1)[first:end])
+    if not len(changes):
+        return None
+    index = first + int(changes[0])
+    if index < gate:
+        raise ValueError("SPORT0 traces differ before Note Off")
+    return {"frame": index // 2, "slot": index % 2,
+            "delay_cycles": start + index * WORD_CYCLES - gate_cycle}
