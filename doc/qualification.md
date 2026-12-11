@@ -117,6 +117,26 @@ Index 632 was distinct at both velocities. This comparison leaves the exact
 sound count and the mapping to printed names open. Check the boundaries again
 when testing a different sound ROM revision.
 
+For MIDI note 60, 112 additional dry takes filled the missing combinations at
+velocities 48, 80 and 112. Each held the note for 1.6 seconds in a three-second
+window. The coverage audit verified the MIDI event files and WAV hashes for
+all 150 combinations of requested indices `585`–`634` and the three
+velocities. The three new capture sessions and a separate 15-take boundary
+session had zero xruns and zero dropped MIDI events at 44.1 kHz and 512 frames.
+
+In that boundary session, requests `633`, `634`, `635` and `1499` agreed at
+note 60 across both 60 ms comparison windows with correlations above 0.9998.
+Attack levels differed by less than 0.004 dB. The attack of `632` differed at
+velocities 48 and 80. At velocity 112 it matched the shape of `633`, which
+played 3.63 dB louder. Keep the requested indices distinct from the 50 sound
+IDs in the published list.
+
+Band-limited transposition from note 43 to 60 gave correlations of at least
+0.98 in both windows for 48 of 150 index and velocity pairs. From note 52 to
+60, 86 of 150 pairs reached that threshold. Use these comparisons to screen
+for reusable source material and retain the separate pitch recordings when
+the comparison gives insufficient evidence.
+
 Verify each of the 100 factory kits selected by preset MIDI programs `00`–`99`
 using independent hardware takes. Compare drum and percussion pad mappings and
 bass across quiet, midrange and hard velocities, with extra probes when a layer
@@ -300,6 +320,11 @@ kit-specific layer gain. For example, the individual percussion matches
 in program `01` were 5.22 dB below the indexed reference, while the drum
 matches were within 0.03 dB. Stock mix and effects comparisons remain open.
 
+Rechecking bass note 60 at velocity 80 against all 50 requested bass indices
+returned the same candidate sets for programs `00`–`03`. The gain check and
+the additional notes and velocities still give `600` for `00`, `602` or `606`
+for `01`, `603` for `02`, and `615` for `03`.
+
 Dry takes of drum pads 1 and 2 matched firmware multisample indices `46`
 and `135` in program `13`, and `16` and `77` in program `14`. At each of
 velocities 48, 80 and 112, each take had one match among 582 or 583 compared
@@ -473,6 +498,12 @@ Selecting each prepared Blackfin variant without copying the compilation
 report preserved the same SPORT0 words and 44.1 kHz PCM frames. In an isolated
 benchmark alternating two prepared images, the median installation time went
 from 18.05 ns to 4.48 ns per call.
+
+Skipping calls to the Blackfin event dispatcher when no interrupt is latched
+and the timer is in the future preserved the same SPORT0 stream and rendered
+PCM. The median time per guest instruction in an isolated RAM load and branch
+loop went from 9.36 ns to 7.66 ns. The firmware replay still exceeded the
+64-frame callback deadline.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
