@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace sr18::host::audio {
 namespace {
@@ -27,6 +28,64 @@ constexpr std::size_t output_frames = 512;
 constexpr auto full_scale = 0x1p31F;
 using Converter = std::unique_ptr<SRC_STATE, decltype(&src_delete)>;
 
+// One output frame advances the source clock by exactly 15625/15876.
+constexpr std::size_t phases = 15876;
+constexpr std::size_t advance = 15625;
+constexpr std::size_t taps = 128;
+constexpr std::size_t terms = 10;
+static_assert(ratio == static_cast<double>(phases) / advance);
+static_assert(input_frames * 2 <= output_frames);
+constexpr std::array<std::array<double, terms>, taps> polynomial{{
+#include "host/audio/live_filter.inc"
+}};
+
+struct LiveFilter {
+  using Frame = std::array<float, pcm_channels>;
+  using Row = std::array<float, taps>;
+
+  LiveFilter() : table(phases) {
+    // Expand once before activation. No floating-point clock or interpolation in the worker.
+    for (std::size_t index = 0; index < phases; ++index) {
+      const auto x = (static_cast<double>(index) * (2.0 / phases)) - 1.0;
+      for (std::size_t tap = 0; tap < taps; ++tap) {
+        double value{};
+        for (auto term = terms; term > 0; --term) { value = value * x + polynomial[tap][term - 1]; }
+        table[index][tap] = static_cast<float>(value);
+      }
+    }
+  }
+
+  std::size_t convert(std::span<const float> input, std::span<float> output) noexcept {
+    std::size_t count{};
+    for (std::size_t i = 0; i < input.size(); i += pcm_channels) {
+      // Mirror the ring so each dot product sees contiguous newest-first frames.
+      cursor = (cursor == 0 ? taps : cursor) - 1;
+      history[cursor] = {input[i], input[i + 1]};
+      history[cursor + taps] = history[cursor];
+      while (phase < phases) {
+        const auto &row = table[phase];
+        double left{};
+        double right{};
+        for (std::size_t tap = 0; tap < taps; ++tap) {
+          const auto &frame = history[cursor + tap];
+          left += static_cast<double>(frame[0]) * row[tap];
+          right += static_cast<double>(frame[1]) * row[tap];
+        }
+        output[count++] = static_cast<float>(left);
+        output[count++] = static_cast<float>(right);
+        phase += advance;
+      }
+      phase -= phases;
+    }
+    return count;
+  }
+
+  std::vector<Row> table;
+  std::array<Frame, taps * 2> history{};
+  std::size_t cursor{};
+  std::size_t phase{};
+};
+
 }
 
 struct PcmStream::Impl {
@@ -38,6 +97,7 @@ struct PcmStream::Impl {
   bool process() noexcept;
   bool finish() noexcept;
 
+  std::unique_ptr<LiveFilter> live;
   Converter converter;
   PcmOutput output;
   std::array<float, input_frames * pcm_channels> native{};
@@ -46,6 +106,7 @@ struct PcmStream::Impl {
   std::optional<float> first_slot;
   std::optional<std::uint64_t> previous_cycle;
   std::string_view error;
+  bool received_frame{};
   bool finished{};
 };
 
@@ -69,6 +130,7 @@ void PcmStream::Impl::put(SportWord word) noexcept {
   native[used++] = *first_slot;
   native[used++] = sample;
   first_slot.reset();
+  received_frame = true;
   if (used == native.size()) { static_cast<void>(process()); }
 }
 
@@ -104,6 +166,16 @@ bool PcmStream::Impl::convert(std::span<const float> input, bool final) noexcept
 
 bool PcmStream::Impl::process() noexcept {
   if (!error.empty()) { return false; }
+  if (live) {
+    if (used == 0) { return true; }
+    const auto count = live->convert(std::span(native).first(used), converted);
+    used = 0;
+    if (!output.write(output.owner, std::span(converted).first(count))) {
+      error = "Cannot write stereo PCM";
+      return false;
+    }
+    return true;
+  }
   if (used <= pcm_channels) { return true; }
   // Keep one complete frame so the final call can flag the end of real input.
   const auto count = used - pcm_channels;
@@ -117,11 +189,11 @@ bool PcmStream::Impl::process() noexcept {
 bool PcmStream::Impl::finish() noexcept {
   if (!error.empty()) { return false; }
   if (finished) { return true; }
-  if (used == 0) {
+  if (!received_frame) {
     error = "SPORT0 did not supply a complete stereo frame";
     return false;
   }
-  if (!convert(std::span(native).first(used), true)) { return false; }
+  if (!(live ? process() : convert(std::span(native).first(used), true))) { return false; }
   used = 0;
   finished = true;
   return true;
@@ -129,9 +201,14 @@ bool PcmStream::Impl::finish() noexcept {
 
 std::expected<PcmStream, std::string> PcmStream::create(PcmOutput output, PcmMode mode) {
   if (output.write == nullptr) { return std::unexpected("Missing PCM destination"); }
+  if (mode == PcmMode::live) {
+    auto impl = std::make_unique<Impl>(Converter(nullptr, src_delete), output);
+    impl->live = std::make_unique<LiveFilter>();
+    return PcmStream(std::move(impl));
+  }
   int status{};
-  const auto converter_type = mode == PcmMode::live ? SRC_SINC_FASTEST : SRC_SINC_BEST_QUALITY;
-  Converter converter(src_new(converter_type, static_cast<int>(pcm_channels), &status), src_delete);
+  Converter converter(src_new(SRC_SINC_BEST_QUALITY, static_cast<int>(pcm_channels), &status),
+                      src_delete);
   if (!converter) { return std::unexpected(src_strerror(status)); }
   return PcmStream(std::make_unique<Impl>(std::move(converter), output));
 }

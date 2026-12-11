@@ -155,7 +155,7 @@ counted in the JSON report. The report also records the first word cycle,
 resampling ratio, file hashes and any samples clipped during PCM conversion.
 The default is unity gain and the original slot order and polarity. Apply
 measured calibration with `--swap-channels`, `--invert` and `--gain-db`.
-Use `--resampler fastest` to select the same converter used by JACK.
+Use `--resampler live` to select the same converter used by JACK.
 
 Use `--flash-out NEW_FILE` to export the 1 MiB serial flash at a requested
 stop. Pass that file as `--flash-in FILE` on the next boot. Supply the

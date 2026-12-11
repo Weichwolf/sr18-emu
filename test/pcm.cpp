@@ -55,10 +55,25 @@ bool matches_reference(std::span<const std::int32_t> words,
                {.cycle = cycle,
                 .primary = std::bit_cast<std::uint32_t>(words[index]),
                 .secondary = static_cast<std::uint32_t>(index)});
-    if ((index + 1) % words_per_cut == 0 && !stream->process()) { return false; }
+    if ((index + 1) % words_per_cut == 0) {
+      if (!stream->process()) { return false; }
+      if (mode == PcmMode::live && index == 1 && capture.used != 2 * pcm_channels) { return false; }
+    }
   }
   if (!stream->finish()) { return false; }
 
+  if (mode == PcmMode::live) {
+    // FNV over float words from resample_live on the same signed stereo ramp.
+    constexpr std::uint64_t prime = 1099511628211ULL;
+    constexpr std::uint64_t expected = 0x3e64b23e835ad283ULL;
+    constexpr std::size_t frames = 1220;
+    constexpr std::uint64_t basis = 14695981039346656037ULL;
+    auto hash = basis;
+    for (const float value : std::span(capture.samples).first(capture.used)) {
+      hash = (hash ^ std::bit_cast<std::uint32_t>(value)) * prime;
+    }
+    return capture.used == frames * pcm_channels && hash == expected;
+  }
   std::array<float, capacity> source{};
   std::array<float, capacity> reference{};
   std::ranges::transform(words, source.begin(), [](std::int32_t word) {
@@ -70,7 +85,7 @@ bool matches_reference(std::span<const std::int32_t> words,
   data.input_frames = static_cast<long>(words.size() / pcm_channels);
   data.output_frames = static_cast<long>(reference.size() / pcm_channels);
   data.src_ratio = ratio;
-  const auto converter = mode == PcmMode::live ? SRC_SINC_FASTEST : SRC_SINC_BEST_QUALITY;
+  const auto converter = SRC_SINC_BEST_QUALITY;
   return src_simple(&data, converter, static_cast<int>(pcm_channels)) == 0 &&
          capture.used == static_cast<std::size_t>(data.output_frames_gen) * pcm_channels &&
          std::ranges::equal(std::span(capture.samples).first(capture.used),
@@ -104,7 +119,9 @@ int main() {
   constexpr std::size_t irregular_cut = 127;
   if (!matches_reference(two_words, 1) || !matches_reference(words, 1) ||
       !matches_reference(words, irregular_cut) || !matches_reference(words, words.size()) ||
-      !matches_reference(words, irregular_cut, PcmMode::live) || !rejects_broken_cadence()) {
+      !matches_reference(words, 1, PcmMode::live) ||
+      !matches_reference(words, irregular_cut, PcmMode::live) ||
+      !matches_reference(words, words.size(), PcmMode::live) || !rejects_broken_cadence()) {
     std::cerr << "Streaming SPORT0 PCM differs from the offline reference\n";
     return EXIT_FAILURE;
   }

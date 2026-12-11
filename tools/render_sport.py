@@ -13,7 +13,7 @@ import wave
 import numpy as np
 
 from capture_audio import FULL_SCALE, PCM_WIDTH, file_hash
-from resample_pcm import SRC_SINC_BEST_QUALITY, SRC_SINC_FASTEST, resample
+from resample_pcm import SRC_SINC_BEST_QUALITY, SRC_SINC_FASTEST, resample, resample_live
 from sample_capture import RATE
 
 CORE_RATE = 400_000_000
@@ -74,7 +74,10 @@ def render(input_path, output_path, *, swap_channels=False, invert=False, gain_d
         native = native[:, ::-1]
     if invert:
         native = -native
-    samples = resample(native, RATE_RATIO, converter=RESAMPLERS[resampler])
+    if resampler == "live":
+        samples = resample_live(native)
+    else:
+        samples = resample(native, RATE_RATIO, converter=RESAMPLERS[resampler])
     packed, clipped = encode_pcm24(samples.astype(np.float64) * gain)
     with output_path.open("xb") as file:
         with wave.open(file, "wb") as wav:
@@ -97,8 +100,8 @@ def main():
     parser.add_argument("--swap-channels", action="store_true")
     parser.add_argument("--invert", action="store_true", help="Invert both channels")
     parser.add_argument("--gain-db", type=float, default=0.0, help="Apply a fixed calibration gain")
-    parser.add_argument("--resampler", choices=RESAMPLERS, default="best",
-                        help="Use fastest for the same converter as JACK live mode")
+    parser.add_argument("--resampler", choices=[*RESAMPLERS, "live"], default="best",
+                        help="Use live for the same converter as JACK live mode")
     args = parser.parse_args()
     try:
         result = render(args.input, args.output, swap_channels=args.swap_channels,
