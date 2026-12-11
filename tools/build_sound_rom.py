@@ -4,6 +4,7 @@
 
 import argparse
 from fractions import Fraction
+from functools import partial
 from hashlib import file_digest
 import json
 import math
@@ -203,13 +204,15 @@ def apply_program_fields(destination, changes, fields, context):
         destination[offset] = value & 0xff
 
 
-def program_record(spec, directory):
+def program_record(spec, directory, *, require_active_pad=False):
     data = bytearray((directory / spec["record"]).read_bytes())
     context = f"program {spec['name']}"
     if len(data) != PROGRAM_BYTES:
         raise ValueError(f"{context} needs {PROGRAM_BYTES} bytes")
     apply_program_fields(data, spec.get("header", {}), PROGRAM_HEADER_FIELDS, context)
     active_pads = min(data[PROGRAM_HEADER_FIELDS["pad_count"][0]], PROGRAM_PAD_CAPACITY)
+    if require_active_pad and active_pads == 0:
+        raise ValueError(f"bass {context} needs an active pad. Set the pad level to zero for silence.")
     edits = spec.get("pads", [])
     if not isinstance(edits, list):
         raise ValueError(f"expected a list of pad edits in {context}")
@@ -342,8 +345,8 @@ def build(plan, directory, *, align_pcm=False):
         (MULTISAMPLE_SECTION, multisamples, lambda spec: multisample_record(spec, sample_names), 0),
     ]
     for group, section in PROGRAM_SECTIONS.items():
-        tables.append((section, table_specs(programs.get(group, []), 200),
-                       lambda spec: program_record(spec, directory), PROGRAM_BYTES))
+        encode = partial(program_record, directory=directory, require_active_pad=(group == "bass"))
+        tables.append((section, table_specs(programs.get(group, []), 200), encode, PROGRAM_BYTES))
     if "patterns" in plan:
         tables.append((PATTERN_SECTION, table_specs(plan["patterns"], PATTERN_CAPACITY),
                        pattern_record, None))

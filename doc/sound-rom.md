@@ -208,6 +208,11 @@ fields to its 504-byte `record` template. Supply only measured controls and
 known multisample names. The builder retains the other bytes from the template.
 Pad edits use the one-based slot in the record. In a combined drum and
 percussion program, slots 1–12 are drum pads and slots 13–24 are percussion pads.
+Keep the bass slot active in every bass program. To leave an unmeasured slot
+silent, set the pad level to zero. In firmware 1.02, changing just one bass
+record's pad count from one to zero silenced a known-good bass replay, even
+with the selected bass program and PCM untouched. The packer catches a zero
+pad count in the bass table.
 The optional `effect_presets` object lists named SysEx `record` files under
 `eq`, `compressor` and `reverb`. Set `eq_compressor_preset` and `reverb_preset`
 in a program's `header` to select the corresponding records. The EQ and

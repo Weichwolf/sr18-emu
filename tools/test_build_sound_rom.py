@@ -324,6 +324,23 @@ class BuildSoundRomTest(unittest.TestCase):
                 with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, message):
                     program_record(spec | edit, root)
 
+    def test_bass_program_requires_an_active_pad_even_when_muted(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            (root / "kit.bin").write_bytes(bytes(504))
+            bass = {"name": "MUTED", "record": "kit.bin", "header": {"perc_synth": 1}}
+            plan["programs"]["bass"] = [bass]
+            with self.assertRaisesRegex(ValueError, "bass program MUTED needs an active pad"):
+                build(plan, root)
+
+            bass["header"]["pad_count"] = 1
+            bass["pads"] = [{"slot": 1, "multisample_name": "BASS", "level": 0}]
+            image, _ = build(plan, root)
+            program, = inspect(image)["program_tables"]["bass"]["programs"]
+            self.assertEqual(program["pad_count"], 1)
+            self.assertEqual(program["pads"][0]["level"], 0)
+
     def test_pattern_table_round_trip_preserves_track_and_event_bytes(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
