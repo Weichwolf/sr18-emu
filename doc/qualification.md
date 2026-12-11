@@ -510,6 +510,20 @@ call, the best-quality sinc converter first emitted PCM after 145 native frames
 (3.34 ms of input). Include converter lookahead and host buffering when
 measuring live latency. [libsamplerate streaming FAQ](https://libsndfile.github.io/libsamplerate/faq.html)
 
+Feeding one native frame per call produced the first output after 145 frames
+with `SRC_SINC_BEST_QUALITY`, 48 frames with `SRC_SINC_MEDIUM_QUALITY`
+and 21 frames with `SRC_SINC_FASTEST`. Those input intervals are 3.341,
+1.106 and 0.484 ms at the firmware's nominal frame rate.
+Re-rendering the existing Ethno holdout with the same gain and alignment kept
+per-channel RMS differences below 0.1883, 0.1884 and 0.1903 dB, respectively,
+in the two attack windows. Relative to best quality, medium
+quality changed the measured 16–20 kHz band error by at most 0.105 dB and
+fastest by up to 2.67 dB. The dominant-band error changed by less than
+0.001 dB for both. This comparison covers the 24 effects-bypassed takes
+of four pads. The live test also needs end-to-end timing and spectral
+comparison on the wider corpus.
+[libsamplerate converter modes](https://libsndfile.github.io/libsamplerate/api_misc.html#converters)
+
 A restart with the native cache retained replayed the same 89,409 PCM frames.
 The runner checked for missing code before each compilation. Of 1,413
 64-frame steps, 66 needed on-demand preparation because their blocks had been
@@ -599,6 +613,14 @@ In a separate instrumented run, transfers to the host after startup fell
 from 34,312,675 to 17,929,896 while the SPORT0 trace stayed identical.
 The MIDI-clock replay of the diagnostic preset pattern also reproduced
 all 262,796 timestamped SPORT0 words.
+
+Sampling user-space cycles in the prepared pass attributed 9.3% to the
+Blackfin runtime dispatcher and 7.7% to the mapped-memory read callback.
+Separate probes for gating hardware-loop updates, optimizing the LLVM module,
+keeping progress local, deferring PC stores and splitting the runtime
+dispatcher all reproduced the original trace. Their p99 times across the
+626 prepared steps after startup ranged from 10.20 to 13.21 ms. The profiled
+baseline measured 9.36 ms over the same steps.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
