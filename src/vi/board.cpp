@@ -613,7 +613,7 @@ bool Board::synchronize(blackfin::Synchronization kind) {
 }
 
 blackfin::Memory Board::memory_binding() const {
-  return trace_ == nullptr ? blackfin::Memory::mapped(ram_) : blackfin::Memory::external();
+  return trace_ == nullptr ? blackfin::Memory::fixed_mapped(ram_) : blackfin::Memory::external();
 }
 
 blackfin::Io Board::io() noexcept {

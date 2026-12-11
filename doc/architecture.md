@@ -18,9 +18,11 @@ its public `blackfin/core.hpp` and `blackfin/memory.hpp` headers. Board boot
 storage, memory layout, devices and timing belong to this project.
 
 An application session loads SDRAM and the split L1 banks from the Blackfin
-loader records. The board lends RAM windows to Blackfin and supplies register
-I/O callbacks. Tracing routes RAM through those callbacks to record each
-access. The session supplies code bytes to `Core::compile` and keeps a bounded
+loader records. The board lends fixed RAM window descriptors to Blackfin.
+This allows native loads within the primary SDRAM window to read its backing
+bytes directly. The board supplies register I/O callbacks. Tracing routes RAM
+through those callbacks to record each access. The session supplies code
+bytes to `Core::compile` and keeps a bounded
 four-way cache. The instruction-only L1 banks and writable SDRAM use extended
 blocks of up to 96 instructions. These follow conditional fallthrough and scan
 toward forward branch targets. SDRAM and L1 entries with
