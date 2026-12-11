@@ -3,6 +3,7 @@
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
 
+#include <algorithm>
 #include <array>
 #include <blackfin/core.hpp>
 #include <blackfin/memory.hpp>
@@ -110,6 +111,20 @@ bool check_prepared_restart() {
   if (!application->restart(image, options) || application->cycles() != 0) { return false; }
   const auto second = application->run_until(final_cycle, prepared_only);
   if (second.stop != first.stop || second.pc != first.pc || second.cycles != first.cycles ||
+      restarted.count != cold.count || restarted.words != cold.words) {
+    return false;
+  }
+
+  // Add data just after the UART loop's backward jump.
+  std::array<std::uint8_t, loader.size() + 2> with_data{};
+  std::ranges::copy(loader, with_data.begin());
+  constexpr auto length_byte = 4;
+  with_data[length_byte] += 2;
+  with_data.back() = 1;
+  restarted.count = 0;
+  if (!application->restart(std::as_bytes(std::span(with_data)), options)) { return false; }
+  const auto adjacent = application->run_until(final_cycle, prepared_only);
+  if (adjacent.stop != first.stop || adjacent.pc != first.pc || adjacent.cycles != first.cycles ||
       restarted.count != cold.count || restarted.words != cold.words) {
     return false;
   }

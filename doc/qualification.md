@@ -146,15 +146,17 @@ effects enabled for this pass. Qualify factory patterns `00`–`99` separately.
 Generate a kit reference plan with
 `python3 tools/preset_capture.py build/local/captures/preset-00-01 00 01`.
 The plan uses the manual's factory MIDI note map for all 24 drum and percussion
-pads in `NORMAL` mode. It probes the bass MIDI input at notes 43, 52 and 60
-and uses velocities 48, 80 and 112 for all layers. The default channels are 10
-for drums and percussion and 1 for bass, as on the reference unit. Set the
-channel options to match the device and enable `PRG CHNG` in System Setup.
-For factory kits, selection and restore follow the page 48 bank table. Send
-Bank Select MSB 0 and LSB 0, then Program Change 00–99 on each distinct channel
-in use. The last MIDI events reload preset 00 by default. Set `--restore` to
-the preset to resume after the session and use the accompanying `restore.mid`
-after an interrupted run.
+pads in `NORMAL` mode. The reference unit responds to the bass MIDI probes at
+notes 43, 52 and 60. The manual's bass column gives the panel pad assignments
+starting at note 48. The plan uses velocities 48, 80 and 112 for all layers.
+The default channels are 10 for drums and percussion and 1 for bass, as on
+the reference unit. Set the channel options to match the device and enable
+`PRG CHNG` in System Setup.
+For factory kits, selection and restore follow the page 48 bank table and the
+reference unit's response to it. Send Bank Select MSB 0 and LSB 0, then Program
+Change 00–99 on each distinct channel in use. The last MIDI events reload
+preset 00 by default. Set `--restore` to the preset to resume after the session
+and use the accompanying `restore.mid` after an interrupted run.
 The runner reads the same frame-timestamped `events.txt` as the dry plan.
 Split longer work into batches that fit the runner's capture duration.
 [Alesis reference manual, default note map, p. 46](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=46), [factory kit bank table, p. 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=48)
@@ -303,6 +305,17 @@ discarded after an xrun. All thirteen accepted sessions recorded zero xruns
 and zero dropped MIDI events at 44.1 kHz and 512 frames. The capture audit
 now covers 2,025 of 8,100 stock targets, with all targets for `00`–`24`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
+Programs `25`–`28` (`GatedKit`, `HexKit`, `HipHop1` and `HipHop2`) have all
+81 stock targets per kit. Seven-second retakes covered 15 drum and two
+percussion tails. Their attacks matched the first recordings above 0.99953,
+and the last active bin ended 4.05 seconds after Note On. All fourteen
+sessions recorded zero xruns and zero dropped MIDI events at 44.1 kHz and
+512 frames. For each pair of programs, 17–25 of the 25 compared attacks at
+velocity 80 had a correlation below 0.95, confirming distinct hardware
+responses to the program changes. The capture audit now covers 2,349 of 8,100
+stock targets, with all targets for `00`–`28`. JACK returned to 44.1 kHz and
+64 frames after recording. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
@@ -631,6 +644,14 @@ and reading the first mapped RAM window in generated code all reproduced the
 original trace. Their p99 times across the 626 prepared steps after startup
 ranged from 10.12 to 13.21 ms. The profiled baseline measured 9.36 ms over
 the same steps.
+
+Using the byte span reported by the Blackfin compiler for cache validation and
+write monitoring preserved all 175,991 SPORT0 records and 89,409 stereo PCM
+frames in the Kit 00 replay. In one same-CPU pair, the prepared pass needed
+compilation in nine steps, down from ten. Across the 626 fully prepared steps
+after startup, median wall time went from 6.71 to 6.51 ms and p99 from 11.86
+to 11.74 ms. All 626 steps exceeded the 1.45 ms period. The restart test also
+reused a prepared loop after data changed just beyond the loop's final jump.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
