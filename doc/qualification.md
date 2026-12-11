@@ -687,6 +687,28 @@ sessions at 64 frames reported five and three xruns. The comparison uses
 the 512-frame retakes. Full velocity, tail and stock-mix qualification
 against firmware playback remains open for both programs.
 
+The velocity-80 dry screen for programs `21`–`24` recorded all 24 drum and
+percussion pads and bass notes 43, 52 and 60 per kit. At 0.995 correlation,
+the 100 assignments yielded 61 single candidates, 33 ambiguous assignments
+and six without a match. Layer gains narrowed eight more to a single
+candidate. Against program `00` drum level 98, the inferred drum/percussion
+header levels were `94/75`, `96/85`, `96/99` and `94/84`. The bass pitches
+pointed to indices `594`, `595`, `596` and `597`, respectively.
+
+The first program `21` session reported one xrun. The retake and the
+other three accepted sessions recorded all 108 takes at 44.1 kHz and
+512 frames with zero xruns and zero dropped MIDI events. OCTA-CAPTURE
+inputs 5 and 6 used sensitivity index 28 for each session.
+
+Another 62 takes probed the 31 open pads at velocities 48 and 112. The
+combined comparison gave 90 single candidates, four ambiguous assignments
+and six without a consistent match. The remaining ambiguities are percussion
+pad 7 in `21` and `23`, drum pad 6 in `23` and drum pad 11 in `24`. Two
+seven-second retakes of percussion pad 12 in `21` at velocity 112 captured
+the decay. Their attacks correlated with the original at 0.999 and 0.793,
+so the assignment remains open. All follow-up sessions recorded zero xruns
+and zero dropped MIDI events at 44.1 kHz and 512 frames.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1292,6 +1314,22 @@ against 3.826 and 3.999 ms. Both candidate runs had 1,314 steps above the
 1.451 ms period. Cold compilation and warm reload of all 3,059 native
 objects preserved all 262,796 timestamped SPORT0 words and 133,509 stereo
 PCM frames. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/135)
+
+The board supplies Blackfin with the fixed chip ID and the current SPI status
+up to the next transfer deadline. At that cycle the normal SPI read advances
+the transfer. Traced runs continue to record those accesses through the board
+callback. The cycle-bounded reads lowered warm replay host instructions from
+47.523 to 39.094 billion in two same-CPU comparisons. The replay preserved
+262,796 timestamped SPORT0 words and 133,509 stereo PCM frames bit for bit.
+Separate MIDI Thru and User backup replays preserved UART, audio and flash.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/137)
+
+The saving was concentrated before startup finished. A separate count of
+the prepared post-boot phase fell from 23.729 to 23.670 billion host
+instructions. In the paired replays the post-boot medians were 2.307 and
+2.366 ms, against 2.334 and 2.332 ms. The p99 values were 3.752 and 4.048 ms,
+against 4.287 and 4.136 ms. Both candidate runs had 1,314 steps above the
+1.451 ms period.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

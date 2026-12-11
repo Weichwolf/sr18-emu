@@ -5,13 +5,15 @@
 #include "serial_flash.hpp"
 
 #include <cstdint>
-#include <optional>
+#include <limits>
 #include <span>
 
 namespace sr18 {
 
 class Spi {
 public:
+  static constexpr auto status_address = 0xffc00508U;
+
   explicit Spi(std::span<const std::byte> flash_image = {});
 
   [[nodiscard]] static constexpr bool contains(std::uint32_t address) noexcept {
@@ -20,16 +22,19 @@ public:
 
   [[nodiscard]] std::uint16_t read(std::uint32_t address, PeripheralClock clock) noexcept {
     if (address != status_address) { return read_register(address, clock); }
-    if (complete_at_ && clock.cycles >= *complete_at_) { advance(clock); }
+    if (clock.cycles >= complete_at_) { advance(clock); }
     return static_cast<std::uint16_t>(status_);
   }
+
+  [[nodiscard]] const std::uint32_t &status_value() const noexcept { return status_; }
+
+  [[nodiscard]] const std::uint64_t &status_deadline() const noexcept { return complete_at_; }
 
   void write(std::uint32_t address, PeripheralClock clock, std::uint16_t value) noexcept;
   [[nodiscard]] std::span<const std::byte> flash_image(PeripheralClock clock) noexcept;
 
 private:
   static constexpr auto control = 0xffc00500U;
-  static constexpr auto status_address = 0xffc00508U;
   static constexpr auto shadow = 0xffc00518U;
   static constexpr auto register_stride = 4U;
 
@@ -47,7 +52,9 @@ private:
   std::uint16_t receive_{};
   std::uint16_t baud_{};
   std::uint32_t status_{1};
-  std::optional<std::uint64_t> complete_at_;
+  static constexpr auto inactive = std::numeric_limits<std::uint64_t>::max();
+  std::uint64_t complete_at_{inactive};
+  bool transfer_active_{};
   bool read_queued_{};
 };
 
