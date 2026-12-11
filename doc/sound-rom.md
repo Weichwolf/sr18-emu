@@ -555,6 +555,84 @@ attack for `393` at velocity 48 could not be aligned above the pre-roll level.
 Two fresh repeats matched the new attack above 0.99951. The three sessions at
 44.1 kHz and 512 frames recorded zero xruns and zero dropped MIDI events.
 
+### Reusing PCM across velocity layers
+
+The Alesis manual describes changes in timbre with playing strength and
+specifies MIDI velocities 1–127. To screen for shared PCM, compare the
+captured velocities using the same dry settings and align the first two
+60 ms windows to fractional frames. Hearing the same attack alone leaves the
+rest of the sample unverified. For the decay comparison, use the 20 Hz
+high-pass and −80 dBFS audibility floor. Require a quiet 50 ms window before
+Note Off and compare each audible 50 ms window in both channels. At the
+measured anchors, the same source can cover two velocities when the expected
+velocity gain gives at most 0.5 dB attack error and 1 dB in each decay window.
+[Alesis reference manual, pp. 5 and 7](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=7)
+
+At velocities 48, 80 and 112, 1,031 of 1,749 pairs across 583 drum and
+percussion indices met this screen. A single measured source covers the
+three anchors for 310 indices and two sources cover them for 113 indices.
+The other 160 indices retain three sources in the estimate, including
+cases with insufficient evidence for reuse. Among the selected sources,
+113 recordings end too close to their Note Off to verify the natural decay.
+The 1,016-source estimate already exceeds the 1,000-entry sample table
+before bass and reuse between different indices. An aligned comparison at
+the recorded rate found nine cross-index candidate pairs among the 903
+selected sources with a complete tail. Their onset and level still need
+checking through the firmware before sharing a record.
+
+Applying the mono and source-rate screens to those 903 sources estimates
+69.9 MiB at the −30 dB upper-band energy limit and 59.7 MiB at −20 dB. These
+projections exclude the remaining 113 sources, bass, programs and the
+directory. The 32 MiB bank still needs further reduction even if the
+projected conversions pass their independent audio comparisons.
+
+The velocity-80 screen flagged two outstanding decays at indices `267`
+and `299`. New 6.5-second holds confirmed that both decayed by the 1.55-second
+bin. There is now a usable decay capture at velocity 80 for every one of
+the 583 native drum and percussion indices in the corpus.
+
+### Matching the firmware's playback reference
+
+Two diagnostic ROMs played the same source captures with the same firmware
+controls and MIDI events. One stored the sources at 44.1 kHz. The other
+resampled the PCM to the firmware's 43,403 Hz integer reference before
+packing it. Both renders were measured at 44.1 kHz. For index `360` at
+velocities 48, 80 and 112, the largest first-window RMS error fell from
+1.490 to 0.051 dB per channel. For the following 60 ms, it fell from 0.799
+to 0.019 dB. The weakest attack correlation rose from 0.97702 to 0.99590.
+Index `45` at velocity 80 stayed within 0.001 dB in both versions. These
+figures use the original source captures for calibration.
+
+A frozen test bank stored both sounds at 43,403 Hz. A single source recorded
+at velocity 80 covered index `45` in two fresh tests at 64 and 96. Index
+`360` used separate sources at 48, 80 and 112 for its three measured ranges.
+Fresh hardware and firmware replays at 44.1 kHz agreed within 0.055 dB per
+channel across the first two 60 ms windows for all five strikes. The largest
+error across audible 50 ms decay windows was 0.263 dB. The lowest attack
+correlation was 0.99598 and the dominant octave-band errors stayed below
+0.007 dB. All notes were held through the measured decay.
+
+### Separating source changes from changes in sample start
+
+The hardware sweep recorded MIDI velocities 1–127 for index `360`. Alignment
+over a wider interval in the 200–4,000 Hz band revealed stepped shifts
+within the velocity ranges below and above the change at 111. The firmware
+copies the first multisample trailer byte at `0x14c32`–`0x14c3a` and passes
+it to the start-offset routine at `0xffa1238c` from `0x1b628`–`0x1b63e`.
+The routine quantizes `(127 - velocity) × depth / 127`, squares and halves
+the result, and scales it by 434/10 before bounding the start within the
+sample. Fitting the corresponding stepped offsets to 112 measured strikes
+gave depth 20 with a p95 residual of 17 frames at 44.1 kHz. The waveform
+changed at velocity 111 even after allowing the wider alignment.
+
+Two longer takes each at velocities 110 and 127 captured the earliest
+measured starts in the respective ranges and their natural decays. Repeats
+matched above 0.99941 in the attack and above 0.99952 in the next 60 ms.
+A local candidate ROM uses those two sources and `velocity_to_start = 20`.
+The candidate stores PCM at 31,940 Hz based on the measured offset scale.
+The ROM inventory verifies the two references and the start control.
+Playback and independent comparisons of that candidate remain open.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.
