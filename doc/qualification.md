@@ -295,6 +295,15 @@ seconds after Note On. Both kits now have all 81 stock targets. The full
 capture audit covers 1,323 of 8,100 stock targets.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `21`–`24` (`Funk03` and `Fusion01`–`Fusion03`) have all 81 stock
+targets per kit. Fourteen hits needed seven-second retakes. Their attacks
+matched the earlier takes above 0.99835, and the last active bin ended
+3.85 seconds after Note On. The first `Fusion01` velocity-80 session was
+discarded after an xrun. All thirteen accepted sessions recorded zero xruns
+and zero dropped MIDI events at 44.1 kHz and 512 frames. The capture audit
+now covers 2,025 of 8,100 stock targets, with all targets for `00`–`24`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -617,10 +626,11 @@ all 262,796 timestamped SPORT0 words.
 Sampling user-space cycles in the prepared pass attributed 9.3% to the
 Blackfin runtime dispatcher and 7.7% to the mapped-memory read callback.
 Separate probes for gating hardware-loop updates, optimizing the LLVM module,
-keeping progress local, deferring PC stores and splitting the runtime
-dispatcher all reproduced the original trace. Their p99 times across the
-626 prepared steps after startup ranged from 10.20 to 13.21 ms. The profiled
-baseline measured 9.36 ms over the same steps.
+keeping progress local, deferring PC stores, splitting the runtime dispatcher
+and reading the first mapped RAM window in generated code all reproduced the
+original trace. Their p99 times across the 626 prepared steps after startup
+ranged from 10.12 to 13.21 ms. The profiled baseline measured 9.36 ms over
+the same steps.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
