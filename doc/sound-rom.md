@@ -286,6 +286,28 @@ the per-channel RMS difference stayed below 0.189 dB and the stereo waveform
 correlation stayed above 0.99872. The comparison covers the first 120 ms.
 The complete tails and effects-enabled playback still need verification.
 
+For `77` Studio03, matching the dry and effects-bypassed takes at velocity 80
+gave one level and pan pair for 14 of 24 pads. Nine waveforms differed beyond
+the fit threshold and one other pad yielded no compatible pair. The diagnostic
+ROM used four pads with a single multisample candidate and a packed velocity-80
+anchor. Its kit header used drum and percussion levels 99 and 75. The selected
+PCM anchors were normalized by −5.201 dB to the measured level-98 drum
+reference, then cut with zero crossings.
+
+| Layer | Pad | Multisample | Pad level | Firmware pan code |
+| --- | ---: | ---: | ---: | ---: |
+| Drum | 2 | 75 | 86 | 50 |
+| Drum | 3 | 111 | 74 | 50 |
+| Drum | 4 | 184 | 44 | 33 |
+| Percussion | 5 | 429 | 83 | 54 |
+
+Firmware 1.02 replayed the frozen program against two fresh effects-bypassed
+takes per pad. The 44.1 kHz sessions at 1,024 frames reported zero xruns and
+zero dropped MIDI events. The eight strikes differed by at most 0.250 dB RMS
+in the first 60 ms and 0.685 dB in audible 50 ms windows through the decay.
+Drum pad 2 reached 0.636 dB in the second 60 ms window. Its transient shape,
+the other pads and velocities, and the effects-enabled mix still need work.
+
 ## Build a local bank
 
 ```sh

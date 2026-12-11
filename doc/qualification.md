@@ -467,6 +467,17 @@ accepted sessions reported zero xruns and zero dropped MIDI events at
 targets, with all targets for `00`–`80`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `81`–`84` (`Techno04`, `Techno05`, `Techno06` and `Techno07`)
+have all 81 stock targets per kit. A 27-take batch with repeated xruns
+was split across the follow-up sessions. Seven-second windows also recovered two
+drum tails. Their attacks matched above 0.99946 and the last active 50 ms
+bin ended 2.95 seconds after Note On. Each kit pair differed in 22–25 of
+25 velocity-80 attack comparisons at a 0.95 correlation threshold. The
+14 accepted sessions ran at 44.1 kHz with zero xruns and zero dropped MIDI
+events. Eleven used 512 frames and three used 1,024 frames. The capture
+audit covers 6,885 of 8,100 stock targets, with all targets for `00`–`84`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -582,8 +593,19 @@ fitted drum and percussion levels were `99/75`, `80/75`, `94/80` and `99/85`
 in program order. All four accepted sessions ran at 44.1 kHz and 512 frames
 with zero xruns and zero dropped MIDI events. The direct stock-to-dry fit
 found waveform differences at 95 of 96 drum and percussion pads. The last
-pad also yielded no compatible level and pan pair. Comparison with
-effects-bypassed recordings remains pending for these kits.
+pad also yielded no compatible level and pan pair. Four pads in Studio03
+have a separate [effects-bypassed comparison](sound-rom.md#pad-level-and-pan-from-paired-captures).
+
+The velocity-80 dry screen for `81`–`84` compared all 108 takes. At 0.995
+correlation in both audible 60 ms windows, 68 of the 100 assignments had one
+candidate, 17 had multiple candidates and 15 had no consistent candidate.
+The layer gain fit narrowed six more assignments, for 74 single candidates
+and 11 ambiguous assignments. The three bass notes in each program pointed
+to index `600`. Using level 98 as the kit `00` drum reference gave equal drum
+and percussion levels for each kit, at `99`, `85`, `95` and `85` in program
+order. Four sessions at 44.1 kHz and 1,024 frames were accepted with zero
+xruns and zero dropped MIDI events. Other velocities and the stock mix
+still need comparison against firmware playback.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
@@ -968,6 +990,13 @@ times of 16.619 to 15.509 ms, 16.030 to 13.352 ms, 14.768 to 11.303 ms and
 12.438 to 11.178 ms across each set of 626 prepared steps after startup.
 Every measured step exceeded the 1.451 ms callback period. The comparison
 measures offline execution time per step.
+
+An offline MIDI-clock replay used the Blackfin public AOT artifact interface to
+save 3,059 native objects. Compilation, saving and replay took 330.24 seconds
+on the test host. Two fresh processes linked the saved objects and completed
+the same replay in 27.61 and 26.76 seconds. Each reproduced all 262,796
+timestamped SPORT0 words. The local replay harness supplied the disk storage.
+These measurements include process startup and offline firmware execution.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
