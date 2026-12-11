@@ -711,6 +711,59 @@ at velocity 80 measured 0.0011 cent of repeat-period deviation and at most
 still differed by 10.38 dB. The other seven note-60 PCM records remain
 byte-identical. The revised image uses 33,470,426 bytes of the 32 MiB space.
 
+### Space recovered from quiet drum tails
+
+The source take and the corresponding packed drum record were screened in
+both channels with a 20 Hz high-pass and 10 ms RMS windows. The cut keeps
+20 ms after the last window above −86 dBFS in either signal, then applies
+a 20 ms fade. It requires evidence of natural decay before the reference
+Note Off. An additional check bounds the high-passed change to the
+packed source below −86 dBFS in those windows.
+
+This changed the ends of 448 drum and percussion records and freed
+2,182,074 bytes. The images match byte for byte before each fade and
+across every other sample record. The revised diagnostic bank uses 31,288,352 bytes and
+keeps the existing 37 bass anchors.
+
+Firmware 1.02 played indices `191`, `249`, `393` and `394` at velocity
+80 from both images using identical MIDI timing. Across the two 44.1 kHz
+renders, all audible 50 ms per-channel windows had identical RMS.
+The largest RMS difference signal in any 50 ms window was −87.22 dBFS.
+
+A fresh hardware session at 44.1 kHz and 512 frames recorded those four
+indices with zero xruns and zero dropped MIDI events. Compared with the
+shortened-bank firmware renders, the worst RMS error was 0.257 dB in the
+first 60 ms and 0.370 dB in an audible 50 ms window. The worst dominant
+octave-band error was 0.118 dB. Index `394` gave the weakest attack
+correlation at 0.97975 in both images.
+
+For the 22 requested bass indices still absent from the test bank, new
+hardware takes held MIDI note 60 at velocity 80 for 7.2 seconds. The four
+sessions were recorded at 44.1 kHz and 512 frames with zero xruns and
+zero dropped MIDI events. All 22 stayed audible through the last analyzed
+window before Note Off. Five exhibited a repeatable sustain segment when
+checked in six windows spanning the held note. These are indices `607`,
+`614`, `615`, `618` and `620`. Their lowest held-window correlation
+was 0.99979 and their largest RMS error was 0.097 dB in the fit.
+
+The trimmed bank has room for all five new stereo anchor records.
+It now uses 32,891,828 bytes and contains 42 bass anchors at 33 requested
+indices. Each new layer selects only MIDI note 60 at velocity 80. A
+firmware 1.02 voice probe observed ten starts and checked the expected
+instrument, velocity and PCM address on both channels for all five
+anchors. Independent waveform comparisons still need to cover those
+anchors across gates, pitches and velocities.
+
+A second screen over periods from 300 to 1,900 ms found candidates for
+16 of the 17 remaining captures. Index `595` still needs a sustain model.
+At index `600`, the 414.76 ms period begins after 4.5 seconds in the
+capture. The test layout therefore has a substantial lead-in. A
+32,048 Hz inverse-interpolation fit keeps its stereo record and table
+entry to 625,192 bytes. The simulated playback fit predicted at most
+0.002 dB RMS error in an audible 50 ms window within the source interval. The separate pilot bank that includes it uses 33,517,020
+bytes. It still needs firmware playback and a fresh hardware comparison
+at index `600`.
+
 ### Matching the firmware's playback reference
 
 Two diagnostic ROMs played the same source captures with the same firmware
