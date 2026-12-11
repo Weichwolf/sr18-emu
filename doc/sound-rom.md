@@ -1281,6 +1281,36 @@ above the 1 dB limit. Index `360` reached a first-5-ms correlation of
 100 factory kits, patterns, bass releases and full timing qualification
 remain open.
 
+### Transferring packed anchors to a factory program
+
+A diagnostic program for kit `29` retains the packed PCM for indices `51`,
+`64`, `443` and `518` and applies the recovered pad and layer controls.
+Eight new velocity-80 hardware takes with master effects bypassed gave
+first-60-ms waveform correlations of at least 0.985. The uncorrected
+firmware output was approximately 5.2 dB louder in the attack windows.
+The packed anchors had been calibrated through the diagnostic drum
+header at level 84. The indexed capture reference had level 98. The
+firmware level table predicts a gain correction of −5.20058 dB when
+moving those stored anchors to the recovered factory program.
+
+Applying this fixed factor to the first replay's output gave at most
+0.321 dB RMS error and 0.091 dB dominant-octave error over the two 60 ms
+attack windows. The decay comparison met the 1 dB limit on six of the
+eight takes. Percussion pad 1 reached a 6.15 dB difference in a 50 ms
+decay window.
+
+A revised ROM applies the factor to the stored drum and percussion PCM
+before 16-bit quantization. All eight packed records retain zero starts,
+ends and loop points in each stored channel. The ROM and test sequence
+were frozen before 12 new hardware takes at velocities 48, 80 and 112.
+Across both 60 ms attack windows, the largest RMS and dominant-octave
+errors were 0.322 dB and 0.092 dB. The lowest first-window correlation
+was 0.985. Nine takes had decay errors at most 0.410 dB. Percussion pad 1
+was too quiet in the decay by up to 3.36, 5.07 and 6.15 dB at the three
+velocities. The largest errors appeared between 200 and 300 ms after the
+aligned onset. All 12 hardware takes were usable at 44.1 kHz with zero
+xruns and zero dropped MIDI events at 512 frames.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.
