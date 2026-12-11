@@ -1213,9 +1213,19 @@ those seven PCM records gave at most 0.113 dB RMS error and 0.037 dB
 dominant-octave error in the two 60 ms attack windows of the 16 replayed
 holdout cases. Twelve met the 1 dB decay limit. The remaining four used
 index `21`. The physical unit still had a tail in the 350–400 ms window,
-where the corresponding reconstructed PCM was effectively silent. The
+where the firmware output was effectively silent with pad Decay 0. The
 diagnostic image retained 997 PCM records, 635 multisamples and 57 loops
 with zero-crossing endpoints.
+
+Using the same PCM, a short-gate sweep of the original firmware recovered
+the index `21` tail with pad Decay 99. Changing Release had no observed
+effect. The frozen ROM changed two program bytes from 0 to 99, one for
+drum pad 1 in each of programs `75` and `76`. Across 36 fresh
+effects-bypassed hardware takes at velocities 48, 80 and 112 with 120,
+250 and 1,000 ms Note Ons, the aligned comparisons had at most 0.333 dB
+error in audible 50 ms decay windows, 0.037 dB attack RMS error and
+0.053 dB dominant-octave error. The adjusted value is supported by the
+playback comparison. The actual factory program bytes remain unread.
 
 The velocity-80 dry screen for `77`–`80` compared all 108 takes. At 0.995
 correlation in both audible 60 ms windows, 64 of the 100 assignments had one
@@ -1229,6 +1239,22 @@ with zero xruns and zero dropped MIDI events. The direct stock-to-dry fit
 found waveform differences at 95 of 96 drum and percussion pads. The last
 pad also yielded no compatible level and pan pair. Four pads in Studio03
 have a separate [effects-bypassed comparison](sound-rom.md#pad-level-and-pan-from-paired-captures).
+
+Velocity-48 and velocity-112 follow-ups brought this group to 88 unique
+sound assignments, four ambiguous assignments and eight without a
+consistent candidate. The effects-bypassed comparisons uniquely fitted
+level, pan and integer tuning for 73 pads. Of those, 68 also had a
+single sound index. Three extended dry notes confirmed index `422` on
+program `77` percussion pad 11. Two of three supported that index in
+program `79`. Program `78` and the bypassed controls on all three pads
+remain unresolved.
+
+The 22 accepted sessions covered 162 dry and 105 effects-bypassed targets
+under the standard attack screen, with zero JACK xruns and dropped MIDI
+events at 44.1 kHz. A drum follow-up for program `78` was discarded after
+one xrun and repeated successfully. An extended retake captured the full
+tail on program `80` drum pad 11. JACK returned to 64 frames, with the
+original routes and both OCTA-CAPTURE preamps at sensitivity index 28.
 
 The velocity-80 dry screen for `81`–`84` compared all 108 takes. At 0.995
 correlation in both audible 60 ms windows, 68 of the 100 assignments had one
@@ -1923,6 +1949,13 @@ Grouping load-only DSP bundles reduced host instructions from 18.631 to
 CPU 2. The candidate preserved all 262,796 timed SPORT0 words and 133,509
 stereo PCM frames. It exceeded the 1.451 ms period in 1,313 of the 1,314
 prepared steps in each run. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/165)
+
+Entering a prepared LLVM block at its first guest PC reduced host
+instructions from 18.014 to 17.781 billion over four warm pairs. The
+median of the post-boot step medians fell from 1.745 to 1.579 ms. The
+candidate preserved 262,796 timed SPORT0 words and 133,509 stereo PCM
+frames. Between 1,214 and 1,313 of the 1,314 steps still exceeded the
+64-frame period. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/169)
 
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering

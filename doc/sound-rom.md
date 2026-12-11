@@ -605,6 +605,29 @@ and output calibration must be established before building the complete bank.
 
 ### Note length and sample lead-in
 
+Use Attack 0 and Decay 0 for the indexed dry capture, with the filter at
+99 and effects bypassed. The SR-18 holds the voice while the note remains
+on at Decay 0. Keep each drum or percussion note on until the full
+waveform has decayed. Keep bass notes on through repeatable sustain for
+loop fitting. The panel Attack and Release controls apply to bass.
+[Alesis reference manual, p. 26](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=26)
+
+The archive has a dry take for each of the 1,749 combinations of indexed
+drum and percussion sounds `1`–`583` and velocities 48, 80 and 112 with
+at least 50 ms between the final audible 50 ms window and Note Off.
+An audit recalculated the endpoint of each of the 955 selected source
+takes from its 44.1 kHz WAV after a 20 Hz high-pass at the fixed
+−80 dBFS threshold. All 955 met the same 50 ms margin and had Attack 0
+and Decay 0 in their capture plans.
+
+For index `21`, the selected velocity-80 and velocity-112 source notes
+were held for 1,550 ms. Their last audible windows ended at 400 ms.
+With the same dry settings, fresh 250 ms gates attenuated the 350–400 ms
+window much more than 1,000 ms holds. The factory-pad comparison for
+programs `75` and `76` recovered that tail by applying the pad's Decay
+setting in the firmware. The two program edits preserved the indexed PCM.
+See [factory pad comparisons](qualification.md#sample-capture).
+
 An isolated index 1 replay with the same 250 ms gate as the hardware stayed
 within 0.022 dB per channel for the first 120 ms. With attack alignment and
 the qualification 20 Hz high-pass, the first 100 ms after the nominal gate
