@@ -156,11 +156,30 @@ the comparison gives insufficient evidence.
 The indexed archive has WAVs with verified hashes and matching event-file
 hashes for all 1,749 combinations of drum and percussion requests `1`–`583`
 and velocities 48, 80 and 112. It also has all 450 combinations of bass
-requests `585`–`634`, those three velocities and notes 43, 52 and 60. For
-1,645 drum and percussion probes, at least one accepted take went quiet
-at least 50 ms before its gate ended. The other 104 still need a longer
-hold to establish the natural decay. Bass loop and release verification
-requires separate held-note comparisons.
+requests `585`–`634`, those three velocities and notes 43, 52 and 60.
+
+A 20 Hz high-pass and −80 dBFS criterion verified a natural decay at least
+50 ms before Note Off in 1,646 of the original drum and percussion probes.
+The follow-up held 121 targets for 6.5 seconds in eight-second recording
+windows. This covered the 103 open targets and rechecked 18 whose earlier
+adaptive capture threshold suggested a possible gate limit. All 121
+decayed before the gate ended. For 101, the last active bin ended at least
+50 ms past the older gate. The longest reached 3.75 seconds from Note On.
+The aligned attacks matched the archive above 0.99898, with zero xruns
+and zero dropped MIDI events across the 11 sessions at 44.1 kHz and 1,024
+frames. All 1,749 drum and percussion targets now have a measured natural
+decay at the three sampled velocities. Bass loop and release comparisons
+use separate held-note tests.
+
+Six repeat strikes checked the OCTA-CAPTURE gain on inputs 5 and 6.
+`octa-control` changed both sensitivity indices from 28 to 52, a nominal
+12 dB increase. The aligned attacks measured 11.64–11.65 dB more gain per
+channel. After compensating for the measured gain, the quiet-window noise
+floor improved by 0.43–2.61 dB and every −80 dBFS decay endpoint fell in the
+same 50 ms bin. Audible RMS differences stayed below 0.184 dB and the
+highest boosted peak was −12.61 dBFS. All three sessions at 44.1 kHz and 1,024
+frames had zero xruns and zero dropped MIDI events. Readback confirmed the
+original sensitivity settings after the captures.
 
 Verify each of the 100 factory kits selected by preset MIDI programs `00`–`99`
 using independent hardware takes. Compare drum and percussion pad mappings and
@@ -1093,6 +1112,14 @@ the prepared replay to 81.753 billion user-mode host instructions, a further
 reproduced the 262,796 timestamped SPORT0 words and 133,509 stereo PCM frames
 with both an empty cache and 3,059 reloaded objects. The prepared firmware
 steps still exceeded the 1.451 ms callback period on the test host.
+
+Lowering stores to fixed writable RAM while preserving the mapped-write
+notification reduced the prepared replay further to 71.912 billion user-mode
+host instructions. This is 12.04% below the replay with direct loads alone.
+Cold compilation and warm reuse of all 3,059 objects produced the same
+262,796 timestamped SPORT0 words and 133,509 stereo PCM frames. At 44.1 kHz,
+the 1,315 prepared post-boot steps had a 2.985 ms median and a 4.869 ms p99.
+Every step still exceeded the 1.451 ms deadline for the 64-frame period.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

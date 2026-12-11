@@ -649,6 +649,15 @@ carries forward 674 mono candidates from the earlier screen. Mono routing,
 firmware gains and independent hardware comparisons still need verification
 for these selections.
 
+The 121 long holds allowed 81 affected indices to be checked again with
+the same velocity-gain and decay tolerances. After resolving the remaining
+gate-limited comparisons with verified full decays, 1,107 of 1,749 pairs
+met the PCM reuse screen. This reduces the estimated drum and percussion
+requirement from 1,016 sample records to 955 at the measured velocities.
+With the 59 bass anchors in the current diagnostic bank, the combined
+estimate is 1,014 records against the firmware's 1,000-entry table. The
+resulting selections still require independent firmware playback checks.
+
 A 32 MiB test image packs one of those anchors for every recorded drum and
 percussion index `1`–`583`. It uses velocity 80 for 580 indices and velocity
 48 for `71`, `267` and `299`. Each layer is enabled at its recorded velocity.
@@ -946,6 +955,14 @@ and zero dropped MIDI events. The eight matched firmware renders differed by at 
 0.448 dB in any audible 50 ms window through the decay. This verifies the
 eight tested strikes. Other indices and velocity settings still need
 independent comparisons.
+
+The same frozen image was used for a new holdout with 14 of the indexed
+drum and percussion strikes acquired with a 6.5-second gate. Three tested
+velocity 48, nine tested 80 and two tested 112. At 44.1 kHz, the maximum
+first-60-ms RMS and dominant octave-band errors were 0.167 and 0.169 dB.
+The largest error across all audible 50 ms windows during the hold was
+0.595 dB. The windows evaluated through 750 ms after Note Off were below
+−80 dBFS on both paths. The ROM was frozen before the hardware recordings.
 
 ### Matching the firmware's playback reference
 
