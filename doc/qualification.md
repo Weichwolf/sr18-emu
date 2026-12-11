@@ -562,6 +562,13 @@ from 20.19 to 15.90 ms at p99. All 604 steps still exceeded the 1.45 ms
 period. A separate replay of the firmware UART handlers returned the same
 three MIDI bytes at the same core cycles before and after the change.
 
+In a separate Kit 00 replay, 40,168,360 transfers returned to the host after
+startup. Sampling every 251st transfer found 68.3% starting in SDRAM. One
+L1 loop at `0xffa09786`–`0xffa097aa` accounted for 14.5%. Its forward
+conditional branch skips an indirect call and falls into a backward branch
+to the loop head. The instrumented replay preserved the timestamped SPORT0
+records from the uninstrumented replay.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero
