@@ -194,6 +194,9 @@ std::span<std::byte> Board::memory(AccessRange range, bool loader) {
 }
 
 std::span<std::byte> Board::loader_memory(std::uint32_t address, std::size_t size) {
+  if (instruction_bank_version(address) != nullptr && instruction_bank_version_ != 0) {
+    ++instruction_bank_version_;
+  }
   return memory({.address = address, .size = size}, true);
 }
 
@@ -205,6 +208,12 @@ std::span<const std::byte> Board::instructions(std::uint32_t address) const noex
     }
   }
   return {};
+}
+
+const std::uint64_t *Board::instruction_bank_version(std::uint32_t address) const noexcept {
+  return address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size
+             ? &instruction_bank_version_
+             : nullptr;
 }
 
 void Board::watch_instructions(std::uint32_t address, std::size_t size) noexcept {
@@ -224,8 +233,8 @@ void Board::invalidate_instructions() noexcept {
 }
 
 void Board::observe_instruction_write(MemoryWidth width, std::uint32_t address) noexcept {
-  const bool instruction_ram =
-      address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
+  const bool instruction_ram = instruction_bank_version(address) != nullptr;
+  if (instruction_ram && instruction_bank_version_ != 0) { ++instruction_bank_version_; }
   if (instruction_ram || instruction_window_.overlaps(address, width)) {
     invalidate_instructions();
   }

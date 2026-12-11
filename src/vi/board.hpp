@@ -36,6 +36,7 @@ public:
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   // Instruction storage has a fixed address and size for the lifetime of the board.
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const noexcept;
+  [[nodiscard]] const std::uint64_t *instruction_bank_version(std::uint32_t address) const noexcept;
 
   void watch_instructions(std::uint32_t address, std::size_t size) noexcept;
 
@@ -135,6 +136,8 @@ private:
   SportOutput sport_output_;
   blackfin::Core *core_{};
   blackfin::MappedWriteRange instruction_window_{};
+  // A wrap disables version reuse for the lifetime of this board.
+  std::uint64_t instruction_bank_version_{1};
   std::optional<std::uint64_t> next_peripheral_;
   // Device access and service invalidate the deadline before modifying their state.
   bool peripheral_deadline_dirty_{true};

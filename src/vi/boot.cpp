@@ -41,16 +41,26 @@ constexpr auto block_bytes = block_instruction_limit * max_instruction_bytes;
 
 struct CachedBlock {
   std::span<const std::byte> source;
+  const std::uint64_t *bank_version{};
+  std::uint64_t verified_version{};
   std::uint32_t address{};
   blackfin::NativeImage image;
   std::array<std::byte, block_bytes> bytes{};
 
-  [[nodiscard]] bool matches() const noexcept {
-    return std::memcmp(source.data(), bytes.data(), source.size()) == 0;
+  [[nodiscard]] bool matches() noexcept {
+    if (bank_version == nullptr) {
+      return std::memcmp(source.data(), bytes.data(), source.size()) == 0;
+    }
+    const auto current = *bank_version;
+    if (current != 0 && current == verified_version) { return true; }
+    if (std::memcmp(source.data(), bytes.data(), source.size()) != 0) { return false; }
+    verified_version = current;
+    return true;
   }
 
   std::expected<void, blackfin::PreparationError> prepare(std::uint32_t pc,
                                                           std::span<const std::byte> code,
+                                                          const Board &board,
                                                           std::optional<std::uint32_t> stop_before,
                                                           NativePreparation native_preparation) {
     const std::array spans{blackfin::CodeSpan{.address = pc, .bytes = code}};
@@ -66,6 +76,8 @@ struct CachedBlock {
     source = code.first(prepared->prepared_span_size({.variant = 0, .address = pc}));
     std::ranges::copy(source, bytes.begin());
     address = pc;
+    bank_version = board.instruction_bank_version(pc);
+    verified_version = bank_version != nullptr ? *bank_version : 0;
     image = std::move(*prepared);
     return {};
   }
@@ -95,6 +107,8 @@ public:
         if (size == 0) { continue; }
         const auto code = board.instructions(block.address);
         block.source = code.size() >= size ? code.first(size) : std::span<const std::byte>{};
+        block.bank_version = board.instruction_bank_version(block.address);
+        block.verified_version = 0;
       }
     }
   }
@@ -264,8 +278,11 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
           .stop = BootStop::preparation_required, .pc = pc, .detail = {}, .cycles = current};
     }
     if (block == nullptr) { block = &blocks.replacement(pc); }
-    if (const auto prepared = block->prepare(
-            pc, code.first(std::min(code.size(), block_bytes)), stop_before, native_preparation);
+    if (const auto prepared = block->prepare(pc,
+                                             code.first(std::min(code.size(), block_bytes)),
+                                             board,
+                                             stop_before,
+                                             native_preparation);
         !prepared) {
       return BootResult{.stop = BootStop::diagnostic,
                         .pc = prepared.error().address,
@@ -280,7 +297,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
 
 blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcept {
   if (stop_before == pc || !board.deadline_is_current()) { return {}; }
-  const auto *block = blocks.find(pc);
+  auto *block = blocks.find(pc);
   if (block == nullptr || !block->matches()) { return {}; }
   board.watch_instructions(pc, block->source.size());
   return {.image = &block->image, .variant = 0};

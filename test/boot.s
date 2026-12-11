@@ -512,6 +512,69 @@ mdma_leave_reset:
 mdma_finished:
   NOP;
 
+.section .text.cached_l1_mdma,"ax",@progbits
+  SP.L = 0;
+  SP.H = 0x10;
+  CALL cached_l1_setup;
+cached_l1_interrupt:
+  R6 = 1;
+  W[P4] = R6;
+  RTI;
+cached_l1_setup:
+  P0.L = 0x2034;
+  P0.H = 0xffe0;
+  R0 = RETS;
+  [P0] = R0;
+  P0.L = 0x010c;
+  P0.H = 0xffc0;
+  R0.L = 0;
+  R0.H = 0x20;
+  [P0] = R0;
+  R0 = 0x2000 (Z);
+  STI R0;
+  P0.L = 0x0004;
+  R0 = 3;
+  W[P0] = R0;
+  P0.L = 0x0e00;
+  P1.L = 0x0e40;
+  P1.H = 0xffc0;
+  R0 = 2;
+  W[P0 + 0x14] = R0;
+  W[P1 + 0x14] = R0;
+  R0 = 0x1000 (Z);
+  [P1 + 0x20] = R0;
+  R0 = 0x1100 (Z);
+  [P0 + 0x20] = R0;
+  P4.L = 0x0e28;
+  P4.H = 0xffc0;
+  CALL cached_l1_leave_reset;
+  P5.L = 0x9000;
+  P5.H = 0xffa0;
+  CALL (P5);
+  P3 = 0x2300 (Z);
+  W[P3] = R0;
+  R0 = 0x4405 (Z);
+  W[P1 + 0x08] = R0;
+  R0 = 0x4407 (Z);
+  W[P0 + 0x08] = R0;
+  P2 = 100 (Z);
+  LSETUP(cached_l1_wait, cached_l1_wait) LC0 = P2;
+cached_l1_wait:
+  SSYNC;
+  CALL (P5);
+  W[P3 + 2] = R0;
+  JUMP cached_l1_finished;
+cached_l1_leave_reset:
+  R0 = RETS;
+  RETI = R0;
+  RTI;
+cached_l1_finished:
+  NOP;
+
+.section .text.cached_l1_callee,"ax",@progbits
+  R0 = 1;
+  RTS;
+
 .section .text.original_uart,"ax",@progbits
   SP.L = 0;
   SP.H = 0x3f;
