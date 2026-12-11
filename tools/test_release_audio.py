@@ -35,3 +35,51 @@ class ReleaseAudioTest(unittest.TestCase):
         self.assertGreater(right, 1)
         with self.assertRaises(ValueError):
             compare_release(silent, tail[:-1], RATE // 4, RATE // 4)
+
+    def test_paired_gate_ignores_natural_dip_and_tracks_delayed_release(self):
+        import numpy as np
+        from release_audio import paired_release_ms, release_crossing
+
+        gate = RATE // 4
+        held = np.full((RATE, 2), 0.1)
+        held[gate - RATE // 30:] *= .25
+        short = held.copy()
+        short[gate + 441:] = 0
+        self.assertLess(release_crossing(short), -25)
+        # A centered 89-frame power window reaches −6 dB 22 frames
+        # after the start of an instantaneous cutoff.
+        self.assertAlmostEqual(paired_release_ms(short, held, gate), 463000 / RATE)
+        self.assertIsNone(paired_release_ms(held, held, gate))
+
+    def test_paired_gate_rejects_bad_reference_and_transient(self):
+        import numpy as np
+        from release_audio import paired_release_ms
+
+        gate = RATE // 4
+        held = np.full((RATE, 2), .05)
+        short = held.copy()
+        short[gate:gate + RATE // 250] = 0
+        self.assertIsNone(paired_release_ms(short, held, gate))
+        short[gate:] = 0
+        self.assertIsNone(paired_release_ms(short, -held, gate))
+        self.assertIsNone(paired_release_ms(short, held * 0, gate))
+        with self.assertRaises(ValueError):
+            paired_release_ms(short, held[:gate], gate)
+        with self.assertRaises(ValueError):
+            paired_release_ms(short[:, 0], held[:, 0], gate)
+
+    def test_long_note_alignment_never_moves_short_gate(self):
+        import numpy as np
+        from release_audio import measure_paired_release
+
+        gate = RATE // 4
+        short = np.full((RATE, 2), .1)
+        short[:5000] = np.random.default_rng(4).normal(0, .1, (5000, 2))
+        held = np.pad(short, ((37, 0), (0, 0)))
+        short[gate - 441:] = 0
+        report = measure_paired_release(short, held, gate, 2 * gate)
+        self.assertEqual(report["held_offset_frames"], 37)
+        self.assertAlmostEqual(report["crossing_ms"], -419000 / RATE)
+        with self.assertRaises(ValueError):
+            measure_paired_release(short, held, gate, gate + 100)
+        self.assertIsNone(measure_paired_release(short, -held, gate, 2 * gate)["crossing_ms"])
