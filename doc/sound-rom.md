@@ -545,6 +545,16 @@ below 0.381 dB in every audible 50 ms window
 through the decay. This screens for PCM reuse at the measured velocities.
 Velocity boundaries and replay through the firmware still need verification.
 
+An additional 16 index and velocity pairs had raw activity near or after their
+original Note Off. They were retaken with a 6.5-second hold at velocity 48 or
+112. With the 20 Hz high-pass and −80 dBFS threshold, index `211` at velocity
+112 was the only pair with activity at least 50 ms past its original gate.
+Its last active bin ended at 1.80 seconds, 200 ms beyond the original gate.
+Fifteen attacks matched their archived takes above 0.99819. The archived
+attack for `393` at velocity 48 could not be aligned above the pre-roll level.
+Two fresh repeats matched the new attack above 0.99951. The three sessions at
+44.1 kHz and 512 frames recorded zero xruns and zero dropped MIDI events.
+
 A verified factory readout would establish the actual offsets, source rates,
 names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.
