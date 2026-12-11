@@ -289,11 +289,24 @@ The complete tails and effects-enabled playback still need verification.
 ## Build a local bank
 
 ```sh
-python3 tools/build_sound_rom.py build/local/bank-plan.json build/local/sr18-sound.rom
+python3 tools/build_sound_rom.py --zero-crossings build/local/bank-plan.json build/local/sr18-sound.rom
 ```
 
 The JSON plan has a `samples` list, a `multisamples` list and a `programs`
 object. Paths are relative to the plan. The output is a new 32 MiB file.
+
+Use `--zero-crossings` when finishing reconstructed sample cuts. The option
+requires NumPy and applies to the packed PCM16, including any resampling or
+gain specified in the plan. It sets the first and final frames to zero on
+every channel. The short endpoint tapers cover at most 0.125 ms before
+rounding to the sample grid.
+
+For loops, the writer moves the start and end together and keeps the same
+integer period. It looks for a shared stereo cut where the waveform on each
+channel crosses in the direction of its surrounding slope. The search can
+move the cut by up to 16 ms. When the channels lack a shared natural crossing
+in that range, a short common taper brings both to zero at the selected seam.
+The stored rate and the timing between channels are preserved.
 
 - Each sample has a `name`, a `wav` path and a `sha256` of the complete WAV.
   Use mono or stereo 16-bit or 24-bit PCM. `frames` gives the first frame and
@@ -845,6 +858,22 @@ For `599`, the first 100 ms after the scheduled Note Off differed by 2.27 dB.
 The later release windows for `599` and all measured release windows for
 `595` fell below −80 dBFS. Gate timing and independent tests across other
 notes and velocities remain pending.
+
+Building the same bank with `--zero-crossings` gave exact zero first and
+final PCM frames for all 642 records. All 59 loops also start at zero on
+every stored channel. The nonzero flanks around each seam cross in the same
+direction on each channel, and all 59 loop periods are unchanged. The
+largest seam move was 14.21 ms. The 583 one-shots kept their original
+lengths and changed at most five frames at their endpoints. Multisample
+assignments, program records and patterns matched the preceding image.
+The cut bank leaves 46,786 bytes free in 32 MiB.
+
+Firmware 1.02 replayed the same MIDI inputs with both banks. For drum
+indices `191`, `249`, `393` and `394`, the digital difference peaked below
+−109 dBFS. For bass indices `595` and `599`, the cut changed audible 50 ms
+windows by at most 0.014 dB. The 15-second hardware holdouts still differed
+from the firmware by at most 0.458 dB while held. The measured first release
+window of `599` still differed by 2.27 dB.
 
 ### Matching the firmware's playback reference
 
