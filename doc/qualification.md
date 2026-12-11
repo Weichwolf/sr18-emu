@@ -709,6 +709,26 @@ the decay. Their attacks correlated with the original at 0.999 and 0.793,
 so the assignment remains open. All follow-up sessions recorded zero xruns
 and zero dropped MIDI events at 44.1 kHz and 512 frames.
 
+The velocity-80 dry screen for programs `25`–`28` covered all 24 drum and
+percussion pads and three bass notes per kit. At 0.995 correlation, 75 of
+the 100 assignments had a single candidate, 20 were ambiguous and five
+had no match. Layer gain fits narrowed seven more. Against program `00`
+drum level 98, the inferred drum/percussion header levels were `80/80`,
+`97/98`, `84/99` and `89/82`. Bass notes 43, 52 and 60 pointed to indices
+`598`, `591`, `599` and `592`, respectively.
+
+Follow-up takes at velocities 48 and 112 tested the 18 open assignments.
+Across all three velocities and the gain fits, 90 assignments had a single
+candidate. Percussion pad 7 in `25` and `26`, drum pad 11 in `27`, and drum
+pads 11 and 12 in `28` remain ambiguous. Drum pads 3 and 4 and percussion
+pad 6 in `25`, and drum pad 4 in `26` and `27`, remain unmatched.
+
+The 12 sessions produced 144 usable takes at 44.1 kHz and 512 frames with
+zero xruns and zero dropped MIDI events. A seven-second take replaced the
+velocity-48 hit on drum pad 4 in `25` after activity reached the end of
+the first window. Both OCTA-CAPTURE inputs used sensitivity index 28, with
+a maximum peak of −18.08 dBFS. JACK returned to 64 frames after recording.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1330,6 +1350,16 @@ instructions. In the paired replays the post-boot medians were 2.307 and
 2.366 ms, against 2.334 and 2.332 ms. The p99 values were 3.752 and 4.048 ms,
 against 4.287 and 4.136 ms. Both candidate runs had 1,314 steps above the
 1.451 ms period.
+
+Reusing the Blackfin runtime and memory bindings across blocks and calling
+the mapped-write callback directly reduced post-boot host instructions
+from 23.670 to 23.196 billion in two paired warm runs on the same CPU. The
+medians for the 1,315 prepared steps were 2.176 and 2.154 ms, against 2.181
+and 2.130 ms. The p99 values were 3.252 and 3.603 ms, against 3.923 and
+3.800 ms. Each candidate run exceeded the 1.451 ms period in 1,314 steps.
+Cold compilation and warm loading of all 3,059 objects reproduced all
+262,796 timestamped SPORT0 words and 133,509 stereo PCM frames.
+[Blackfin change](https://github.com/Weichwolf/blackfin/pull/139)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
