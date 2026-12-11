@@ -204,8 +204,21 @@ std::span<const std::byte> Board::instructions(std::uint32_t address) const {
   return {};
 }
 
-bool Board::instruction_ram(std::uint32_t address) noexcept {
-  return address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
+void Board::watch_instructions(std::uint32_t address, std::size_t size) noexcept {
+  instruction_window_ = {.address = address, .size = size};
+}
+
+void Board::observe_instruction_write(MemoryWidth width, std::uint32_t address) noexcept {
+  const auto end = std::uint64_t{address} + static_cast<std::size_t>(width);
+  const bool in_window =
+      address < std::uint64_t{instruction_window_.address} + instruction_window_.size &&
+      instruction_window_.address < end;
+  const bool instruction_ram =
+      address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
+  if (!instruction_write_ && (in_window || instruction_ram)) {
+    instruction_write_ = true;
+    core_->request_yield();
+  }
 }
 
 Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) {
@@ -383,10 +396,7 @@ void Board::advance_mdma() {
                                   const auto bytes = board.dma_memory(address, width);
                                   if (bytes.empty()) { return false; }
                                   write_little(bytes, value);
-                                  if (!board.instruction_write_ && instruction_ram(address)) {
-                                    board.instruction_write_ = true;
-                                    board.core_->request_yield();
-                                  }
+                                  board.observe_instruction_write(width, address);
                                   return true;
                                 }};
   mdma_.advance(clock, access);
@@ -563,6 +573,7 @@ bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value)
   if (auto bytes = memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
       !bytes.empty()) {
     write_little(bytes, value);
+    observe_instruction_write(width, address);
   } else if (const auto flag = flag_register(address, width)) {
     write_flag(gpio_flags_[flag->group], flag->action, static_cast<std::uint16_t>(value));
   } else if (Timers::contains(address)) {
@@ -614,6 +625,10 @@ blackfin::Io Board::io() noexcept {
           .synchronize =
               [](void *owner, auto kind) noexcept {
                 return static_cast<Board *>(owner)->synchronize(kind);
+              },
+          .on_mapped_write =
+              [](void *owner, auto address, auto width) noexcept {
+                static_cast<Board *>(owner)->observe_instruction_write(width, address);
               }};
 }
 

@@ -35,7 +35,7 @@ public:
   explicit Board(const BootOptions &options);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const;
-  [[nodiscard]] static bool instruction_ram(std::uint32_t address) noexcept;
+  void watch_instructions(std::uint32_t address, std::size_t size) noexcept;
 
   [[nodiscard]] bool take_instruction_write() noexcept {
     const auto written = instruction_write_;
@@ -74,6 +74,7 @@ private:
 
   std::span<std::byte> memory(AccessRange range, bool loader);
   std::span<std::byte> dma_memory(std::uint32_t address, blackfin::MemoryWidth width);
+  void observe_instruction_write(blackfin::MemoryWidth width, std::uint32_t address) noexcept;
   Register *find_register(std::uint32_t address, blackfin::MemoryWidth width);
   [[nodiscard]] PeripheralClock peripheral_clock() noexcept;
   [[nodiscard]] std::uint16_t read_flags(std::size_t group) noexcept;
@@ -124,6 +125,7 @@ private:
   std::ostream *sport_out_;
   SportOutput sport_output_;
   blackfin::Core *core_{};
+  AccessRange instruction_window_{};
   std::optional<std::uint64_t> next_peripheral_;
   // Device access and service invalidate the deadline before modifying their state.
   bool peripheral_deadline_dirty_{true};

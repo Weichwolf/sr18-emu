@@ -47,6 +47,9 @@ CACHE_CODE = bytes.fromhex(
     "08 e1 18 02 48 e1 00 00 09 e1 00 01 49 e1 00 00 81 e1 10 60 02 60 01 20 "
     "08 60 08 92 02 0c 04 10 40 8a 0a 60 fa 2f 00 00"
 )
+CACHE_FALLTHROUGH = bytes.fromhex(
+    "08 e1 12 02 48 e1 00 00 80 e1 11 60 00 97 24 00 23 00 09 60 11 0c 03 18 ff ff ff ff 00 00"
+)
 SPI_CODE = bytes.fromhex(
     "08 e1 04 00 48 e1 c0 ff 18 60 00 8a 08 e1 00 05 01 a5 10 60 80 b6 80 e1 00 50 00 8a "
     "50 61 80 b5 01 a5 01 a6 01 a5 f9 69 a2 e0 02 10 00 00 01 a5 f9 68 a2 e0 02 10 00 00 "
@@ -141,6 +144,14 @@ class ApplicationBootTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertNotIn("WAKE PLL", proc.stdout)
         self.assertIn("Waiting for a board wakeup at 0xffa0801a", proc.stderr)
+
+    def test_store_changes_instruction_in_current_block(self):
+        loader = block(0x200, CACHE_FALLTHROUGH) + block(ENTRY, CACHE_ENTRY, 0x8000)
+        for trace in ((), ("--trace",)):
+            with self.subTest(trace=bool(trace)):
+                proc = self.launch(loader, "--stop-at", "0x21c", *trace)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stdout.splitlines()[-1], "Reached 0x0000021c")
 
     def test_gpio_flag_aliases_and_chip_id(self):
         checkpoint = f"{ENTRY + len(GPIO_CODE) - 2:#010x}"

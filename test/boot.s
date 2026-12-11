@@ -583,3 +583,19 @@ midi_finished:
   P0.H = 0;
   CALL (P0);
   NOP;
+
+.section .text.cache_fallthrough,"ax",@progbits
+  P0.L = 0x212; /* cache_patch in the block loaded at 0x200 */
+  P0.H = 0;
+  R0 = 0x6011 (Z); /* R1 = 2 */
+  W[P0] = R0;
+  SSYNC;
+  CSYNC;
+cache_patch:
+  R1 = 1;
+  CC = R1 == 2;
+  IF CC JUMP cache_success;
+  .short 0xffff;
+  .short 0xffff;
+cache_success:
+  NOP;

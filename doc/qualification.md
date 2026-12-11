@@ -569,6 +569,26 @@ conditional branch skips an indirect call and falls into a backward branch
 to the loop head. The instrumented replay preserved the timestamped SPORT0
 records from the uninstrumented replay.
 
+The same replay entered 5,434 distinct preparation addresses within the
+first 128 KiB of SDRAM. Before core cycle 457,000,000, the CPU wrote to that
+region 2,497 times. No write overlapped the window installed at the time.
+The replay recorded no CPU or memory DMA writes to that region at or after
+that cycle. A separate loader test overwrites an instruction later in the
+installed window and exercises its replacement after `SSYNC` and `CSYNC`.
+It passes with mapped RAM and traced I/O when the runner invalidates the
+active block on the store.
+
+Extended blocks in SDRAM with write monitoring preserved all 175,991 SPORT0
+records and 89,409 PCM frames. In the 1,413-step offline replay, the prepared
+pass needed compilation in 10 steps, down from 59. Across the 626 fully
+prepared steps after startup, median wall time was 6.62 ms and p99 was
+9.21 ms. The preceding replay with basic blocks in SDRAM measured 10.22 ms
+and 17.26 ms over 604 fully prepared steps after startup.
+In a separate instrumented run, transfers to the host after startup fell
+from 34,312,675 to 17,929,896 while the SPORT0 trace stayed identical.
+The MIDI-clock replay of the diagnostic preset pattern also reproduced
+all 262,796 timestamped SPORT0 words.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero

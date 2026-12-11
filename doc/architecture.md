@@ -21,13 +21,14 @@ loader records. The board lends RAM windows to Blackfin and supplies register
 I/O callbacks. Tracing routes RAM through those callbacks to record each
 access. The session supplies code bytes to `Core::compile` and keeps a bounded
 four-way cache. The instruction-only L1 banks use extended blocks that follow
-conditional fallthrough. SDRAM uses basic blocks. SDRAM and L1
-entries with matching low address bits can stay cached together. The runner
-checks the backing bytes when execution returns to an entry, including in
-writable SDRAM. A memory DMA write to either instruction bank yields and
-forces the next entry to check the new bytes. When an instruction budget
-expires inside a valid block, the next call resumes it with the retained CPU
-and device state.
+conditional fallthrough, as does writable SDRAM. SDRAM and L1 entries with
+matching low address bits can stay cached together. The runner checks the
+backing bytes before installing an entry. While the block runs, successful
+mapped stores, traced stores and memory DMA writes that overlap its instruction
+window request a yield. The next entry checks the updated bytes. Memory DMA
+writes to either instruction-only bank also request a yield. When an
+instruction budget expires inside a valid block, the next call resumes it
+with the retained CPU and device state.
 
 `Application::run_until` advances to an instruction boundary at or after an
 absolute core-cycle deadline. Hosts can queue ordered future MIDI serial
