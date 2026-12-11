@@ -43,9 +43,10 @@ std::span<const std::byte> Spi::flash_image(PeripheralClock clock) noexcept {
 }
 
 void Spi::begin_word(PeripheralClock clock) noexcept {
-  if (complete_at_ || (control_ & enabled_master) != enabled_master || baud_ < 2) { return; }
+  if (transfer_active_ || (control_ & enabled_master) != enabled_master || baud_ < 2) { return; }
   const auto bits = (control_ & wide_word) != 0 ? 16U : 8U;
   complete_at_ = clock.cycles + clock.core_cycles(2ULL * baud_ * bits);
+  transfer_active_ = true;
   active_transmit_ = (status_ & transmit_full) != 0 || (control_ & send_zero) == 0 ? transmit_ : 0;
   status_ &= ~(finished | transmit_full);
 }
@@ -59,9 +60,10 @@ void Spi::select_flash(PeripheralClock clock) noexcept {
 }
 
 void Spi::advance(PeripheralClock clock) noexcept {
-  while (complete_at_ && clock.cycles >= *complete_at_) {
-    const auto completion = *complete_at_;
-    complete_at_.reset();
+  while (transfer_active_ && clock.cycles >= complete_at_) {
+    const auto completion = complete_at_;
+    complete_at_ = inactive;
+    transfer_active_ = false;
     std::uint16_t shifted_in{};
     if ((control_ & wide_word) != 0) {
       const auto high = flash_.exchange(static_cast<std::byte>(active_transmit_ >> 8U), completion);
@@ -92,7 +94,7 @@ std::uint16_t Spi::read_register(std::uint32_t address, PeripheralClock clock) n
     case receive:
       status_ &= ~receive_full;
       if ((control_ & mode_mask) == start_on_read) {
-        if (complete_at_) {
+        if (transfer_active_) {
           read_queued_ = true;
         } else {
           begin_word(clock);
@@ -111,7 +113,8 @@ void Spi::write(std::uint32_t address, PeripheralClock clock, std::uint16_t valu
       if ((value & mode_mask) != (control_ & mode_mask)) { read_queued_ = false; }
       control_ = value;
       if ((control_ & enabled_master) != enabled_master) {
-        complete_at_.reset();
+        complete_at_ = inactive;
+        transfer_active_ = false;
         read_queued_ = false;
         status_ |= finished;
       }

@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <ostream>
 #include <span>
@@ -617,6 +618,13 @@ blackfin::Memory Board::memory_binding() const {
 }
 
 blackfin::Io Board::io() noexcept {
+  static constexpr auto always = std::numeric_limits<std::uint64_t>::max();
+  const std::array views{
+      blackfin::RegisterRead{},
+      blackfin::RegisterRead{.address = Spi::status_address,
+                             .value = &spi_.status_value(),
+                             .valid_until = &spi_.status_deadline()},
+      blackfin::RegisterRead{.address = chip_id, .value = &bf531_chip_id, .valid_until = &always}};
   return {.owner = this,
           .read =
               [](void *owner, auto address, auto width, auto &value) noexcept {
@@ -633,7 +641,8 @@ blackfin::Io Board::io() noexcept {
           .on_mapped_write =
               [](void *owner, auto address, auto width) noexcept {
                 static_cast<Board *>(owner)->observe_instruction_write(width, address);
-              }};
+              },
+          .register_reads = trace_ == nullptr ? views : std::array<blackfin::RegisterRead, 3>{}};
 }
 
 void Board::set_core(blackfin::Core &core) noexcept {
