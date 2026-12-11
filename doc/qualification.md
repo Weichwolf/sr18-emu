@@ -3,6 +3,10 @@
 The SR-18 comparison follows MyWS's `test/qualification` workflow. Freeze a
 stimulus, calibrate separately, then run isolated probes, an independent holdout
 and a live stress test. [ACCEPTANCE.tsv](../ACCEPTANCE.tsv) tracks the gates.
+Use the Rev E manual for the expected panel, sequencer and MIDI behavior. Use
+the companion Alesis list for published sound IDs and preset names. Record
+firmware multisample indices separately and verify their assignments against
+the device. [Alesis reference manual](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf), [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
 ## Reference and repeatability
 
@@ -122,16 +126,18 @@ effects enabled for this pass. Qualify factory patterns `00`–`99` separately.
 Generate a kit reference plan with
 `python3 tools/preset_capture.py build/local/captures/preset-00-01 00 01`.
 The plan uses the manual's factory MIDI note map for all 24 drum and percussion
-pads, bass notes 43, 52 and 60, and velocities 48, 80 and 112. The default
-channels are 10 for drums and percussion and 1 for bass, as on the reference
-unit. Set the channel options to match the device. For factory kits, selection
-and restore follow the page 48 table with Bank Select MSB 0 and LSB 0, then
-Program Change 00–99 on each distinct channel in use. The last MIDI events
-reload preset 00 by default. Set `--restore` to the preset to resume after
-the session and use the accompanying `restore.mid` after an interrupted run.
+pads in `NORMAL` mode. It probes the bass MIDI input at notes 43, 52 and 60
+and uses velocities 48, 80 and 112 for all layers. The default channels are 10
+for drums and percussion and 1 for bass, as on the reference unit. Set the
+channel options to match the device and enable `PRG CHNG` in System Setup.
+For factory kits, selection and restore follow the page 48 bank table. Send
+Bank Select MSB 0 and LSB 0, then Program Change 00–99 on each distinct channel
+in use. The last MIDI events reload preset 00 by default. Set `--restore` to
+the preset to resume after the session and use the accompanying `restore.mid`
+after an interrupted run.
 The runner reads the same frame-timestamped `events.txt` as the dry plan.
 Split longer work into batches that fit the runner's capture duration.
-[Alesis reference manual, factory kit bank table, p. 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=48)
+[Alesis reference manual, default note map, p. 46](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=46), [factory kit bank table, p. 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=48)
 
 Run `tools/capture_audio.py` on each completed batch. It keeps each program,
 layer, pad, MIDI note and velocity in the manifest along with the recording
@@ -200,8 +206,15 @@ Programs `11` and `12` each have all 81 stock targets at velocities 48, 80,
 and 112. Ten hits needed seven-second retakes. Their attacks matched the
 first pass at waveform correlations above 0.993 and the last active bin ended
 at most 6.50 seconds after Note On. Both sessions had zero xruns and zero
-dropped MIDI events at 44.1 kHz and 512 frames. The capture audit covers 675
-of the 8,100 stock targets.
+dropped MIDI events at 44.1 kHz and 512 frames.
+
+Programs `13` (`DarkKit2`) and `14` (`Disco02`) each have all 81 stock targets.
+Seventeen hits needed seven-second retakes. Their attacks matched the first
+pass at waveform correlations above 0.9994. The last active bin ended within
+4.30 seconds.
+Both stock sessions had zero xruns and zero dropped MIDI events at 44.1 kHz
+and 512 frames. The capture audit covers 837 of the 8,100 stock targets.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
@@ -258,6 +271,21 @@ matches the program `00` snare to both 85 and 92. The dry recordings retained
 kit-specific layer gain. For example, the individual percussion matches
 in program `01` were 5.22 dB below the indexed reference, while the drum
 matches were within 0.03 dB. Stock mix and effects comparisons remain open.
+
+Dry takes of drum pads 1 and 2 matched firmware multisample indices `46`
+and `135` in program `13`, and `16` and `77` in program `14`. At each of
+velocities 48, 80 and 112, each take had one match among 582 or 583 compared
+indices. The lowest correlation across the two 60 ms windows was 0.99953.
+Relative to program `00`, the measured drum layer gains fit firmware program
+header levels `99` and `76` for programs `13` and `14`, respectively.
+
+A diagnostic ROM used those assignments and separate indexed recordings to
+play both pads in each kit through firmware 1.02. The ROM was frozen before
+recording two additional hardware takes per pad at velocity 80. At 44.1 kHz,
+the two aligned 60 ms windows differed by at most 0.101 dB RMS per channel,
+with waveform correlation above 0.9989. This comparison covers the first
+120 ms under dry settings. Full tails, other velocities and the stock mix
+remain to be compared for these pads.
 
 A 44.1 kHz hardware round trip compared a kick, a percussion hit and a bass
 note before the dry changes and after the scheduled restore. With Bank Select
@@ -407,6 +435,11 @@ on the reference host, the 598 post-startup steps that used prepared code
 throughout had median and 99th-percentile wall times of 24.5 and 50.4 ms with
 instruction estimates and 21.5 and 29.6 ms with cycle deadlines. These times
 include resampling. Each full replay needed preparation in 70 steps.
+
+Replaying with the Blackfin instruction-start index preserved all SPORT0
+records and PCM frames again. In one same-CPU pair of runs, the 598 prepared
+steps after startup took 22.8 ms at the median with the previous core and
+19.9 ms with the index. The indexed run measured 32.6 ms at p99.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
