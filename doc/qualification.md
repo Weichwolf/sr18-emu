@@ -963,6 +963,45 @@ onset acceptance test remains open. The session logged zero xruns or
 dropped MIDI events. JACK returned to 64 frames and both preamps
 returned to sensitivity index 28.
 
+The velocity-80 dry screen for programs `57`–`60` compared all 108
+takes of 24 drum and percussion pads and three bass notes per kit.
+At 0.995 waveform correlation with the layer gains applied, 60 of the
+100 assignments had one candidate, 33 had several and seven had none.
+Against program `00` drum level 98, the drum and percussion levels
+fit `98/88`, `99/92`, `93/70` and `99/87`. The three bass notes in each
+kit pointed to index `600`.
+
+The 80 follow-up takes at velocities 48 and 112 yielded 91 single
+candidates, one ambiguous assignment and eight without a consistent
+match. At velocity 80 with the master effects bypassed, 68 of the 96
+drum and percussion pads had one level, pan and integer tuning combination
+at 0.12 dB gain tolerance and 0.995 waveform correlation. Of those,
+65 also had a single sound index.
+
+Eighteen accepted sessions yielded 188 dry and 108 effects-bypassed
+takes. The sessions used 44.1 kHz, 1,024 or 2,048 frames, and OCTA-CAPTURE
+sensitivity index 28 on inputs 5 and 6. All accepted sessions had zero
+xruns and dropped MIDI events. Two sessions with one xrun each were
+discarded and repeated. Long retakes captured the tails of program `57`
+percussion pad 10 and program `59` percussion pad 2. Their aligned
+attack correlations with the first takes were 0.999997 and 0.999983,
+with last active bins ending at 500 and 300 ms on the retakes.
+JACK returned to 64 frames with the original routing.
+
+Before a separate hardware comparison, a diagnostic ROM froze the drum
+pad 1 settings and multisamples `4`, `10`, `4` and `21` in kit order.
+All 999 PCM records have exact zero endpoints. The 57 loop records also
+have zero loop starts and matching crossing directions. The firmware
+played all eight independent velocity-80 strikes at 44.1 kHz with master
+effects bypassed. The largest first-120-ms RMS error across the two 60 ms
+windows was 0.0462 dB, and the largest dominant-octave error was 0.0516 dB.
+Both program `60` decays met the 1 dB limit. Programs `57` and `59` had
+audible decay errors of up to 2.94 dB. In both program `58` takes the left
+channel still had about −76.4 dBFS at 600 ms, after the ROM playback had
+fallen below the comparison floor. The uncalibrated onset difference
+varied by 1.60 ms. The eight hardware takes used 2,048 frames and logged
+zero xruns or dropped MIDI events.
+
 Dry recordings of all 24 drum and percussion pad assignments and three
 bass notes per kit screened programs `61`–`64` at velocity 80. All 108
 takes were compared. At 0.995 correlation in both audible 60 ms windows,
@@ -1647,6 +1686,22 @@ Cold compilation and warm loading of all 3,059 native objects preserved
 all 262,796 timestamped SPORT0 words and 133,509 stereo PCM frames. The
 separate MIDI Thru and User backup replays preserved UART, audio and flash.
 [Blackfin change](https://github.com/Weichwolf/blackfin/pull/145)
+
+A post-boot sample of the prepared 64-frame pattern replay at 44.1 kHz
+attributed 64.4% of user-mode CPU cycles to native Blackfin blocks,
+13.5% to `Core::run_with_limit`, 6.6% to sample-rate conversion and 6.0%
+to the board's native block lookup callback. The largest individual
+native blocks began at `0x0001338e` and `0xffa09786`, with 8.0% and 5.3%
+of sampled cycles. The measurements used 8,690 cycle samples on logical
+CPU 2. The instrumented replay preserved the timestamped SPORT0 stream
+and the output PCM.
+
+Grouping standalone DSP operations and retiring a terminal MAC at a loop
+bottom reduced post-boot host instructions from 19.304 to 19.251 billion
+in four alternating warm replay pairs. Cold and warm replays preserved all
+262,796 timestamped SPORT0 words and 133,509 stereo PCM frames. Each
+candidate run exceeded the 1.451 ms period in at least 1,314 of 1,315
+steps. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/159)
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
