@@ -4,7 +4,7 @@
 from struct import pack
 import unittest
 
-from inspect_backup import inspect_backup
+from inspect_backup import inspect_backup, read_uart
 
 
 def message(command, payload):
@@ -98,6 +98,22 @@ class InspectBackupTest(unittest.TestCase):
     def test_empty_backup(self):
         result = inspect_backup(backup([]))
         self.assertEqual((result["packet_count"], result["files"], result["user_kits"]), (0, [], []))
+
+    def test_uart_backup_with_empty_rom_version_and_realtime_bytes(self):
+        data = backup(file_pages(2, 0, b"data")).replace(b"V1.04\n", b"")
+        wire = data[:9] + b"\xf8" + data[9:] + b"\xfe"
+        decoded = read_uart(f"{cycle} {byte}\n" for cycle, byte in enumerate(wire, 1))
+        self.assertEqual(decoded, data)
+        result = inspect_backup(decoded)
+        self.assertEqual(result["application_version"], "V1.02")
+        self.assertIsNone(result["sound_rom_version"])
+        self.assertEqual(result["packet_count"], 1)
+
+    def test_invalid_uart_rows(self):
+        for line in ("0", "1 1 1", "2 0xF0", "2 256", "2 -1", "18446744073709551616 2", "0 247"):
+            with self.subTest(line=line):
+                with self.assertRaisesRegex(ValueError, "line 2"):
+                    read_uart(["1 240", line])
 
     def test_bad_frame_or_packet_count(self):
         data = backup(file_pages(2, 0, b"data"))

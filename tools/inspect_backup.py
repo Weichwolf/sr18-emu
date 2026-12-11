@@ -45,9 +45,25 @@ def read_messages(data):
 
 def read_versions(payload):
     versions = payload.split(b"\0")
-    if len(versions) != 3 or not all(versions[:2]) or versions[2]:
+    if len(versions) != 3 or not versions[0] or versions[2]:
         raise ValueError("invalid application and sound ROM versions in backup")
-    return versions[0].decode("ascii"), versions[1].decode("ascii").rstrip("\n")
+    return versions[0].decode("ascii"), versions[1].decode("ascii").rstrip("\n") or None
+
+
+def read_uart(lines):
+    data = bytearray()
+    previous_cycle = 0
+    for number, line in enumerate(lines, 1):
+        fields = line.split()
+        if len(fields) != 2 or not all(field.isdecimal() for field in fields):
+            raise ValueError(f"expected a decimal cycle and MIDI byte on line {number}")
+        cycle, byte = map(int, fields)
+        if not previous_cycle <= cycle < (1 << 64) or not 0 <= byte <= 255:
+            raise ValueError(f"invalid cycle or MIDI byte on line {number}")
+        previous_cycle = cycle
+        if byte < 0xF8:
+            data.append(byte)
+    return bytes(data)
 
 
 def read_page(payload, packet_index):
@@ -177,10 +193,16 @@ def inspect_backup(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("backup", type=Path, help="Raw .syx backup file")
+    parser.add_argument("backup", type=Path, help="Raw .syx file or timestamped UART log")
+    parser.add_argument("--from-uart", action="store_true", help="Read an emulator --midi-out log")
     args = parser.parse_args()
     try:
-        result = inspect_backup(args.backup.read_bytes())
+        if args.from_uart:
+            with args.backup.open(encoding="ascii") as lines:
+                data = read_uart(lines)
+        else:
+            data = args.backup.read_bytes()
+        result = inspect_backup(data)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{args.backup}: {error}\n")
     print(json.dumps(result, indent=2))
