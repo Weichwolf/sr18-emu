@@ -137,6 +137,15 @@ class ApplicationBootTest(unittest.TestCase):
             return subprocess.run([str(EXE), "--firmware", str(path), *args],
                                   text=True, capture_output=True, timeout=10)
 
+    def test_jack_requires_rom_and_excludes_an_offline_deadline(self):
+        loader = loader_fixture(CODE)
+        for args in (("--jack",),
+                     ("--jack", "--sound-rom", "unused.rom", "--stop-cycle", "1000")):
+            with self.subTest(args=args):
+                proc = self.launch(loader, *args)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("Invalid arguments", proc.stderr)
+
     def test_after_pll_wake(self):
         proc = self.launch(loader_fixture(CODE), "--stop-at", "0xffa08026", "--trace")
         self.assertEqual(proc.returncode, 0, proc.stderr)

@@ -13,7 +13,7 @@ import wave
 import numpy as np
 
 from capture_audio import FULL_SCALE, PCM_WIDTH, file_hash
-from resample_pcm import resample
+from resample_pcm import SRC_SINC_BEST_QUALITY, SRC_SINC_FASTEST, resample
 from sample_capture import RATE
 
 CORE_RATE = 400_000_000
@@ -22,6 +22,7 @@ FRAME_CYCLES = 2 * WORD_CYCLES
 RATE_RATIO = Fraction(RATE * FRAME_CYCLES, CORE_RATE)
 CHANNELS = 2
 INT24_SCALE = 1 << (8 * PCM_WIDTH - 1)
+RESAMPLERS = {"best": SRC_SINC_BEST_QUALITY, "fastest": SRC_SINC_FASTEST}
 
 
 def decode_trace(lines):
@@ -61,7 +62,8 @@ def encode_pcm24(samples):
     return packed, int(clipped)
 
 
-def render(input_path, output_path, *, swap_channels=False, invert=False, gain_db=0.0):
+def render(input_path, output_path, *, swap_channels=False, invert=False, gain_db=0.0,
+           resampler="best"):
     if not math.isfinite(gain_db):
         raise ValueError("expected a finite gain in dB")
     gain = 10 ** (gain_db / 20)
@@ -72,7 +74,7 @@ def render(input_path, output_path, *, swap_channels=False, invert=False, gain_d
         native = native[:, ::-1]
     if invert:
         native = -native
-    samples = resample(native, RATE_RATIO)
+    samples = resample(native, RATE_RATIO, converter=RESAMPLERS[resampler])
     packed, clipped = encode_pcm24(samples.astype(np.float64) * gain)
     with output_path.open("xb") as file:
         with wave.open(file, "wb") as wav:
@@ -82,7 +84,8 @@ def render(input_path, output_path, *, swap_channels=False, invert=False, gain_d
         "trace_sha256": file_hash(input_path), "wav_sha256": file_hash(output_path),
         "core_rate_hz": CORE_RATE, "first_word_cycle": first_cycle, "native_frame_cycles": FRAME_CYCLES,
         "native_frames": len(frames), "unpaired_final_words": unpaired, "sample_rate_hz": RATE,
-        "frames": len(samples), "resample_ratio": str(RATE_RATIO), "gain_db": gain_db,
+        "frames": len(samples), "resample_ratio": str(RATE_RATIO), "resampler": resampler,
+        "gain_db": gain_db,
         "swap_channels": swap_channels, "invert": invert, "clipped_samples": clipped,
     }
 
@@ -94,10 +97,12 @@ def main():
     parser.add_argument("--swap-channels", action="store_true")
     parser.add_argument("--invert", action="store_true", help="Invert both channels")
     parser.add_argument("--gain-db", type=float, default=0.0, help="Apply a fixed calibration gain")
+    parser.add_argument("--resampler", choices=RESAMPLERS, default="best",
+                        help="Use fastest for the same converter as JACK live mode")
     args = parser.parse_args()
     try:
         result = render(args.input, args.output, swap_channels=args.swap_channels,
-                        invert=args.invert, gain_db=args.gain_db)
+                        invert=args.invert, gain_db=args.gain_db, resampler=args.resampler)
     except (OSError, OverflowError, ValueError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2))

@@ -1156,6 +1156,26 @@ on program `68` drum pad 10. Every accepted session logged zero xruns
 and dropped MIDI events. JACK returned to 64 frames and the original
 routing.
 
+For programs `69`–`72`, the dry screen and the velocity-48 and velocity-112
+follow-ups gave 86 assignments with one candidate, six with two candidates
+and eight without a consistent match. At kit `00` drum level 98, the fitted
+drum/percussion header levels were `98/99`, `93/99`, `97/97` and `98/99`
+in program order. The bypass comparisons fitted level, pan and integer tuning
+uniquely for 79 pads. Of those, 71 also had a unique sound index.
+
+Two 650 ms Note Ons on program `72` percussion pad 11 both pointed to
+index `422`, above 0.9994 correlation at a measured onset of 145.65 ms.
+Only one of the two dry repeats on the same pad in program `71` pointed
+to that index. The effects-bypassed repeats gave no unique control fit for
+either pad. Both gates and onset offsets remain part of the test evidence.
+
+The hardware audit accepted 166 dry targets and 107 effects-bypassed
+targets under the standard attack screen. Five extended retakes recovered
+all five unfinished tails. The 23 sessions used 44.1 kHz and 2,048 frames
+with zero JACK xruns and zero dropped MIDI events. JACK returned to
+44.1 kHz and 64 frames with the original routes and both preamps at
+sensitivity index 28.
+
 The velocity-80 dry screen for `73`–`76` compared all 108 takes. At 0.995
 correlation in both audible 60 ms windows, 56 of the 100 assignments had
 one candidate, 39 had multiple candidates and five had no consistent
@@ -1868,6 +1888,25 @@ the same warm workload from 19.091 to 18.690 billion host instructions
 in four further pairs. The 262,796 timestamped SPORT0 words and 133,509
 stereo PCM frames stayed identical. At least 1,314 of the 1,315 post-boot
 steps still exceeded the 1.451 ms period. [Blackfin change](https://github.com/Weichwolf/blackfin/pull/163)
+
+The JACK client timestamps incoming MIDI against the same frame clock as
+its stereo output. It boots the firmware before activation. The rendering
+thread then services MIDI, runs native Blackfin blocks and converts SPORT0
+PCM with `SRC_SINC_FASTEST`. The JACK process callback reads the next
+64-frame stereo block with one period of buffering. It supplies silence
+for a missing block and counts that separately from server XRuns.
+
+On a separate JACK dummy device at 44.1 kHz and 64 frames, an unpaced
+configured-drum replay received 28 MIDI events with zero dropped events.
+It reported 75 server XRuns and 4,888 missing audio periods out of 4,890.
+A paced freewheel run of the same configured drum hit produced stereo
+PCM for all twelve Note Ons. In nine of those hits the first sample
+above the measurement threshold was 5.08–5.24 ms after the Note On on
+the logical 44.1 kHz timeline. Delayed audio raised p99 to 38.33 ms across
+all twelve. In a further paced replay, all 106,554 captured stereo frames
+above the onset threshold matched the offline 24-bit render exactly after
+one fixed sample offset. That replay still had missing audio periods.
+Sustained real-time playback and whole-run digital comparison remain open.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

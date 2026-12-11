@@ -60,14 +60,20 @@ class RenderSportTest(unittest.TestCase):
             ), encoding="ascii")
             raw_path = base / "raw.wav"
             calibrated_path = base / "calibrated.wav"
+            live_path = base / "live.wav"
             metadata = render(trace, raw_path)
             calibration = render(trace, calibrated_path, swap_channels=True, invert=True,
                                  gain_db=20 * math.log10(2))
+            live = render(trace, live_path, resampler="fastest")
 
             self.assertEqual(metadata["first_word_cycle"], 23)
             self.assertEqual(metadata["native_frames"], 512)
             self.assertEqual(metadata["resample_ratio"], "15876/15625")
             self.assertEqual(metadata["frames"], 521)
+            self.assertEqual(metadata["resampler"], "best")
+            self.assertEqual(live["resampler"], "fastest")
+            self.assertEqual(live["frames"], metadata["frames"])
+            self.assertNotEqual(live["wav_sha256"], metadata["wav_sha256"])
             self.assertEqual(metadata["clipped_samples"], 0)
             self.assertEqual(calibration["clipped_samples"], 0)
             for path, expected in [(raw_path, [0.25, -0.125]), (calibrated_path, [0.25, -0.5])]:
