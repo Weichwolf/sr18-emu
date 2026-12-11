@@ -1027,6 +1027,15 @@ After loading all 3,059 objects from disk, a prepared-only restart reproduced
 All 1,315 prepared steps after startup exceeded the 1.451 ms period on the
 test host. Their median was 5.034 ms and their p99 was 9.359 ms.
 
+The fixed SDRAM binding reproduced all 262,796 timestamped SPORT0 words and
+133,509 stereo PCM frames in two paired runs pinned to the same CPU.
+The prepared replay retired 106.411 billion user-mode host instructions
+with the prior binding and 105.623 billion with the fixed binding in both
+pairs, a reduction of 0.74%. The prior binding measured 7.02 and 7.23 ms
+at p99 after startup. The fixed binding measured 6.96 and 9.06 ms.
+All 1,315 prepared steps after startup in each run exceeded the 1.451 ms
+period.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero
