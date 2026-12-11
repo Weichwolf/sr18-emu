@@ -368,6 +368,17 @@ threshold of 0.95. The capture audit covers 3,969 of 8,100 stock targets,
 with all targets for `00`–`48`.
 [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
+Programs `49`–`52` (`Power01`, `Power02`, `RegTon01` and `RegTon02`) have all
+81 stock targets per kit. Five sessions for `RegTon02` were discarded after
+xruns. Seven-second windows recovered its 27 velocity-48 targets and seven
+unfinished drum tails. The seven repeated attacks matched above 0.99952 and
+the last active bin ended 3.90 seconds after Note On. All fourteen accepted
+sessions recorded zero xruns and zero dropped MIDI events at 44.1 kHz and
+512 frames. At velocity 80, each pair of kits differed in 16–20 of 25 attack
+comparisons at a correlation threshold of 0.95. The audit covers 4,293 of
+8,100 stock targets, with all targets for `00`–`52`.
+[Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
+
 Use `tools/preset_capture.py --profile dry` to help identify the sounds already
 assigned to a factory program. The timeline reloads the factory program,
 selects each pad through properties 37 and 38 and applies the same neutral
@@ -734,6 +745,14 @@ Kit 00 SPORT0 and PCM output. An isolated prepared branch and transfer took
 41.25 to 39.74 ns in one pair and 41.48 to 38.84 ns in the second. The Kit 00
 p99 times for the 626 prepared steps moved from 10.24 to 10.94 ms and from
 9.70 to 9.66 ms. All steps in both pairs exceeded the 1.45 ms period.
+
+A mapped-window lookup prototype reproduced the Kit 00 trace and PCM. For
+an isolated load loop using the fourth mapped window, median time went from
+9.02 to 7.78 ns and from 9.28 to 7.97 ns per guest instruction. In the firmware
+replays, the p99 for the prepared steps went from 9.80 to 12.62 ms and from
+8.96 to 12.55 ms. Background load varied during these pairs. The associated
+Blackfin regression exercises a cross-window transfer and a subsequent RAM
+rebind through the same bus callbacks.
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three

@@ -602,6 +602,39 @@ carries forward 674 mono candidates from the earlier screen. Mono routing,
 firmware gains and independent hardware comparisons still need verification
 for these selections.
 
+A 32 MiB test image packs one of those anchors for every recorded drum and
+percussion index `1`–`583`. It uses velocity 80 for 580 indices and velocity
+48 for `71`, `267` and `299`. Each layer is enabled at its recorded velocity.
+The image uses 29,850,822 bytes for PCM, the tables and existing diagnostic
+programs, including the single bass sample carried over from the earlier
+probe. The inventory checks each index, velocity, rate, frame count and
+channel count. Two records needed lower gain to stay within the 16-bit PCM
+range. The packed drum and percussion records use 451 mono and 132 stereo
+sources at five stored rates between 11,025 and 43,403 Hz. In the mono screen,
+all selected mono sources matched at zero frame delay between channels.
+
+In firmware 1.02, a MIDI sweep selected each of the 583 indices and played
+its recorded velocity. An emulator probe observed 715 voice starts. Every
+instrument name, velocity, voice channel and PCM address matched the image
+inventory. The sweep used the first pack's layout.
+
+Two archived mono strikes exposed an extra gain of about 3 dB in the first
+pack. That pack had added a compensation term for centered pan. The revised
+image uses the measured dry transfer gain for both mono and stereo sources.
+Its PCM fits at those gains for all records. The inventory verifies the same
+record addresses and sizes in both images.
+
+Fresh velocity-80 strikes checked indices `45`, `291`, `292`, `355`, `366`
+and `374` through firmware 1.02. This covers mono and stereo at stored rates
+from 11,025 to 43,403 Hz. The comparison used the same fixed output gain for
+every sound. Its largest first-60-ms RMS error was 0.163 dB, and the largest
+dominant octave-band error was 0.060 dB. The largest error in an audible
+50 ms window was 0.248 dB, and the weakest attack correlation was 0.98899.
+The last active window ended 3.10 seconds after the aligned attack. Both
+hardware sessions ran at 44.1 kHz and 512 frames with zero xruns and zero
+dropped MIDI events. The two images produced byte-identical SPORT0 for the
+three stereo strikes at 22,050, 32,000 and 43,403 Hz.
+
 The velocity-80 screen flagged two outstanding decays at indices `267`
 and `299`. New 6.5-second holds confirmed that both decayed by the 1.55-second
 bin. There is now a usable decay capture at velocity 80 for every one of
