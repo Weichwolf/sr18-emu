@@ -219,6 +219,11 @@ settings. Both profiles restore the selected factory kit at the end of a
 session. The [stock pass](qualification.md#sample-capture) supplies the
 reference for the complete effects-enabled sound.
 
+For factory kit selection, enable `PRG CHNG` and send Bank Select MSB 0,
+LSB 0, followed by the kit's Program Change number. The capture and replay
+use that bank for programs `17` (Ethno01) and `18` (EthnoTek).
+[Alesis reference manual, p. 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=48)
+
 ```sh
 python3 tools/fit_pad_mix.py build/local/firmware/sr18-v1.02.ldr \
     --dry build/local/preset-dry/extracted/manifest.json \
@@ -226,12 +231,15 @@ python3 tools/fit_pad_mix.py build/local/firmware/sr18-v1.02.ldr \
     > build/local/pad-mix.json
 ```
 
+The panel exposes separate layer and pad volumes from 0 to 99, with volume
+set per layer for bass, and seven selectable pan positions.
+[Alesis reference manual, pp. 24–25](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=24)
+
 The firmware generates 101 unsigned Q15 pan coefficients at `0x42f580`
 during startup. Reading the table after `0xffa12664` confirmed
 `floor(32768 * cos(pi * pan / 200))` for all stored pan codes. Playback at
 `0xffa120ec` uses the code for the left output and its complement for the
-right output. The panel exposes seven positions. [Alesis reference manual,
-p. 25](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+right output. The reconstructed bank stores the firmware's pan codes.
 
 The fitter aligns stock or effects-bypassed audio to the dry attack and
 compares each audible channel over the same two 60 ms windows. It checks
@@ -258,6 +266,25 @@ both programs used percussion multisample 427 at their own levels and pan.
 Across eight fresh hardware takes at 44.1 kHz, the aligned first 120 ms had
 per-channel RMS errors below 0.10 dB and waveform correlations above 0.999
 in both 60 ms windows. This checks those attacks and program settings.
+
+For drum pads 1 and 2 of `17` and `18`, the dry and effects-bypassed pairs
+gave one level and pan combination per pad across velocities 48, 80 and 112.
+
+| Kit | Pad | Multisample | Pad level | Firmware pan code |
+| --- | ---: | ---: | ---: | ---: |
+| `17` Ethno01 | 1 | 47 | 98 | 50 |
+| `17` Ethno01 | 2 | 473 | 92 | 49 |
+| `18` EthnoTek | 1 | 33 | 95 | 50 |
+| `18` EthnoTek | 2 | 123 | 83 | 50 |
+
+The diagnostic ROM used a separate dry source take per multisample and
+velocity. Firmware 1.02 played the two kits from that ROM with the master
+effects bypassed. The ROM and MIDI stimulus were frozen before recording two
+fresh hardware takes per pad and velocity. The 24 independent 44.1 kHz takes
+had zero xruns and zero dropped MIDI events. In both aligned 60 ms windows,
+the per-channel RMS difference stayed below 0.189 dB and the stereo waveform
+correlation stayed above 0.99872. The comparison covers the first 120 ms.
+The complete tails and effects-enabled playback still need verification.
 
 ## Build a local bank
 

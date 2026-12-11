@@ -534,6 +534,14 @@ basic-block replay needed preparation in 70 steps and the extended-block
 replay needed it in 59. In the extended replay, the 604 fully prepared steps
 after startup had a median wall time of 13.23 ms and a p99 of 20.24 ms.
 
+Counting device deadlines in both passes of that offline replay gave
+241,444,954 calls to advance the board after a CPU slice. The earliest
+SPORT0, timer, memory DMA or UART deadline was due after 453,148 slices
+(0.188%). After another 2,172 slices there was no queued device deadline.
+The counters reproduced all 175,991 SPORT0 records and 89,409 PCM frames.
+The replay still executed every peripheral advance, including interrupt
+forwarding.
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero
