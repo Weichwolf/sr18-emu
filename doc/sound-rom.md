@@ -4199,3 +4199,50 @@ Rebuilding these two WAVs from the dry takes with the CLI reproduced
 both hashes exactly. The resulting ROM has SHA-256
 `cdecde6ae545802f4be81677238e5ddabc1f5d0012522423f8f7504d9b97ed1e`.
 Only these two packed records changed relative to `f4640e76`.
+
+### Drum pad 11 in programs 53, 55, 57, 67 and 73
+
+Compare dry note 51 with indexed strikes in the same program and
+slot at velocities 48, 80 and 112. Lower tuning by 12 semitones and
+hold for 3 s to separate decay differences. Use the following options
+on each dry manifest with the matching indexed takes in the corpus.
+
+```sh
+python3 tools/match_preset_audio.py "$CORPUS" "$DRY" --layer drum \
+    --same-program --require-index 371 --require-index 376
+```
+
+The command retains the best score per required index for every
+strike, including scores below the normal 0.995 cutoff. It fails if
+either comparison is absent. Keep the rejected comparison in program
+57 at velocity 48. Index 371 scored 0.993668 on decay versus 0.995175
+for 376. Three fresh factory strikes with repeated indexed controls
+then matched both indices. Across the 18 factory strikes, aligned
+50 ms audible windows differed from the corresponding indexed takes
+by at most 0.188 dB. Neither candidate consistently led.
+
+Keep both IDs in `shared_pcm_pads` and use 376 for playback. Fit
+level, pan and tuning on the bypass recording at velocity 80 with a
+0.12 dB tolerance, including a separate dry +1 take for program 73.
+
+| Program | Level | Pan | Tune |
+|---:|---:|---:|---:|
+| 53 | 74 | 59 | 0 |
+| 55 | 77 | 61 | 0 |
+| 57 | 77 | 61 | 0 |
+| 67 | 87 | 61 | 0 |
+| 73 | 60 | 50 | +1 |
+
+Start from `cdecde6a`. Copy all three layers of 376 to 371 and omit
+D371V080 from the packed image. Retain the source takes locally.
+Rebuild D376V080 from indexed take SHA-256
+`6f1a91dcd4fabc6f36e9b5a0ccdb88528cd09b7b65ccda10dc2b1ab282c4062a`
+using `pad_source.py --stereo --rate 33000 --anchor-ms 1540 --gain-db 13.52437339826203`.
+Add `--gain-point 0 0 --gain-point 1375 0 --gain-point 1450 -0.65`
+to trim the late tail equally on both channels. Set decay to 99 for
+all seven programs including 15 and 59, previously at 0. Keep the
+plan gain of −5.200579569706381 dB. The fitted stereo sample
+grows from 35,182 to 50,821 frames per channel. The aligned ROM
+`4afc9ff5cbf25b659572638ae861472e2069423518c993aa79fbd135c0a807e6`
+has 71,216 bytes free. Its coverage report lists 6,978 mapped cases,
+144 shared PCM cases, 867 unassigned cases and 111 missing layers.
