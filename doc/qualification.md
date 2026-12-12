@@ -7025,3 +7025,94 @@ Ten rendered WAVs are byte-identical to the previous run. Only
 the sequence containing program 86 changes. All 100 reference
 hashes and multisample assignments match. The result remains
 99/100 with program 36 outside the second-window octave limit.
+
+## Replaying all 64 JACK offsets
+
+Use a dedicated JACK server at 44,100 Hz and 64 frames with the
+emulator as its only MIDI receiver. The probe sends temporary pad
+and effect edits to `sr18-emu:midi_in`. Start a fresh emulator
+without a flash output file. Leave physical MIDI ports disconnected
+from the probe. Set `FIRMWARE`, `ROM` and `CACHE` to the local
+firmware, ordinary sound image and writable AOT cache. Run from
+the project root. Use a new private directory for each trial.
+
+```sh
+cmake --build build/release --target sr18-emu sr18-jack-probe sr18-jack-reference
+dir=$(mktemp -d build/local/offsets.XXXXXX)
+build/release/sr18-jack-probe --rehearsal > "$dir/rehearsal.txt"
+build/release/sr18-emu --firmware "$FIRMWARE" --sound-rom "$ROM" \
+    --aot-cache "$CACHE" --jack --jack-prepare "$dir/rehearsal.txt" \
+    2> "$dir/emulator.log" &
+pid=$!
+```
+
+Wait for the emulator to report `JACK live at 44100 Hz / 64 frames`.
+Then run the following in the same shell.
+
+```sh
+build/release/sr18-jack-probe "$dir/capture.bin" > "$dir/events.tsv"
+kill -TERM "$pid"
+wait "$pid"
+python3 tools/jack_offsets.py "$dir"
+first=$(sed -n 's/^JACK first frame: \([0-9]*\);.*/\1/p' "$dir/emulator.log")
+build/release/sr18-jack-reference "$FIRMWARE" "$ROM" "$CACHE" \
+    "$first" "$dir/events.tsv" "$dir/capture.bin"
+```
+
+The emulator can exit with an error on a timing failure. Preserve
+that exit status and evaluate both reports even after a failed run.
+The probe uses separate source and sink clients to avoid a feedback
+edge. It schedules 64 note pairs on channel 10 at velocity 100,
+spaced 22,017 frames apart with a 17,200-frame gate. Each strike
+advances one sample within its JACK period. The four preceding
+messages enable reception and configure drum pad 1 for sound 10
+with effects bypassed. Capture 23,000 periods of stereo float PCM.
+Each little-endian record starts with the 32-bit JACK frame number
+and contains 64 interleaved left/right pairs. Each event row stores
+the absolute frame, offset in the period and first MIDI byte.
+
+The Python check requires the scheduled events and callback clocks
+to agree across 32-bit wrap. Measure the first sample reaching
+−80 dBFS on either channel in the first 100 ms, requiring 220 quiet
+frames before Note On. Missing and already-active strikes leave
+p99 undefined. A complete run also needs zero XRuns, missing
+periods, dropped events and on-demand preparations. Measure graph
+latency separately from physical converter latency.
+
+The reference executable reboots the original firmware and submits
+the recorded messages at the emulated UART byte times. Use the
+live resampler at each 64-frame deadline and retain the last stereo
+frame at activation. Model one period of output buffering. Compare
+all captured float bits at their JACK timestamps, including silence.
+There is no gain fit or offset search. Both checks are required.
+A sparse offset sweep leaves dense-load qualification open.
+
+### Firmware 1.02 offset sweep with the revised 401 bank
+
+Use the ordinary `ae298fdc` sound image. Compare Blackfin
+`86292a6` and [the inline primary span](https://github.com/Weichwolf/blackfin/pull/233).
+Run an isolated synchronous dummy JACK server on CPU 2 with a
+1,451 µs wait, the emulator on CPU 1 and the probe on CPU 6.
+JACK ran without real-time scheduling and reported memory locking
+failures. Use warm caches and the two-note rehearsal. The original
+and revised builds preloaded 2,871 and 351 additional blocks
+respectively. Both reported zero preparation periods during playback.
+The first exploratory run overlapped compilation and had 171 XRuns.
+Exclude it from the following pair, recorded without build jobs.
+
+| Core | Render p99 (µs) | XRuns | Missing periods | Peak backlog | Differing captured periods |
+|---|---:|---:|---:|---:|---:|
+| Original | 2065 | 98 | 16665 | 1278 | 13940 |
+| Revised | 2002 | 70 | 16807 | 938 | 14112 |
+
+Each session received 132 MIDI events with zero drops. Neither the
+sender nor the recorder had timestamp gaps. Both detected offsets
+0–18 only, so no 64-note onset p99 is available. The first unequal
+period is 3,584 frames after the first Note On in the original run
+and 1,728 frames after it in the revised run. Every unequal period
+contains only zeros on the JACK side. All 5,287 nonzero original
+blocks and 5,114 nonzero revised blocks match the offline reference
+bit for bit. The last nonzero block starts before Note On number
+20 in both sessions. Missing periods include intervals of expected
+silence and cover the entire emulator session. Differences count
+only the probe's captured interval. The timing results fail LIVE.
