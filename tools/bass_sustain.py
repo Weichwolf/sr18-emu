@@ -16,6 +16,51 @@ from match_preset_audio import ALIGNMENT, FLOOR, ReferenceAudio, load_attack
 from program_coverage import verify_capture
 
 
+def compare_partials(reference, rendered, gate):
+    """Track the strongest sustained partial in each signal up to Note Off.
+
+    Inputs are onset-aligned stereo floats at 44.1 kHz. This measures the
+    dominant partial, which may differ from the fundamental. A change of
+    harmonic must remain visible even if the original peak still exists.
+    """
+    start, width = RATE // 4, 11 * RATE // 20
+    if not isinstance(gate, (int, np.integer)) or gate < start + width:
+        raise ValueError("need at least 800 ms before Note Off")
+    pair = []
+    for samples in (reference, rendered):
+        held = np.asarray(samples[:gate], dtype=float)
+        if held.shape != (gate, 2) or not np.isfinite(held).all():
+            raise ValueError("expected finite stereo audio through Note Off")
+        pair.append(held)
+    channel = int(np.argmax(np.mean(pair[0][start:] ** 2, axis=0)))
+    size = 1 << (4 * width - 1).bit_length()
+    window = np.hanning(width)
+    frequencies = np.fft.rfftfreq(size, 1 / RATE)
+    band = np.flatnonzero((frequencies >= 35) & (frequencies <= 4000))
+
+    def peak(samples):
+        signal = samples - samples.mean()
+        spectrum = np.abs(np.fft.rfft(window * signal, n=size))
+        index = band[np.argmax(spectrum[band])]
+        # Convert the Hann-windowed one-sided amplitude to sinusoidal RMS.
+        if np.sqrt(2) * spectrum[index] / window.sum() < FLOOR:
+            raise ValueError("inaudible sustained partial")
+        a, b, c = np.log(np.maximum(spectrum[index - 1:index + 2], 1e-30))
+        if not (a < b and c < b):
+            raise ValueError("unresolved sustained peak")
+        return float((index + .5 * (a - c) / (a - 2 * b + c)) * RATE / size)
+
+    starts = list(range(start, gate - width + 1, width))
+    if starts[-1] != gate - width:
+        starts.append(gate - width)
+    rows = []
+    for first in starts:
+        a, b = (peak(samples[first:first + width, channel]) for samples in pair)
+        rows.append(dict(start_frame=first, channel=channel, reference_hz=a, rendered_hz=b,
+                         error_cents=float(1200 * np.log2(b / a))))
+    return rows
+
+
 def compare_windows(first, second, gain_db):
     """Use one attack gain for both channels and all complete 50 ms windows."""
     count = min(len(first), len(second)) // WINDOW

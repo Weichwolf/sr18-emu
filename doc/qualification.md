@@ -2691,6 +2691,60 @@ hardware and −86.18 dBFS in replay. The release crossing occurs at
 5.01 ms on hardware and 1.81 ms in replay. Retain the onset alignment
 throughout the note. The release criterion remains open.
 
+### Bass note 52 in programs 02 and 03
+
+The [two new roots](sound-rom.md#bass-roots-603-and-615-at-note-52)
+resolve six additional grid targets. Compare sample names across all
+8,100 targets to account for directory renumbering. The only changes
+are note 52 at velocities 48, 80 and 112 in programs 02 and 03. Totals
+are 6,339 mapped, 117 missing layers, 129 provisional shared PCM and
+1,515 without explicit assignments. Mapping does not imply audio acceptance.
+
+Capture both programs on OCTA-CAPTURE inputs 5/6 at 44,100 Hz and gain
+indices 28/28. Replay the MIDI through firmware 1.02 with Blackfin
+`7a3be24`. Align each attack once, invert the firmware polarity and
+apply the fixed 12 dB board calibration. Use 50 ms per-channel level
+windows split at Note Off with a −80 dBFS floor. Compare the dominant
+octave in two 60 ms attack windows.
+
+For tonal sustain, call `bass_sustain.compare_partials` on the aligned
+stereo float arrays with the gate length in frames. Start 250 ms into the
+note. Measure successive 550 ms Hann windows and include a final window
+ending at Note Off. Use the stronger reference channel and find each
+signal's strongest 35–4,000 Hz partial independently. Interpolate the
+log magnitude around each peak. A harmonic change can therefore cause
+a large discrepancy even if the original partial is still present.
+
+Use six dry 3,400 ms holds for calibration. With the short leads, the
+maximum held errors reach 3.49 and 3.21 dB for 02 and 03. The hardware
+keeps decaying until roughly 800 ms. The new leads reduce those errors
+to 0.156 and 0.138 dB. The largest partial error drops from 2.380 to
+0.011 cent. With the original program controls and master effects
+bypassed, a separate six-note replay still has an 11.6 dB attack deficit
+and note RMS errors between 4.92 and 5.45 dB. Factory envelopes, levels
+and releases remain open.
+
+Freeze the new image before capturing six dry 4,250 ms holds with
+2,550 ms tails. All 18 hardware recordings across the three sessions
+have unique hashes distinct from the indexed sources. All completed
+without clipping, unfinished tails, XRuns or dropped MIDI events.
+Acquisition used 1,024 frames. Restore JACK to 64 frames after recording.
+
+| Program | Velocity | Note RMS dB | Held max dB | Attack octave max dB | Partial max cents | Release max dB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 02 | 48 | 0.0215 | 0.1502 | 0.0040 | 0.0137 | 0 |
+| 02 | 80 | 0.0221 | 0.1536 | 0.0044 | 0.0097 | 0.7451 |
+| 02 | 112 | 0.0217 | 0.1516 | 0.0055 | 0.0089 | 2.8340 |
+| 03 | 48 | 0.0458 | 0.2538 | 0.0033 | 0.0096 | 31.4185 |
+| 03 | 80 | 0.0477 | 0.2544 | 0.0066 | 0.0083 | 28.1991 |
+| 03 | 112 | 0.0482 | 0.2228 | 0.0065 | 0.0095 | 27.0070 |
+
+All six held notes pass the level and pitch thresholds across eight
+partial measurements per note. Four releases exceed 1 dB in the first
+50 ms after Note Off. At velocity 48 in program 03 the left channel
+measures −69.29 dBFS on hardware and −100.70 dBFS in replay. Zero
+release error includes windows below the floor on both paths.
+
 ### Additional drum and percussion pairs
 
 Start from the 999-record image with three key 60 bass roots.

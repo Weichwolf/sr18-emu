@@ -12,6 +12,40 @@ from capture_audio import PRE_ROLL, RATE, WINDOW, file_hash
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required for sustained bass comparisons")
 class BassSustainTest(unittest.TestCase):
+    def test_sustained_partial_includes_last_window_and_excludes_release(self):
+        import numpy as np
+        from bass_sustain import compare_partials
+
+        time = np.arange(2 * RATE) / RATE
+        tone = np.sin(2 * np.pi * 164.81 * time)
+        reference = np.column_stack((tone * .1, tone))
+        rendered = reference.copy()
+        gate = 3 * RATE // 2
+        rendered[gate:, :] = np.nan
+        rendered[gate - 11 * WINDOW:gate, 1] = np.sin(
+            2 * np.pi * 164.81 * 2 ** (.7 / 1200) * time[gate - 11 * WINDOW:gate])
+        rows = compare_partials(reference, rendered, gate)
+        self.assertEqual([r["start_frame"] for r in rows], [5 * WINDOW, 16 * WINDOW, 19 * WINDOW])
+        self.assertEqual(rows[-1]["channel"], 1)
+        self.assertAlmostEqual(rows[0]["error_cents"], 0)
+        self.assertAlmostEqual(rows[-1]["error_cents"], .7, places=2)
+        rendered[:gate, 1] = tone[:gate] * .2 + np.sin(4 * np.pi * 164.81 * time[:gate])
+        self.assertAlmostEqual(compare_partials(reference, rendered, gate)[0]["error_cents"],
+                               1200, places=2)
+
+    def test_sustained_partial_requires_complete_audible_stereo_windows(self):
+        import numpy as np
+        from bass_sustain import compare_partials
+
+        tone = np.sin(2 * np.pi * 82.4 * np.arange(RATE) / RATE)
+        signal = np.column_stack((tone, tone))
+        out_of_band = np.sin(2 * np.pi * 8000 * np.arange(RATE) / RATE)
+        for invalid, gate in [(np.column_stack((out_of_band, out_of_band)), RATE),
+                              (signal, 16 * WINDOW - 1), (signal[:-1], RATE), (tone, RATE),
+                              (np.full_like(signal, np.nan), RATE), (np.ones_like(signal), RATE)]:
+            with self.assertRaises(ValueError):
+                compare_partials(signal, invalid, gate)
+
     def test_late_channel_change_is_not_realigned_or_renormalized(self):
         import numpy as np
         from bass_sustain import compare_windows

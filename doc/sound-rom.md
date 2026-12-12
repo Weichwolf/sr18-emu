@@ -3106,6 +3106,41 @@ level-zero placeholders. Keep those six targets unassigned. This test
 establishes equivalence between layouts only. Independent hardware
 comparisons are still required.
 
+### Bass roots 603 and 615 at note 52
+
+Start from the [overlapping bass program bank](#overlapping-inactive-bass-pads).
+Use dry indexed MIDI note 52 at velocity 80. The separate velocity 48
+and 112 attacks agree with the corresponding anchor to within 0.012 dB
+per channel. Both 60 ms correlations exceed 0.99990. Add a single mono
+root per index and select it at the three tested velocities only.
+
+The initial 6,615 and 8,820 frame leads preserved the attack but froze
+the decay early. A one-cycle level comparison allowed this because each
+cycle lasts only about 12 ms. In `tools/bass_period.py`, compare every
+50 ms window with the last complete window separated by a whole number
+of candidate cycles as well as with the next cycle. Limit both level
+errors to 0.2 dB. This screen can reject a candidate even when consecutive
+cycles correlate closely. Check the fitted loop against held hardware
+notes separately.
+
+Fit both velocity-80 sources with `tools/bass_source.py`, a 35,600-frame
+lead at 44,100 Hz and rates from 12,150 through 13,550 Hz. Use the steady
+partial after 800 ms for the period. The strongest partial of 615 is the
+third harmonic. The rates below are reconstruction parameters. Keep the
+source guard, enable `match_loop_entry` and build with `--zero-crossings`.
+
+| Index | Source SHA-256 | Period in capture frames | Gain dB | Stored Hz | Frames | Loop start |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 603 | `69f130f50946d901dc4dea7a094009a2f78a1e27449b582d05c97bc82c2846bd` | 44100 / 82.41255 | 14.212803030820947 | 12775 | 10407 | 10252 |
+| 615 | `5f27ad477cfa4de04c96783051ccebd6630c80d1fa4d724be4fb6c4ccb4b1ef8` | 132300 / 247.18432 | 14.449803030820947 | 13184 | 10795 | 10635 |
+
+Check the stored start, loop entry and final frame for exact zeros.
+Both the first pass and the wrap cross zero in the same direction.
+The two additions leave 3,268 bytes free with 998 samples and SHA-256
+`da469c004530a8e23d4063d205a12b911b626ce4e07a89463d3d548e2d8bda68`.
+The previous 996 sample records remain byte-identical. See the
+[held-note comparison](qualification.md#bass-note-52-in-programs-02-and-03).
+
 ### PCM storage before the directory
 
 Moving the three index `443` records into offsets starting at `0x20000`
