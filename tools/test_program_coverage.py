@@ -12,7 +12,7 @@ from capture_audio import RATE, extract, file_hash
 from preset_capture import acquisition, mapped_targets
 from program_coverage import program_coverage, verify_capture, verify_indexed_events
 from sample_capture import write_plan
-from test_build_sound_rom import plan_fixture
+from test_build_sound_rom import plan_fixture, wave_fixture
 
 
 def kit_fixture(root):
@@ -98,6 +98,32 @@ class ProgramCoverageTest(unittest.TestCase):
             result = changes()
             self.assertEqual(result["modified"], ["ZSTEREO"])
             self.assertEqual([row["velocity"] for row in result["targets"]], [100, 101])
+
+    def test_longer_one_shots_compare_both_packed_planes_at_the_original_rate(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            sample = plan["samples"][0]
+            del sample["loop_frame"]
+            sample.update(frames=[0, 3])
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps(plan))
+            with wave.open(str(root / "stereo.wav"), "rb") as wav:
+                pcm = bytearray(wav.readframes(3) + bytes(12))
+
+            def changes(rate=44100):
+                sample.update(frames=[0, 5], **wave_fixture(root, "long.wav", rate, 2, 3, pcm))
+                report = program_coverage(plan, root, [0], [80], sample_baseline=baseline)
+                return report["sample_changes"]["extensions"]
+
+            self.assertEqual(changes(), [dict(name="ZSTEREO", before_frames=3, after_frames=5,
+                                              unchanged_prefix_frames=3)])
+            pcm[2 * 6 + 1] ^= 1  # Left channel, last old frame.
+            pcm[6 + 5] ^= 1  # Right channel, second frame.
+            self.assertEqual(changes()[0]["unchanged_prefix_frames"], 1)
+            self.assertEqual(changes(32000), [])
+            sample["loop_frame"] = 1
+            self.assertEqual(changes(), [])
 
     def test_shared_pcm_preserves_ambiguity_and_requires_matching_controls(self):
         with TemporaryDirectory() as directory:

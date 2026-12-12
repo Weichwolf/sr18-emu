@@ -3497,3 +3497,49 @@ from 1,105 to 1,943 frames. This changes only six velocity targets.
 The aligned image SHA-256 becomes
 `a26205ab5206411879a7140a2fe3ac15f5beac199c6d0e801e604efaa1102648`
 with 32 bytes free.
+
+### Extending six percussion sounds in the full image
+
+Compare against `a26205ab` with `program_coverage.py --sample-baseline`.
+For each longer one-shot with the same name, channel count and stored
+rate, `sample_changes.extensions` reports the old and new frame counts
+and the number of consecutive identical frames from the start across
+all PCM planes. A difference in either byte on any channel ends the
+prefix. This check uses the packed records after gain and alignment.
+
+Fit the original indexed dry sources with `pad_source.py --anchor-ms`.
+The digits following V give the source velocity. Use gains of
+17.90184113628376, 13.464995931538521 and 10.54219191111337 dB for
+48, 80 and 112 respectively. Retain the additional 0.6841696038876753
+dB on D185V080. Keep the existing −5.200579569706381 dB source correction
+in the plan and use `--stereo` for all three index 570 sources.
+
+| Record | Stored Hz | Interval (ms) | Old frames | New frames | Identical prefix |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| D185V080 | 22000 | 1810 | 36654 | 39820 | 36651 |
+| D430V080 | 4450 | 280 | 963 | 1247 | 962 |
+| D430V112 | 4450 | 280 | 963 | 1247 | 961 |
+| D433V080 | 4450 | 235 | 740 | 1047 | 739 |
+| D480V080 | 28900 | 380 | 9135 | 10982 | 9131 |
+| D511V080 | 30300 | 275 | 5033 | 8333 | 5030 |
+| D570V048 | 12500 | 525 | 4577 | 6564 | 4575 |
+| D570V080 | 17600 | 570 | 7324 | 10033 | 7321 |
+| D570V112 | 12000 | 660 | 5594 | 7921 | 7918 |
+
+Pack the channel means of S557V048 and D131V080 while keeping the stereo
+recordings locally. Their channel correlations are 0.999978 and 0.999991.
+The RMS differences from the original packed stereo channels are −86.95
+and −87.93 dBFS respectively. This saves 56,396 bytes. The trial image
+SHA-256 is `2d1920695adc4022cdd2ac7cc48854ef4d93cd050fbde3e2022039232788c7db`.
+It has 9,960 bytes free and 988 unchanged sample records, including every
+loop. All sample endpoints and loop entries are zero.
+
+The retained image restores D131V080 in stereo and preserves the drum
+settings of programs 15 and 16. Keep S557V048 in mono. Set decay from
+0 to 99 for percussion pad 5 in programs 10, 17, 28, 73 and 98,
+percussion pad 10 in 53, 71 and 76 and drum pad 12 in 79 and 80.
+The resulting SHA-256 is
+`43909c844be48ba7f31307cbe8353114a7d65125c610392a0afdeaf9c9ad5d65`.
+The image has 262 bytes free. The nine extensions retain all but the
+last one to four frames of each original one-shot exactly. The other
+989 sample records are unchanged after accounting for the mono mix.

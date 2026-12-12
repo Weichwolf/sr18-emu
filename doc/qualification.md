@@ -5137,3 +5137,65 @@ limit. Of the 27 strikes identified only with the shorter gain windows,
 The velocity 48 strike on program 91 pad 12 also misses the dominant
 octave limit by producing a 7.460 dB error. Its largest window error
 is at the attack. Retain this as a separate spectral failure.
+
+### Percussion tail and gate comparisons
+
+Freeze the [extended one-shots](sound-rom.md#extending-six-percussion-sounds-in-the-full-image).
+Use MIDI channel 10, effects bypassed, OCTA-CAPTURE inputs 5 and 6 at
+gain index 28 and 44,100 Hz. Cover all 48 changed targets in 21 programs
+using 250 ms gates. Allow 2,700 ms for the group containing the long
+sound in program 37 and 1,600 ms for the other groups. Replay the same
+events through firmware 1.02 with images `a26205ab` and `2d192069`.
+Correct board polarity and gain and align attacks. Compare full-note
+RMS, audible 50 ms windows and dominant octaves in two 60 ms windows.
+
+Program 37 percussion pad 5 at velocity 112 improves from 47.870 to
+0.778 dB peak window error. Program 47 percussion pad 9 improves from
+94.433, 88.904 and 121.070 dB to 0.348, 0.340 and 0.341 dB at velocities
+48, 80 and 112 respectively. The largest error for the channel reduction
+on program 78 percussion pad 1 at velocity 48 changes from 0.035 to
+0.036 dB.
+
+For index 480 the extension fixes the 350 ms window in program 72.
+In programs 53, 71 and 76 both images lose about 30 dB relative to
+hardware in the 250 ms window immediately after Note Off.
+
+Both images pass the 0.5 dB note RMS limit for all 48 strikes. The count
+within 1 dB in every audible window rises from 17 to 45. The count within
+1.5 dB in the dominant octave rises from 43 to 44.
+
+Change decay from 0 to 99 on twelve pads using the affected samples.
+Retest their 36 strikes at a 150 ms gate with image `ae6f5490`. Together
+with the 18 unaffected strikes from the previous session, all 54 pass
+both level checks. Four dominant octave failures remain in the second
+window for drum pad 3 in programs 15 and 16 (index 131). The baseline
+stereo version also has spectral errors there. Leave those two pads and
+their stereo sample unchanged pending further investigation.
+
+For the retained image `43909c84`, take fresh recordings with a 200 ms
+gate. The 42 targets using changed PCM and 30 using changed decay overlap
+at 24 targets. All 48 distinct targets in 19 programs pass all three
+checks. Maximum errors are 0.212 dB for note RMS, 0.745 dB for audible
+windows and 0.884 dB for dominant octaves. No recording digest repeats
+across the 132 strikes or matches an indexed anchor source. All eight
+capture sessions at 1,024 frames had zero XRuns and zero dropped MIDI
+events. Restore JACK to 64 frames after recording. These tests cover
+only the changes and leave the overall program mapping counts unchanged.
+
+#### Prepared timing with the extended percussion sounds
+
+Repeat the [prepared throughput test](#prepared-throughput-and-accumulated-delay)
+on CPU 0 with Blackfin `7a3be24` and the retained plan plus the diagnostic
+pattern. Its SHA-256 is
+`22840d12ac7fa3d8eda59b711785e49a83bebb37287c50cf27f374553ba3c0fa`.
+After one warmup the three runs loaded 3,978 objects with zero compilations.
+Both passes matched all 262,796 SPORT0 words and 133,509 frames in each run.
+
+| Run | Render ms | Realtime factor | p99 ms | Over budget | Simulated misses | Peak delay ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1505.139 | 1.267 | 1.458 | 18 | 24 | 0.631 |
+| 2 | 1535.030 | 1.242 | 1.822 | 88 | 142 | 2.768 |
+| 3 | 1475.709 | 1.292 | 1.697 | 23 | 48 | 8.269 |
+
+All runs fit on average. The 99th percentile exceeds the 1.451 ms
+period in every run. Live MIDI latency and XRuns require separate testing.
