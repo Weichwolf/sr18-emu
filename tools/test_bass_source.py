@@ -52,6 +52,40 @@ class BassSourceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "maximum lag"):
                 repeat_peaks(audio, 1000, max_lag=bound)
 
+    def test_sustained_repeat_excludes_transient_and_level_changes(self):
+        import numpy as np
+        from bass_period import stable_repeat
+        from capture_audio import WINDOW
+
+        rng = np.random.default_rng(306)
+        audio = np.tile(rng.normal(size=WINDOW), 10)
+        audio[:WINDOW] *= -1
+        audio[3 * WINDOW:4 * WINDOW] *= 1.1
+        result = stable_repeat(audio, WINDOW)
+        self.assertEqual(result["start_frame"], 4 * WINDOW)
+        self.assertEqual(result["windows"], 5)
+        self.assertAlmostEqual(result["min_correlation"], 1.)
+        self.assertAlmostEqual(result["max_level_error_db"], 0.)
+        audio[-WINDOW:] = 0
+        self.assertIsNone(stable_repeat(audio, WINDOW))
+        self.assertIsNone(stable_repeat(np.ones_like(audio), WINDOW))
+
+    def test_sustained_fractional_period_needs_complete_windows(self):
+        import numpy as np
+        from bass_period import stable_repeat
+        from capture_audio import WINDOW
+
+        lag = 337.25
+        audio = np.sin(2 * np.pi * np.arange(5 * WINDOW) / lag)
+        result = stable_repeat(audio, lag)
+        self.assertEqual(result["start_frame"], 0)
+        self.assertEqual(result["windows"], 4)
+        self.assertGreater(result["min_correlation"], .99999)
+        self.assertIsNone(stable_repeat(audio[:2 * WINDOW], lag))
+        for invalid in (0, -1, np.nan, len(audio)):
+            with self.assertRaises(ValueError):
+                stable_repeat(audio, invalid)
+
     def test_held_interval_rejects_release_before_opening_file(self):
         from bass_source import PRE_ROLL, read_held
 

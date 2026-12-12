@@ -10,7 +10,7 @@ import wave
 import numpy as np
 
 from bass_source import indexed_source, read_held
-from capture_audio import RATE
+from capture_audio import RATE, WINDOW
 from match_preset_audio import FLOOR
 
 
@@ -52,6 +52,35 @@ def repeat_peaks(audio, start, limit=8, *, max_lag=None):
     return rows
 
 
+def stable_repeat(audio, lag):
+    """Find a sustained suffix with at least one full repeat after the transient."""
+    samples = np.asarray(audio, dtype=np.float64)
+    if (samples.ndim != 1 or not np.isfinite(samples).all()
+            or not np.isfinite(lag) or not 1 <= lag <= len(samples) / 2):
+        raise ValueError("expected a finite mono recording spanning at least two periods")
+    # Interpolate the delayed copy without wrapping Note Off back into the attack.
+    count = (len(samples) - int(np.ceil(lag))) // WINDOW
+    length = count * WINDOW
+    earlier = samples[:length].reshape(count, WINDOW)
+    later = np.interp(np.arange(length) + lag, np.arange(len(samples)), samples).reshape(count, WINDOW)
+    a = earlier - earlier.mean(axis=1, keepdims=True)
+    b = later - later.mean(axis=1, keepdims=True)
+    left = np.mean(a * a, axis=1)
+    right = np.mean(b * b, axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        correlation = np.mean(a * b, axis=1) / np.sqrt(left * right)
+        difference = np.abs(10 * np.log10(left / right))
+    good = ((np.minimum(left, right) >= FLOOR**2)
+            & (correlation >= .995) & (difference <= .2))
+    failed = np.flatnonzero(~good)
+    first = int(failed[-1]) + 1 if len(failed) else 0
+    if (count - first) * WINDOW < max(lag, RATE // 10):
+        return None
+    return dict(start_frame=first * WINDOW, windows=count - first,
+                min_correlation=float(correlation[first:].min()),
+                max_level_error_db=float(difference[first:].max()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
@@ -59,13 +88,20 @@ def main():
     parser.add_argument("--start", type=int, required=True, help="Reference start in frames from onset")
     parser.add_argument("--end", type=int, required=True, help="Exclusive reference end in frames from onset")
     parser.add_argument("--max-lag", type=int, help="Largest integer peak lag in frames before refinement")
+    parser.add_argument("--check-sustain", action="store_true",
+                        help="Check each period across consecutive 50 ms windows from onset")
     args = parser.parse_args()
     try:
         take, onset = indexed_source(args.manifest, args.digest)
         audio = read_held(args.manifest, take, onset, args.end)
-        peaks = repeat_peaks(audio.mean(axis=1), args.start, max_lag=args.max_lag)
+        mono = audio.mean(axis=1)
+        peaks = repeat_peaks(mono, args.start, max_lag=args.max_lag)
         if not peaks:
             raise ValueError("no resolved correlation peak")
+        if args.check_sustain:
+            for peak in peaks:
+                lag = peak["refined_frames"]
+                peak["sustain"] = stable_repeat(mono, lag) if 2 * lag <= len(mono) else None
         print(json.dumps(dict(sha256=args.digest, onset=onset, start=args.start, end=args.end,
                               max_lag=args.max_lag, peaks=peaks), indent=2, allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, EOFError, wave.Error) as error:
