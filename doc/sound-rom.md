@@ -4426,3 +4426,64 @@ rejects the entire update on a mismatch. The new aligned ROM has SHA-256
 `9b9890adffbbc58195c9db112376e82a6c49990c899a0d5bb2d0def68dca7ac8`
 with unchanged sample records and 30,232 bytes free. The 8,100 cases
 include 7,041 mapped, 162 shared, 786 unassigned and 111 missing layers.
+
+### Bass layers from a second indexed voice
+
+Begin with aligned image `9b9890ad`. In a `bass_velocity.py --batch`
+request, an optional `source_index` selects an existing bass layer on a
+different voice at the same key. The tool compares the indexed dry
+recordings at the expected velocity gain without adjusting the layer
+level. The source and destination may have the same velocity when
+their indices differ. The original plan must already contain each
+source. The destination must have an empty slot at the requested key
+and velocity. An earlier addition in the batch cannot serve as a source.
+
+Use four requests with `anchor` 80. Supply the matching indexed
+manifest for each key. The last column identifies the retained sample.
+
+| Index | Source index | Note | Velocities | Manifest SHA-256 prefix | Sample |
+|---:|---:|---:|---|---|---|
+| 614 | 615 | 43 | 80, 112 | `4eb1eff8` | B615N043 |
+| 614 | 615 | 52 | 80, 112 | `4507a2f2` | B615N052 |
+| 623 | 624 | 52 | 112 | `4507a2f2` | B624N052 |
+| 623 | 624 | 60 | 112 | `68b21c43` | B624N052 |
+
+For example, the first request in the JSON array uses this form.
+
+```json
+{"index":614,"source_index":615,"note":43,"anchor":80,"velocities":[80,112],"manifests":["note43/extracted/manifest.json"]}
+```
+
+Run the batch next to the input plan and retain its observation hashes.
+
+```sh
+python3 tools/bass_velocity.py base.json layers.json --batch requests.json > evidence.json
+```
+
+Across both 60 ms windows the lowest correlation is 0.99877 and
+the maximum channel gain error is 0.0233 dB. The velocity-48 takes
+of 614 fail on both keys. Velocities 48 and 80 of 623 fail on both
+keys. Leave all six lower-velocity slots open. Keep the original
+root 52 for B624N052 on key 60. The three mono records retain exact
+zeroes at their starts, loop entries and ends. Entry and wrap cross
+zero in the same direction at frames 14,314, 10,635 and 19,736
+respectively.
+
+The aligned image has SHA-256
+`5ea92a8e84ec12e13f91d16bf75b894943b96f988ed2b43f58fd5c1a16a70cc8`.
+Apply decay 60 and release 18 to bass program 07, decay 64 and release
+17 to bass program 10. Only those four envelope bytes change. The
+result has SHA-256
+`8306bb084eb742d3ae3893f1e420a0cc95823758b6e9bc91e7e6523d956643c3`.
+All 997 packed sample records match the initial image by name and
+content, with 30,232 bytes free. The 8,100 cases include 7,047 mapped,
+162 shared, 786 unassigned and 105 missing layers.
+
+For program 07 key 60, set `source_gain_db` to −1.15 on V614N060
+and change the three B615N060 layers of index 614 from level 95
+to 93. Keep index 615 intact. Comparing the complete images permits
+only three layer level bytes and the mono plane of V614N060 to differ.
+The one-shot retains 12,153 frames and zeroes at both ends. The
+resulting image has SHA-256
+`305c80878a69f0a0fba7dfdbf678445648bb4489b1398e227133fc9d94d7216b`.
+The factory coverage rows and free space remain unchanged.

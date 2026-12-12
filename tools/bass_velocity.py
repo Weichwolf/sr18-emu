@@ -124,13 +124,16 @@ def _comparisons(paths, index, note, anchor, velocities, *, source_index=None, l
                     gain_db=float(gain[i]), gain_error_db=error, max_channel_error_db=float(errors[i]))
 
 
-def screen(paths, index, note, anchor, velocities):
+def screen(paths, index, note, anchor, velocities, *, source_index=None):
     """Require every reference/take combination to fit the anchor."""
     results = []
-    for _, failures, row in _comparisons(paths, index, note, anchor, velocities):
+    for _, failures, row in _comparisons(paths, index, note, anchor, velocities,
+                                         source_index=source_index):
         if failures:
             raise ValueError(f"index {index}, note {note}, velocity {row['velocity']} vs {anchor}: "
                              + ", ".join(failures))
+        if source_index is not None:
+            row["source_index"] = source_index
         results.append(row)
     return results
 
@@ -181,15 +184,18 @@ def screen_transition(paths, index, note, anchors, boundary):
     return evidence
 
 
-def _add_layers(plan, output, index, note, anchor, velocities, paths):
+def _add_layers(plan, output, index, note, anchor, velocities, paths, *, source_index=None):
     if (type(index) is not int or type(note) is not int
             or not 0 <= index < len(plan["multisamples"]) or not 0 <= note <= 127):
         raise ValueError("invalid multisample index or note")
+    if source_index is not None and (type(source_index) is not int or source_index == index
+                                     or not 0 <= source_index < len(plan["multisamples"])):
+        raise ValueError("expected a distinct source index in the plan")
     if (not velocities or any(type(v) is not int or not 1 <= v <= 127 for v in (anchor, *velocities))
-            or len(set(velocities)) != len(velocities) or anchor in velocities):
+            or len(set(velocities)) != len(velocities) or (source_index is None and anchor in velocities)):
         raise ValueError("expected distinct velocities in 1–127")
-    voice = plan["multisamples"][index]
-    if voice["kind"] != "bass":
+    voice = plan["multisamples"][index if source_index is None else source_index]
+    if voice["kind"] != "bass" or output["multisamples"][index]["kind"] != "bass":
         raise ValueError("expected a bass multisample")
     layers = output["multisamples"][index]["layers"]
     if len(layers) + len(velocities) > LAYER_COUNT:
@@ -204,7 +210,7 @@ def _add_layers(plan, output, index, note, anchor, velocities, paths):
         raise ValueError("expected one playable anchor layer")
     if any(selected(layers, v) for v in velocities):
         raise ValueError("a requested note and velocity is already assigned")
-    evidence = screen(paths, index, note, anchor, velocities)
+    evidence = screen(paths, index, note, anchor, velocities, source_index=source_index)
     single = len(layers) == 1
     for v in velocities:
         layers.append(dict(deepcopy(sources[0]), keys=[note, note], velocity=[v, v]))
@@ -230,7 +236,8 @@ def batch_candidate(plan, anchor, requests, directory):
     if anchor is None:
         fields.add("anchor")
     for number, request in enumerate(requests, 1):
-        if (not isinstance(request, dict) or set(request) != fields
+        if (not isinstance(request, dict) or set(request) not in (fields, fields | {"source_index"})
+                or ("source_index" in request and request["source_index"] is None)
                 or not isinstance(request["velocities"], list)
                 or not isinstance(request["manifests"], list) or not request["manifests"]
                 or not all(isinstance(p, str) and p for p in request["manifests"])):
@@ -239,7 +246,8 @@ def batch_candidate(plan, anchor, requests, directory):
         source = request["anchor"] if anchor is None else anchor
         paths = [directory / p for p in request["manifests"]]
         try:
-            rows = _add_layers(plan, output, index, note, source, request["velocities"], paths)
+            rows = _add_layers(plan, output, index, note, source, request["velocities"], paths,
+                               source_index=request.get("source_index"))
         except ValueError as error:
             raise ValueError(f"request {number}, index {index}, note {note}: {error}") from error
         evidence.extend(dict(row, index=index, note=note, anchor=source) for row in rows)
@@ -250,7 +258,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("output", type=Path, help="New plan beside the input to retain relative WAV paths")
-    parser.add_argument("--batch", type=Path, help="JSON list of index, note, velocities and manifests")
+    parser.add_argument("--batch", type=Path,
+                        help="JSON list of index, note, velocities, manifests and optional source_index")
     parser.add_argument("--index", type=int)
     parser.add_argument("--note", type=int)
     parser.add_argument("--anchor", type=int, help="Source velocity. Omit for per-request anchors in a batch")

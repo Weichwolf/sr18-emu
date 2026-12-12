@@ -220,6 +220,32 @@ class BassVelocityTest(unittest.TestCase):
             batch_candidate(self.plan, 80, requests + requests[:1], self.root)
         self.assertEqual(self.plan, before)
 
+    def test_shared_key_reuses_only_a_verified_original_anchor(self):
+        from bass_velocity import batch_candidate
+
+        self.plan["multisamples"].extend([dict(kind="bass", layers=[]) for _ in range(2)])
+        before = deepcopy(self.plan)
+        paths = [str(self.recording(v, index=i)) for i, v in [(0, 80), (1, 80), (1, 112)]]
+        request = dict(index=1, source_index=0, note=60, anchor=80, velocities=[80, 112], manifests=paths)
+        result, rows = batch_candidate(self.plan, None, [request], self.root)
+        self.assertEqual(self.plan, before)
+        self.assertEqual([(r["source_index"], r["index"], r["velocity"]) for r in rows],
+                         [(0, 1, 80), (0, 1, 112)])
+        anchor = before["multisamples"][0]["layers"][0]
+        self.assertEqual(result["multisamples"][1]["layers"],
+                         [dict(anchor, keys=[60, 60], velocity=[v, v]) for v in (80, 112)])
+        with self.assertRaisesRegex(ValueError, "already assigned"):
+            batch_candidate(result, None, [request], self.root)
+        with self.assertRaisesRegex(ValueError, "playable anchor"):
+            batch_candidate(self.plan, None, [request, dict(request, index=2, source_index=1)], self.root)
+        for index in (None, True, -1, 1, 3):
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                batch_candidate(self.plan, None, [dict(request, source_index=index)], self.root)
+        altered = str(self.recording(48, index=1, altered=-1))
+        with self.assertRaisesRegex(ValueError, "correlation"):
+            batch_candidate(self.plan, None, [dict(request, velocities=[48], manifests=paths + [altered])],
+                            self.root)
+
     def test_mixed_anchors_cannot_chain_or_overwrite_layers(self):
         from bass_velocity import batch_candidate
 

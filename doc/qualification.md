@@ -6138,3 +6138,74 @@ and every audible 50 ms window for tail error.
 All 15 cases meet the 0.5, 1 and 1.5 dB limits respectively.
 The original IDs remain ambiguous. Stock effects, independent timing
 and live playback require separate qualification.
+
+#### Bass programs 07 and 10 at keys 43, 52 and 60
+
+Use firmware 1.02 and Blackfin `fac045b`. Start with the
+[additional bass layers](sound-rom.md#bass-layers-from-a-second-indexed-voice)
+in ROM `5ea92a8e`. Capture the six new combinations on bass channel 1
+at a 2,650 ms gate and a 4,000 ms window, with effects bypassed.
+After board calibration the first 60 ms are 11.21 to 11.92 dB too
+quiet. With zero decay and release, note RMS errors span 4.58 to
+6.27 dB. A constant gain adjustment would raise the sustained part
+of the sound as well.
+
+Compare decay 64, 62 and 60 with release 18 in program 07. Across
+the four new combinations, the worst held 50 ms error decreases
+from 0.977 to 0.648 and then 0.317 dB. In program 10 keep decay 64
+and compare release 18 and 17. The worst release window error drops
+from 1.656 to 0.734 dB. These are fitted settings. The measurements
+do not establish the factory parameter bytes.
+
+Verify the four changed bytes against the intermediate image
+and cover all twelve playable combinations affected by the envelopes.
+Use the same command separately for programs 07 and 10, with
+`PROGRAM` set to 7 or 10 and a separate output directory for each.
+
+```sh
+python3 tools/program_coverage.py "$PLAN" --zero-crossings \
+    --envelope-baseline "$INTERMEDIATE" > envelopes.json
+python3 tools/preset_capture.py "$OUT" "$PROGRAM" --layer bass \
+    --envelopes-from envelopes.json --profile bypass --bass-gate-ms 1900 --window-ms 3300
+```
+
+With image `8306bb08`, all six added notes meet the RMS, 50 ms
+window, dominant attack band and sustained partial limits.
+The largest partial error is 0.460 cent on key 60 of program 10.
+The −6 dB release crossings at key 52 of program 07 differ by
+2.671 and 2.526 ms, exceeding 1 ms. The three existing key 60
+assignments in program 07 are too loud by 1.15 to 1.16 dB in
+the first 60 ms. Record three further takes of that key at a
+2,300 ms gate with a 3,750 ms window to compare gain settings.
+
+Decrease the gain of V614N060 by 1.15 dB. On B615N060 in index
+614 compare levels 92 and 93 using both key 60 gates. Level 92
+leaves a 1.138 dB error at 1,950 ms on the velocity-80 strike.
+Level 93 reduces the maximum audible window error to 0.780 dB
+over both gates and all three velocities. The largest note RMS
+error is 0.240 dB. The release crossing at velocity 80 still differs
+by 5.461 ms at the 1,900 ms gate and by 0.156 ms at the 2,300 ms
+gate. The low-velocity one-shot has no measurable sustained partial
+or release crossing. Leave those checks unresolved.
+
+Freeze image `305c8087`. Replay the five program 10 cases and require
+the timestamped SPORT0 trace and stereo WAV to match `8306bb08`
+byte for byte. They match. Record the seven playable program 07 cases
+again with a 2,150 ms gate in a 3,500 ms window.
+
+All seven fresh program 07 takes meet the note RMS, audible-window
+and dominant-band limits. Maximum absolute errors by note follow.
+Partial and crossing columns cover only the six sustained takes.
+The short velocity-48 strike on key 60 ends before Note Off.
+
+| Key | Note RMS dB | Worst window dB | Attack band dB | Partial cents | Crossing ms |
+|---:|---:|---:|---:|---:|---:|
+| 43 | 0.0715 | 0.8845 | 0.2308 | 0.0099 | 0.3524 |
+| 52 | 0.2626 | 0.3481 | 0.1763 | 0.0087 | 0.8356 |
+| 60 | 0.2302 | 0.4878 | 0.6350 | 0.0139 | 0.1512 |
+
+The 1,900 ms gate failures remain open. All 28 hardware takes across
+the six captures completed at 44.1 kHz and 512 frames with no XRuns,
+MIDI drops, clipped peaks or unfinished tails. JACK returned to 64
+frames with four routes and input sensitivities 28/28. The capture
+results do not qualify the emulator's live path or stock effects.
