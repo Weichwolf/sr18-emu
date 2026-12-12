@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "host/linux/jack/preparation.hpp"
 #include "vi/board.hpp"
 #include "vi/boot.hpp"
 #include "vi/little_endian.hpp"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <span>
 
@@ -82,6 +84,37 @@ bool check_stream() {
     }
   }
   return true;
+}
+
+bool check_live_preparation() {
+  using sr18::host::jack::prepare_session;
+  const auto image = std::as_bytes(std::span(loader));
+  sr18::BootOptions live{};
+  Capture capture;
+  live.sport_output = capture.destination();
+  auto practice = input;
+  practice.back().value = 0;
+  const auto tail = final_cycle - practice.back().cycle;
+  auto session = prepare_session(image, live, practice, tail);
+  if (!session || session->cycles() != 0 || capture.count != 0 || !session->queue_midi(input)) {
+    return false;
+  }
+  const auto result = session->run_until(final_cycle, sr18::CodePreparation::prepared_only);
+  if (result.stop != sr18::BootStop::requested_cycle || capture.count != input.size()) {
+    return false;
+  }
+  Capture baseline;
+  live.sport_output = baseline.destination();
+  live.midi_input = input;
+  auto cold = prepare_session(image, live, {}, tail);
+  if (!cold || cold->run_until(final_cycle).stop != sr18::BootStop::requested_cycle ||
+      baseline.count != capture.count || baseline.words != capture.words) {
+    return false;
+  }
+  practice.back().cycle = std::numeric_limits<std::uint64_t>::max();
+  if (prepare_session(image, live, practice, tail)) { return false; }
+  practice.back().cycle = 1;
+  return !prepare_session(image, live, practice, tail);
 }
 
 bool check_prepared_restart() {
@@ -216,6 +249,10 @@ bool check_dma_deadline_changes() {
 int main() {
   if (!check_stream()) {
     std::cerr << "The resumed application did not reproduce the uninterrupted SPORT0 stream\n";
+    return EXIT_FAILURE;
+  }
+  if (!check_live_preparation()) {
+    std::cerr << "JACK preparation changed the live stream or lost its native blocks\n";
     return EXIT_FAILURE;
   }
   if (!check_prepared_restart()) {

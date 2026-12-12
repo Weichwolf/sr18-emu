@@ -140,6 +140,10 @@ class ApplicationBootTest(unittest.TestCase):
     def test_jack_requires_rom_and_excludes_an_offline_deadline(self):
         loader = loader_fixture(CODE)
         for args in (("--jack",),
+                     ("--jack-prepare", "schedule"),
+                     ("--jack", "--sound-rom", "unused.rom", "--jack-prepare"),
+                     ("--jack", "--sound-rom", "unused.rom", "--jack-prepare", "a", "--jack-prepare", "b"),
+                     ("--jack", "--sound-rom", "unused.rom", "--jack-prepare", "a", "--midi-in", "b"),
                      ("--jack", "--sound-rom", "unused.rom", "--stop-cycle", "1000")):
             with self.subTest(args=args):
                 proc = self.launch(loader, *args)

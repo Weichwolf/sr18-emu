@@ -144,6 +144,7 @@ struct FilePaths {
   const char *aot_cache{};
   const char *sound_rom{};
   const char *midi_input{};
+  const char *jack_prepare{};
   const char *midi_output{};
   const char *panel_input{};
   const char *sport_output{};
@@ -207,10 +208,19 @@ std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std
 
 int execute_live(std::span<const std::byte> loader,
                  sr18::BootOptions options,
-                 const char *flash_output,
+                 const FilePaths &files,
                  sr18::host::aot::Cache *cache) {
 #ifdef SR18_HAS_JACK
-  const auto result = sr18::host::jack::run(loader, options, cache);
+  std::vector<sr18::MidiByte> rehearsal;
+  if (files.jack_prepare != nullptr) {
+    auto events = load_midi_input(files.jack_prepare);
+    if (!events || events->empty()) {
+      std::cerr << (events ? "Empty JACK preparation file" : events.error()) << '\n';
+      return EXIT_FAILURE;
+    }
+    rehearsal = std::move(*events);
+  }
+  const auto result = sr18::host::jack::run(loader, options, cache, rehearsal);
   if (!result) {
     std::cerr << result.error() << '\n';
     return EXIT_FAILURE;
@@ -240,7 +250,7 @@ int execute_live(std::span<const std::byte> loader,
         bound,
         render.p99_us);
   }
-  if (flash_output != nullptr && !save_flash_image(flash_output, options.flash_image)) {
+  if (files.flash_output != nullptr && !save_flash_image(files.flash_output, options.flash_image)) {
     return EXIT_FAILURE;
   }
   return result->xruns == 0 && result->missing_audio_periods == 0 &&
@@ -250,7 +260,7 @@ int execute_live(std::span<const std::byte> loader,
 #else
   static_cast<void>(loader);
   static_cast<void>(options);
-  static_cast<void>(flash_output);
+  static_cast<void>(files);
   static_cast<void>(cache);
   std::cerr << "--jack requires a build with JACK and libsamplerate\n";
   return EXIT_FAILURE;
@@ -275,7 +285,7 @@ int execute_firmware(std::span<const std::byte> loader,
   }
 
   if (files.jack) {
-    return execute_live(loader, options, files.flash_output, aot_cache ? &*aot_cache : nullptr);
+    return execute_live(loader, options, files, aot_cache ? &*aot_cache : nullptr);
   }
 
   std::ofstream sport_output;
@@ -393,6 +403,7 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
   constexpr std::array file_options{
       FileOption{.name = "--aot-cache", .path = &FilePaths::aot_cache},
       FileOption{.name = "--sound-rom", .path = &FilePaths::sound_rom},
+      FileOption{.name = "--jack-prepare", .path = &FilePaths::jack_prepare},
       FileOption{.name = "--midi-in", .path = &FilePaths::midi_input},
       FileOption{.name = "--midi-out", .path = &FilePaths::midi_output},
       FileOption{.name = "--panel-in", .path = &FilePaths::panel_input},
@@ -423,10 +434,11 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
       return false;
     }
   }
-  return !files.jack || (files.sound_rom != nullptr && files.midi_input == nullptr &&
-                         files.midi_output == nullptr && files.panel_input == nullptr &&
-                         files.sport_output == nullptr && files.wav_output == nullptr &&
-                         !options.stop_before && !options.stop_cycle && options.trace == nullptr);
+  if (!files.jack) { return files.jack_prepare == nullptr; }
+  return (files.sound_rom != nullptr && files.midi_input == nullptr &&
+          files.midi_output == nullptr && files.panel_input == nullptr &&
+          files.sport_output == nullptr && files.wav_output == nullptr && !options.stop_before &&
+          !options.stop_cycle && options.trace == nullptr);
 }
 
 }
@@ -434,17 +446,17 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
 int main(int argc, char *argv[]) {
   const std::string_view option = argc == 2 ? argv[1] : "";
   if (argc == 1 || option == "--help" || option == "-h") {
-    std::cout
-        << "Usage: sr18-emu [--help | --version]\n"
-           "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
-           "                [--aot-cache DIRECTORY]\n"
-           "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--panel-in FILE]\n"
-           "                [--midi-in FILE] [--midi-out NEW_FILE]\n"
-           "                [--flash-in FILE] [--flash-out NEW_FILE]\n"
-           "                [--sport-out NEW_FILE] [--wav-out NEW_FILE] [--trace]\n"
-           "       sr18-emu --firmware FILE.ldr --sound-rom FILE.rom --jack\n"
-           "                [--aot-cache DIRECTORY] [--flash-in FILE] [--flash-out NEW_FILE]\n"
-           "Load and run the original SR-18 application.\n";
+    std::cout << "Usage: sr18-emu [--help | --version]\n"
+                 "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
+                 "                [--aot-cache DIRECTORY]\n"
+                 "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--panel-in FILE]\n"
+                 "                [--midi-in FILE] [--midi-out NEW_FILE]\n"
+                 "                [--flash-in FILE] [--flash-out NEW_FILE]\n"
+                 "                [--sport-out NEW_FILE] [--wav-out NEW_FILE] [--trace]\n"
+                 "       sr18-emu --firmware FILE.ldr --sound-rom FILE.rom --jack\n"
+                 "                [--jack-prepare MIDI_FILE] [--aot-cache DIRECTORY]\n"
+                 "                [--flash-in FILE] [--flash-out NEW_FILE]\n"
+                 "Load and run the original SR-18 application.\n";
     return EXIT_SUCCESS;
   }
   if (option == "--version") {
