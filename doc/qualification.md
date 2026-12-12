@@ -8048,3 +8048,56 @@ tails and unclipped renders. Extend the 19 s capture replay by
 preset sessions on inputs 5/6 ran at 44,100 Hz and 512 frames
 without XRuns or MIDI loss. Verify restoration of the 64-frame
 period, four routes and gains 28/28. Stock effects remain open.
+
+### In-kit substitutions on drum pad 4 and percussion pad 5
+
+See [the program and level table](sound-rom.md#short-drum-and-percussion-sounds-on-36-factory-pads).
+At velocity 112 the minimum first-window correlation for 36
+factory and edited pairs is 0.99941. The largest gain change is
+0.00181 dB. The second 60 ms window misses 0.995 on 12 pads.
+Repeat those pairs at velocity 127. Drum programs 32 and 42
+and percussion programs 59 and 61 now reach the threshold.
+Retain both sets of scores. The weaker second windows on drum
+programs 07, 22, 43, 46, 56, 71 and 72 and percussion program
+03 remain unresolved. The attack evidence supports trial
+playback without establishing the complete factory waveform.
+
+Verify the full event sequence, including bank selection, the
+temporary sound write and program restoration. Compare the
+extracted PCM to the original stereo recording at the planned
+frame offsets. Keep the unedited strikes for the pad-control
+fits and exclude the substitution strikes. The direct analysis
+of the paired manifests gives the same 36 fits as isolating
+the factory strikes in separate bypass manifests.
+
+Freeze image `91feb3aa` before recording 108 new bypassed
+strikes at velocities 48, 80 and 112 with the same gates and
+windows. Replay through firmware 1.02 at 44,100 Hz, applying
+the existing polarity inversion, +12 dB calibration and
+fractional alignment. All 108 pass note RMS and dominant
+attack octave limits. At velocity 112 ten cases on index 179
+and one on 425 exceed the window limit between 100 and 150 ms.
+Both source records end around 116 ms.
+
+Extend those two tails from the original indexed recordings.
+Freeze image `bb5042cc` before recording the 32 affected targets
+again. These are 23 notes at velocity 112 on 179 and nine at all
+three velocities on 425. Verify that the 32 WAV hashes are
+distinct from the preceding 240 strikes. Keep the first 108
+as development comparisons once their results inform the edit.
+The other 76 results are unchanged. The maxima below are in dB.
+
+| Image and set | Within all three limits | Note RMS | Audible 50 ms window | Dominant attack octave |
+|---|---:|---:|---:|---:|
+| Original | 97/108 | 0.2949 | 2.0253 | 0.9482 |
+| Extended, same takes | 108/108 | 0.2949 | 0.9404 | 0.9482 |
+| Extended, independent | 32/32 | 0.2343 | 0.6918 | 0.5904 |
+
+Verify complete tails, MIDI and capture hashes, no clipped
+renders and no unpaired final words. For one original offline
+replay move the stop cycle to the middle of the gap between
+stereo pairs after the planned interval. Hardware sessions on
+OCTA-CAPTURE inputs 5/6 used 512 frames with no XRuns or lost
+MIDI events. Verify restoration to 64 frames, four routes and
+both preamps at 28. These measurements leave stock effects,
+calibrated timing and live operation open.

@@ -253,6 +253,12 @@ def recordings(paths, profiles):
     for path in paths:
         manifest = json.loads(path.read_text(encoding="utf-8"))
         validate_manifest(path, manifest)
+        if manifest["profile"] == "preset-index-test" and "preset-bypass" in profiles:
+            from pad_index_probe import verified_probe
+
+            probe = verified_probe(path)
+            # Only the first strike of each pair retains the factory sound.
+            manifest = dict(probe, profile="preset-bypass", samples=probe["samples"][::2])
         if manifest["profile"] not in profiles:
             raise ValueError(f"unexpected profile in {path}")
         for take in manifest["samples"]:
