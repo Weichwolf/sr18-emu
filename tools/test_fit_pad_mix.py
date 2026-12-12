@@ -179,7 +179,7 @@ class FitPadMixTest(unittest.TestCase):
         dry = dict(preamp=[], pad_properties={"percussion": {"40": 72, "41": 50, "42": -4}})
         observed = dict(preamp=[], profile="preset-bypass")
         records = [[(key, "dry", dry, take)], [(key, "bypass", observed, take)]]
-        with (patch("fit_pad_mix.recordings", side_effect=records * 4),
+        with (patch("fit_pad_mix.recordings", side_effect=records * 5),
               patch("fit_pad_mix.level_table", return_value=[i * 300 for i in range(100)]),
               patch("fit_pad_mix.load_attack", return_value=(audio, 0))):
             result = compare_pads(b"", [], [], 0.08)
@@ -190,6 +190,12 @@ class FitPadMixTest(unittest.TestCase):
                 compare_pads(b"", [], [], 0.08, fit_tune=True)
             with self.assertRaisesRegex(ValueError, "untransposed"):
                 compare_pads(b"", [], [], 0.08, rank_tune=True)
+            dry["profile"] = "preset-tuned"
+            take["dry_tune"] = dry["pad_properties"]["percussion"].pop("42")
+            tuned = compare_pads(b"", [], [], 0.08)
+            self.assertEqual(tuned, result)
+            self.assertNotIn("42", dry["pad_properties"]["percussion"])
+            dry["profile"] = "preset-dry"
             dry["pad_properties"]["percussion"]["42"] = 0
             result = compare_pads(b"", [], [], 0.08, rank_tune=True)
             solution, = result["takes"][0]["comparisons"]

@@ -122,7 +122,8 @@ def mapped_targets(path, *, shared=False, changed=False, envelopes=False):
 
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
                 bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False, pending=None,
-                layer_windows_ms=None, mapped=None, reference_index=None, pad_gate_ms=250, dry_tune=0):
+                layer_windows_ms=None, mapped=None, reference_index=None, pad_gate_ms=250, dry_tune=0,
+                dry_tunes=None):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -164,6 +165,25 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     if dry_tune and not dry:
         raise ValueError("dry tuning requires a dry capture")
     pad_properties = {layer: dry_pad_properties(layer, tune=dry_tune) for layer in layers} if dry else {}
+    tunings = {}
+    if dry_tunes is not None:
+        if not dry or bypass_effects or dry_tune or reference_index is not None or selected is not None:
+            raise ValueError("per-pad tunings require dry capture without other tuning, index or coverage filters")
+        if not isinstance(dry_tunes, list) or not dry_tunes:
+            raise ValueError("expected a nonempty array of dry tunings")
+        for row in dry_tunes:
+            if not isinstance(row, dict) or set(row) != {"program", "layer", "pad", "tune"}:
+                raise ValueError("each tuning needs program, layer, pad and tune")
+            program, layer, pad = row["program"], row["layer"], row["pad"]
+            if (type(program) is not int or program not in programs or type(pad) is not int or pad not in pads
+                    or layer not in layers or layer not in PAD_NOTES):
+                raise ValueError("dry tuning outside selected drum or percussion pads")
+            key = program, layer, pad
+            if key in tunings:
+                raise ValueError("duplicate dry tuning")
+            tunings[key] = dry_pad_properties(layer, tune=row["tune"])
+        for properties in pad_properties.values():
+            del properties[42]
     other_channels = [channels[layer] for layer in layers if layer != "drum"]
 
     def emit(ms, data):
@@ -180,6 +200,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     for program in programs:
         selected_targets = []
         for layer, pad, note, gate in targets:
+            if tunings and (program, layer, pad) not in tunings:
+                continue
             selected_velocities = [
                 velocity for velocity in velocities
                 if selected is None or (program, layer, pad, note, velocity) in selected
@@ -204,7 +226,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
                 selection = (property_message(pad_selection(layer, pad or 1)) if reference_index is None
                              else sound_message(layer, pad or 1, reference_index))
                 emit(time_ms, selection)
-                emit(time_ms + 90, property_message(pad_properties[layer]))
+                controls = tunings.get((program, layer, pad), pad_properties[layer])
+                emit(time_ms + 90, property_message(controls))
                 time_ms += 320
             channel = channels[layer]
             duration = windows[layer]
@@ -217,6 +240,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
                         "note": note, "velocity": velocity, "repeat": repeat, "midi_frame": on,
                         "note_off_frame": off, "window_frames": duration * RATE // 1000,
                     })
+                    if tunings:
+                        takes[-1]["dry_tune"] = controls[42]
                     if reference_index is not None:
                         takes[-1].update(requested_multisample_index=reference_index, kit=program)
                     time_ms += duration + 100
@@ -229,6 +254,8 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     profile = "preset-bypass" if bypass_effects else "stock"
     if dry:
         profile = "preset-dry" if reference_index is None else "preset-indexed"
+    if tunings:
+        profile = "preset-tuned"
     return events, {
         "sample_rate_hz": RATE, "inputs": [5, 6], "seconds": (time_ms + 1999) // 1000,
         "kit": restore, "profile": profile, "programs": scheduled_programs, "takes": takes,
@@ -244,6 +271,8 @@ def main():
     parser.add_argument("--layer", choices=(*PAD_NOTES, "bass"), action="append")
     parser.add_argument("--dry-tune", type=int, default=0,
                         help="Transpose dry factory or indexed drum and percussion pads by -12 to +12 semitones")
+    parser.add_argument("--dry-tunes", type=Path, metavar="JSON",
+                        help="Capture only the listed dry pads with individual program, layer, pad and tune values")
     parser.add_argument("--reference-index", type=int,
                         help="Substitute this sound in the temporary program for a dry reference")
     parser.add_argument("--pad", type=int, action="append", help="Limit the selected drum and percussion pads")
@@ -291,7 +320,7 @@ def main():
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
             bypass_effects=args.profile == "bypass", pending=pending, layer_windows_ms=layer_windows_ms,
             mapped=mapped, reference_index=args.reference_index, pad_gate_ms=args.pad_gate_ms or 250,
-            dry_tune=args.dry_tune,
+            dry_tune=args.dry_tune, dry_tunes=json.loads(args.dry_tunes.read_text()) if args.dry_tunes else None,
         )
         if digest:
             plan["rom_sha256"] = digest

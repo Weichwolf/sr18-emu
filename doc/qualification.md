@@ -4934,3 +4934,32 @@ Run isolated notes across all frame offsets, then a dense sequence with all thre
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero
 lost MIDI events and a 99th-percentile MIDI-to-PCM latency of at most 5 ms.
 Record the worst timing and callback deadline alongside the p99.
+
+### Program 40 tuned pad holdouts
+
+Freeze the [six assignments](sound-rom.md#program-40-with-individual-pad-tunings)
+before recording the changed targets with effects bypassed at velocities
+48, 80 and 112. Use MIDI channel 10, a 250 ms gate, 3.2-second windows and
+OCTA-CAPTURE inputs 5 and 6 at gain index 28 and 44,100 Hz. Both nine-hit
+captures passed the ROM and event checks. All 18 tails were complete.
+The 18 holdouts and 12 fitting strikes have distinct hashes and none
+occur in the PCM source list. Capture used 1,024 frames with zero XRuns
+and zero MIDI drops. The 64-frame live test remains open.
+
+Replay each stream through firmware 1.02 with image `ab9e0173`, correct
+board polarity and gain, and align attacks. Across the 18 notes the
+largest stereo note RMS error is below 0.177 dB. The largest dominant
+octave error in the first two 60 ms windows is below 0.097 dB. Fourteen
+notes meet the 1 dB limit across audible 50 ms windows. The four
+exceptions are quieter in firmware playback than on the hardware.
+
+| Percussion pad | Velocity | Window start (ms) | Maximum error (dB) |
+| ---: | ---: | ---: | ---: |
+| 1 | 48 | 150 | 19.982 |
+| 1 | 80 | 150 | 1.817 |
+| 3 | 80 | 450 | 2.065 |
+| 3 | 112 | 450 | 2.241 |
+
+For pad 1 at velocity 48, the louder hardware channel measures
+−78.04 dBFS in that window and playback measures −98.02 dBFS.
+Keep this failure in the count.

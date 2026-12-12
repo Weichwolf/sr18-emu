@@ -31,6 +31,30 @@ class PresetCaptureTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     select(invalid)
 
+    def test_individual_tunings_select_pads_and_follow_midi_order(self):
+        from sample_capture import dry_pad_properties, property_message
+        channels = {"drum": 10, "percussion": 10, "bass": 1}
+        args = ([39, 40], channels, [1, 2], [52], [48, 80], 1, 1300, 650, 0, list(channels))
+        drum = dict(program=40, layer="drum", pad=2, tune=1)
+        perc = dict(program=40, layer="percussion", pad=1, tune=-3)
+        events, plan = acquisition(*args, dry=True, dry_tunes=[perc, drum])
+        self.assertEqual(plan["profile"], "preset-tuned")
+        self.assertEqual(plan["programs"], [40])
+        self.assertEqual([(t["layer"], t["pad"], t["dry_tune"]) for t in plan["takes"]],
+                         [("drum", 2, 1)] * 2 + [("percussion", 1, -3)] * 2)
+        for row, take in zip((drum, perc), plan["takes"][::2], strict=True):
+            self.assertNotIn(42, plan["pad_properties"][row["layer"]])
+            message = property_message(dry_pad_properties(row["layer"], tune=row["tune"]))
+            frame, = [event[0] for event in events if bytes(event[2:]) == message]
+            self.assertEqual(frame, take["midi_frame"] - 230 * RATE // 1000)
+        for invalid in ([], [drum, drum], [dict(drum, layer="bass")], [dict(drum, tune=13)],
+                        [dict(drum, program=41)], [dict(drum, pad=True)], [None]):
+            with self.assertRaises(ValueError):
+                acquisition(*args, dry=True, dry_tunes=invalid)
+        for options in ({}, dict(dry=True, dry_tune=1), dict(dry=True, mapped=set())):
+            with self.assertRaises(ValueError):
+                acquisition(*args, dry_tunes=[drum], **options)
+
     def test_tuned_dry_reference_changes_only_the_tune_field(self):
         args = ([54], {"drum": 10, "percussion": 10}, [8], [], [80], 1, 1300, 650, 0, ["percussion"])
         original, dry = acquisition(*args, dry=True)
