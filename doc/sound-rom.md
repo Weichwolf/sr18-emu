@@ -1839,6 +1839,88 @@ It does not specify a firmware filter. Both channels have zero endpoints.
 The 997-record result leaves 5,640 bytes and two sample slots free.
 SHA-256 is `1c44355e0b01f7500604870996ce15aaa20f723efb5a3f0f5027911317318b3a`.
 
+### Matched tuning for program 13
+
+Use the preceding 997-record image with SHA-256 starting `1c44355e`.
+The indexed dry level fits give one compatible multisample per drum pad
+in this kit. To choose pitches for new dry captures, compare untransposed
+dry recordings to the effects-bypassed program at velocity 80.
+
+```sh
+python3 tools/fit_pad_mix.py "$firmware" --program 13 --layer drum \
+  --velocity 80 --dry "$untuned" --observed "$bypass" --rank-tune
+```
+
+Repeat the manifest arguments to include retakes. The screen normalizes
+each common audible channel by its attack RMS. It slows the faster take
+by linear interpolation around the detected onset for each semitone
+from −12 through +12. It ranks the two strongest tunings by correlation
+in the first 60 ms and reports the second 60 ms at the same alignment.
+These suggestions are excluded from control consensus. The lowest
+winning attack score was 0.911 across the 18 comparisons of pads 2–12.
+Every winner exceeded the next score by at least 0.515.
+
+Record each suggested pitch on the device with `preset_capture.py`
+using `--profile dry --dry-tune` and a signed semitone value. Compare
+against a new bypass recording at velocity 80. Use a 1,050 ms gate
+and 3,000 ms window. Group pads with the same dry tune in one manifest.
+
+```sh
+python3 tools/fit_pad_mix.py "$firmware" --program 13 --layer drum \
+  --velocity 80 --dry "$tuned" --observed "$new_bypass" --consensus
+```
+
+Both 60 ms windows on each channel correlated at least 0.9992. Each
+pad gave a single level and pan at 0.12 dB tolerance. The bypass
+recordings for pads 9 and 12 still had audible tails at three seconds.
+Use those takes only for the attack fit. Set Attack 0, Decay 99,
+filter 99, output 0, EQ 0 and send 0 for the one-shot comparison.
+
+| Drum pad | Firmware index | Level | Pan | Tune |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 135 | 96 | 50 | −1 |
+| 3 | 145 | 95 | 50 | −10 |
+| 4 | 224 | 83 | 42 | −2 |
+| 5 | 252 | 83 | 42 | −4 |
+| 6 | 247 | 83 | 42 | −2 |
+| 7 | 333 | 83 | 75 | +1 |
+| 8 | 334 | 83 | 20 | −3 |
+| 9 | 335 | 83 | 50 | −7 |
+| 10 | 399 | 74 | 29 | −7 |
+| 11 | 402 | 92 | 59 | −1 |
+| 12 | 398 | 80 | 59 | −1 |
+
+The zero-crossing build preserves all 997 sample records byte for
+byte and leaves 5,640 bytes free. SHA-256 is
+`effa64f747694d5cb5acaa8e75567d522eb3c48ca6b910a16c6d2154a9331ada`.
+Exactly 33 drum targets gain assignments. All 12 drum pads in program
+13 now have explicit mappings at velocities 48, 80 and 112. Across
+100 programs there are 6,306 mapped targets, 1,542 without assignments,
+123 missing layers and 129 provisional shared PCM cases. See the
+[independent comparison](qualification.md#program-13-drum-holdouts)
+for audio accuracy.
+
+#### Extending two short sounds
+
+Use `tools/pad_source.py` on the indexed mono captures below. They
+have a 1,600 ms gate. Pass the rate, frame count and gain from the
+table to `--rate`, `--frames` and `--gain-db`. The fitted samples
+already include gain. Replace the previous specs with the emitted ones.
+Build with zero crossings and retain all layer selectors.
+
+| Record | Hz | Frames | Gain dB | Dry WAV SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| D224V048 | 31,600 | 4,582 | 12.70126156657738 | `02e07d44e62532e7407ee91468f9f59776906558c6be28e19bb61af2b63faabd` |
+| D252V048 | 30,800 | 6,591 | 12.70126156657738 | `8a0c79c4822b128c28993da6a0635e509a04789cfdba55f22eb737822e391c81` |
+| D252V080 | 30,800 | 6,591 | 8.264416361832138 | `847d780182f0e970c2ff84f9eb50a9eba649393dcb4f498e8d8612f5c015cb48` |
+
+The two index 252 records use 30,800 Hz in place of 34,200 Hz to fit
+the longer waveform. These rates describe local PCM storage. The
+captures and audio comparison stay at 44.1 kHz. The final image has
+SHA-256 `9943d5f488c159bda17c85e5ea96230504cabc8affe38180347040e315f78a18`
+and 174 bytes free. The other 994 sample records and all 8,100 target
+selections are unchanged.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

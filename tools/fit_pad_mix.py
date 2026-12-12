@@ -93,6 +93,29 @@ def stretch_attack(signal, semitones, frames=CLIP_FRAMES):
     return resample(signal, ratio)[first:first + frames]
 
 
+def rank_tunes(dry, observed):
+    """Suggest dry retakes by attack shape. These scores never enter pad consensus."""
+    attack = slice(ALIGNMENT, ALIGNMENT + WINDOW)
+    dry_rms, observed_rms = (np.std(signal[attack], axis=0) for signal in (dry, observed))
+    active = (dry_rms >= FLOOR) & (observed_rms >= FLOOR)
+    if not active.any():
+        return []
+    dry = dry[:, active] / dry_rms[active]
+    observed = observed[:, active] / observed_rms[active]
+    frames = np.arange(CLIP_FRAMES)
+    scores = []
+    for tune in range(-12, 13):
+        # Linear interpolation suffices for choosing which pitch to record next.
+        source = dry if tune < 0 else observed
+        positions = ALIGNMENT + (frames - ALIGNMENT) * 2 ** (-abs(tune) / 12)
+        slower = np.column_stack([np.interp(positions, frames, channel) for channel in source.T])
+        reference, strike = (slower, observed) if tune < 0 else (dry, slower)
+        _, early, late, _ = ReferenceAudio([reference]).compare(strike)
+        scores.append(dict(tune=tune, attack_correlation=float(early[0]),
+                           second_correlation=float(late[0]) if np.isfinite(late[0]) else None))
+    return sorted(scores, key=lambda row: row["attack_correlation"], reverse=True)[:2]
+
+
 def fit_tuned_pair(dry, observed, ratios, tolerance):
     matches = []
     candidates = []
@@ -176,8 +199,11 @@ def recordings(paths, profiles):
             yield tuple(take[key] for key in KEYS), path, manifest, take
 
 
-def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False,
+def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False, rank_tune=False,
                  layer=None, pads=None, programs=None, velocities=None):
+    if rank_tune and (fit_tune or fit_decay):
+        raise ValueError("rank tunings separately from fitting tune or decay")
+
     def selected(take):
         return ((layer is None or take["layer"] == layer)
                 and (pads is None or take["pad"] in pads)
@@ -216,10 +242,12 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                 solution["reason"] = str(error)
             else:
                 controls = dry_manifest["pad_properties"][take["layer"]]
-                if fit_tune and controls["42"] != 0:
+                if (fit_tune or rank_tune) and controls["42"] != 0:
                     raise ValueError("tuning recovery requires an untransposed dry take")
                 ratios = pan_ratios(gains, controls["40"], controls["41"])
-                if fit_decay:
+                if rank_tune:
+                    solution["retake_tunings"] = rank_tunes(dry_wave, observed_wave)
+                elif fit_decay:
                     if manifest["profile"] != "preset-bypass" or controls["43"] or controls["44"]:
                         raise ValueError("decay recovery requires bypass and zero dry attack and decay")
                     solution.update(fit_decay_pair(dry_wave, observed_wave, ratios, tolerance, fit_tune=fit_tune))
@@ -276,16 +304,20 @@ def main():
                         help="Restrict observations to this pad number (repeatable)")
     parser.add_argument("--gain-tolerance-db", type=float, default=0.12)
     parser.add_argument("--fit-tune", action="store_true", help="Fit pad tuning from -12 to +12 semitones")
+    parser.add_argument("--rank-tune", action="store_true",
+                        help="Suggest two dry retake pitches by attack correlation without fitting controls")
     parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
     parser.add_argument("--consensus", action="store_true",
                         help="Report common pad controls across matched observations and list unmatched takes")
     args = parser.parse_args()
+    if args.rank_tune and args.consensus:
+        parser.error("retake suggestions cannot be used for control consensus")
     if not math.isfinite(args.gain_tolerance_db) or args.gain_tolerance_db <= 0:
         parser.error("expected a finite positive gain tolerance")
     try:
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
                               fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad,
-                              programs=args.program, velocities=args.velocity)
+                              programs=args.program, velocities=args.velocity, rank_tune=args.rank_tune)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:

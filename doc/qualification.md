@@ -2774,6 +2774,67 @@ XRuns, missed attacks, clipping or incomplete tails. These checks
 cover pad 9 in program 00 at the two velocities using D312V080.
 They leave live timing and other sounds open.
 
+### Program 13 drum holdouts
+
+Freeze the [eleven assignments](sound-rom.md#matched-tuning-for-program-13)
+before recording new effects-bypassed strikes at velocities 48, 80 and
+112. Use channel 10, a 250 ms gate and separate windows for pads 2–4
+(2.9 seconds), 5–7 (3.5 seconds) and 8–12 (6.8 seconds). Record inputs
+5 and 6 at 44.1 kHz with preamps at 28. One acquisition stopped during
+pads 11–12 before it produced a WAV. Repeat those six strikes. All 33
+accepted recordings have distinct hashes, complete tails, detected
+attacks and no clipping. None appear in the paired control fit or
+indexed sources for these pads.
+
+Replay the event streams through firmware 1.02 with the aligned image
+starting `effa64f7`. Use the board polarity correction and 12 dB gain,
+align attacks and compare the first two 60 ms windows and audible 50 ms
+decay windows. All 33 note RMS errors are below 0.393 dB and the largest
+dominant octave error is below 0.715 dB. Twelve also pass the 1 dB tail
+criterion. The table gives the largest audible window error in dB per
+velocity. When firmware PCM ends early the error against digital silence
+depends on the numerical floor.
+
+| Drum pad | 48 | 80 | 112 |
+| ---: | ---: | ---: | ---: |
+| 2 | 0.193 | 0.149 | 0.154 |
+| 3 | 0.163 | 0.151 | 0.484 |
+| 4 | 1.461 | 0.313 | 0.305 |
+| 5 | 5.989 | 4.449 | 4.260 |
+| 6 | 0.255 | 0.255 | 0.256 |
+| 7 | 80.877 | 65.311 | 41.424 |
+| 8 | 15.182 | 0.593 | 2.889 |
+| 9 | 100.299 | 80.340 | 3.574 |
+| 10 | 108.581 | 110.322 | 121.108 |
+| 11 | 189.731 | 162.363 | 128.225 |
+| 12 | 147.702 | 143.319 | 127.037 |
+
+Freeze the [longer sources](sound-rom.md#extending-two-short-sounds)
+and acquire another six strikes for pads 4 and 5 with the same gate
+and 1.8-second windows. Verify both images against those same new WAVs.
+Two tails passed before the change and all six pass afterward.
+
+| Pad and velocity | Previous peak error dB | Longer source dB |
+| --- | ---: | ---: |
+| 4 at 48 | 1.415 | 0.267 |
+| 4 at 80 | 0.305 | 0.305 |
+| 4 at 112 | 0.304 | 0.304 |
+| 5 at 48 | 5.682 | 0.368 |
+| 5 at 80 | 4.244 | 0.321 |
+| 5 at 112 | 4.272 | 0.316 |
+
+The largest note RMS error increased from 0.251 to 0.301 dB. The largest dominant octave error stayed below 0.416 dB.
+The three altered records have zero endpoints. Their only uses on
+the grid are these two pads. Seventeen other tails on pads 7–12 still
+exceed 1 dB. Stock effects, relative timing and tonal pitch remain
+separate checks.
+
+The completed captures used 1,024 frames with zero XRuns and zero
+dropped MIDI events. JACK reported a memory locking warning. Restore
+and verify 64 frames, 44.1 kHz, the four original routes and sensitivity
+28 on both inputs after each session. These recordings do not qualify
+live performance.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
