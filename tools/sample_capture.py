@@ -55,8 +55,11 @@ def sound_message(layer, pad, index):
     return property_message(pad_selection(layer, pad) | {PROGRAM_SOUND: index})
 
 
-def dry_pad_properties(layer):
+def dry_pad_properties(layer, *, tune=0):
+    if type(tune) is not int or not -12 <= tune <= 12 or (tune and layer not in ("drum", "percussion")):
+        raise ValueError("dry tuning requires drum or percussion pads and -12 to +12 semitones")
     properties = DRY_PAD_PROPERTIES.copy()
+    properties[42] = tune
     if layer == "bass":
         properties[45] = 0  # Minimum release for the held-tone capture.
     return properties

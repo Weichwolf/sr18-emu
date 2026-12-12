@@ -1998,6 +1998,53 @@ The only changed selection by name is pad 11 at velocity 48. The
 covers all 18 affected targets. Coverage remains 6,306 mapped, 1,542
 unassigned, 123 missing layers and 129 provisional shared PCM cases.
 
+### Program 13 percussion assignments
+
+Starting from the stereo drum bank below, add nine percussion slots
+to MIDI program 13. Leave pads 6, 9 and 12 and both level headers
+at their previous values. These are working settings for the bypassed
+comparison. Attack 0, decay 99, filter 99, main output, EQ routing 0
+and send 0 are reconstruction choices.
+
+| Pad | Firmware index | Level | Pan | Semitones |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 524 | 99 | 14 | +9 |
+| 2 | 525 | 70 | 68 | +12 |
+| 3 | 526 | 74 | 88 | +9 |
+| 4 | 527 | 89 | 74 | +11 |
+| 5 | 528 | 91 | 33 | +7 |
+| 7 | 529 | 80 | 58 | +12 |
+| 8 | 530 | 95 | 41 | +12 |
+| 10 | 142 | 90 | 50 | −12 |
+| 11 | 144 | 75 | 50 | −9 |
+
+Pad 1 was ambiguous at neutral pitch. Slow down both the factory
+pad and the candidate in the same temporary kit. For the factory
+plan omit the reference option. Repeat the indexed plan with 525
+in a separate directory as a negative control.
+
+```sh
+python3 tools/preset_capture.py build/local/captures/p13-index524 13 \
+  --layer percussion --pad 1 --profile dry --dry-tune -12 \
+  --reference-index 524 --velocity 48 --velocity 80 --velocity 112 \
+  --pad-gate-ms 550 --window-ms 1400
+```
+
+Check the transmitted index and dry controls against the plan before
+comparing with the same-program matcher. Only 524 of these two indices
+passed at all three velocities. Minimum correlations across channels
+and both 60 ms windows were 0.99583, 0.99957 and 0.99914. This test
+distinguishes the two candidates at half speed. It leaves a discrepancy
+at the [factory tuning](qualification.md#program-13-percussion-comparison).
+
+The aligned image SHA-256 is
+`e16d02765e531aa1c1db0d0ff020a44dd71729b3c8babde21afc44c3eddaa0f9`.
+All 996 sample records are unchanged and 18,882 bytes remain free.
+The 27 changed targets bring the 100-program grid to 6,333 mapped,
+1,515 without explicit assignments, 123 missing layers and 129 with
+provisional shared PCM. Program 13 has all drum and percussion slots
+assigned. Bass remains open.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

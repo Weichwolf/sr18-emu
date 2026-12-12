@@ -185,7 +185,7 @@ def verify_windows(folder, plan, manifest):
                     raise ValueError(f"sample differs from raw recording in {folder}")
 
 
-def verify_indexed_events(payload, takes):
+def verify_indexed_events(payload, takes, *, pad_properties=None):
     """Bind each indexed attack to the temporary sound and dry controls since program selection."""
     effects = property_message(DRY_EFFECT_PROPERTIES)
     selected = None
@@ -204,7 +204,18 @@ def verify_indexed_events(payload, takes):
                 raise ValueError("unexpected indexed attack")
             layer = take["layer"]
             selection = sound_message(layer, take["pad"] or 1, take["requested_multisample_index"])
-            controls = property_message(dry_pad_properties(layer))
+            if pad_properties is None:
+                settings = dry_pad_properties(layer)
+            else:
+                if not isinstance(pad_properties, dict) or not isinstance(pad_properties.get(layer), dict):
+                    raise ValueError("invalid indexed dry controls")
+                planned = {str(k): v for k, v in pad_properties[layer].items()}
+                if len(planned) != len(pad_properties[layer]) or any(type(v) is not int for v in planned.values()):
+                    raise ValueError("invalid indexed dry controls")
+                settings = dry_pad_properties(layer, tune=planned.get("42"))
+                if planned != {str(k): v for k, v in settings.items()}:
+                    raise ValueError("invalid indexed dry controls")
+            controls = property_message(settings)
             # Each program starts with an effects bypass. Repeats reuse the selected pad.
             expected = [effects] if selected is None else []
             if selection != selected or packets:
@@ -238,7 +249,7 @@ def verify_capture(folder, report):
     payload = (folder / "events.txt").read_bytes()
     on, off = event_evidence(payload)
     if plan["profile"] == "preset-indexed":
-        verify_indexed_events(payload, plan["takes"])
+        verify_indexed_events(payload, plan["takes"], pad_properties=plan["pad_properties"])
     for expected, row in zip(plan["takes"], manifest["samples"], strict=True):
         if any(row[k] != value for k, value in expected.items()):
             raise ValueError(f"take differs from capture plan in {folder}")

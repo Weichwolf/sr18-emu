@@ -2871,6 +2871,90 @@ Minimum channel correlation across the two 60 ms windows fell from
 0.899 to 0.876. This comparison leaves waveform fidelity, tonal pitch,
 relative onset, live timing and stock effects open.
 
+### Program 13 percussion comparison
+
+Use 39 hardware takes to identify the [nine percussion assignments](sound-rom.md#program-13-percussion-assignments).
+At velocity 80, compare dry pads transposed to their estimated pitch
+with the original controls under master bypass. Seven pairs resolve
+to one setting each at 0.12 dB gain tolerance and 0.995 correlation.
+Repeat pads 1 and 2 at velocities 48, 80 and 112 with 550 ms gates.
+Only velocity 48 for pad 1 and 112 for pad 2 support the respective
+control fits. The nine half-speed takes test pad 1 identity separately.
+
+Freeze the ROM before recording the 27 new comparison hits with
+effects bypassed on channel 10. Use 250 ms gates, 1,700 ms windows
+for pads 1–5 and 2,300 ms for pads 7, 8, 10 and 11. All 66 extracted
+WAV hashes are distinct. All comparison takes have complete tails.
+OCTA-CAPTURE inputs 5 and 6 ran at 44.1 kHz and sensitivity 28/28.
+The 1,024-frame recordings had zero XRuns and zero dropped MIDI events.
+JACK warned about memory locking. Verify restoration to 64 frames,
+four audio connections and unchanged preamps after each batch.
+
+Replay both streams through firmware 1.02, align each attack and
+apply the fixed polarity and 12 dB correction. Values below are
+maximum absolute errors in dB over velocities 48, 80 and 112.
+Check the dominant octave in both 60 ms windows and decay in 50 ms
+windows audible on either side at −80 dBFS or above.
+
+| Pad | Note RMS | Dominant octave | Decay |
+| ---: | ---: | ---: | ---: |
+| 1 | 0.181 | 36.122 | 0.726 |
+| 2 | 0.080 | 0.348 | 0.199 |
+| 3 | 0.169 | 0.021 | 0.166 |
+| 4 | 0.249 | 0.293 | 0.887 |
+| 5 | 0.126 | 0.044 | 0.929 |
+| 7 | 0.036 | 0.031 | 1.110 |
+| 8 | 0.051 | 0.372 | 13.446 |
+| 10 | 0.115 | 0.012 | 16.543 |
+| 11 | 0.021 | 0.057 | 0.036 |
+
+Twenty of 27 hits meet all three limits. Pad 1 misses the spectral
+limit in the second window at every velocity. Pad 7 exceeds the decay
+limit at velocity 112 at 150 ms. Pad 8 falls short at velocities 80
+and 112 at 250 ms. Pad 10 has excess energy at velocity 112 at
+1,000 ms. Retain these failures for follow-up. Stock effects and
+the remaining velocities are still open.
+
+#### Program 13 throughput and JACK timing
+
+On an i5-1135G7, pin the release executable to logical CPU 2. Use the
+first percussion stream above and stop at 4,800,000,000 cycles. Include
+startup and disable file and JACK output. Each run loaded 3,043 native
+blocks and compiled zero. The elapsed times of 10.967, 10.953 and
+10.887 seconds give a median of 1.096 times real time for 12 seconds
+of firmware execution. This measures average throughput.
+
+For live timing use the OCTA-CAPTURE JACK server at 44.1 kHz and
+64 frames. Connect the MIDI source directly to the emulator and its
+stereo outputs to a JACK monitor. This excludes external MIDI and
+converter delays. Use a dry temporary index 10 on channel 10, key 36,
+velocity 100, spacing 22,017 frames and gates of 17,200 frames.
+Measure the first absolute sample at or above 0.0001 within 100 ms.
+Report latency only for detected attacks. JACK could neither lock
+memory nor grant RR priority 65 to the clients.
+
+The first 64-hit attempt pinned the emulator to CPU 0. It stopped
+on a JACK clock discontinuity. Leave CPU placement to the scheduler
+for the repeats. With 12 hits, all 28 MIDI messages arrived. JACK
+reported zero XRuns, but 3,174 of 4,904 periods lacked audio.
+Eleven attacks were detected with 7.213 ms p99. The render p99
+was 2,109 µs against a period budget of 1,451 µs.
+
+The unpinned 64-hit run also stopped on a clock discontinuity.
+Exclude both incomplete runs from latency statistics. For a separate
+diagnostic, label each callback thread on first entry in a local
+release build and request RR priority 15 through RealtimeKit for
+the emulator callback, MIDI source and stereo monitor. Keep the
+render worker at normal priority.
+
+With priority 15 verified on all three callbacks, the 64-hit run
+completed. All 132 MIDI messages arrived. The emulator reported
+one XRun, 21,321 missing audio periods out of 23,407 and a peak
+backlog of 2,639 periods. Of 20,765 renders, 14,971 exceeded the
+budget. Render p99 reached 2,432 µs. Only 18 of 64 attacks crossed
+the threshold in time, with 12.864 ms p99 among those detections.
+Live acceptance remains open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

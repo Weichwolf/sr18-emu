@@ -97,12 +97,9 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     events = []
     takes = []
     disable_effects = dry or bypass_effects
-    pad_properties = {layer: dry_pad_properties(layer) for layer in layers} if dry else {}
-    if dry_tune:
-        if not dry or reference_index is not None or "bass" in layers or not -12 <= dry_tune <= 12:
-            raise ValueError("dry tuning requires factory drum or percussion pads and -12 to +12 semitones")
-        for controls in pad_properties.values():
-            controls[42] = dry_tune
+    if dry_tune and not dry:
+        raise ValueError("dry tuning requires a dry capture")
+    pad_properties = {layer: dry_pad_properties(layer, tune=dry_tune) for layer in layers} if dry else {}
     other_channels = [channels[layer] for layer in layers if layer != "drum"]
 
     def emit(ms, data):
@@ -182,7 +179,7 @@ def main():
     parser.add_argument("programs", type=int, nargs="+", help="Bank-zero MIDI program numbers")
     parser.add_argument("--layer", choices=(*PAD_NOTES, "bass"), action="append")
     parser.add_argument("--dry-tune", type=int, default=0,
-                        help="Transpose dry factory drum and percussion pads by -12 to +12 semitones")
+                        help="Transpose dry factory or indexed drum and percussion pads by -12 to +12 semitones")
     parser.add_argument("--reference-index", type=int,
                         help="Substitute this sound in the temporary program for a dry reference")
     parser.add_argument("--pad", type=int, action="append", help="Limit the selected drum and percussion pads")
