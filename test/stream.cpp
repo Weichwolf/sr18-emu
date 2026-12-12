@@ -146,10 +146,9 @@ bool check_prepared_restart() {
   return application->run_until(final_cycle).stop == BootStop::requested_address;
 }
 
-bool check_colliding_entries() {
-  // Five JUMP.L sites in the two L1 banks share a four-way cache set.
-  // Skip the unmapped gap, then branch to the final instruction itself.
-  constexpr std::uint32_t stride = 4093;
+bool check_colliding_entries(std::uint32_t stride) {
+  // Chain five JUMP.L sites and branch to the final instruction itself.
+  // At the larger stride, skip the unmapped gap between the L1 banks.
   constexpr std::array offsets{0U, 1U, 2U, 5U, 6U};
   constexpr std::size_t record = 14;
   constexpr auto final_flag = 0x8000U;
@@ -169,7 +168,7 @@ bool check_colliding_entries() {
   auto application = sr18::Application::create(image);
   if (!application) { return false; }
   const auto first = application->run_until(deadline);
-  constexpr auto final_pc = sr18::application_entry + (2 * offsets.back() * stride);
+  const auto final_pc = sr18::application_entry + (2 * offsets.back() * stride);
   if (first.stop != sr18::BootStop::requested_cycle || first.pc != final_pc ||
       !application->restart(image)) {
     return false;
@@ -223,7 +222,9 @@ int main() {
     std::cerr << "Reset did not preserve exactly the reusable native blocks\n";
     return EXIT_FAILURE;
   }
-  if (!check_colliding_entries()) {
+  constexpr auto set_stride = 4093U;
+  constexpr auto hint_stride = 1024U;
+  if (!check_colliding_entries(set_stride) || !check_colliding_entries(hint_stride)) {
     std::cerr << "Colliding instruction blocks were evicted or reused after modification\n";
     return EXIT_FAILURE;
   }

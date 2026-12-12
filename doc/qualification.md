@@ -2552,6 +2552,30 @@ The 44.1 kHz period is 1.451 ms. These offline measurements still miss
 deadlines and only cover the prepared sequence. New live input may need
 additional native code.
 
+### Repeated transfers to prepared blocks
+
+With Blackfin `3f072e4`, a post-boot profile of the pattern on logical CPU 2
+attributed 4.4% of 7,537 cycle samples to `BlockCache::find_entry` and
+3.9% to the board's transfer callback. The core run loop accounted for
+19.3% and generated instructions for 63.8%.
+
+Six pairs on logical CPU 0 alternated which build ran first. Each replay
+loaded 2,952 native objects and used the live PCM converter offline.
+All runs reproduced 262,796 timestamped SPORT0 words and 133,509 stereo
+frames exactly with zero fallback blocks. The table gives medians across
+the six prepared runs of each build for 1,315 post-boot steps.
+
+| Build | Host instructions (billions) | Host cycles (billions) | Step median (ms) | Step p99 (ms) | Late steps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SR-18 `0f85f90` | 16.613 | 6.811 | 1.3075 | 2.4315 | 289 |
+| Transfer hints | 16.277 | 6.613 | 1.3005 | 2.3580 | 274 |
+
+Host instruction counts fell in all six pairs. Late counts fell in four
+and ranged from 151 to 643 for the baseline and 155 to 351 with hints.
+The p99 exceeded the 1.451 ms deadline in every run.
+
+### JACK playback
+
 The JACK client timestamps incoming MIDI against the same frame clock as
 its stereo output. It boots the firmware before activation. The rendering
 thread in this baseline serviced MIDI, ran native Blackfin blocks and
@@ -2699,6 +2723,21 @@ After one fixed alignment, 290,180 of 290,308 overlapping stereo frames
 matched offline replay with `--resampler live` at PCM24 precision. All
 121,315 captured frames above 839 counts matched exactly. No expected
 frame above that threshold was missing. Neither run passes live qualification.
+
+A later check of the transfer hints used the same isolated normal-clock
+setup. All four runs preloaded 513 additional blocks, received 28 MIDI
+events without drops and needed zero preparation periods. JACK reported
+that it could not lock memory. Rows follow execution order.
+
+| Build | Callback periods | Missing periods | XRuns | Render p99 (µs) | Peak backlog (periods) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SR-18 `0f85f90` | 4,879 | 3,959 | 23 | 2,213 | 9 |
+| Transfer hints | 4,846 | 4,618 | 11 | 2,652 | 108 |
+| Transfer hints | 4,834 | 2,822 | 19 | 2,133 | 4 |
+| SR-18 `0f85f90` | 4,855 | 3,075 | 27 | 2,165 | 9 |
+
+The offline reduction in host instructions did not yield a consistent
+improvement in JACK playback. Missing attacks preclude a latency pass.
 
 ### Live acceptance run
 

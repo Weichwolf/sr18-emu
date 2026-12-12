@@ -291,6 +291,8 @@ struct Application::Impl {
   const blackfin::Io io;
   blackfin::Core core;
   BlockCache blocks;
+  static constexpr std::size_t recent_count = 1024;
+  std::array<CachedBlock *, recent_count> recent{};
   const std::optional<std::uint32_t> stop_before;
   const NativePreparation native_preparation;
   bool resume_block{};
@@ -376,8 +378,16 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
 
 blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcept {
   if (stop_before == pc || !board.deadline_is_current()) { return {}; }
-  auto *block = blocks.find_entry(pc);
-  if (block == nullptr || !block->matches()) { return {}; }
+  // Slots stay in place but may be reused. Only remember exact entry points
+  // so a replacement can be detected from its address.
+  auto *&hint = recent[(pc / halfword_size) % recent.size()];
+  auto *block = hint;
+  if (block == nullptr || block->address != pc) {
+    block = blocks.find_entry(pc);
+    if (block == nullptr) { return {}; }
+    if (block->address == pc) { hint = block; }
+  }
+  if (!block->matches()) { return {}; }
   board.watch_instructions(block->address, block->source.size());
   return {.image = &block->image, .variant = 0};
 }
