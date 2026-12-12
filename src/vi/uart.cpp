@@ -161,7 +161,11 @@ bool Uart::write(std::uint32_t address, PeripheralClock clock, std::uint8_t valu
 }
 
 void Uart::receive(std::uint8_t value) noexcept {
-  if (!enabled() || (modem_control_ & loopback) != 0) { return; }
+  if (!enabled() || (modem_control_ & loopback) != 0) {
+    ++dropped_;
+    return;
+  }
+  if (data_ready_) { ++dropped_; }
   overrun_ |= data_ready_;
   receive_buffer_ = static_cast<std::uint8_t>(value & ((1U << data_bits()) - 1U));
   data_ready_ = true;

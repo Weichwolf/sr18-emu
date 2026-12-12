@@ -99,6 +99,7 @@ public:
   [[nodiscard]] bool preload(std::uint32_t pc, NativePreparation load);
   // Index decoded continuation PCs before starting a live render.
   void index_prepared_entries();
+  [[nodiscard]] std::uint64_t dropped_midi_bytes() const noexcept;
   [[nodiscard]] std::uint64_t cycles() const noexcept;
   // Non-mutating diagnostic sample between calls to run_until.
   [[nodiscard]] ExecutionSample execution_sample() const noexcept;

@@ -3,6 +3,7 @@
 
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
+#include "host/linux/jack/midi_clock.hpp"
 #include "host/linux/jack/period_clock.hpp"
 #include "host/linux/jack/preparation.hpp"
 #include "host/linux/jack/render_timing.hpp"
@@ -35,7 +36,6 @@ namespace {
 constexpr jack_nframes_t period_frames = 64;
 constexpr std::uint64_t core_rate = 400'000'000;
 constexpr std::uint64_t boot_cycles = 2 * core_rate;
-constexpr std::uint64_t midi_byte_cycles = core_rate * 10 / 31'250;
 constexpr auto period_time = std::chrono::duration<double>(double(period_frames) / audio::pcm_rate);
 constexpr auto wait_limit = std::chrono::duration_cast<std::chrono::nanoseconds>(period_time);
 constexpr std::size_t midi_capacity = 4096;
@@ -124,7 +124,8 @@ struct Runtime {
   // Process callback state, read by the caller after deactivating the client.
   std::optional<jack_nframes_t> previous_frame;
   std::uint64_t period_start{};
-  std::uint64_t serial_cycle{};
+  MidiClock midi_clock;
+  MidiTiming midi_timing{};
   RunStats stats;
   // Emulator state, only accessed by the rendering thread.
   std::uint64_t rendered_frames{};
@@ -151,10 +152,12 @@ void Runtime::receive_midi(jack_nframes_t frames) noexcept {
     // JACK supplies the assembled message. Start within one sample of its timestamp so
     // a guest instruction that crossed the previous deadline cannot overtake the byte.
     const auto first_byte = boot_cycles + guest_cycles(period_start + event.time + 1);
-    serial_cycle = std::max(first_byte, serial_cycle);
-    for (const auto value : std::span(event.buffer, event.size)) {
-      midi.push({.cycle = serial_cycle, .value = value});
-      serial_cycle += midi_byte_cycles;
+    const auto message = std::span(event.buffer, event.size);
+    const auto schedule = midi_clock.schedule(first_byte, message, midi_timing);
+    auto cycle = schedule.first;
+    for (const auto value : message) {
+      midi.push({.cycle = cycle, .value = value});
+      cycle += schedule.spacing;
     }
   }
 }
@@ -303,8 +306,10 @@ std::expected<void, std::string> open_ports(Runtime &state) {
 std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
                                          BootOptions options,
                                          aot::Cache *cache,
-                                         std::span<const MidiByte> rehearsal) {
+                                         std::span<const MidiByte> rehearsal,
+                                         MidiTiming midi_timing) {
   Runtime state;
+  state.midi_timing = midi_timing;
   if (!state.midi || !state.audio) { return std::unexpected("Cannot allocate JACK queues"); }
   std::unique_ptr<jack_client_t, decltype(&jack_client_close)> client(
       jack_client_open("sr18-emu", JackNoStartServer, nullptr), jack_client_close);
@@ -339,7 +344,7 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   }
   application->index_prepared_entries();
   state.collecting = true;
-  state.pending.reserve((guest_cycles(period_frames + 1) / midi_byte_cycles) + 1);
+  state.pending.reserve((guest_cycles(period_frames + 1) / MidiClock::packet) + 1);
   interrupted = 0;
   const Signals signals;
   if (jack_activate(client.get()) != 0) {
@@ -374,6 +379,7 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
     std::ranges::copy(application->flash_contents(), options.flash_image.begin());
   }
   state.stats.xruns = state.xruns.load(std::memory_order_relaxed);
+  state.stats.dropped_midi_bytes = application->dropped_midi_bytes();
   state.stats.render = state.timing.summary();
   return state.stats;
 }

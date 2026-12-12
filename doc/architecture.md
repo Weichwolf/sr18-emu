@@ -124,6 +124,23 @@ index. A live period first runs with prepared code. On a miss it resumes
 at the same PC with normal on-demand preparation and counts the affected
 period once.
 
+JACK normally schedules successive received bytes 128,000 guest
+cycles apart (320 µs at 400 MHz). A complete JACK event first becomes
+eligible one audio frame after its timestamp. This allows the last
+guest instruction of the previous period to finish. The option
+`--jack-packets` uses a virtual input transport for complete MIDI
+channel messages. Their bytes are delivered 32,000 cycles apart
+(80 µs) through the same UART and interrupts. Each event still
+reserves its full DIN duration before another can start. SysEx,
+system messages, fragments and explicit cycle schedules keep their
+existing timing. Leave this option off for physical MIDI comparisons.
+
+The UART counts unread bytes overwritten on receipt and external
+bytes discarded while disabled or in loopback. Reading the guest
+status register clears the hardware error bit without clearing the
+session count. A nonzero count fails the live run and the offline
+reference. Host queue losses are reported separately.
+
 After handling MIDI and stereo output, the JACK callback publishes the
 completed frame count. On Linux it wakes an idle renderer through a private
 futex, following the playback design in blofeld-emu. The renderer arms the

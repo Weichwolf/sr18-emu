@@ -342,6 +342,10 @@ ExecutionSample Application::execution_sample() const noexcept {
           .ipend = state.events.active};
 }
 
+std::uint64_t Application::dropped_midi_bytes() const noexcept {
+  return impl_->board.dropped_midi_bytes();
+}
+
 std::uint64_t Application::cycles() const noexcept {
   return impl_->core.progress().cycles;
 }

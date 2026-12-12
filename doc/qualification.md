@@ -7262,3 +7262,81 @@ a silent attack period. All other delays matched. Fixing the missed
 periods alone would leave this schedule outside the 5 ms requirement.
 The MIDI schedule relative to activation differs from the previous
 sweep, so the change in live p99 cannot be attributed to B alone.
+
+### JACK input timing through the firmware
+
+Use the two offset sweeps with origins 192576 and 236672. Keep
+firmware 1.02, the revised 401 bank, 44,100 Hz, the initial silent
+period and the MIDI event timestamps fixed. Trace the following
+points in a private build of the reference program.
+
+1. Record guest cycles and data for each firmware read of the UART
+   receive register after boot. For this isolated stimulus the
+   velocity byte 100 completes each Note On.
+2. Record the next external sound ROM read from memory DMA. Use
+   this as a marker only for isolated strikes with no active voices.
+3. Record the first DMA2 audio word reaching −80 dBFS and the first
+   SPORT0 primary word reaching the same threshold. Use signed 32-bit
+   amplitude relative to 2³¹. Use the scheduled transmission cycle
+   for SPORT0 and the pump clock for the DMA read.
+4. Locate the first threshold crossing in the stereo reference at the
+   JACK rate. Compare the complete PCM files against ordinary builds
+   to check that tracing did not affect playback.
+
+On the default DIN schedule at origin 192576, offset 14 takes 245
+frames. The firmware reads the velocity 92 cycles after it arrives.
+It takes 392,903 cycles to the next external sample read compared
+with a median of 48,369 cycles for all 64 strikes. From there the
+first active DMA2 word takes 924,533 cycles, identical to the median.
+SPORT0 follows 27,648 cycles later. The PCM onset follows by 3.47
+frames plus the 64-frame output period. At origin 236672 the same
+offset takes 202 frames, with 9,101 cycles from the velocity read to
+the external read. The unusually long interval precedes sample
+fetching. These observations do not identify the firmware routine
+responsible for the wait.
+
+For the optional virtual transport, add `--jack-packets` to the live
+command and put the same flag immediately after the capture filename
+in the reference command. Leave the probe and its event list unchanged.
+
+```sh
+build/release/sr18-jack-reference "$FIRMWARE" "$ROM" "$CACHE" "$first" \
+    "$dir/events.tsv" "$dir/capture.bin" --jack-packets --profile "$dir/profile"
+python3 tools/jack_offsets.py "$dir" --reference "$dir/profile/reference.f32"
+```
+
+Compare the two saved input schedules offline before acquiring fresh
+live captures. In each instrumented replay, all 492 UART reads match
+the corresponding default input byte sequence. The short spacing only
+applies inside complete channel messages. Verify each implementation
+against its own instrumented version, since changing the receive cycles
+can change the PCM. Both packet replays reproduce the profiled stereo
+samples and CPU observations exactly.
+
+| Origin | DIN reference p99 (ms) | Packet reference p99 (ms) | Packet range (frames) | Offset 14 (frames) |
+|---:|---:|---:|---:|---:|
+| 192576 | 5.070 | 4.286 | 181–189 | 188 |
+| 236672 | 4.770 | 4.286 | 181–189 | 186 |
+
+These values describe uninterrupted offline rendering. Keep the DIN
+comparison for hardware checks. Report live timing separately and
+reject any UART byte loss even when JACK reports no dropped events.
+
+Repeat the sweep twice with fresh JACK captures, `--jack-packets`,
+the same dummy server settings and the two-note rehearsal. Both
+sessions received 132 events with zero host or UART losses, zero
+preparation periods, no schedule errors and no clock gaps. Neither
+server had real-time scheduling or successful memory locking.
+
+| Origin | Attacks | Live p99 (ms) | Render p99 (µs) | XRuns | Missing periods | Peak backlog |
+|---:|---:|---:|---:|---:|---:|---:|
+| 194944 | 63/64 | unavailable | 1780 | 64 | 1293 | 52 |
+| 192128 | 64/64 | 4.755 | 1678 | 80 | 1214 | 6 |
+
+Both corresponding reference runs measure 4.286 ms p99. The first
+live capture has 1,188 unequal periods out of 23,000, including
+twelve silent attack periods. Offset 34 has no measurable attack.
+The second has 1,062 unequal periods, including the attacks at
+offsets 40, 50 and 63. Every unequal period in either capture is
+silent on the JACK side. The second latency result meets the
+numerical limit in isolation. Both sessions fail LIVE.
