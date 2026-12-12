@@ -43,6 +43,34 @@ def release_crossing(region):
     return None
 
 
+def _stereo_errors(reference, rendered, start, end):
+    """Report per-channel dB differences where either signal is audible."""
+    levels = np.array([np.mean(np.square(signal[start:end], dtype=np.float64), axis=0)
+                       for signal in (reference, rendered)])
+    if not np.isfinite(levels).all():
+        raise ValueError("expected finite release levels")
+    db = 10 * np.log10(np.maximum(levels, 1e-30))
+    errors = [float(abs(db[0, ch] - db[1, ch])) if levels[:, ch].max() >= AUDIBLE_POWER
+              else None for ch in range(2)]
+    return errors
+
+
+def pad_window_errors(reference, rendered, gate):
+    """Measure aligned pad audio in 50 ms blocks split at Note Off, including the last partial block."""
+    if reference.shape != rendered.shape or reference.ndim != 2 or reference.shape[1] != 2:
+        raise ValueError("expected equal lengths of stereo pad audio")
+    if not isinstance(gate, (int, np.integer)) or not 0 < gate < len(reference):
+        raise ValueError("expected Note Off inside the pad recording")
+    width = RATE // 20
+    windows = []
+    for first, last in ((0, gate), (gate, len(reference))):
+        for start in range(first, last, width):
+            end = min(start + width, last)
+            windows.append({"start_frame": start, "end_frame": end,
+                            "error_db": _stereo_errors(reference, rendered, start, end)})
+    return windows
+
+
 def window_errors(reference, rendered, gate, ranges):
     """Absolute stereo power errors at the original gate, with inaudible channels omitted."""
     if any(signal.ndim != 2 or signal.shape[1] != 2 for signal in (reference, rendered)):
@@ -53,13 +81,7 @@ def window_errors(reference, rendered, gate, ranges):
         end = gate + round(last * RATE / 1000)
         if start < 0 or end <= start or end > min(len(reference), len(rendered)):
             raise ValueError("incomplete release window")
-        levels = np.array([np.mean(np.square(signal[start:end], dtype=np.float64), axis=0)
-                           for signal in (reference, rendered)])
-        if not np.isfinite(levels).all():
-            raise ValueError("expected finite release levels")
-        db = 10 * np.log10(np.maximum(levels, 1e-30))
-        errors = [float(abs(db[0, ch] - db[1, ch])) if levels[:, ch].max() >= AUDIBLE_POWER
-                  else None for ch in range(2)]
+        errors = _stereo_errors(reference, rendered, start, end)
         windows.append({"start_ms": first, "end_ms": last, "error_db": errors})
     return windows
 

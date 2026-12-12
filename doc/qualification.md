@@ -1965,6 +1965,80 @@ clipped takes or incomplete tails. JACK issued a memory lock warning.
 The final check confirmed 64 frames, four routes and preamp settings
 28/28. Stock effects and live timing remain open.
 
+### Release of percussion index 409
+
+To isolate the early cutoff on program 01 pad 8, repeat
+`--pad-gate-ms` for each desired note length. The planner visits every
+gate in the given order for each selected drum and percussion pad.
+It schedules all velocities and repeats for that gate before moving
+to the next. The bass gate remains independent. Use the MIDI frame
+positions in each take to distinguish the gates.
+
+```sh
+python3 tools/preset_capture.py build/local/captures/pad8-gates 1 \
+  --layer percussion --pad 8 --profile bypass --window-ms 1800 \
+  --pad-gate-ms 150 --pad-gate-ms 450 --pad-gate-ms 950 --repeats 2
+```
+
+Capture both channels at 44,100 Hz. Replay the same serialized MIDI
+stream through firmware 1.02 twice. The test image differs from the
+[tuned pad image](sound-rom.md#tuned-percussion-pad-8) in one byte
+at `0x1fe7758`, where slot 20 of program 01 changes decay from 0 to 99.
+Keep the polarity correction and 12 dB gain fixed. Compare the two
+channels after aligning the attack. Use `release_audio.pad_window_errors`
+on the common interval, with the scheduled gate length in frames. It
+splits the signal at Note Off and includes partial 50 ms windows at
+both the gate and the end. The −80 dBFS threshold applies independently
+to each channel. A window counts if either signal is audible there.
+
+| Gate | Takes within 1 dB with decay 0 | Takes within 1 dB with decay 99 |
+| ---: | ---: | ---: |
+| 150 ms | 0/6 | 6/6 |
+| 450 ms | 2/6 | 6/6 |
+| 950 ms | 6/6 | 6/6 |
+
+Each row covers velocities 48, 80 and 112 twice. At 450 ms only
+velocity 48 passed with decay 0. At 950 ms the signal had already
+faded before Note Off. With decay 99 the largest error in an audible
+window was 0.301 dB, including at most 0.221 dB after Note Off.
+This resolves the two early cutoffs in program 01. Decay 99 is a
+playback setting supported by the measurements. The test cannot
+distinguish all settings that outlast the sample.
+
+The one-second source then failed five tail checks across the 57
+untransposed assignments at a 250 ms gate. See the
+[longer source](sound-rom.md#longer-source-for-index-409) for the
+affected cases and replacement recipe. An exploratory comparison
+used programs 01 and 16 from that batch. Keep those results separate
+from the following independent checks.
+
+After freezing the longer source, capture two more groups at 350 ms
+with 1,650 ms windows. Use pad 7 for programs 33, 43 and 87 and pad 8
+for programs 01, 15, 16, 23, 25, 26, 39, 42, 49, 50, 70, 75, 89, 93
+and 95. At velocities 48, 80 and 112 all 54 cases passed the level
+and band checks. Maximum errors were 0.334 dB for attack RMS,
+0.052 dB for the dominant attack octave, 0.327 dB for whole-note RMS
+and 0.336 dB for audible 50 ms windows. After Note Off the maximum
+was 0.246 dB. The five previously failing cases stayed within
+0.183 dB after Note Off. The lowest attack correlation was 0.96276.
+
+Replaying the longer source against the earlier 171 untransposed and
+81 transposed recordings covered all 84 assignments of index 409.
+All 252 cases passed the level and band checks. The largest error
+in an audible window was 0.336 dB and the minimum attack correlation
+was 0.96272. The 18 gate sweep cases also passed again, with at most
+0.321 dB window error. All 324 WAV hashes were distinct. Only the
+54 new recordings serve as an independent check of the final fit.
+
+The captures used bypassed effects at 44.1 kHz and 1,024 frames.
+Three attempts at one 27-take group had incomplete tails. The fourth
+attempt passed. Accepted captures had no XRuns, MIDI drops, clipping
+or incomplete tails. The audit verified raw windows, MIDI events
+and the corresponding bank hashes. JACK reported a memory lock
+warning. After capture, the period was back at 64 frames with the
+four original routes and preamps 28/28. These comparisons leave
+stock processing, absolute latency and other velocities open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
