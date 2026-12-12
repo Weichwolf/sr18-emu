@@ -1998,6 +1998,35 @@ The only changed selection by name is pad 11 at velocity 48. The
 covers all 18 affected targets. Coverage remains 6,306 mapped, 1,542
 unassigned, 123 missing layers and 129 provisional shared PCM cases.
 
+### Program 13 percussion tails at indices 142 and 524
+
+Start from the [percussion assignments](#program-13-percussion-assignments)
+and preserve every program, multisample and velocity mapping. The revised
+aligned ROM has SHA-256
+`3749f061e22d3fd4ad413d17ca9315d07393d4786058e79d8c0d1fdc9b04522f`
+and 10,482 bytes free. Only four of 996 sample records change. Their
+six mapped targets are program 13 percussion pads 1 and 10 at velocities
+48, 80 and 112.
+
+For index 142 keep the original 9,807 frames at 19,000 Hz. Set the
+source gain to −5.400579569706381 dB, a reduction of 0.2 dB, and
+set `tail_fade_frames` to 950. This optional one-shot field applies
+a raised cosine over the last 50 ms of this source. The firmware plays
+it an octave down on pad 10, doubling the duration. The first frame
+of the fade has full weight and the last has zero weight. Count frames
+after rate conversion. Apply identical weights to each PCM plane
+before zero-crossing alignment. Omitting the field retains the previous
+edge treatment. Looped samples reject the field.
+
+For index 524 use three independent indexed dry sources. Fit each
+with `pad_source.prepare` in mono at 22,600 Hz for 3,390 frames
+with a 20 Hz high-pass and no envelope compensation. Use gains
+12.70126156657738, 8.264416361832138 and 5.341612341406989 dB in
+velocity order. The new 150 ms selection retains more of the quiet
+ending after transposition by nine semitones. The [comparison](qualification.md#program-13-percussion-tail-recheck)
+still finds a spectral mismatch on pad 1. These settings describe
+the reconstructed image only.
+
 ### Program 13 percussion assignments
 
 Starting from the stereo drum bank below, add nine percussion slots

@@ -109,6 +109,20 @@ def convert_pcm(raw, width, channels, output_channels, ratio, gain, source):
     return len(quantized), quantized.T.astype("<i2").tobytes()
 
 
+def taper_tail(planes, frames, channels, length):
+    """Apply the same raised cosine to the end of every PCM16 plane."""
+    if type(length) is not int or not 2 <= length <= frames:
+        raise ValueError("tail_fade_frames must select at least two output frames within the sample")
+    data = bytearray(planes)
+    for index in range(length):
+        weight = (1 + math.cos(math.pi * index / (length - 1))) / 2
+        for channel in range(channels):
+            offset = ((channel + 1) * frames - length + index) * PCM16.size
+            value, = PCM16.unpack_from(data, offset)
+            PCM16.pack_into(data, offset, round(value * weight))
+    return data
+
+
 def wave_record(spec, directory, *, align_pcm=False):
     source = directory / spec["wav"]
     with source.open("rb") as file:
@@ -163,6 +177,10 @@ def wave_record(spec, directory, *, align_pcm=False):
     match_entry = spec.get("match_loop_entry", False)
     if type(match_entry) is not bool:
         raise ValueError("match_loop_entry must be boolean")
+    if "tail_fade_frames" in spec:
+        if loop_index is not None:
+            raise ValueError("tail_fade_frames requires a one-shot sample")
+        planes = taper_tail(planes, frames, output_channels, spec["tail_fade_frames"])
     if align_pcm or match_entry:
         from pcm_edges import zero_crossings
 

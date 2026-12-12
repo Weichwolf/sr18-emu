@@ -339,6 +339,22 @@ class BuildSoundRomTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "boolean"):
                 wave_record(spec | {"match_loop_entry": "false"}, root)
 
+    def test_one_shot_tail_fade_preserves_prefix_and_stereo_balance(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            stereo = pack("<12h", *([800, -400] * 6))
+            spec = {"frames": [1, 6], "tail_fade_frames": 3,
+                    **wave_fixture(root, "stereo.wav", 44100, 2, 2, stereo)}
+            record = wave_record(spec, root)
+            self.assertEqual(SAMPLE.unpack_from(record), (5, 44100, 2, 2, NO_LOOP))
+            self.assertEqual(record[SAMPLE.size:],
+                             pack("<10h", 800, 800, 800, 400, 0, -400, -400, -400, -200, 0))
+            for length in (None, True, 0, 1, 6, 3.0):
+                with self.subTest(length=length), self.assertRaisesRegex(ValueError, "tail_fade_frames"):
+                    wave_record(spec | {"tail_fade_frames": length}, root)
+            with self.assertRaisesRegex(ValueError, "one-shot"):
+                wave_record(spec | {"loop_frame": 2}, root)
+
     def test_source_gain_scales_full_input_precision_before_packing(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
