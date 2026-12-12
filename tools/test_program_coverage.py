@@ -125,6 +125,39 @@ class ProgramCoverageTest(unittest.TestCase):
             sample["loop_frame"] = 1
             self.assertEqual(changes(), [])
 
+    def test_shorter_one_shots_report_stereo_suffix_and_old_peak(self):
+        from struct import pack
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            sample = plan["samples"][0]
+            del sample["loop_frame"]
+            words = [0, 0, 2, -7, 5, -9, 101, -32768, 0, 0]
+            sample.update(frames=[0, 5], **wave_fixture(root, "full.wav", 44100, 2, 2, pack("<10h", *words)))
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps(plan))
+
+            def changes(rate=44100):
+                sample.update(frames=[2, 5], **wave_fixture(root, "cut.wav", rate, 2, 2, pack("<10h", *words)))
+                report = program_coverage(plan, root, [0], [80], sample_baseline=baseline)
+                self.assertFalse(report["sample_changes"]["extensions"])
+                return report["sample_changes"]["shortenings"]
+
+            self.assertEqual(changes(), [dict(name="ZSTEREO", before_frames=5, after_frames=3,
+                                              unchanged_suffix_frames=3, old_prefix_peak_pcm16=7)])
+            words[4] = 0
+            self.assertEqual(changes()[0]["unchanged_suffix_frames"], 2)
+            self.assertEqual(changes()[0]["old_prefix_peak_pcm16"], 9)
+            words[7] += 1
+            self.assertEqual(changes()[0]["unchanged_suffix_frames"], 1)
+            self.assertEqual(changes()[0]["old_prefix_peak_pcm16"], 32768)
+            words[8] = 1
+            self.assertEqual(changes()[0]["unchanged_suffix_frames"], 0)
+            self.assertEqual(changes(22050), [])
+            sample["loop_frame"] = 3
+            self.assertEqual(changes(), [])
+
     def test_shared_pcm_preserves_ambiguity_and_requires_matching_controls(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
