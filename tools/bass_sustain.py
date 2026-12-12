@@ -16,6 +16,49 @@ from match_preset_audio import ALIGNMENT, FLOOR, ReferenceAudio, load_attack
 from program_coverage import verify_capture
 
 
+def detuned_partials(single, pair, frequency):
+    """Estimate two offsets relative to a dry root from shared harmonics.
+
+    Use equal-length mono sustain intervals, excluding attacks and releases.
+    Each row is a hypothesis to verify in playback. Require two comparably
+    loud, resolved peaks instead of treating a Hann sidelobe as a voice.
+    """
+    signals = np.asarray([single, pair], dtype=float)
+    if (signals.ndim != 2 or signals.shape[1] < RATE or not np.isfinite(signals).all()
+            or not 35 <= frequency <= 1000):
+        raise ValueError("expected at least one second of matched mono audio and a bass frequency")
+    width = signals.shape[1]
+    size = 1 << (4 * width - 1).bit_length()
+    window = np.hanning(width)
+    spectra = np.abs(np.fft.rfft((signals - signals.mean(axis=1, keepdims=True)) * window, n=size))
+    spectra *= np.sqrt(2) / window.sum()
+
+    def peaks(spectrum, center, count):
+        # Allow about 34 cents either side of each predicted harmonic.
+        indices = np.arange(round(center * .98 * size / RATE), round(center * 1.02 * size / RATE))
+        left, middle, right = (spectrum[indices + i] for i in (-1, 0, 1))
+        maxima = indices[(left < middle) & (middle > right) & (middle >= FLOOR)]
+        if len(maxima) < count:
+            return None
+        top = maxima[spectrum[maxima] >= spectrum[maxima].max() / 2]
+        if len(top) != count:
+            return None
+        a, b, c = (np.log(np.maximum(spectrum[top + i], 1e-30)) for i in (-1, 0, 1))
+        return np.sort((top + .5 * (a - c) / (a - 2 * b + c)) * RATE / size)
+
+    rows = []
+    for harmonic in range(1, 6):
+        anchor = peaks(spectra[0], frequency * harmonic, 1)
+        voices = peaks(spectra[1], frequency * harmonic, 2)
+        if anchor is None or voices is None or not voices[0] < anchor[0] < voices[1]:
+            continue
+        if voices[1] - voices[0] < 4 * RATE / width:
+            continue
+        rows.append(dict(harmonic=harmonic, single_hz=float(anchor[0]), pair_hz=voices.tolist(),
+                         offsets_cents=(1200 * np.log2(voices / anchor[0])).tolist()))
+    return rows
+
+
 def compare_partials(reference, rendered, gate):
     """Track the strongest sustained partial in each signal up to Note Off.
 

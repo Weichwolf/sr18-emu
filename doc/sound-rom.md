@@ -5286,3 +5286,86 @@ selections, 279 shared pad selections, 636 without explicit
 assignment and 99 missing bass layers. The [hardware check](qualification.md#two-simultaneous-layers-for-program-19)
 samples five velocities in the new range. Intermediate velocities
 are inferred and velocities outside that range remain unassigned.
+
+### Measuring doubled voices across harmonics
+
+Start with the aligned `6ca7da7f` bank. Capture 12 s gates at
+velocity 80 with 13.75 s windows on dry indexed bass channel 1.
+Use indices 590, 603, 592 and 602 at key 60 and indices 592 and
+602 at keys 43 and 52. All eight takes have complete releases.
+Verify the indexed MIDI selection and gate with
+`bass_velocity.indexed_takes`. From each detected onset take
+510,000 frames, filter with `attack_audio.audible_capture`, omit
+the first 70,000 frames and average the two channels.
+
+Run `bass_sustain.detuned_partials(single, pair, frequency)` on
+each pair of mono signals. The helper searches ±2% around the
+first five predicted harmonics. Reject ambiguous peaks, components
+below −80 dBFS and pairs separated by less than four unpadded FFT
+bins. Count local maxima within a factor of two of the strongest
+amplitude in each band. Require one peak in the reference and two
+straddling that frequency in the candidate. Interpolate the log
+magnitudes, then take the median cents offset on each side across
+the returned harmonics.
+
+| Pair / single | Key | Search center (Hz) | Harmonics | Lower (cent) | Upper (cent) |
+|---|---:|---:|---|---:|---:|
+| 590 / 603 | 60 | 130.87 | 1–3 | −7.96142 | 7.88624 |
+| 592 / 602 | 60 | 130.82 | 1–5 | −6.03541 | 6.01443 |
+| 592 / 602 | 43 | 49 | 2–5 | −6.18044 | 5.63633 |
+| 592 / 602 | 52 | 82.4 | 1–4 | −6.02706 | 6.00616 |
+
+### Bass pairs at index 592 and key 60 of 590
+
+Replace the three exact key 60 slots in 590 with a pair using
+B603N060. Replace the layers of 592 with three pairs, in key
+order 60, 43, 52. For each pair write the lower pitch first.
+Use the played key for both bounds and root, velocities 48–112
+inclusive, no velocity pitch modulation and the levels below.
+Delete B590N060 and B592N060. For the remaining single voices
+retain the original velocity and key assignments and levels.
+Change their layer tuning at every reference to the corresponding
+record. Set `match_loop_entry` on all four records.
+
+| Sample | Playback Hz | Single cents | Pair cents | Pair level | Packed frames | Loop |
+|---|---:|---:|---:|---:|---:|---:|
+| B603N060 | 24101 | 25 | 17, 33 | 99 | 14462 | 13528 |
+| B619N060 | 41279 | 85 | 79, 91 | 94 | 23437 | 18797 |
+| B602N043 | 35815 | −54 | −60, −48 | 95 | 46349 | 39974 |
+| B602N052 | 32777 | 92 | 86, 98 | 94 | 46833 | 43058 |
+
+For the last three records use `bass_step.fit_detuned_pair` with
+the measured offsets and the previous rates 43355, 34713 and
+34561 Hz. The respective single steps stay at 65462, 52414 and
+52184. Matched entry moves the cut by 330 frames in B619N060
+and 214 frames in B602N043. The repeat lengths stay fixed.
+Set the program 28 bass pad to level 70, decay 59 and release 30.
+Keep program 19 at 72, 64 and 23. These are fitted values.
+
+For B603N060 use the dry indexed velocity-80 recording with WAV
+SHA-256 `d82ec9c7aa7c13c1e6bb3cc283613264f065661be5ba5912545155cbedc689b0`.
+On the 510,000-frame mono signal, `bass_period.repeat_peaks` with
+start 335,000 and maximum lag 18,000 finds 10,109.01091941612
+frames. Use one sixth of that interval. Call `bass_source.prepare`
+with lead 24,600, both rate bounds 24448 and gain 14.105803030820947 dB.
+Write the mono PCM16 WAV with SHA-256
+`f478f3e840f722646ef717270e549e4dd3d64fe69fde189ed9d26e5a37c93d22`.
+Retain the returned frame count and loop before zero-crossing
+alignment. The independent playback rate override gives steps
+36745, 36914 and 37082 for lower, single and upper voices.
+
+The [firmware and hardware comparisons](qualification.md#doubled-voices-in-programs-19-and-28)
+use aligned ROM SHA-256
+`61723e8be5c754bcdc166a276811d2354bb068ebd78ad44afca3d2712ab16e82`.
+Use this image as the next local baseline. It contains 995 samples
+and leaves 166,056 bytes free. All five edited channel planes have
+zeros at the start, loop entry and end. On both first entry and
+wrap the preceding nonzero frame and first outgoing frame have
+opposite signs and the crossing direction agrees.
+
+Compare selections by sample name after removing the two old
+records. Of 8,100 targets, twelve change in programs 19 and 28.
+Six previously missing selections now play. There are 7,092
+direct selections, 279 shared pad selections, 636 without explicit
+assignment and 93 missing bass layers. Other velocities within
+the fitted ranges are inferred between measured points.
