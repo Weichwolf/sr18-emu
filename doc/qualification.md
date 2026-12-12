@@ -8171,3 +8171,34 @@ zero lost MIDI events. JACK reported a memory lock warning
 during restoration. Verify 64 frames at 44.1 kHz, four routes
 and preamps 28/28 after capture. Live operation at 64 frames
 and stock effects remain unqualified.
+
+### Tail recovery for sounds 466 and 231
+
+Use the 21 affected strikes from the 47-pad trial as development
+data. Replay the five original MIDI schedules on both
+[extended banks](sound-rom.md#recovering-the-tails-of-466-and-231).
+Compare against the same reference hashes. All 39 unaffected
+strikes in those schedules retain identical comparison results.
+Freeze `27cf969f` before recording two new hardware schedules.
+Repeat the seven affected placements at 48, 80 and 112 with
+350 ms gates. Additionally test both placements of 231 at 64,
+96 and 120 with 250 ms gates. Keep master effects bypassed and
+use 1300 ms windows throughout. The maxima below are in dB.
+
+| Image and data | Within all three limits | Note RMS | Audible 50 ms interval | Dominant octave |
+|---|---:|---:|---:|---:|
+| 571543ab development | 4/21 | 0.3547 | 36.1106 | 2.1158 |
+| 2fe7d6f2 development | 16/21 | 0.3409 | 2.5952 | 0.6981 |
+| 27cf969f development | 21/21 | 0.3409 | 0.5627 | 0.6981 |
+| 27cf969f fresh grid | 21/21 | 0.3448 | 0.7369 | 0.4158 |
+| 27cf969f additional velocities on 231 | 6/6 | 0.2331 | 0.3301 | 0.2527 |
+
+All 27 new WAV hashes are distinct and disjoint from the 141
+previous references, the original bank sources and the four
+indexed takes. Hardware tails are complete. Neither new render
+has clipped samples or an unmatched stereo word. Both 44.1 kHz
+captures used 512 frames with zero XRuns or dropped MIDI events.
+JACK reported memory lock warnings during setup or restoration.
+The final check found 64 frames, four routes and input gains
+28/28. The measurements leave intermediate velocities on 466,
+stock effects and 64-frame live performance open.
