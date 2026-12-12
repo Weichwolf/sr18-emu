@@ -6206,3 +6206,85 @@ preserves all 999 packed sample records and leaves 22,944 bytes.
 Only the 18 previously unassigned bass cases change. There are
 7,188 direct and 288 shared selections. Six bass cases lack a
 velocity layer and 618 drum or percussion cases lack assignments.
+
+### Short drum and percussion sounds on 36 factory pads
+
+Start with bank `8cc71b1a`. Select dry recordings of the factory
+pads below at velocities 48, 80 and 112. Rank indexed sounds by
+the first 60 ms of stereo audio after fractional alignment. In
+the final comparison use every indexed recording with a detected
+attack. Index 393 has no detected attack at velocity 48, leaving
+582 comparisons there and 583 at each other velocity.
+
+| Index | Factory pad | Strikes | Minimum attack correlation | Highest competing correlation |
+|---|---|---:|---:|---:|
+| 179 | Drum 4 | 69 | 0.99578 | 0.71050 |
+| 425 | Percussion 5 | 9 | 0.99996 | 0.69630 |
+| 434 | Percussion 5 | 30 | 0.99992 | 0.92992 |
+
+The same candidate wins at each velocity. These are attack
+rankings only. The quieter second window often disagrees with
+the indexed reference recorded in a different kit. Keep those
+observations separate from the same-kit tests below.
+
+Use `tools/pad_index_probe.py plan` with one `--pad PROGRAM LAYER
+PAD INDEX` per target, grouped by layer. Play the factory pad,
+then write only its index with pad selection and play it again
+250 ms later. Use velocity 112, 350 ms gates, 1,200 ms windows
+and master effects bypassed. No preset is saved. Use the
+`compare` command on the extracted manifest to verify the MIDI
+timeline, recording hashes and exact stereo excerpts.
+
+Record a separate tuned dry reference at velocity 112 for each
+pad. Use `fit_pad_mix.py` with all windows, short-decay retries
+and 0.12 dB tolerance. Only the first strike in each pair enters
+the factory control fit. All 36 fits give one setting each.
+Keep attack 0, decay 99 and filter 99 as working values.
+
+| Index | Pan | Tune | Program and level |
+|---|---:|---:|---|
+| 179 | 19 | 0 | 75/82 |
+| 179 | 23 | 0 | 08/80, 22/62, 32/60, 34/74, 36/74, 37/74, 43/56, 44/68, 56/70, 58/74, 60/66, 65/72, 68/80 |
+| 179 | 33 | 0 | 07/59, 42/78, 69/80, 71/53, 72/63, 76/62, 93/60 |
+| 179 | 33 | 2 | 94/70 |
+| 179 | 40 | 0 | 46/67 |
+| 425 | 56 | 0 | 01/80, 34/70 |
+| 425 | 62 | -1 | 18/73 |
+| 434 | 56 | -2 | 36/75 |
+| 434 | 56 | 0 | 03/74, 43/74, 55/72, 56/74, 59/77, 61/74, 64/71, 84/71, 92/77 |
+
+Apply the settings with `assign_factory_pads.extend` and verify
+the aligned image with `assign_factory_pads.verify`. The image
+`91feb3aab02675c03e9e689c2f998c4aa299069ffffc0720e1ea534f6df75e06`
+preserves all 999 sample records. Across 8,100 standard targets
+only these 108 selections change. The new grid has 7,296 direct
+and 288 shared selections, 510 unassigned drum or percussion
+targets and six missing bass layers. These counts include the
+provisional mappings with uncertain second windows.
+
+#### Extending the tails of 179 and 425
+
+Only two mono records need longer source audio in this trial.
+Use the original indexed dry takes, identified by WAV hash below,
+and `pad_source.prepare` with a 220 ms anchor at the original
+stored rate and gain 14.105803030820947 dB. Keep the archived
+WAV prefix. Scale the longer fit to it by the dot product of
+the original and the overlapping fit divided by the energy of
+the overlapping fit. The highest correlation in the first half
+of each prefix over offsets 0–49 is at zero frames.
+
+| Record | Index | Velocity | Hz | WAV SHA-256 | Fit scale dB |
+|---|---:|---:|---:|---|---:|
+| G5 | 179 | 112 | 38800 | `c88eb3711fd66082fd31e50ba896eeb7dd20952011b6ba059335f8bda40e13ca` | −3.5636102845500517 |
+| Ml | 425 | 80 | 4650 | `06ea27d8db7c74c7a78887e488fdb358008223bcef8dee713ca142a6bb5009a1` | −0.6409091900254746 |
+
+Use `splice_tail` from 106 to 113 ms and stop at 165 ms,
+rounding each frame boundary to nearest. Round to signed PCM16
+and retain the existing source gain of −5.200579569706381 dB.
+After aligned packing both records start and end at zero.
+G5 grows from 4,505 to 6,402 frames and first differs at frame
+4,303. Ml grows from 536 to 767 frames and first differs at
+frame 512. Image
+`bb5042ccfd013470fd7f4d04ea7feedf4269f85dd6c61c0af2ab3bac988f0455`
+has 18,688 bytes free. The other 997 sample records and the
+assignment counts are unchanged.
