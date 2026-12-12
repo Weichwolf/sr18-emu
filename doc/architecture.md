@@ -30,6 +30,14 @@ of the halfword address and the set count. A lookup probes that set only
 on a primary miss. When both sets are full the primary set evicts blocks
 in round-robin order. Installed images stay in place during native execution.
 
+For transfers within a CPU slice, the board remembers the last exact block
+start at each of 1,024 indices selected by the low bits of the halfword
+address. Each hint points to a fixed cache slot. The board checks the
+slot's current address on every hit and still validates its instruction
+bytes or L1 version. A collision or a reused slot falls back to the normal
+cache lookup. Interior entries use the continuation index. A restart
+discards the hints even when the prepared images survive.
+
 The instruction-only L1 banks and writable SDRAM use extended
 blocks of up to 96 instructions. These follow conditional fallthrough and scan
 toward forward branch targets. SDRAM and L1 entries with
