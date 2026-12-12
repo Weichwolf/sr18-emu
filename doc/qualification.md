@@ -5527,3 +5527,79 @@ All 142 retained preset strikes have distinct digests, complete tails
 and no clipping. Their twelve capture sessions reported zero XRuns and
 zero dropped MIDI events at 1,024 frames. Restore JACK to 64 frames.
 This tests only the affected subset. Live qualification remains open.
+
+### CPU time and PCM cost at 64 frames
+
+Repeat the [prepared pattern test](#prepared-throughput-and-accumulated-delay)
+on CPU 0 with firmware 1.02, Blackfin `25f0b80` and the
+[extended bank](sound-rom.md#recovering-seven-one-shot-tails).
+Adding the three-note diagnostic to `4a5040aa` leaves 174 bytes free.
+The diagnostic image has SHA-256
+`0cbf1b9b069bf85aadf1f4998fb02d63e96e81255bb62210c09bd9eecddff84e`.
+
+On Linux append `--profile` after the cache directory to collect
+thread resource usage on the prepared pass. Use the ordinary command
+for uninstrumented timings. Each invocation still compares all SPORT0
+words and float samples between the two passes.
+
+For each full period after boot, read `CLOCK_THREAD_CPUTIME_ID` and
+`getrusage(RUSAGE_THREAD)` around the wall interval. The CPU total
+includes user and kernel time and a small cost for instrumentation.
+Use only the switch counters from `getrusage`. In an initial trial its
+CPU accounting reported 434 periods above budget while only 59 exceeded
+the same threshold on the wall clock.
+Read the steady clock again immediately before processing the buffered
+PCM. The resulting PCM time includes delivery to the capture buffer.
+The earlier interval includes MIDI delivery, firmware, board emulation
+and SPORT0 output. Exclude the last partial period from all profile
+fields, as in the throughput calculation.
+
+Count periods exceeding 64/44,100 seconds in wall time (`wall_over`),
+CPU time (`cpu_over`), both (`both_over`) and wall time before PCM
+processing (`before_pcm_over`). Count wall overruns with at least one
+voluntary or involuntary thread switch as `switched_over`. A switch
+may coincide with a CPU overrun. Neither counter measures interrupt
+time directly.
+
+Three ordinary runs on CPU 0 reached realtime factors of 1.216,
+1.240 and 1.245. Their p99 times were 1.861, 1.639 and 1.803 ms.
+Alternate the ordinary and instrumented versions in pairs, reversing
+the order in the second pair. Follow with three instrumented runs on
+CPU 1.
+
+All nine runs loaded 3,145 objects without compilation. Each matched
+262,796 SPORT0 words and 133,509 frames.
+
+| CPU | Run | Wall ms | Thread CPU ms | PCM ms | Wall over | CPU over | Both | Before PCM | With switch |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 1502.621 | 1486.480 | 18.300 | 15 | 14 | 14 | 14 | 14 |
+| 0 | 2 | 1565.398 | 1547.012 | 19.580 | 47 | 38 | 38 | 38 | 43 |
+| 0 | 3 | 1524.362 | 1507.292 | 19.223 | 31 | 28 | 28 | 28 | 31 |
+| 1 | 1 | 1582.258 | 1568.327 | 18.577 | 96 | 92 | 92 | 91 | 93 |
+| 1 | 2 | 1507.372 | 1496.027 | 17.835 | 16 | 15 | 15 | 15 | 16 |
+| 1 | 3 | 1520.494 | 1508.607 | 18.568 | 27 | 24 | 24 | 22 | 25 |
+
+Across 7,884 profiled full periods, 232 exceeded the wall budget.
+Of these, 208 were already late before processing PCM and 211 also
+exceeded the CPU budget. Context switches coincided with 222 overruns.
+The overlap means time spent off the CPU alone cannot explain the
+misses. The PCM stage took 1.22% of total wall time. Prioritize the
+firmware execution path when reducing render cost.
+
+Run three separate isolated normal-clock JACK probes with the original
+`4a5040aa` image, without the diagnostic pattern. Use a non-realtime
+dummy server on CPU 2, client on CPU 1 and probe on CPU 6. Repeat the
+twelve dry drum 10 strikes on note 36 every 22,017 frames at velocity
+100, starting at a different in-period offset for each strike. Search
+100 ms for −80 dBFS after each strike. The p99 below uses only detected
+attacks on the JACK frame timeline. A missing attack fails the run.
+
+| Run | Periods | Missing periods | XRuns | Render p99 µs | Attacks | Detected p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4871 | 1173 | 13 | 2150 | 11/12 | 6.925 |
+| 2 | 4873 | 580 | 6 | 1836 | 12/12 | 13.319 |
+| 3 | 4877 | 519 | 10 | 1787 | 12/12 | 4.762 |
+
+All runs received all 28 MIDI events and needed zero preparation periods.
+JACK reported a memory lock warning. Even the third run missed audio
+periods and had XRuns. None passes live qualification.
