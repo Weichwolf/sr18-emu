@@ -4487,3 +4487,108 @@ The one-shot retains 12,153 frames and zeroes at both ends. The
 resulting image has SHA-256
 `305c80878a69f0a0fba7dfdbf678445648bb4489b1398e227133fc9d94d7216b`.
 The factory coverage rows and free space remain unchanged.
+
+### Shared drum and percussion records in programs 00 through 36
+
+Begin with aligned ROM `305c8087`. Fit the four original batches
+separately because each estimates its own reference levels. Supply the
+following match reports in order to `fit_kit_levels.py`.
+
+| Programs | Match report SHA-256 | Pad and bass entries |
+|---|---|---:|
+| 00–09 | `0baecc89e21f9cc9810e24374d47484dd98982ccb6bdcadb7391386ad654de2e` | 250 |
+| 10–18 | `1c8fb82bd08d12dbc75dc99c6ef711fd4e16c2455f0bc2671f548b951722c0c7` | 225 |
+| 19–28 | `fec6bade0872aa82bacd377b11b16bcde56bb2a393b61e953ac9aac81fe58597` | 250 |
+| 29–36 | `426b89d00f82c556bc03a505f015c31639e6ed4805964cea1c5242893620ed2d` | 200 |
+
+```sh
+python3 tools/fit_kit_levels.py "$FIRMWARE" "$M00" "$M10" "$M19" "$M29" > levels.json
+```
+
+The combined report lists each input digest and its programs under
+`batches`. Overlapping program sets fail. For a single input the
+original `matches_sha256` field remains. The combined report has
+SHA-256 `d4847cbed808411c649755e05032b1a223f9a44dc8dc32ec9dc5104fcfc6ed87`.
+All 925 assignments and eight reference fits match the separate runs.
+
+Of 63 previously unassigned pads with at least one gain-compatible
+index, four have candidates with distinct layer definitions. Exclude
+those four. For each remaining pad use velocity 80 and the longest
+usable effects-bypassed observation. Prefer a tuned dry take. Use
+the original dry take at zero tuning if the estimated tune is zero.
+Five pads lack the needed tuned recording. Of 54 comparisons, 32
+yield a single set of controls and identical packed records across
+all candidate indices. Retain both IDs on each of those pads.
+
+Use the four fixed windows of `fit_pad_mix.py --all-windows` with
+a 0.12 dB gain tolerance. Keep 128 comparison rows for the 32 pads,
+regenerate their consensus with the combined kit levels, then apply
+`assign_factory_pads.py --include-shared`. Use the lower index for
+playback, attack 0, decay 99, filter 99, main output, mix EQ 0 and
+effect send 0. Slots below count from one within each layer.
+
+| Program | Layer | Pad | Possible indices | Level | Pan | Tune |
+|---:|---|---:|---|---:|---:|---:|
+| 0 | drum | 6 | 203, 204 | 48 | 41 | 0 |
+| 0 | percussion | 7 | 408, 411 | 70 | 39 | 0 |
+| 0 | percussion | 12 | 437, 439 | 99 | 66 | 0 |
+| 1 | percussion | 7 | 408, 411 | 63 | 50 | 0 |
+| 2 | percussion | 7 | 408, 411 | 68 | 38 | 0 |
+| 5 | percussion | 6 | 437, 439 | 99 | 50 | 0 |
+| 5 | percussion | 7 | 408, 411 | 64 | 39 | 0 |
+| 7 | percussion | 7 | 437, 439 | 74 | 38 | 0 |
+| 7 | percussion | 8 | 437, 439 | 71 | 59 | 0 |
+| 10 | percussion | 7 | 408, 411 | 86 | 41 | 0 |
+| 10 | percussion | 12 | 437, 439 | 99 | 74 | 0 |
+| 11 | percussion | 7 | 408, 411 | 68 | 39 | 0 |
+| 11 | percussion | 12 | 437, 439 | 99 | 73 | 0 |
+| 15 | percussion | 7 | 408, 411 | 77 | 43 | 0 |
+| 16 | percussion | 7 | 408, 411 | 91 | 40 | 0 |
+| 17 | percussion | 7 | 408, 411 | 86 | 42 | 0 |
+| 17 | percussion | 12 | 437, 439 | 99 | 63 | 0 |
+| 21 | percussion | 7 | 408, 411 | 65 | 40 | 0 |
+| 23 | drum | 6 | 203, 204 | 57 | 33 | 0 |
+| 23 | percussion | 7 | 408, 411 | 77 | 42 | 0 |
+| 24 | drum | 11 | 371, 376 | 80 | 61 | 0 |
+| 25 | percussion | 7 | 408, 411 | 74 | 39 | 0 |
+| 26 | percussion | 7 | 408, 411 | 65 | 39 | 0 |
+| 30 | drum | 11 | 404, 406 | 78 | 61 | 1 |
+| 30 | percussion | 7 | 408, 411 | 64 | 50 | 0 |
+| 31 | drum | 6 | 216, 218 | 90 | 24 | 0 |
+| 31 | drum | 10 | 404, 406 | 90 | 29 | 0 |
+| 31 | percussion | 7 | 408, 411 | 71 | 50 | 0 |
+| 32 | percussion | 7 | 408, 411 | 56 | 50 | 0 |
+| 34 | percussion | 7 | 408, 411 | 66 | 41 | 0 |
+| 35 | percussion | 7 | 408, 411 | 58 | 40 | 0 |
+| 36 | percussion | 7 | 408, 411 | 52 | 41 | 0 |
+
+The aligned image has SHA-256
+`44d3404777e26570085b557ebdce446112de22652e4c76174ef14d768021e278`.
+All packed sample records are unchanged. Across the 8,100 cases there
+are 7,047 mapped, 258 shared, 690 unassigned and 105 missing layers.
+The 96 changed cases were previously unassigned. The original IDs
+remain unresolved.
+
+### Correcting the end of S408V080
+
+The dry 24 kHz mono source
+`74eebc96fb2aec41c7267210b3e3776f51590ecec54b154685ae46ba1ac032db`
+has a drifting local mean near the end (−6.47 signed PCM units over
+1,010–1,020 ms). For this sample only, subtract a centered local mean
+with a 20 ms fade starting at 950 ms. Reproduce from the 24,960 mono
+frames in the original WAV using NumPy.
+
+```python
+x = np.frombuffer(frames, dtype="<i2").astype(float)
+mean = np.convolve(np.pad(x, 120, mode="reflect"), np.ones(241) / 241, "valid")
+mix = np.clip((np.arange(len(x)) - 22800) / 480, 0, 1)
+pcm = np.rint(x - mean * mix).astype("<i2")
+```
+
+With the original WAV parameters the resulting SHA-256 is
+`cf265624df639c2bd67786e6ff9e3fa994d0324fb50fa747d575acc680d9a8fd`.
+Repack the same plan with aligned PCM to obtain
+`5ccd2a5086fca439e5dc616a65bd73b27cf28ecbb200f273eecd79751ca49451`.
+Only 1,297 PCM values changed, within zero-based frames 23,259–24,958.
+Both endpoints remain zero. All directory entries, lengths, assignments
+and other sample records are byte-identical to the preceding image.

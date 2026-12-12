@@ -1,15 +1,46 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Verify firmware gain lookup, joint fits and candidate exclusion."""
 
+from hashlib import sha256
+import json
 import math
 from struct import pack
 import unittest
 from unittest.mock import patch
 
-from fit_kit_levels import bass_estimates, fit_levels, gain_compatible_assignments, level_table
+from fit_kit_levels import analyze_reports, bass_estimates, fit_levels, gain_compatible_assignments, level_table
 
 
 class FitKitLevelsTest(unittest.TestCase):
+    def test_fit_reports_keeps_each_reference_table_local_to_its_kit_batch(self):
+        def report(program, gain):
+            pad = dict(program=program, layer="drum", pad=1)
+            candidate = dict(index=3, manifest="dry", sha256="sample", score=1,
+                             observation_over_reference_db=gain)
+            take = dict(pad, note=36, velocity=80, sha256="take", candidates=[candidate])
+            return json.dumps(dict(pads=[dict(pad, consistent_indices=[3])], takes=[take])).encode()
+
+        first = report(0, 6.02)
+        second = report(1, -6.02)
+        archive = {"sample": {"kit": 0, "layer": "drum"}}
+        with (patch("fit_kit_levels.indexed_recordings", return_value=archive),
+              patch("fit_kit_levels.level_table", return_value=[0, 100, 200])):
+            single = analyze_reports(b"fw", [first], 0.05)
+            self.assertEqual(single["matches_sha256"], sha256(first).hexdigest())
+            self.assertNotIn("batches", single)
+            merged = analyze_reports(b"fw", iter([first, second]), 0.05)
+            self.assertNotIn("matches_sha256", merged)
+            self.assertEqual(merged["batches"], [
+                dict(matches_sha256=sha256(data).hexdigest(), programs=[i])
+                for i, data in enumerate([first, second])])
+            self.assertEqual([s["tables"][0]["reference_level"] for s in merged["sources"]], [1, 2])
+            self.assertEqual([r["program"] for r in merged["assignments"]], [0, 1])
+            with self.assertRaisesRegex(ValueError, "overlapping"):
+                analyze_reports(b"fw", [first, report(0, -6.02)], 0.05)
+            for reports in ([], [b'{"pads": []}']):
+                with self.assertRaises(ValueError):
+                    analyze_reports(b"fw", reports, 0.05)
+
     def test_bass_header_estimates_preserve_residual_and_skip_ambiguities(self):
         gains = [0, 100, 200, 400]
         rows = [{"program": p, "layer": "bass", "median_gain_db": db}
