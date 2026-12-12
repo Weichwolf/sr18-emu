@@ -1437,6 +1437,62 @@ first 50 ms after Note Off at 950 ms, with errors from 5.946 to
 24.179 dB. The bank still needs separate sources for the other sides
 of these switches.
 
+### Firmware playback on both sides of five bass switches
+
+The [bass source fit](sound-rom.md#adding-bass-sources-at-the-measured-velocity-switches)
+starts with the discrete-layer image from the previous section. Capture
+indices 596 and 598 at note 60 and 623 and 632 at note 43 with velocity
+112, plus 614 at note 60 with velocity 48. Use dry kit 00, a 7,400 ms
+gate and 3,500 ms for release. Store all recorded audio locally.
+
+The first trial at 32,004 and 33,504 Hz for the two new loops used
+33,431,120 bytes. The higher-rate candidate at 43,295 and 43,025 Hz
+uses 33,512,806 bytes and leaves 41,626 bytes after the last record.
+Both fit the 999-entry firmware playback limit. Regeneration of all
+three new WAVs reproduced the higher-rate image byte for byte, SHA-256
+`2382dcbac2531c948b66572173031650c404be1e5674ad3c2e33d4a9c4ccfc40`.
+Of the previous 997 sample records, 995 retained identical headers
+and PCM. All packed channels have zero first and last samples and
+zero at each stored loop start. Both new loops cross downwards at
+the join. The standard grid now has 5,518 explicit mappings including
+307 bass targets, 575 missing layers and 2,007 missing assignments.
+
+Replay the earlier ten dry switch probes on both images. All ten now
+produce audio. On the higher-rate image the largest whole-note RMS
+error was 0.251 dB, both attack windows stayed within 0.253 dB and
+the maximum pitch error among nine sustained notes was 0.409 cent.
+The one-shot at velocity 75 has no sustained pitch measurement.
+Two takes met the 1 dB decay gate. Eight peaked in the window starting
+at Note Off, including a 32.387 dB difference for program 25 at 111.
+
+Freeze both hashes before the following independent dry preset checks.
+Use firmware 1.02 with Blackfin `07cc9dd` on the higher-rate image.
+Compare the original MIDI and raw hardware windows with the manifest
+and use the fixed hardware origin for the aligned comparisons.
+
+| Program | Note | Velocities at 3,550 ms gate | Velocities at 1,450 ms gate |
+| --- | ---: | --- | --- |
+| 03 | 60 | 80 | 48, 112 |
+| 07 | 60 | 48, 80 | 75, 76, 112 |
+| 10 | 43 | 112 | 111 |
+| 15 | 43 | 112 | 111 |
+| 23 | 60 | 112 | 111 |
+| 25 | 60 | 112 | 111 |
+
+All 16 fresh takes stayed within 0.368 dB whole-note RMS, 0.370 dB
+attack RMS and dominant octave error, and 0.538 dB in held 50 ms
+windows. Minimum channel correlation across both attack windows was
+0.99963. The 14 sustained notes agreed within 0.017 cent. Ten takes
+met the 1 dB decay limit. The six failures peaked in the first 50 ms
+after Note Off. At the longer gate these were programs 03, 07, 10 and
+15. At the shorter gate these were 15 and 23. The largest difference
+was 4.319 dB. These tests cover discrete dry velocities. Stock effects,
+intermediate velocities and the release errors remain open.
+
+All five indexed and 16 preset takes had distinct hashes and complete
+tails at 44.1 kHz and 1,024 frames. No XRuns or MIDI drops were reported.
+JACK returned to 64 frames with four routes and both sensitivities at 28.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

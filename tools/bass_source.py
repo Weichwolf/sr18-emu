@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Fit a mono bass source to the SR-18 linear interpolator at the played root key."""
+
+import argparse
+from fractions import Fraction
+import json
+import math
+from pathlib import Path
+import wave
+
+import numpy as np
+
+from capture_audio import FULL_SCALE, PCM_WIDTH, PRE_ROLL, RATE, file_hash, stereo_pcm, validate_manifest
+from match_preset_audio import load_attack
+from render_sport import RATE_RATIO
+from resample_pcm import resample
+from sound_rom import PLAYER_RATE
+
+Q15 = 1 << 15
+
+
+def playback_ratio(rate):
+    """Stored frames per capture frame after firmware step truncation."""
+    if not 2 <= rate <= 65535:
+        raise ValueError("invalid PCM rate")
+    return Fraction(rate * Q15 // PLAYER_RATE, Q15) / RATE_RATIO
+
+
+def loop_rate(period, minimum, maximum):
+    """Minimize the repeat period error in 44.1 kHz frames."""
+    if not math.isfinite(period) or period <= 0 or minimum > maximum:
+        raise ValueError("invalid period or rate interval")
+
+    def candidates():
+        for rate in range(minimum, maximum + 1):
+            ratio = playback_ratio(rate)
+            length = round(period * ratio)
+            if length >= 3:
+                yield abs(float(length / ratio) - period), -rate, length
+
+    best = min(candidates(), default=None)
+    if best is None:
+        raise ValueError("loop too short at these rates")
+    _, negative_rate, length = best
+    return -negative_rate, length
+
+
+def solve_chain(diagonal, upper, rhs):
+    """Solve a symmetric positive tridiagonal system by eliminating odd rows."""
+    if len(diagonal) == 1:
+        return rhs / diagonal
+    odd = diagonal[1::2]
+    left, right = upper[::2], upper[1::2]
+    end = len(right)
+    reduced = diagonal[::2].copy()
+    values = rhs[::2].copy()
+    reduced[:len(left)] -= left * left / odd
+    reduced[1:] -= right * right / odd[:end]
+    values[:len(left)] -= left * rhs[1::2] / odd
+    values[1:] -= right * rhs[1::2][:end] / odd[:end]
+    result = np.empty_like(rhs)
+    result[::2] = solve_chain(reduced, -left[:end] * right / odd[:end], values)
+    residual = rhs[1::2] - left * result[::2][:len(left)]
+    residual[:end] -= right * result[2::2]
+    result[1::2] = residual / odd
+    return result
+
+
+def fit_source(observed, prior, rate):
+    """Invert the two-tap playback model with a small penalty for deviation from the sinc prior."""
+    count = len(prior)
+    step = rate * Q15 // PLAYER_RATE
+    if count < 2 or step <= 0:
+        raise ValueError("invalid source length or rate")
+    frames = min(len(observed), (count - 1) * Q15 // step)
+    index, part = np.divmod(np.arange(frames, dtype=np.int64) * step, Q15)
+    high = part / Q15
+    low = 1 - high
+
+    def scatter(left, right):
+        return (np.bincount(index, left, minlength=count)
+                + np.bincount(index + 1, right, minlength=count))
+
+    weight = 0.01
+    diagonal = scatter(low**2, high**2) + weight
+    upper = np.bincount(index, low * high, minlength=count - 1)
+    rhs = scatter(low * observed[:frames], high * observed[:frames]) + weight * prior
+    return solve_chain(diagonal, upper, rhs)
+
+
+def encode(audio, rate, count, gain_db):
+    if not math.isfinite(gain_db) or not np.isfinite(audio).all():
+        raise ValueError("non-finite audio or gain")
+    mono = audio.mean(axis=1, keepdims=True)
+    prior = resample(mono, playback_ratio(rate))[:count, 0].astype(float)
+    if len(prior) != count:
+        raise ValueError("capture too short")
+    # Fit on the integer player grid used by the existing bass bank. The
+    # repeat calculation above uses the physical SPORT frame clock.
+    observed = resample(mono, Fraction(PLAYER_RATE, RATE))[:, 0].astype(float)
+    fitted = fit_source(observed, prior, rate)
+    pcm = np.rint(fitted * Q15 * 10 ** (gain_db / 20))
+    if np.max(np.abs(pcm)) > 32767:
+        raise ValueError("fitted PCM would clip")
+    return pcm.astype("<i2")
+
+
+def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db):
+    """Select an indexed take by hash. The ROM builder applies the final zero crossings."""
+    manifest = json.loads(manifest_path.read_text())
+    validate_manifest(manifest_path, manifest)
+    matches = [take for take in manifest["samples"] if take["sha256"] == digest]
+    if len(matches) != 1 or manifest["profile"] != "dry":
+        raise ValueError("expected one dry recording")
+    take = matches[0]
+    if not take["usable"] or take["layer"] != "bass" or take["requested_multisample_index"] is None:
+        raise ValueError("expected a complete indexed bass take")
+    _, onset = load_attack(manifest_path, take)
+    first = onset - RATE // 1000
+    if lead <= 0 or first < PRE_ROLL:
+        raise ValueError("invalid source interval")
+    if period is None:
+        rate, length = maximum, 0
+    else:
+        rate, length = loop_rate(period, minimum, maximum)
+    prefix = round(lead * playback_ratio(rate))
+    if prefix < 1:
+        raise ValueError("source prefix rounds to zero")
+    count = prefix + length
+    frames = lead + round(period or 0) + 80
+    if first + frames > PRE_ROLL + take["note_off_frame"] - take["midi_frame"]:
+        raise ValueError("source interval would include Note Off")
+    with wave.open(str(manifest_path.parent / take["file"]), "rb") as source:
+        if source.getparams()[:3] != (2, PCM_WIDTH, RATE) or first + frames > source.getnframes():
+            raise ValueError("incomplete stereo source")
+        source.setpos(first)
+        audio = np.array(stereo_pcm(source.readframes(frames)), dtype=float).T / FULL_SCALE
+    return encode(audio, rate, count, gain_db), rate, prefix if length else None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("digest", help="SHA-256 of the extracted take")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--lead", type=int, required=True, help="pre-loop or one-shot length in capture frames")
+    parser.add_argument("--period", type=float, help="measured loop period in capture frames")
+    parser.add_argument("--minimum", type=int, default=43000)
+    parser.add_argument("--maximum", type=int, default=PLAYER_RATE)
+    parser.add_argument("--gain-db", type=float, required=True)
+    args = parser.parse_args()
+    pcm, rate, loop = prepare(args.manifest, args.digest, args.lead, args.period,
+                              args.minimum, args.maximum, args.gain_db)
+    with args.output.open("xb") as stream, wave.open(stream, "wb") as output:
+        output.setparams((1, 2, rate, 0, "NONE", "uncompressed"))
+        output.writeframes(pcm.tobytes())
+    spec = dict(name=args.output.stem, wav=str(args.output.resolve()), frames=[0, len(pcm)],
+                sha256=file_hash(args.output))
+    if loop is not None:
+        spec["loop_frame"] = loop
+    print(json.dumps(spec, indent=2))
+
+
+if __name__ == "__main__":
+    main()
