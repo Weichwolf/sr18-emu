@@ -114,6 +114,25 @@ class ReleaseAudioTest(unittest.TestCase):
             measure_paired_release(short, held, gate, gate + 100)
         self.assertIsNone(measure_paired_release(short, -held, gate, 2 * gate)["crossing_ms"])
 
+    def test_gate_controls_preserve_early_release_and_reject_swapped_controls(self):
+        import numpy as np
+        from release_audio import compare_gate_controls
+
+        gate = RATE // 2
+        first = np.full((RATE, 2), .05)
+        second = first.copy()
+        for signal in (first, second):
+            signal[:5000] = np.random.default_rng(7).normal(0, .1, (5000, 2))
+        second[gate // 2:] *= .5
+        hardware, firmware = first.copy(), second.copy()
+        hardware[gate + 44:] = 0
+        firmware[gate:] = 0
+        result = compare_gate_controls(hardware, firmware, first, second, gate, RATE)
+        self.assertAlmostEqual(result["crossing_delta_ms"], -44000 / RATE)
+        self.assertAlmostEqual(result["windows"][0]["error_db"][0], 6.0206, places=4)
+        swapped = compare_gate_controls(hardware, firmware, second, first, gate, RATE)
+        self.assertIsNone(swapped["crossing_delta_ms"])
+
     def test_repeat_control_keeps_short_gates_and_one_sided_decay(self):
         import numpy as np
         from release_audio import compare_gate_repeats
