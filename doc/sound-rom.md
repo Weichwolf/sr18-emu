@@ -436,6 +436,10 @@ python3 tools/build_sound_rom.py --zero-crossings build/local/bank-plan.json bui
 
 The JSON plan has a `samples` list, a `multisamples` list and a `programs`
 object. Paths are relative to the plan. The output is a new 32 MiB file.
+Set the optional top-level boolean `"compact": true` to share identical
+multisample records and maximize use of the space before the directory
+when the bank would otherwise overflow. Omit it to reproduce older images.
+See [compact packing](#compact-packing) for the firmware replay checks.
 
 Use `--zero-crossings` when finishing reconstructed sample cuts. The option
 requires NumPy and applies to the packed PCM16, including any resampling or
@@ -2101,6 +2105,44 @@ kits `29`–`36` to 324 untuned note and velocity combinations. It found
 limit at factory gain. Keeping those windows at the current rates
 would add approximately 208 kB. Those projections need hardware
 replays and must be weighed against the ROM budget.
+
+### Compact packing
+
+Keep a separate directory entry for each name. In compact mode, two
+multisamples can point to the same read-only 292-byte body when all
+16 slots and the four trailer bytes match. Each entry stores its own
+relative offset. Edit the plan and rebuild to change either sound.
+Patching a shared body in place would affect both indices.
+
+Count each body once before deciding how much PCM must move below
+`0x80000`. If any must move, search for the largest even number of
+bytes that fits there using whole sample records. This leaves the
+largest contiguous space after the final record. No PCM is shortened
+or requantized.
+
+Starting from the [filtered index 457 bank](#tuned-percussion-pad-12),
+change only the compact flag and rebuild with `--zero-crossings`.
+The eight pairs are 0/584, 122/124, 149/150, 203/204, 216/218,
+404/406, 408/411 and 437/439. Sharing saves 2,336 bytes. Filling
+524,288 instead of 522,056 bytes before the directory moves another
+2,232 bytes out of the main area. The trailing space grows from 2,400
+to 6,968 bytes. The compact image SHA-256 is
+`ddcdcd3a247a2470e2bd9b02b26cd8b08a77e405546630f015191c22a10d815a`.
+
+Compare the bodies by directory index. All 993 samples, 635 multisamples
+and 201 programs match byte for byte, including the 348 relocated samples.
+All 8,100 coverage rows remain unchanged. Rebuilding without the flag
+reproduces the previous image exactly.
+
+Replay the pairs in the order above, four pairs per boot on firmware
+1.02 with Blackfin `fe21963`. Use program 00, drum pad 1, channel 10,
+note 36 and the indexed dry controls. Strike each index at velocities
+48, 80 and 112 with a 400 ms gate and a 700 ms window. The two empty
+indices 0 and 584 stay silent. The other 42 windows contain audio.
+Across the two runs all 4,857,190 timestamped SPORT0 words and 2,467,608
+rendered stereo frames at 44.1 kHz match exactly. These short windows
+test the layout change. They do not qualify hardware decay or prove
+that the factory image used the same packing.
 
 ### PCM storage before the directory
 

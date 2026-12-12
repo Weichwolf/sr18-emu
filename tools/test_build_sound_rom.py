@@ -14,7 +14,7 @@ import wave
 
 from build_sound_rom import build, place_samples_before_directory, program_record, wave_record
 from sample_capture import property_message
-from sound_rom import NO_LOOP, SAMPLE, U32, inspect
+from sound_rom import MULTISAMPLE_BYTES, NO_LOOP, SAMPLE, U32, inspect
 
 
 def wave_fixture(directory, name, rate, channels, width, payload):
@@ -118,6 +118,55 @@ class BuildSoundRomTest(unittest.TestCase):
             offsets = place_samples_before_directory(
                 [("large", bytes(14)), ("first", bytes(10)), ("second", bytes(10))], 20)
         self.assertEqual(offsets, {"first": 0, "second": 10})
+
+    def test_compact_prefix_uses_largest_reachable_total(self):
+        records = [("large", bytes(14)), ("first", bytes(10)), ("second", bytes(10))]
+        with patch("build_sound_rom.DIRECTORY_OFFSET", 22):
+            self.assertEqual(place_samples_before_directory(records, 12), {"large": 0})
+            self.assertEqual(place_samples_before_directory(records, 12, maximize=True),
+                             {"first": 0, "second": 10})
+            with self.assertRaisesRegex(ValueError, "cannot pack"):
+                place_samples_before_directory(records, 22, maximize=True)
+        with patch("build_sound_rom.DIRECTORY_OFFSET", 24):
+            self.assertEqual(place_samples_before_directory(records, 12, maximize=True),
+                             {"large": 0, "first": 14})
+
+    def test_compact_size_check_counts_a_shared_body_once(self):
+        plan = {"samples": [], "programs": {},
+                "multisamples": [dict(name=name, kind="drum", layers=[]) for name in ("A", "B")]}
+        with (patch.multiple("build_sound_rom", ROM_BYTES=0x610, DIRECTORY_OFFSET=0x400),
+              patch.multiple("sound_rom", ROM_BYTES=0x610, DIRECTORY_OFFSET=0x400)):
+            with self.assertRaisesRegex(ValueError, "cannot pack"):
+                build(plan, Path("."))
+            image, end = build(dict(plan, compact=True), Path("."))
+            self.assertLessEqual(end, len(image))
+            self.assertEqual([row["name"] for row in inspect(image)["multisamples"]], ["A", "B"])
+
+    def test_compact_image_shares_only_identical_bodies_and_keeps_program_indices(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            voice = plan["multisamples"][1]
+            plan["multisamples"] = [voice, dict(voice, name="ALIAS"),
+                                    dict(voice, name="START", velocity_to_start=8),
+                                    dict(voice, name="BASS", kind="bass")]
+            kit = bytearray(504)
+            kit[21] = 2
+            pack_into("<9s", kit, 24, b"TWO")
+            pack_into("<9s", kit, 44, b"ALIAS")
+            (root / "kit.bin").write_bytes(kit)
+            regular, end = build(plan, root)
+            compact, used = build(dict(plan, compact=True), root)
+            with self.assertRaisesRegex(ValueError, "boolean"):
+                build(dict(plan, compact="false"), root)
+        self.assertEqual(end - used, MULTISAMPLE_BYTES)
+        self.assertEqual(len({v["offset"] for v in inspect(regular)["multisamples"]}), 4)
+        decoded = inspect(compact)
+        first, alias, start, bass = decoded["multisamples"]
+        self.assertEqual(first["offset"], alias["offset"])
+        self.assertEqual(len({first["offset"], start["offset"], bass["offset"]}), 3)
+        pads = decoded["program_tables"]["drum_percussion"]["programs"][0]["pads"]
+        self.assertEqual([pad["multisample_index"] for pad in pads], [0, 1])
 
     def test_sample_count_at_firmware_playback_limit(self):
         with TemporaryDirectory() as directory:
