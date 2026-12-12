@@ -74,6 +74,61 @@ loads the halfwords and interpolates them with signed arithmetic at
 `(source_rate_hz << 15) / 43403` at `0x14fbe`–`0x14fcc`.
 **43,403 Hz** is the firmware's integer playback reference for that calculation.
 
+### Pitched playback step
+
+Firmware 1.02 first truncates the sample rate to the unsigned Q15
+base step above. The pitched path then applies a separate integer
+multiplier. At `0x1b5c0` and `0x1b5d6` the voice holds the tuning in
+cents and the base step. The call at `0x1b5f2` enters `0xffa12318`.
+For the dry notes here, velocity-to-tune and additional modulation
+are zero.
+
+At `0xffa121dc` the firmware limits pitch to ±4,800 cents. It reduces
+the interval to an octave and a nonnegative index into the unsigned
+halfwords at `0x42d5e4`. All 1,200 entries equal
+`floor(32768 × 2^(index / 1200))`. The positive branch shifts left
+by one plus the octave count. The negative branch compensates with
+right shifts. The caller then drops four low bits at `0xffa1232c`,
+multiplies the low unsigned halfwords and shifts right eleven bits
+at `0xffa12336`. Steps above 262,144 are halved repeatedly. For a
+combined pitch from −4,800 through +4,799 cents the calculation is
+
+```text
+octave, index = divmod(cents, 1200)
+factor = table[index] >> (3 - octave)
+base = (sample_rate_hz << 15) // 43403
+step = (base * factor) >> 11
+while step > 262144:
+    step >>= 1
+```
+
+The mixer at `0xffa0be66`–`0xffa0be76` adds the voice step to the
+fractional phase. The low 16 bits remain in the accumulator and the
+upper half advances the source index. The complete step therefore
+has 16 fractional bits. At zero pitch the factor is 4,096 and the
+step is twice the Q15 base. Changing the playback header and applying
+the inverse tuning can preserve this exact root step while changing
+rounding at another key.
+
+`tools/bass_step.py` searches ±100 cents of shared tuning for one
+untuned looped bass record mapped to two exact keys. For each tuning
+it solves for a base that preserves the root, then checks that the
+header rate reproduces that base. It uses the measured repeat of the
+transposed note in 44.1 kHz frames and the loop length after PCM
+alignment. Confirm the same musical repeat at both keys before fitting.
+A high autocorrelation peak can represent a single waveform cycle or
+a multiple of the full repeat. The tool leaves the WAV rate unchanged
+and verifies byte equality of the packed sample outside the playback
+rate field.
+
+```sh
+python3 tools/bass_step.py build/local/plan.json build/local/step.json \
+  --sample B610N052 --note 43 --period 153728.537662
+python3 tools/build_sound_rom.py --zero-crossings build/local/step.json build/local/step.rom
+```
+
+See the [hardware and mixer comparisons](qualification.md#bass-610-pitched-playback).
+
 ## Output sample clock
 
 The LD32 parts list specifies an 8 MHz crystal. Startup writes `PLL_DIV = 3`

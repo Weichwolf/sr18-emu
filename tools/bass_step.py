@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Fit one transposed bass key to a measured repeat while preserving its root step."""
+
+import argparse
+from copy import deepcopy
+import json
+import math
+from pathlib import Path
+import wave
+
+from build_sound_rom import wave_record
+from render_sport import RATE_RATIO
+from sound_rom import NO_LOOP, PLAYER_RATE, SAMPLE
+
+PHASE = 1 << 16
+BASE = 1 << 15
+
+
+def pitch_factor(cents):
+    """Q12 multiplier for the non-wrapping range of the v1.02 pitch table."""
+    if type(cents) is not int or not -4800 <= cents < 4800:
+        raise ValueError("pitch outside the supported firmware table range")
+    octave, index = divmod(cents, 1200)
+    entry = int(BASE * 2 ** (index / 1200))
+    return entry >> (3 - octave)
+
+
+def phase_step(rate, cents):
+    """Q16 playback step after truncation of the base rate and pitch factor."""
+    if type(rate) is not int or not 2 <= rate <= 65535:
+        raise ValueError("invalid playback rate")
+    step = ((rate * BASE // PLAYER_RATE) * pitch_factor(cents)) >> 11
+    while step > 1 << 18:
+        step >>= 1
+    return step
+
+
+def fit_step(rate, interval, loop_frames, period):
+    """Search ±100 cents with the target loop period in 44.1 kHz frames."""
+    if type(interval) is not int or interval == 0 or not -47 <= interval <= 46:
+        raise ValueError("expected a nonzero key interval with tuning headroom")
+    if type(loop_frames) is not int or loop_frames < 3 or not math.isfinite(period) or period <= 0:
+        raise ValueError("expected a positive repeat and at least three stored loop frames")
+    root = phase_step(rate, 0)
+    original = phase_step(rate, 100 * interval)
+    target = float(loop_frames * PHASE * RATE_RATIO / period)
+    if not math.isfinite(target) or not 1 <= target <= 1 << 18:
+        raise ValueError("repeat outside the playback step range")
+    best = (abs(original - target), 0, 0, rate, original, 0)
+    for cents in range(-100, 101):
+        # In this range each successive base step raises the root step by
+        # at least one. Only the first base reaching the desired root can fit.
+        factor = pitch_factor(cents)
+        base = ((root << 11) + factor - 1) // factor
+        hz = (base * PLAYER_RATE + BASE - 1) // BASE
+        if not 2 <= hz <= 65535 or phase_step(hz, cents) != root:
+            continue
+        step = phase_step(hz, cents + 100 * interval)
+        best = min(best, (abs(step - target), abs(cents), abs(hz - rate), hz, step, cents))
+    _, _, _, fitted_rate, fitted_step, tuning = best
+    return dict(playback_rate_hz=fitted_rate, tuning_cents=tuning,
+                root_step=root, original_step=original, target_step=target, fitted_step=fitted_step)
+
+
+def candidate(plan, directory, name, note, period):
+    """Fit only exact, untuned layers sharing one loop and one root."""
+    result = deepcopy(plan)
+    spec, = (sample for sample in result["samples"] if sample["name"] == name)
+    layers = []
+    for voice in result["multisamples"]:
+        for layer in voice["layers"]:
+            if layer["sample"] != name:
+                continue
+            if (voice["kind"] != "bass" or layer.get("tuning_cents", 0)
+                    or layer.get("velocity_to_tune", 0)):
+                raise ValueError("expected untuned bass layers")
+            layers.append(layer)
+    if not layers or type(note) is not int or not 0 <= note <= 127:
+        raise ValueError("expected a mapped bass sample and MIDI note")
+    root = layers[0]["root"]
+    if (any(layer["root"] != root for layer in layers)
+            or {tuple(layer["keys"]) for layer in layers} != {(root, root), (note, note)}):
+        raise ValueError("expected exactly one root and one transposed key")
+    before = wave_record(spec, directory, align_pcm=True)
+    frames, rate, channels, width, loop = SAMPLE.unpack_from(before)
+    if loop == NO_LOOP:
+        raise ValueError("expected a looped bass sample")
+    fit = fit_step(rate, note - root, frames - loop, period)
+    spec["playback_rate_hz"] = fit["playback_rate_hz"]
+    for layer in layers:
+        layer["tuning_cents"] = fit["tuning_cents"]
+    after = wave_record(spec, directory, align_pcm=True)
+    expected = SAMPLE.pack(frames, fit["playback_rate_hz"], channels, width, loop)
+    if after != expected + before[SAMPLE.size:]:
+        raise ValueError("rate change altered packed PCM or loop metadata")
+    return result, fit
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("plan", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--sample", required=True)
+    parser.add_argument("--note", required=True, type=int)
+    parser.add_argument("--period", required=True, type=float,
+                        help="Repeat of the transposed note in 44.1 kHz frames")
+    args = parser.parse_args()
+    try:
+        if args.output.parent.resolve() != args.plan.parent.resolve():
+            raise ValueError("write the candidate beside the input plan")
+        plan = json.loads(args.plan.read_text(encoding="utf-8"))
+        output, fit = candidate(plan, args.plan.parent, args.sample, args.note, args.period)
+        with args.output.open("x", encoding="utf-8") as stream:
+            json.dump(output, stream, indent=2)
+            stream.write("\n")
+        print(json.dumps(fit, indent=2))
+    except (OSError, ValueError, KeyError, TypeError, EOFError, wave.Error) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

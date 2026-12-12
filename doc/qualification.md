@@ -2561,6 +2561,89 @@ key 43. Both lose previously passing long notes. Retain the original
 image and check the transposed playback step against an independent
 key-43 source before changing the guard.
 
+### Bass 610 pitched playback
+
+Use the [integer pitch model](sound-rom.md#pitched-playback-step) on
+B610N052. Measure the indexed dry velocity-80 recordings separately
+from the preset checks. Take 380,000 frames from each detected onset.
+The 52 recording has SHA-256
+`e85bc61e62f18a939ed982201c6230662f702209adeaf090f399e9c43f9f5e22`
+and the 43 recording has SHA-256
+`dbb9b5361fd23916878d22472050fcaee845344e77e5e0d903f3826db0e8c6a9`.
+
+At capture frame 200,000, `bass_period.repeat_peaks` gives a repeat of
+91,403.969 frames on 52. Search the corresponding long repeat on 43,
+excluding the local peaks near 900 and 1,800 frames. Starting the
+comparison at 200,000 gives 153,728.846 frames and correlation 0.99838.
+At 250,000 the earlier comparison window now starts within the steady
+repeat. The lag is 153,728.538 frames with correlation 0.99982. Starts
+at 230,000 and 300,000 agree within 0.004 frame of this second value.
+For the stored 46,116-frame loop the two estimates imply Q16 steps of
+19,975.482 and 19,975.522 respectively. Test both integer neighbours.
+
+Keep the original waveform for the first trial and the 30-frame cut
+from the preceding section for the second. Compare each to its own
+control with the same cut. Measure native SPORT0 periods on program 30
+using the first channel and 340,000 frames from the scheduled note,
+with a late window starting at 220,000. Recover each step as
+`round(46116 × 65536 / native_period)`.
+
+| Header Hz | Layer cents | Cut | Key 43 period | Key 43 step | Key 52 step |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 22,251 | 0 | 0 | 151,324.764 | 19,972 | 33,596 |
+| 22,154 | +8 | 0 | 151,302.036 | 19,975 | 33,596 |
+| 22,164 | +7 | 30 | 151,294.462 | 19,976 | 33,596 |
+
+All three key-52 periods measure 89,958.870 native frames. The test
+images have SHA-256
+`e608d637767298fd71524d8525cc6fd3f7b7aee567f4d68063980169b591cfc4`
+and `4c4d4f7c7e31c3d52da70d0d6311f5a35134cb09ca93ba0f32dd544b465001d2`
+respectively. Only B610N052 changes among 996 sample records. The six
+key-43 and key-52 layers use the new tuning. All 8,100 routing results
+remain identical.
+
+Replay the same 20 hardware cases on 30 and 34. The key-52 measurements
+match each respective control exactly. On 43, measure sustain lag at
+velocity 80 for 2,250, 7,350 and 8,250 ms. Worst pitch and window errors
+cover all ten key-43 cases.
+
+| Step | Cut | Lag in frames | Pitch error in cents | Held dB | Release dB | Releases above 1 dB |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 19,972 | 0 | 22, 64, 68 | 0.334 | 0.466 | 4.184 | 6 |
+| 19,975 | 0 | 8, 16, 14 | 0.074 | 0.194 | 12.388 | 8 |
+| 19,972 | 30 | 22, 64, 68 | 0.334 | 0.466 | 5.000 | 10 |
+| 19,976 | 30 | 3–4, 0, −4 | 0.044 | 0.150 | 2.648 | 9 |
+
+After freezing the +7 cent image, capture six more velocity-80 dry
+notes on the physical unit through OCTA-CAPTURE 5/6. Verify each
+manifest against the new ROM and keep the same events in the baseline
+render. Use the uncut 22,251 Hz bank from #309 as the baseline. The
+three sessions at 44.1 kHz and 1,024 frames recorded no XRuns, MIDI
+drops, clipping, missing attacks or incomplete tails. Verify the
+restored JACK period of 64 frames, four original connections and both
+preamp settings of 28. All six references are distinct from the
+original twenty and the indexed sources.
+
+| Program | Gate ms | Key | Baseline lag | New lag | Baseline release dB | New release dB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 3,050 | 43 | 30 | 4 | 7.363 | 1.343 |
+| 30 | 3,050 | 52 | 0 | 0 | 5.433 | 1.416 |
+| 34 | 5,650 | 43 | 48 | −1 | 9.713 | 0.657 |
+| 34 | 5,650 | 52 | 0 | 0 | 7.349 | 1.480 |
+| 30 | 8,850 | 43 | 72 | −5 | 1.313 | 2.991 |
+| 30 | 8,850 | 52 | 1 | 1 | 2.325 | 0.300 |
+
+Across all 26 cases, the worst sustained pitch error falls from 0.334
+to 0.044 cent. The worst held window improves from 0.620 to 0.158 dB.
+The mean of the per-note worst release errors falls from 3.168 to
+1.344 dB. Keep the +7 cent, 30-frame-cut image for further work on
+the reconstructed bank. It leaves 3,090 bytes free. Retain the uncut
+control for regressions. Among the original 20 checks, 14 now exceed
+1 dB during release compared with 13 before. Across all 26 the count
+falls from 19 to 18. The pitch correction does not close the release
+criterion. These parameters describe the reconstructed source and
+do not establish the factory sample rate or tuning.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
