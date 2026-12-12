@@ -6743,3 +6743,39 @@ saves 1,418 bytes of PCM, leaving 9,628 bytes free. The sample
 comparison identifies only LD and LE as changed. Rebuilding
 the coverage report reproduces all 8,100 targets, with three
 selections of changed audio on program 38.
+
+### Index 129 on program 88 drum pad 2
+
+Start from `43a917bb`. The same late level and octave differences
+appear on dry index 129 and on the factory pad transposed up one
+semitone. In the hard dry strike the 220–230 ms interval still
+measures −83.3 dBFS in the louder channel. The previous F4
+source ended after 216 ms. A 225 ms trial at 22,400 Hz passes
+the three level and band comparisons but still cuts into this
+decay and leaves 730 bytes free.
+
+Record two dry strikes per velocity on drum pad 1, kit 00, key
+36, channel 10. Use 550 ms gates and 1,250 ms windows. Take the
+second strike at each velocity. Refit all three at 18,000 Hz
+with 265 ms anchors. Retain the −5.200579569706381 dB source
+gain in the plan. These rates describe the reconstructed bank.
+
+| Record | Velocity | Extracted WAV SHA-256 | Fit gain (dB) |
+|---|---:|---|---:|
+| F2 | 48 | `822e150818d034a7dc591a076ee9f62b9edacf0468e4d5b1290f62529e2aab83` | 17.90184113628376 |
+| F3 | 80 | `9a879f4617e8fe38b8f94462a90eec416c034f248f51ae2a672d52f983e0504b` | 13.464995931538521 |
+| F4 | 112 | `dc5ffd3d42cc8539d1bb86418a0048c96c0b60f898ce9813921ef510d5a46579` | 10.54219191111337 |
+
+Run `pad_source.py MANIFEST SHA256 OUTPUT --rate 18000 --anchor-ms 265 --gain-db GAIN`.
+To compensate for the observed level drop after the attack, append
+`--gain-point 0 0 --gain-point 40 0 --gain-point 85 0.7 --gain-point 180 0.7 --gain-point 250 0`
+to all three commands. The same curve preserves the first 40 ms
+and the last 15 ms. All three source WAVs reproduce byte for byte.
+
+Build with PCM alignment. Image
+`bec14627c18f5b945cac10118c7265bef850ad87d49a161fa8434482ee97be08`
+retains 2,350 free bytes. Only F2, F3 and F4 change, each to
+4,771 mono frames with zero first and last samples. They grow
+by 48.88, 47.90 and 48.88 ms respectively. All 8,100 routing
+targets remain identical. Only the three strikes on program
+88 drum pad 2 select the changed PCM.

@@ -8408,3 +8408,36 @@ clipping. JACK reported memory lock and scheduling warnings.
 Both restorations verified 64 frames, four routes and input
 gains 28/28. These comparisons cover the two previous tail
 failures on 358. The separate index 129 failures remain open.
+
+### Index 129 on program 88
+
+Compare dry index 129 and the factory drum pad 2 on program 88
+with effects bypassed. Use velocities 48, 80 and 112 on both
+paths. The six dry strikes include three used as sources. The
+three development pad strikes use 550 ms gates with 1,450 ms
+windows. Compare firmware 1.02 at the fixed inverted 12 dB
+calibration with the standard ±6 ms alignment search. Values
+are the maximum absolute note RMS, audible 50 ms interval and
+dominant octave errors in dB.
+
+| Image | Reference | Pass | RMS | Interval | Band |
+|---|---|---:|---:|---:|---:|
+| 43a917bb original | Dry | 4/6 | 0.35837 | 1.00199 | 1.50664 |
+| 43a917bb original | Pad | 2/3 | 0.35862 | 1.00096 | 1.49347 |
+| a8c5eb6f 225 ms | Dry | 6/6 | 0.04556 | 0.42662 | 0.74976 |
+| a8c5eb6f 225 ms | Pad | 3/3 | 0.04335 | 0.40354 | 0.60390 |
+| e6c5b129 265 ms | Dry | 6/6 | 0.09553 | 0.86346 | 1.41469 |
+| e6c5b129 265 ms | Pad | 3/3 | 0.10062 | 0.91511 | 1.37463 |
+| bec14627 adjusted | Dry | 6/6 | 0.05688 | 0.26035 | 0.72984 |
+| bec14627 adjusted | Pad | 3/3 | 0.06191 | 0.32445 | 0.78847 |
+| bec14627 independent | Pad, 450 ms | 3/3 | 0.06201 | 0.33281 | 0.79156 |
+| bec14627 independent | Pad, 750 ms | 3/3 | 0.06044 | 0.32324 | 0.79064 |
+
+Record the last two sets after fixing the image, with 1,600
+and 1,750 ms windows. All 15 hardware WAV hashes are distinct.
+All takes have complete tails, zero clipping, zero XRuns and
+no lost MIDI at 44.1 kHz and 512 frames. The ten firmware
+renders have no clipping or unpaired stereo words. JACK warned
+about memory locking and scheduling. Both restoration checks
+verified 64 frames, four routes and gains 28/28. This covers
+the two earlier failures on index 129 under bypassed effects.
