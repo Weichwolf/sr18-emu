@@ -31,7 +31,7 @@ on a primary miss. When both sets are full the primary set evicts blocks
 in round-robin order. Installed images stay in place during native execution.
 
 For transfers within a CPU slice, the board remembers the last exact block
-start at each of 1,024 indices selected by the low bits of the halfword
+start at each of 8,192 indices selected by the low bits of the halfword
 address. Each hint points to a fixed cache slot. The board checks the
 slot's current address on every hit and still validates its instruction
 bytes or bank version. A collision or a reused slot falls back to the normal

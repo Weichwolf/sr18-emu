@@ -298,7 +298,7 @@ struct Application::Impl {
   const blackfin::Io io;
   blackfin::Core core;
   BlockCache blocks;
-  static constexpr std::size_t recent_count = 1024;
+  static constexpr std::size_t recent_count = 8192;
   std::array<CachedBlock *, recent_count> recent{};
   const std::optional<std::uint32_t> stop_before;
   const NativePreparation native_preparation;

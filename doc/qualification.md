@@ -7202,3 +7202,63 @@ attack. The following delays are relative to the reference.
 
 The worst loss delays detection by 29.32 ms. Retain every offset
 in the live p99. The reference timing alone cannot qualify LIVE.
+
+#### Exact-entry table collisions
+
+Profile the replay at origin 236672 on `45a2b2c` and Blackfin
+`4e4766d`. A 997 Hz user-cycle sample of the entire reference
+process attributes 17.94% to the core execution loop and 9.28% to
+the native lookup callback. A separate instrumented build records
+each lookup PC from guest cycle 800,000,000 through frame 44,160.
+Count an exact hit only when the slot has the requested address
+and a current bank version. There are 14,562,952 lookups to 1,636
+addresses and 375,528 misses. Two addresses in slot 272 account for
+179,911 and 179,908 of those misses.
+
+Simulate a cold direct-mapped table with one tag update per lookup.
+This omits bank changes and includes interior PCs, so the results
+measure index conflicts and compulsory misses only. The original
+1,024 slots miss 376,029 times. Using 8,192 slots reduces this to
+7,629. Keeping 1,024 slots and XORing the halfword address with
+the byte address shifted right by 12 reduces it to 13,667.
+
+Compare those layouts on CPU 1 over the first 1,400 periods after
+boot. Use the same warm cache and count retired user instructions
+and cycles only during playback. Run A B C C B A B A C C A B.
+All twelve runs retire 415,762,713 guest instructions and match
+the uninterrupted stereo reference byte for byte over 89,600 frames.
+
+| Table | Median host instructions (billions) | Median host cycles (billions) | Median wall time (ms) |
+|---|---:|---:|---:|
+| A, 1,024 slots | 15.0526 | 5.898 | 1604.19 |
+| B, 8,192 slots | 15.0146 | 5.829 | 1584.00 |
+| C, 1,024 slots with XOR | 15.1331 | 5.836 | 1583.84 |
+
+Choose B. The two alternative timings overlap, but B saves 38 million
+host instructions per run compared with A. It adds 56 KiB per
+application on a 64-bit host. Even eliminating most conflicts changes
+the median runtime by only about 1.3% for this sequence.
+
+Repeat the full reference replay with B at origin 236672. All 23,074
+guest observations agree with A in columns 1 and 3–8. All 1,476,672
+stereo frames are identical, SHA-256
+`5614213cbe8261ef54e35a1c1b63f06835fd886899c6c6384dfc87d86b86c50a`.
+
+Repeat the isolated JACK sweep with B at 44,100 Hz and 64 frames.
+The session at origin 192576 preloaded 210 additional blocks.
+The non-real-time server again reported a memory locking failure.
+All 132 MIDI events arrived without drops or timing errors. All
+64 attacks were detected. Render p99 was 1,643 µs with 512 periods
+over budget, peak backlog nine, no on-demand preparation, 50 XRuns
+and 939 missing audio periods. At capture time 770 of 23,000 periods
+differed from the corresponding offline replay. All were silent on
+the live side, with the first difference at JACK frame 219456.
+There were no clock gaps.
+
+Live MIDI-to-audio p99 was 5.456 ms. The reference for this start
+phase also misses the limit at 5.070 ms. Offset 14 took 245 frames
+in both paths. Offset 18 took 209 frames offline and 238 live after
+a silent attack period. All other delays matched. Fixing the missed
+periods alone would leave this schedule outside the 5 ms requirement.
+The MIDI schedule relative to activation differs from the previous
+sweep, so the change in live p99 cannot be attributed to B alone.
