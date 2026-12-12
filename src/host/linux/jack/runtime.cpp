@@ -3,6 +3,7 @@
 
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
+#include "host/linux/jack/period_clock.hpp"
 #include "host/linux/jack/preparation.hpp"
 #include "host/linux/jack/render_timing.hpp"
 #include "vi/boot.hpp"
@@ -26,7 +27,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace sr18::host::jack {
@@ -37,7 +37,7 @@ constexpr std::uint64_t core_rate = 400'000'000;
 constexpr std::uint64_t boot_cycles = 2 * core_rate;
 constexpr std::uint64_t midi_byte_cycles = core_rate * 10 / 31'250;
 constexpr auto period_time = std::chrono::duration<double>(double(period_frames) / audio::pcm_rate);
-constexpr auto idle_poll_interval = std::chrono::microseconds(50);
+constexpr auto wait_limit = std::chrono::duration_cast<std::chrono::nanoseconds>(period_time);
 constexpr std::size_t midi_capacity = 4096;
 constexpr std::size_t audio_capacity = 16;
 static_assert(std::atomic<std::uint64_t>::is_always_lock_free);
@@ -117,7 +117,7 @@ struct Runtime {
   jack_port_t *right_out{};
   Ring<MidiByte> midi{midi_capacity};
   Ring<AudioBlock> audio{audio_capacity};
-  std::atomic<std::uint64_t> published_frames;
+  PeriodClock periods;
   std::atomic<std::uint64_t> xruns;
   std::atomic<bool> clock_changed;
   std::atomic<bool> shutdown;
@@ -193,12 +193,12 @@ int Runtime::process(jack_nframes_t frames) noexcept {
         left[sample] = ready.pcm[2 * sample];
         right[sample] = ready.pcm[(2 * sample) + 1];
       }
-      published_frames.store(period_start + frames, std::memory_order_release);
+      periods.publish(period_start + frames);
       return 0;
     }
   }
   if (period_start >= period_frames) { ++stats.missing_audio_periods; }
-  published_frames.store(period_start + frames, std::memory_order_release);
+  periods.publish(period_start + frames);
   return 0;
 }
 
@@ -217,9 +217,7 @@ bool Runtime::receive_audio(std::span<const float> pcm) noexcept {
     pcm = pcm.subspan(count);
     block_used += count;
     if (block_used == block.pcm.size()) {
-      if (block.frame >= published_frames.load(std::memory_order_acquire) && audio.space() != 0) {
-        audio.push(block);
-      }
+      if (block.frame >= periods.frames() && audio.space() != 0) { audio.push(block); }
       block.frame += period_frames;
       block_used = 0;
     }
@@ -355,12 +353,12 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   std::expected<void, std::string> status;
   while (status && interrupted == 0 && !state.shutdown.load(std::memory_order_relaxed) &&
          !state.clock_changed.load(std::memory_order_relaxed)) {
-    const auto published = state.published_frames.load(std::memory_order_acquire);
+    const auto published = state.periods.frames();
     if (state.rendered_frames < published) {
       const auto pending = (published - state.rendered_frames) / period_frames;
       status = state.render(*application, *pcm, pending - 1);
     } else {
-      std::this_thread::sleep_for(idle_poll_interval);
+      state.periods.wait(published, wait_limit);
     }
   }
   if (!state.shutdown.load(std::memory_order_relaxed)) { jack_deactivate(client.get()); }

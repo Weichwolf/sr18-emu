@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "host/linux/jack/render_timing.hpp"
 
+#include "host/linux/jack/period_clock.hpp"
+
+#include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <thread>
 
 namespace {
 
@@ -12,6 +17,41 @@ using sr18::host::jack::RenderTiming;
 using std::chrono::microseconds;
 using std::chrono::nanoseconds;
 constexpr auto budget = std::chrono::duration<double>(64.0 / 44'100.0);
+
+bool check_period_clock() {
+  sr18::host::jack::PeriodClock clock;
+  constexpr std::uint64_t frames = 64;
+  constexpr std::uint64_t boundary = std::uint64_t{1} << 32;
+  constexpr auto timeout = std::chrono::milliseconds(1);
+  // Timeouts and skipped periods must not synthesize output requests.
+  clock.wait(0, timeout);
+  if (clock.frames() != 0) { return false; }
+  clock.publish(boundary - frames);
+  clock.publish(boundary);
+  clock.wait(boundary - frames, timeout);
+  if (clock.frames() != boundary) { return false; }
+
+  // Model MIDI payload publication. The writer cannot reuse its slot
+  // until the renderer has consumed the preceding period.
+  constexpr std::uint64_t count = 1024;
+  std::atomic<std::uint64_t> consumed{};
+  std::uint64_t payload{};
+  const std::jthread callback([&] {
+    for (std::uint64_t i = 0; i < count; ++i) {
+      while (consumed.load(std::memory_order_acquire) != i) { std::this_thread::yield(); }
+      payload = i + 1;
+      clock.publish(boundary + ((i + 1) * frames));
+    }
+  });
+  bool valid = true;
+  for (std::uint64_t i = 0; i < count; ++i) {
+    const auto previous = boundary + (i * frames);
+    while (clock.frames() == previous) { clock.wait(previous, timeout); }
+    valid = valid && clock.frames() == previous + frames && payload == i + 1;
+    consumed.store(i + 1, std::memory_order_release);
+  }
+  return valid;
+}
 
 bool check_render_timing() {
   constexpr auto half_us = 500U;
@@ -50,6 +90,10 @@ bool check_render_timing() {
 }
 
 int main() {
+  if (!check_period_clock()) {
+    std::cerr << "Unexpected JACK period publication\n";
+    return EXIT_FAILURE;
+  }
   if (!check_render_timing()) {
     std::cerr << "Unexpected JACK render timing summary\n";
     return EXIT_FAILURE;
