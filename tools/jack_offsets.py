@@ -21,7 +21,49 @@ SUMMARY = re.compile(
 )
 
 
-def analyze(audio, events, log):
+def onset(frames, levels, at):
+    before, begin, end = np.searchsorted(frames, [at - RATE // 200, at, at + RATE // 10])
+    if (end - begin == RATE // 10 and begin - before == RATE // 200
+            and np.all(levels[before:begin] < THRESHOLD)):
+        active = np.flatnonzero(levels[begin:end] >= THRESHOLD)
+        if len(active):
+            return int(frames[begin + active[0]] - at)
+    return None
+
+
+def percentile(hits):
+    if len(hits) != PERIOD or None in hits:
+        return None
+    return float(np.quantile(hits, .99) * 1000 / RATE)
+
+
+def compare_reference(audio, starts, reference, notes, hits):
+    """Keep the reference on the emulator clock, including its initial silent block."""
+    if (reference.shape != (int(starts[-1]) + PERIOD, 2) or reference.dtype != np.dtype("<f4")
+            or not np.isfinite(reference).all() or np.any(starts % PERIOD)):
+        raise ValueError("expected aligned finite stereo reference through the last captured period")
+    expected = reference.reshape(-1, PERIOD, 2)[starts // PERIOD]
+    unequal = np.any(expected.view("<u4") != audio["pcm"].view("<u4"), axis=(1, 2))
+    silent = unequal & np.all(audio["pcm"] == 0, axis=(1, 2))
+    frames = np.arange(len(reference))
+    levels = np.max(np.abs(reference), axis=1)
+    delays = [onset(frames, levels, note) for note in notes]
+    delta = [None if a is None or b is None else a - b
+             for a, b in zip(hits, delays, strict=True)]
+    lost = []
+    for offset, (note, delay) in enumerate(zip(notes, delays, strict=True)):
+        if delay is None:
+            continue
+        start = (note + delay) // PERIOD * PERIOD
+        index = np.searchsorted(starts, start)
+        if index < len(starts) and starts[index] == start and silent[index]:
+            lost.append(offset)
+    return dict(latency_frames=delays, p99_ms=percentile(delays),
+                live_minus_reference_frames=delta, silent_onset_offsets=lost,
+                differing_periods=int(unequal.sum()), silent_differences=int(silent.sum()))
+
+
+def analyze(audio, events, log, reference=None):
     """Measure JACK graph time. Never fill missing periods with synthetic samples."""
     matches = SUMMARY.findall(log)
     if len(matches) != 1 or log.count("JACK live at 44100 Hz / 64 frames:") != 1:
@@ -41,6 +83,7 @@ def analyze(audio, events, log):
     gaps = int(np.count_nonzero(np.diff(starts) != PERIOD))
     frames = (starts[:, None] + np.arange(PERIOD)).ravel()
     levels = np.max(np.abs(audio["pcm"]), axis=2).ravel()
+    notes = []
     hits = []
     discontinuities = 0
     origin = (events[0][0] - first - expected[0][0]) % WRAP
@@ -52,35 +95,41 @@ def analyze(audio, events, log):
             discontinuities += 1
         if status != 153:
             continue
-        before, begin, end = np.searchsorted(frames, [at - RATE // 200, at, at + RATE // 10])
-        delay = None
-        if (end - begin == RATE // 10 and begin - before == RATE // 200
-                and np.all(levels[before:begin] < THRESHOLD)):
-            active = np.flatnonzero(levels[begin:end] >= THRESHOLD)
-            if len(active):
-                delay = int(frames[begin + active[0]] - at)
-        hits.append(delay)
+        notes.append(at)
+        hits.append(onset(frames, levels, at))
     detected = [v for v in hits if v is not None]
-    p99 = float(np.quantile(detected, .99) * 1000 / RATE) if len(detected) == PERIOD else None
+    p99 = percentile(hits)
+    extra = {}
+    if reference is not None:
+        extra["reference"] = compare_reference(audio, starts, reference, notes, hits)
     passed = (p99 is not None and p99 <= 5 and received == len(expected)
               and not any((gaps, discontinuities, xruns, missing, dropped, prepared))
-              and frames[-1] < periods * PERIOD)
+              and frames[-1] < periods * PERIOD
+              and (reference is None or extra["reference"]["differing_periods"] == 0))
     return dict(offset_probe_passed=passed, detected=len(detected), latency_frames=hits,
                 p99_ms=p99, timestamp_gaps=gaps, schedule_errors=discontinuities,
                 xruns=xruns, missing_periods=missing, received=received, dropped=dropped,
-                over_budget=over, max_render_us=maximum, preparation_periods=prepared)
+                over_budget=over, max_render_us=maximum, preparation_periods=prepared, **extra)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    folder = parser.parse_args().directory
+    parser.add_argument("--reference", type=Path, help="reference.f32 from sr18-jack-reference --profile")
+    args = parser.parse_args()
+    folder = args.directory
     try:
         filename = folder / "capture.bin"
         if filename.stat().st_size != BLOCK.itemsize * PERIODS:
             raise ValueError("unexpected capture size")
         events = [tuple(map(int, line.split())) for line in (folder / "events.tsv").read_text().splitlines()]
-        result = analyze(np.fromfile(filename, dtype=BLOCK), events, (folder / "emulator.log").read_text())
+        reference = None
+        if args.reference is not None:
+            if args.reference.stat().st_size % 8:
+                raise ValueError("incomplete stereo frame")
+            reference = np.fromfile(args.reference, dtype="<f4").reshape(-1, 2)
+        result = analyze(np.fromfile(filename, dtype=BLOCK), events,
+                         (folder / "emulator.log").read_text(), reference)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2))
