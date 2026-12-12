@@ -855,6 +855,79 @@ Subtracting the linear velocity change of +2.923 dB gives the two
 level choices above. These are measured reconstructions. The original
 directory names, sample boundaries and rates remain unknown.
 
+### Testing discrete bass transpositions
+
+Start with the [five-switch image](#adding-bass-sources-at-the-measured-velocity-switches).
+At velocity 80, indices 608 and 632 on key 43 agreed within 0.013 dB
+in aligned 50 ms windows over 8.7 seconds. Keep B608N043 for both.
+Change only the three B632N043 references (velocities 48, 80 and 110)
+and remove that record. Retain B633N043 for the upper velocity layer.
+
+Use the freed slot for index 600. At keys 43 and 52 the indexed attacks
+agree after transposition. Using key 60 instead produced correlations
+around 0.77. Leave its layers unchanged. Fit the velocity-80 indexed
+capture at key 52 with an 8.8 second gate. A repeat of 29,840.565
+capture frames follows the initial transient. The selected length and
+rate below are reconstruction parameters. The original ROM is unavailable.
+
+```sh
+python3 tools/bass_source.py "$manifest" "$digest" "$local/B600N052.wav" \
+    --lead 28665 --period 29840.565 --minimum 41200 --maximum 41500 \
+    --gain-db 14.105803030820947
+```
+
+Append the resulting record. Add separate root-52 slots at key 52,
+level 99, for velocities 48, 80 and 112 after checking linear velocity
+gain against 80. The aligned record uses 54,648 frames at 41,307 Hz.
+The loop starts at frame 26,698 and crosses upwards at both ends.
+Capture and rendered audio remain at 44,100 Hz.
+
+For each proposed transposition provide paths to the dry indexed
+manifests relative to the request list. Include both keys at the same
+velocity. For example, a single request for key 43 looks like this.
+
+```json
+[{"index":600,"source":52,"note":43,"velocity":80,
+  "manifests":["key52/extracted/manifest.json","key43/extracted/manifest.json"]}]
+```
+
+```sh
+python3 tools/bass_keys.py "$local/base.json" "$local/requests.json" \
+    "$local/candidate.json" > "$local/evidence.json"
+python3 tools/program_coverage.py --zero-crossings "$local/candidate.json" \
+    > "$local/coverage.json"
+```
+
+The tool checks MIDI selection, Note On and Note Off, controls, take
+hashes and capture quality. It resamples the source at the equal-tempered
+ratio `2 ** ((source - note) / 12)`. Both 60 ms windows must reach
+0.995 correlation and stay within 0.5 dB on each channel at one common
+fractional alignment strictly inside the search interval. No level
+correction is fitted. Every supplied matching pair must pass. The new
+layer copies a unique playable root from the input, with one key and
+one velocity. Existing mappings cannot be overwritten or new layers
+used as anchors during the same batch.
+
+| Indices | Root | Added keys | Velocities |
+| --- | ---: | --- | --- |
+| 585, 601, 609, 612, 621 | 52 | 60 | 48, 80, 112 |
+| 586, 598, 610 | 60 | 52 | 48, 80, 112 |
+| 587, 600, 611 | 52 | 43 | 48, 80, 112 |
+| 591, 595, 605, 617, 618 | 60 | 43, 52 | 48, 80, 112 |
+| 608 | 43 | 52, 60 | 48, 80, 112 |
+| 611 | 52 | 60 | 80, 112 |
+| 630 | 52 | 43, 60 | 48, 80, 112 |
+| 632 | 43 | 52, 60 | 48, 80 |
+
+The first build used the unchanged PCM gain. For the calibrated build,
+set `source_gain_db` to +0.36 on B608N043 and −0.72 on B617N060. These
+corrections use preset recordings and affect every key sharing those
+records. Keep the root-60 B600N060 record and upper B633N043 layers
+unchanged.
+
+These tests establish an attack match only. Check sustained pitch,
+level and release separately using [firmware playback](qualification.md#bass-key-transposition).
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Test bass velocity reuse with independent PCM24 fixtures."""
+"""Test bass velocity and key reuse with independent PCM24 fixtures."""
 
 from copy import deepcopy
 from importlib.util import find_spec
@@ -28,14 +28,14 @@ class BassVelocityTest(unittest.TestCase):
                  "root": 60, "tuning_cents": 7, "level": 91}
         self.plan = {"multisamples": [{"kind": "bass", "layers": [layer]}]}
 
-    def recording(self, velocity, *, factor=None, altered=1, preamp=28):
+    def recording(self, velocity, *, factor=None, altered=1, preamp=28, note=60):
         import numpy as np
 
-        folder = self.root / str(velocity)
+        folder = self.root / f"{note}-{velocity}"
         dest = folder / "extracted"
         dest.mkdir(parents=True, exist_ok=True)
         events = folder / "events.txt"
-        timeline, plan = acquisition([0], "bass", 1, 1, 60, 0, [velocity], 500, 250, profile="dry")
+        timeline, plan = acquisition([0], "bass", 1, 1, note, 0, [velocity], 500, 250, profile="dry")
         events.write_text("".join(" ".join(map(str, event)) + "\n" for event in timeline))
         data = self.source * (velocity if factor is None else factor)
         data[3100:, 1] *= altered
@@ -52,6 +52,63 @@ class BassVelocityTest(unittest.TestCase):
         path = dest / "manifest.json"
         path.write_text(json.dumps(info))
         return path
+
+    def tone(self, note, **kwargs):
+        import numpy as np
+
+        t = np.arange(8000) * (2 ** ((note - 60) / 12)) / RATE
+        self.source = np.rint(8000 * np.sin(t[:, None] * 2 * np.pi * [173, 298])).astype(np.int32)
+        return self.recording(80, note=note, **kwargs).relative_to(self.root).as_posix()
+
+    def test_discrete_bass_transposition(self):
+        from bass_keys import candidate
+
+        request = dict(index=0, source=60, note=48, velocity=80, manifests=[self.tone(60), self.tone(48)])
+        before = deepcopy(self.plan)
+        updated, evidence = candidate(self.plan, [request], self.root)
+        self.assertEqual(self.plan, before)
+        layers = updated["multisamples"][0]["layers"]
+        self.assertEqual(layers[1], dict(layers[0], keys=[48, 48]))
+        self.assertLess(evidence[0]["channel_error_db"], 0.01)
+        with self.assertRaisesRegex(ValueError, "already assigned"):
+            candidate(updated, [request], self.root)
+        with self.assertRaisesRegex(ValueError, "playable bass root"):
+            candidate(self.plan, [request, dict(request, source=48, note=43)], self.root)
+        with self.assertRaisesRegex(ValueError, "missing indexed"):
+            candidate(self.plan, [dict(request, manifests=request["manifests"][:1])], self.root)
+        with self.assertRaisesRegex(ValueError, "invalid bass"):
+            candidate(self.plan, [dict(request, velocity=True)], self.root)
+        for settings, reason in [({"factor": 90}, "mismatch"), ({"altered": -1}, "mismatch"),
+                                 ({"preamp": 29}, "settings")]:
+            self.tone(48, **settings)
+            with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, reason):
+                candidate(self.plan, [request], self.root)
+
+    def test_transposition_needs_enough_source_before_note_off(self):
+        from bass_keys import candidate
+
+        request = dict(index=0, source=60, note=64, velocity=80, manifests=[self.tone(60), self.tone(64)])
+        updated, evidence = candidate(self.plan, [request], self.root)
+        self.assertEqual(updated["multisamples"][0]["layers"][1]["keys"], [64, 64])
+        self.assertLess(evidence[0]["channel_error_db"], 0.01)
+        with self.assertRaisesRegex(ValueError, "insufficient held audio"):
+            candidate(self.plan, [dict(request, note=72, manifests=[self.tone(60), self.tone(72)])], self.root)
+
+    def test_transposition_cli_rejects_a_partial_batch(self):
+        source, dest, batch = (self.root / name for name in ("plan.json", "new.json", "batch.json"))
+        source.write_text(json.dumps(self.plan))
+        request = dict(index=0, source=60, note=48, velocity=80, manifests=[self.tone(60), self.tone(48)])
+        command = [sys.executable, Path(__file__).with_name("bass_keys.py"), source, batch, dest]
+        batch.write_text(json.dumps([request, request]))
+        failed = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("already assigned", failed.stderr)
+        self.assertFalse(dest.exists())
+        batch.write_text(json.dumps([request]))
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout)[0]["note"], 48)
+        self.assertEqual(json.loads(dest.read_text())["multisamples"][0]["layers"][1]["root"], 60)
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
     def test_adds_only_the_measured_note_and_velocities(self):
         from bass_velocity import candidate

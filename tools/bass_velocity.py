@@ -52,9 +52,8 @@ def indexed_events(path):
     return events
 
 
-def _comparisons(paths, index, note, anchor, velocities):
-    """Test a shared attack and linear velocity gain over two 60 ms windows."""
-    recordings = {}
+def indexed_takes(paths, index, notes, velocities):
+    """Verify dry controls, MIDI selection and gate for the requested bass keys."""
     controls = None
     for path in paths:
         manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -67,12 +66,13 @@ def _comparisons(paths, index, note, anchor, velocities):
         for take in manifest["samples"]:
             velocity = take["velocity"]
             if (take["layer"] != "bass" or take["requested_multisample_index"] != index
-                    or take["note"] != note or velocity not in (anchor, *velocities)):
+                    or take["note"] not in notes or velocity not in velocities):
                 continue
             if not take["usable"] or matching_blocker(take):
                 raise ValueError(f"unusable velocity {velocity} in {path}")
             selection = [sound_message("bass", take["pad"], index),
                          property_message(dry_pad_properties("bass")), property_message(DRY_EFFECT_PROPERTIES)]
+            note = take["note"]
             channel = take["channel"] - 1
             on = take["midi_frame"], bytes((0x90 + channel, note, velocity))
             off = take["note_off_frame"], bytes((0x80 + channel, note, 0))
@@ -82,7 +82,14 @@ def _comparisons(paths, index, note, anchor, velocities):
             if controls is not None and settings != controls:
                 raise ValueError("pad, effect or preamp settings differ")
             controls = settings
-            recordings.setdefault(velocity, []).append((take["sha256"], load_attack(path, take)[0]))
+            yield path, take
+
+
+def _comparisons(paths, index, note, anchor, velocities):
+    """Test a shared attack and linear velocity gain over two 60 ms windows."""
+    recordings = {}
+    for path, take in indexed_takes(paths, index, [note], (anchor, *velocities)):
+        recordings.setdefault(take["velocity"], []).append((take["sha256"], load_attack(path, take)[0]))
 
     for velocity in (anchor, *velocities):
         if velocity not in recordings:
