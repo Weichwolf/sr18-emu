@@ -2,6 +2,7 @@
 #include "host/aot/cache.hpp"
 #include "vi/boot.hpp"
 
+#include <algorithm>
 #include <array>
 #include <blackfin/core.hpp>
 #include <cstdint>
@@ -22,6 +23,28 @@ constexpr auto loader = std::to_array<std::uint8_t>(
     {0x00, 0x80, 0xa0, 0xff, 0x04, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0xe2, 0x00, 0x00});
 constexpr auto deadline = 64U;
 constexpr auto prepared = sr18::CodePreparation::prepared_only;
+
+bool check_colliding_entries() {
+  // Two JUMP.L instructions 1024 halfwords apart alternate in one lookup slot.
+  constexpr auto records = std::to_array<std::uint8_t>(
+      {0x00, 0x80, 0xa0, 0xff, 4, 0, 0, 0, 0, 0,    0x00, 0xe2, 0x00, 0x04,
+       0x00, 0x88, 0xa0, 0xff, 4, 0, 0, 0, 0, 0x80, 0xff, 0xe2, 0x00, 0xfc});
+  constexpr auto target = 0xffa08800U;
+  const auto image = std::as_bytes(std::span(records));
+  auto app = sr18::Application::create(image);
+  if (!app || app->run_until(deadline).stop != sr18::BootStop::requested_cycle ||
+      !app->restart(image)) {
+    return false;
+  }
+  if (app->run_until(deadline, prepared).stop != sr18::BootStop::requested_cycle) { return false; }
+
+  // Keep the entry jump unchanged and replace the return jump with a self-loop.
+  auto changed = records;
+  std::ranges::copy(std::span(loader).last<4>(), std::span(changed).last<4>().begin());
+  if (!app->restart(std::as_bytes(std::span(changed)))) { return false; }
+  const auto stale = app->run_until(deadline, prepared);
+  return stale.stop == sr18::BootStop::preparation_required && stale.pc == target;
+}
 
 bool check_continuation() {
   // JUMP.L to the third instruction of a separate span. The first two
@@ -115,7 +138,7 @@ int main() {
   const auto pattern =
       std::filesystem::temp_directory_path() / ("sr18-preload-" + std::to_string(::getpid()));
   if (!std::filesystem::create_directory(pattern)) { return EXIT_FAILURE; }
-  const auto passed = check_preload(pattern) && check_continuation();
+  const auto passed = check_preload(pattern) && check_continuation() && check_colliding_entries();
   std::filesystem::remove_all(pattern);
   if (!passed) { std::cerr << "Native preloading did not preserve the booted image\n"; }
   return passed ? EXIT_SUCCESS : EXIT_FAILURE;

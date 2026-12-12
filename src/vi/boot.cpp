@@ -48,14 +48,14 @@ struct CachedBlock {
   blackfin::NativeImage image;
   std::array<std::byte, block_bytes> bytes{};
 
+  [[nodiscard]] bool version_matches() const noexcept {
+    return bank_version != nullptr && verified_version != 0 && *bank_version == verified_version;
+  }
+
   [[nodiscard]] bool matches() noexcept {
-    if (bank_version == nullptr) {
-      return std::memcmp(source.data(), bytes.data(), source.size()) == 0;
-    }
-    const auto current = *bank_version;
-    if (current != 0 && current == verified_version) { return true; }
+    if (version_matches()) { return true; }
     if (std::memcmp(source.data(), bytes.data(), source.size()) != 0) { return false; }
-    verified_version = current;
+    verified_version = bank_version != nullptr ? *bank_version : 0;
     return true;
   }
 
@@ -284,6 +284,9 @@ struct Application::Impl {
 
   BootResult run_until(std::optional<std::uint64_t> stop_cycle, CodePreparation preparation);
   std::optional<BootResult> install_block(CodePreparation preparation);
+  // Keep the full cache search and byte comparison off the frequent transfer path.
+  [[gnu::noinline]] blackfin::NativeTarget resolve_block(std::uint32_t pc,
+                                                         CachedBlock *&hint) noexcept;
   blackfin::NativeTarget lookup_block(std::uint32_t pc) noexcept;
   blackfin::RunResult run_slice(std::optional<std::uint64_t> stop_cycle);
 
@@ -381,6 +384,16 @@ blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcep
   // Slots stay in place but may be reused. Only remember exact entry points
   // so a replacement can be detected from its address.
   auto *&hint = recent[(pc / halfword_size) % recent.size()];
+  const auto *block = hint;
+  if (block != nullptr && block->address == pc && block->version_matches()) {
+    board.watch_instructions(pc, block->source.size());
+    return {.image = &block->image, .variant = 0};
+  }
+  return resolve_block(pc, hint);
+}
+
+blackfin::NativeTarget Application::Impl::resolve_block(std::uint32_t pc,
+                                                        CachedBlock *&hint) noexcept {
   auto *block = hint;
   if (block == nullptr || block->address != pc) {
     block = blocks.find_entry(pc);
