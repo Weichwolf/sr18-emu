@@ -2269,6 +2269,33 @@ correction. The third batch provides the independent check of those
 records. These runs leave effects, other velocities and real-time
 behavior open.
 
+### Six more tom groups
+
+Freeze the [18 additional assignments](sound-rom.md#six-more-tom-groups)
+for programs 43, 45, 56, 57, 67 and 73 before recording. Repeat the
+preceding MIDI and analysis settings with a 750 ms gate and 2,800 ms
+window. Each program has nine strikes. All 54 WAV hashes are distinct
+and separate from the control fits and indexed dry recordings.
+OCTA-CAPTURE inputs 5/6 at gain 28/28 and 44,100 Hz with 1,024 frames
+reported no XRuns, MIDI drops, clipping or incomplete tails. Restore
+64 frames and verify both gains and the four JACK connections.
+
+Replay firmware 1.02 with Blackfin `fe21963` and the frozen image.
+All 54 bypass comparisons pass. Peak absolute errors across the batch
+are below 0.314 dB for whole-note RMS, 0.668 dB for audible stereo
+50 ms windows, 0.465 dB for attack RMS and 0.726 dB for the dominant
+octave. This checks the three measured velocities with effects bypassed.
+
+Run the twelve-strike live probe with this image on a separate JACK
+dummy server at normal speed, 44,100 Hz and 64 frames. JACK warned
+that memory locking failed. The client preloaded 767 additional native
+blocks and needed zero preparation periods. All 28 MIDI events arrived.
+Of 4,847 periods, 1,216 lacked audio. There were nine XRuns and 458
+over-budget renders. Render p99 was 1,911 µs and the maximum was
+2,592 µs against a 1,451 µs deadline. All twelve attacks crossed 0.0001
+within 100 ms, six within 5 ms. Logical MIDI-to-audio p99 was 13.036 ms
+and the maximum was 13.061 ms. Live qualification remains open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

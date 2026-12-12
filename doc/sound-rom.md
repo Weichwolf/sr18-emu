@@ -1405,6 +1405,43 @@ The other 988 sample records are byte-identical. All endpoints and
 declared loop starts have zero values on every channel.
 
 
+### Six more tom groups
+
+Start from the extended index 272/273 image above. Pass the velocity-80
+dry and bypass manifests for each program to the same fitter. Restrict
+both the search and the resulting consensus to drum pads 7–9. Without
+the selectors, the tool still reports every observed take.
+
+```sh
+python3 tools/fit_pad_mix.py "$firmware" --dry "$dry" --observed "$bypass" \
+  --layer drum --pad 7 --pad 8 --pad 9 --fit-tune --fit-decay --consensus
+```
+
+Each pad has one compatible dry index and one control solution. The
+maximum RMS residual over the 220 ms envelope fit is 0.061 dB or less.
+Use the same fixed controls as above. Cells give index, level, pan,
+tune and decay. Programs 57 and 67 play the same index on pad 9 with
+a one-semitone difference. Programs 45 and 73 share all three indices
+and tunings but differ in decay and stereo placement.
+
+| Program | Drum 7 | Drum 8 | Drum 9 |
+| ---: | --- | --- | --- |
+| 43 | 304, 75, 33, −2, 95 | 307, 75, 50, −5, 95 | 305, 75, 76, −5, 95 |
+| 45 | 266, 90, 39, +1, 90 | 275, 84, 50, +2, 90 | 281, 86, 65, +2, 90 |
+| 56 | 304, 84, 23, −2, 95 | 307, 84, 50, −5, 95 | 305, 84, 76, −5, 95 |
+| 57 | 284, 90, 23, 0, 97 | 288, 90, 50, −2, 97 | 286, 88, 76, −3, 97 |
+| 67 | 284, 95, 23, 0, 97 | 288, 95, 50, −2, 97 | 286, 93, 76, −4, 97 |
+| 73 | 266, 86, 50, +1, 93 | 275, 86, 50, +2, 93 | 281, 86, 50, +2, 93 |
+
+Aligned image SHA-256 is
+`46aec39173b86158952b9491865321fbb0cf305bda506446cc22e64fa66df68d`.
+All 993 PCM records are byte-identical to the preceding image and
+6,286 bytes remain free. Exactly 54 previously unassigned targets gain
+mappings. Across 100 programs, 6,156 targets are mapped, 1,653 have no
+assignment, 162 lack a velocity layer and 129 have provisional shared PCM.
+See the [independent replay](qualification.md#six-more-tom-groups) for
+the separate audio checks.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)
