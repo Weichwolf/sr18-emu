@@ -44,6 +44,28 @@ class BassSustainTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 detuned_partials(signal, signal, hz)
 
+    def test_low_bass_measurement_retains_separate_standard_partial(self):
+        import numpy as np
+        from bass_sustain import compare_partials
+
+        time = np.arange(RATE) / RATE
+        overtone = .2 * np.sin(2 * np.pi * 49 * time)
+
+        def stereo(hz):
+            tone = np.sin(2 * np.pi * hz * time) + overtone
+            return np.column_stack((tone, tone))
+
+        pair = stereo(24.5), stereo(24.5 * 2 ** (1 / 1200))
+        for row in compare_partials(*pair, RATE):
+            self.assertAlmostEqual(row["reference_hz"], 49, places=2)
+            self.assertLess(abs(row["error_cents"]), .1)
+        for row in compare_partials(*pair, RATE, minimum_hz=20):
+            self.assertAlmostEqual(row["reference_hz"], 24.5, places=2)
+            self.assertAlmostEqual(row["error_cents"], 1, delta=.03)
+        for bound in (19, 36, float("nan"), None):
+            with self.assertRaises(ValueError):
+                compare_partials(*pair, RATE, minimum_hz=bound)
+
     def test_sustained_partial_includes_last_window_and_excludes_release(self):
         import numpy as np
         from bass_sustain import compare_partials

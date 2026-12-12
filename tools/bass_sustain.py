@@ -59,13 +59,16 @@ def detuned_partials(single, pair, frequency):
     return rows
 
 
-def compare_partials(reference, rendered, gate):
+def compare_partials(reference, rendered, gate, *, minimum_hz=35):
     """Track the strongest sustained partial in each signal up to Note Off.
 
     Inputs are onset-aligned stereo floats at 44.1 kHz. This measures the
     dominant partial, which may differ from the fundamental. A change of
     harmonic must remain visible even if the original peak still exists.
+    Use 20 Hz for a separate comparison including low bass fundamentals.
     """
+    if not isinstance(minimum_hz, (int, float)) or not 20 <= minimum_hz <= 35:
+        raise ValueError("expected a lower frequency bound from 20 to 35 Hz")
     start, width = RATE // 4, 11 * RATE // 20
     if not isinstance(gate, (int, np.integer)) or gate < start + width:
         raise ValueError("need at least 800 ms before Note Off")
@@ -79,7 +82,7 @@ def compare_partials(reference, rendered, gate):
     size = 1 << (4 * width - 1).bit_length()
     window = np.hanning(width)
     frequencies = np.fft.rfftfreq(size, 1 / RATE)
-    band = np.flatnonzero((frequencies >= 35) & (frequencies <= 4000))
+    band = np.flatnonzero((frequencies >= minimum_hz) & (frequencies <= 4000))
 
     def peak(samples):
         signal = samples - samples.mean()
