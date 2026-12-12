@@ -14,6 +14,29 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_interpolation_loss_uses_one_bounded_stereo_gain(self):
+        import numpy as np
+        from pad_source import compensate_envelope
+
+        audio = np.zeros((RATE, 2))
+        audio[:RATE // 2] = (0.5, -0.25)
+        pcm = np.tile(np.array([8000, -4000], dtype="<i2"), (8000, 1))
+        result = compensate_envelope(audio, pcm, 8000, 0)
+        np.testing.assert_array_equal(result[100], np.rint(pcm[100] * 10 ** 0.1))
+        np.testing.assert_array_equal(result[-100:], pcm[-100:])
+        self.assertLessEqual(np.max(np.abs(result[:, 0] + 2 * result[:, 1])), 1)
+        np.testing.assert_array_equal(compensate_envelope(audio, pcm[:40], 8000, 0), pcm[:40])
+
+    def test_mono_compensation_checks_downmix_and_clipping(self):
+        import numpy as np
+        from pad_source import compensate_envelope
+
+        audio = np.tile([0.9, -0.9], (RATE // 10, 1))
+        pcm = np.full((800, 1), 30000, dtype="<i2")
+        np.testing.assert_array_equal(compensate_envelope(audio, pcm, 8000, 6), pcm)
+        with self.assertRaisesRegex(ValueError, "would clip"):
+            compensate_envelope(abs(audio), pcm, 8000, 6)
+
     def test_rumble_filter_preserves_phase_and_rejects_invalid_cutoffs(self):
         import numpy as np
         from pad_source import remove_rumble

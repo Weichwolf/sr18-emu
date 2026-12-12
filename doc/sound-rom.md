@@ -1270,6 +1270,45 @@ The packed endpoints and loop entries are zero. The 32 MiB image has
 now has 6,033 mapped, 129 provisional, 1,776 without an explicit
 assignment and 162 without a matching layer.
 
+### Tuned drum pad 2
+
+Start with the [compact bank](#compact-packing). Indexed dry comparisons
+suggest MD000091 for drum slot 2 in programs 57, 59, 61, 63 and 67.
+On channel 10, note 38, record a dry strike tuned up one semitone and
+a factory strike with master effects bypassed for each program. Use
+velocity 80, a 650 ms gate and a 1,700 ms window. Run
+`tools/fit_pad_mix.py` with `--consensus` and the 0.12 dB tolerance.
+Each pair admits one setting. Levels in program order are 78, 82, 81,
+84 and 85. All five use pan 50 and tune +1. Set attack 0, decay 99,
+filter 99, output 0, EQ 0 and send 0 for this bypass comparison.
+
+Keep the three velocity selectors on D091V080. Replace its 6,368 stereo
+frames at 8,300 Hz with a fit from the indexed velocity-112 dry strike
+held for 1,550 ms. Remove the old source gain since the fit applies it.
+
+```sh
+python3 tools/pad_source.py "$manifest" \
+  fb8d526165c81027e57ad8c091d6e94d921d804d33bc131e8ec0c694eeb7cfad \
+  D091V080.wav --stereo --frames 8060 --rate 7000 \
+  --gain-db 5.341612341406989 --compensate
+```
+
+The optional correction compares the captured and predicted stereo
+power in complete 25 ms windows on the root-key player grid. Use one
+gain for both channels, interpolated between window centers. Limit
+the boost to 2 dB and use unity for source blocks below −80 dBFS or
+silent predictions. This can recover level lost to interpolation.
+Frequencies outside the stored bandwidth remain missing.
+
+Build with zero-crossing alignment. The image has SHA-256
+`6d942e42964eb71696416613b6ea93afa66cb17805a33d3fc00b2d16829179ab`
+and 200 bytes free. All 992 other sample bodies match the compact bank.
+All 993 records have zero endpoints and zero at each declared loop
+start. The [hardware comparison](qualification.md#drum-pad-2-with-index-91)
+covers the 15 newly mapped cases. The 8,100 targets now include 6,048
+mapped, 129 provisional shared PCM, 1,761 without assignments and 162
+missing a layer.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)
