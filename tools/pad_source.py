@@ -89,6 +89,32 @@ def splice_tail(prefix, longer, rate, *, offset, start, stop, end, reject_below_
     return joined
 
 
+def extend_wav(path, longer, rate, splice_frames):
+    """Scale a longer anchor to a stored fit with one linked gain across channels."""
+    offset, start, stop, end = splice_frames
+    with wave.open(str(path), "rb") as source:
+        channels = source.getnchannels()
+        frames = source.getnframes()
+        if source.getframerate() != rate or source.getsampwidth() != 2 or channels != longer.shape[1]:
+            raise ValueError("stored fit must match the anchor rate and channels and use PCM16")
+        raw = source.readframes(frames)
+    if frames < 4 or len(raw) != frames * channels * 2 or offset < 0 or not frames < end <= len(longer) - offset:
+        raise ValueError("expected a complete prefix and a longer aligned anchor")
+    prefix = np.frombuffer(raw, dtype="<i2").reshape(frames, channels).astype(float)
+    aligned = longer[offset:].astype(float)
+    # Use the attack to catch a wrong source or offset before fitting the full overlap.
+    for left, right in zip(prefix[:frames // 2].T, aligned[:frames // 2].T, strict=True):
+        x, y = left - left.mean(), right - right.mean()
+        norm = np.linalg.norm(x) * np.linalg.norm(y)
+        if not np.isfinite(norm) or norm == 0 or (x @ y) / norm < .995:
+            raise ValueError("stored attack does not match the longer anchor")
+    overlap = aligned[:frames].ravel()
+    scale = (prefix.ravel() @ overlap) / (overlap @ overlap)
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError("expected positive anchor gain")
+    return splice_tail(prefix, aligned * scale, rate, offset=0, start=start, stop=stop, end=end)
+
+
 def apply_gain_curve(pcm, rate, points):
     """Interpolate linked or independent stereo gains in dB before rounding."""
     data = np.asarray(points, dtype=float)
@@ -251,8 +277,11 @@ def main():
     parser.add_argument("--tail-dc-ms", type=int, help="Start removing local DC drift at this position in ms")
     parser.add_argument("--preserve-attack", type=Path, metavar="WAV",
                         help="Require the first 120 ms to match this earlier PCM fit exactly")
-    parser.add_argument("--tail-source", nargs=2, metavar=("MANIFEST", "SHA256"),
-                        help="Join another dry take of the same layer, index, note and velocity")
+    join = parser.add_mutually_exclusive_group()
+    join.add_argument("--tail-source", nargs=2, metavar=("MANIFEST", "SHA256"),
+                      help="Join another dry take of the same layer, index, note and velocity")
+    join.add_argument("--extend-wav", type=Path, metavar="WAV",
+                      help="Extend an existing PCM16 fit with the longer anchor from this capture")
     parser.add_argument("--tail-anchor-ms", type=int, help="Held interval of the second take")
     parser.add_argument("--splice-frames", type=int, nargs=4, metavar=("OFFSET", "START", "STOP", "END"),
                         help="Signed tail offset, crossfade bounds and exclusive end on the stored grid")
@@ -272,13 +301,22 @@ def main():
                                  gain_db=args.gain_db, stereo=args.stereo, anchor_ms=args.anchor_ms,
                                  tail_ms=args.tail_anchor_ms, splice_frames=args.splice_frames,
                                  cutoff_hz=args.tail_cutoff_hz or 0)
+        elif args.extend_wav:
+            if not args.anchor_ms or not args.splice_frames:
+                parser.error("--extend-wav requires --anchor-ms and --splice-frames")
+            if args.tail_anchor_ms is not None or args.tail_cutoff_hz is not None:
+                parser.error("second take settings require --tail-source")
+            longer = prepare(args.manifest, args.digest, args.rate, None, args.gain_db,
+                             stereo=args.stereo, highpass_hz=args.highpass_hz, compensate=args.compensate,
+                             anchor_ms=args.anchor_ms)
+            pcm = extend_wav(args.extend_wav, longer, args.rate, args.splice_frames)
         else:
             if any(v is not None for v in (args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
-                parser.error("tail splice settings require --tail-source")
+                parser.error("tail splice settings require --tail-source or --extend-wav")
             pcm = prepare(args.manifest, args.digest, args.rate, args.frames, args.gain_db,
                           stereo=args.stereo, highpass_hz=args.highpass_hz, compensate=args.compensate,
                           anchor_ms=args.anchor_ms)
-        if points or args.tail_source:
+        if points or args.tail_source or args.extend_wav:
             pcm = apply_gain_curve(pcm, args.rate, points or [(0, 0)])
         if args.tail_dc_ms is not None:
             pcm = remove_tail_offset(pcm, args.rate, args.tail_dc_ms)

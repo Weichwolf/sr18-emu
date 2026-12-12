@@ -8255,3 +8255,46 @@ No firmware render clipped or ended on an unmatched word.
 JACK printed memory lock warnings during the changes. Verify
 64 frames, four routes and both sensitivity indices at 28 after
 each run.
+
+### Five stored tail extensions across 33 factory programs
+
+Use 34 affected strikes from the 47-pad trial as development
+data for the [five stored fits](sound-rom.md#extending-five-more-stored-drum-and-percussion-fits).
+At the standard ±6 ms alignment search, 25 pass on the original
+bank. Trial `dbe5001f` passes 29 after extending the five records
+and adjusting Mf and GB by +1.43 dB, NQ by +0.88, GI by +0.75
+and Fw by −4.93. Trial `d32c2488` passes 31 with no adjustment
+on Mf and GB, +0.15 on GI, −1.8 on Fw and the same NQ gain.
+Both trials reproduce the comparison metrics of 62 unchanged
+control strikes exactly.
+
+Freeze `d32c2488` before recording all 112 affected grid targets
+on hardware. Play factory settings with master effects bypassed,
+350 ms gates and 1100 ms capture windows. Reproduce the same
+MIDI schedules on firmware 1.02. For the final trial change
+only Fw to −0.45 dB, verify that all other packed sample records
+are identical, then independently record all six Fw targets
+again on programs 78 and 89. Retain the original 106 comparisons
+on the other four sources. Errors are maxima in dB.
+
+| Data | Alignment search | Passes | Note RMS | Audible interval | Dominant octave |
+|---|---:|---:|---:|---:|---:|
+| d32c2488 hardware | ±6 ms | 109/112 | 0.3831 | 1.3430 | 1.1899 |
+| d32c2488 hardware | ±10 ms | 110/112 | 0.3831 | 1.2242 | 0.8210 |
+| 6b7feeeb new Fw | either | 6/6 | 0.2487 | 0.3491 | 0.2648 |
+| Combined | ±6 ms | 111/112 | 0.3831 | 1.3430 | 1.1899 |
+| Combined | ±10 ms | 112/112 | 0.3831 | 0.6217 | 0.8210 |
+
+Program 33 percussion 11 at velocity 80 remains outside the
+standard interval limit. Widening the diagnostic search moves
+the alignment from −215 to −383.25 frames, increases minimum
+attack correlation from 0.082 to 0.989 and reduces the worst
+interval error to 0.222 dB. Keep the standard result visible.
+Neither alignment measures absolute latency.
+
+All 118 fresh WAV hashes are distinct and disjoint from the
+previous 141 strikes. All captures have complete tails, no
+clipping, zero XRuns and zero lost MIDI events at 44.1 kHz with
+512 frames. Firmware renders ended on stereo pairs with no
+clipping. JACK printed memory lock warnings. Both restoration
+checks found 64 frames, four routes and preamps 28/28.
