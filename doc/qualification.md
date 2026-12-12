@@ -1259,6 +1259,73 @@ in a 50 ms window. All 73 decay failures peaked in the first 50 ms
 after Note Off, reaching 21.782 dB. Only 21 takes passed all listed
 audio checks together. Stock processing and onset timing remain open.
 
+### Bass capture pre-roll
+
+The fitted WAVs included up to 44 capture frames before the onset bin.
+The [pre-roll trial](sound-rom.md#checking-the-bass-capture-pre-roll)
+found quiet shared cuts in 34 of 57 looped sources and kept the remaining
+23 unchanged. Repacking with zero crossings saved 3,240 bytes and left
+5,513 mapped targets. The trial image SHA-256 is
+`42cab91daacf6387feb50382503d580e3346726ce22d7674a5cda2c4818c9d67`.
+The packed loops kept the same period and PCM. Firmware 1.02 used the
+same MIDI bytes and cycle deadlines in both runs.
+
+Use fixed hardware windows for the comparison. Detect both attacks with
+`match_preset_audio.load_attack`. Obtain the fractional shift from
+`ReferenceAudio([hardware]).compare(rendered, fractional=True)` using
+the calibrated polarity. Start the hardware windows at the detected
+hardware frame, and the firmware windows at its detected frame minus
+that shift. Use the same 20 Hz high-pass filter and nominal Note Off
+relative to this origin. A change in firmware onset then leaves the
+hardware samples in each window unchanged. This is an attack-aligned
+diagnostic. It cannot establish the absolute MIDI transport delay.
+
+Rescore the two prior batches independently using these fixed windows.
+At index 600 the 30-frame cut at 32,048 Hz advanced the matched attack by
+about 0.96 ms. If windows follow the firmware detector, the apparent
+50 ms decay pass count jumps from 36 to 99 of 102. With the hardware
+windows fixed, exactly the same 42 takes passed in each image. Median
+worst-window error fell from 7.554 to 2.767 dB. Both figures exceed 1 dB.
+
+In the other 95 comparisons the decay pass count rose from 21 to 29.
+Six previously passing attacks now missed the 0.5 dB RMS limit in
+programs 42, 45 and 46 at both velocities. The worst initial error
+reached 1.602 dB. Whole-note RMS still passed for 93 and the dominant
+band and pitch passed for all 95. Keep these results separate from the
+earlier measurements, whose window origins differ.
+
+The earlier 5.8 and 6.7 second hardware takes of index 600 at velocity 80
+also exercised the loop. With the same hardware origin and preceding
+loop as release reference, the firmware −6 dB crossing led by 1.79 and
+1.63 ms before trimming and 0.77 and 0.45 ms afterwards. After the
+cut the maximum held error after 4.9 seconds was 0.510 dB and the
+repeat-rate error was below 0.0002 cent. Both first 100 ms release
+windows still failed the 1 dB check.
+
+After freezing the trial, record notes 52, 60, 52, 60, 43, 52, 60 and
+60 in programs 04, 05, 09, 19, 32, 33, 43 and 50 respectively. Play
+velocities 48 and 112 using dry settings. Keep the Note On schedule
+identical across the 1,350 and 1,750 ms gates. All 32 independent
+hardware takes were complete at 44.1 kHz and 1,024 frames with zero
+XRuns and no reported MIDI drops. JACK returned to 64 frames with all
+four routes and both sensitivities at 28.
+
+Both images passed whole-note RMS on 28/32 takes and dominant band and
+pitch on 32/32. The 1 dB decay count improved from 6 to 12 of 32.
+Against the longer controls, the median absolute difference in the
+paired −6 dB crossing fell from 2.132 to 0.249 ms. The number within
+1 ms rose from 1 to 12 of 16. Both velocities of programs 04 and 32
+remained outside tolerance and the worst error was 3.265 ms.
+
+The hardware schedules and firmware input contained the same three-byte
+Note Off messages at the planned gates. Within each image the short and
+held SPORT0 traces agreed for 5 ms before each short gate. Across images
+all 16 first differences occurred at exactly the same native frame and
+slot, 112,996–181,092 core cycles (0.282–0.453 ms) after the final byte.
+The change in acoustic crossing therefore occurred without shifting
+the firmware's first response to Note Off. Physical DIN arrival times
+remain unmeasured. Keep the cut optional because of the attack regressions.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
