@@ -11,6 +11,49 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the pad fitter")
 class AssignFactoryPadsTest(unittest.TestCase):
+    def test_decay_evidence_only_filters_matching_bypass_candidates(self):
+        from assign_factory_pads import resolve_decay
+
+        key = dict(program=28, layer="drum", pad=11, note=51)
+        measured = dict(key, decay=95)
+        fits = [dict(level=level, pan=61, tune=1, decay=decay)
+                for level in (90, 91) for decay in (95, 96)]
+        bypass = dict(key, profile="preset-bypass", candidates=fits)
+        stock = dict(bypass, profile="stock")
+        original, narrowed = resolve_decay([stock, bypass], [measured])
+        self.assertEqual(original, stock)
+        self.assertEqual(narrowed["candidates"], fits[::2])
+        self.assertEqual(len(bypass["candidates"]), 4)
+        for tests, reason in (([measured, measured], "duplicate"),
+                              ([dict(measured, note=52)], "missing bypass"),
+                              ([dict(measured, decay=None)], "inconclusive"),
+                              ([dict(measured, decay=97)], "absent from fits")):
+            with self.assertRaisesRegex(ValueError, reason):
+                resolve_decay([stock, bypass], tests)
+
+    def test_decay_manifest_resolves_ambiguity_after_checking_original_report(self):
+        from unittest.mock import patch
+        from assign_factory_pads import proposals
+        from fit_pad_mix import pad_consensus
+
+        key = dict(program=28, layer="drum", pad=12)
+        evidence = dict(firmware_sha256="fw", assignments=[dict(key, gain_compatible_indices=[404, 406])])
+        raw = json.dumps(evidence).encode()
+        fits = [dict(level=98, pan=60, tune=0, decay=code) for code in (94, 95, 96)]
+        takes = [dict(key, note=53, profile="preset-bypass", observed_sha256="hit",
+                      comparisons=[dict(candidates=fits)])]
+        report = dict(firmware_sha256="fw", takes=takes, consensus=pad_consensus(takes),
+                      kit_levels_sha256=sha256(raw).hexdigest(), assignment_candidates=[])
+        measured = dict(pads=[dict(key, note=53, decay=95)])
+        with patch("assign_factory_pads.analyze_decay", return_value=measured) as analyze:
+            choice, = proposals(report, raw, include_shared=True, decay_tests=["manifest"])
+            analyze.assert_called_once_with("manifest")
+            self.assertEqual(choice["controls"], fits[1])
+            self.assertEqual(choice["candidate_indices"], [404, 406])
+            with self.assertRaisesRegex(ValueError, "no eligible"):
+                proposals(report, raw, decay_tests=["manifest"])
+        self.assertEqual(report["consensus"], pad_consensus(takes))
+
     def test_rebuild_evidence(self):
         from assign_factory_pads import proposals
         from fit_pad_mix import assignment_candidates, pad_consensus
