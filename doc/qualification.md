@@ -5804,3 +5804,80 @@ Both reported a memory lock warning and zero preparation periods.
 
 Both runs failed the live criteria. The latency here uses the JACK
 frame timeline, which includes gaps from missing audio periods.
+
+### Paired tests of the six extended drum sounds
+
+Use firmware 1.02, Blackfin `b8a6bc2`, 44.1 kHz and OCTA-CAPTURE
+inputs 5 and 6 at gain index 28. Record 18 indexed dry strikes with
+a 3,600 ms gate and a separate 57 effects-bypassed preset strikes
+with a 250 ms gate. Test candidate fits at velocities 48, 80 and 112.
+The previous image `84225a1c` used decay 0 on ten of the selected pads.
+With those settings, both 306 and 317 lost over 15 dB relative to
+hardware during the first 50 ms after note-off at velocity 80.
+
+A first trial with longer samples but unchanged decay passed eight
+of fifteen strikes on 355 and 388. With decay 99 it passed fourteen.
+For 306 and 317, simply reducing source rates with the old start
+depths changed the attack. In program 23 at velocity 48 the attack
+correlation in one channel fell below 0.75. Fit the quantized start
+differences as described in [the sound ROM notes](sound-rom.md#extending-six-drum-sounds-in-programs-6889).
+
+For the independent comparison, record another 57 strikes with
+650 ms gates. Use the same hardware WAV for both ROMs per strike.
+Check distinct hashes from the fitting set and identical MIDI event
+streams on replay. Keep the fixed polarity inversion, +12 dB correction
+and 1/16-frame alignment. Score absolute note RMS error at 0.5 dB,
+audible 50 ms windows at 1 dB and dominant octaves in the first two
+60 ms windows at 1.5 dB. Compare unrounded errors to those limits.
+
+The table gives the pass count on the original and extended
+(`f4640e76`) images and the largest errors in dB on the extended image.
+
+| Index | Strikes | Pass before | Pass after | Note | Window | Octave |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 192 | 6 | 4 | 5 | 0.156 | 1.0004 | 1.062 |
+| 306 | 3 | 0 | 3 | 0.055 | 0.187 | 0.018 |
+| 317 | 3 | 0 | 3 | 0.043 | 0.290 | 0.012 |
+| 355 | 6 | 2 | 6 | 0.171 | 0.717 | 0.531 |
+| 356 | 3 | 0 | 2 | 0.098 | 1.129 | 0.442 |
+| 388 | 9 | 0 | 8 | 0.287 | 1.204 | 1.195 |
+| 389 | 24 | 0 | 0 | 0.836 | 1.942 | 2.000 |
+| 400 | 3 | 0 | 3 | 0.284 | 0.777 | 0.790 |
+
+Six strikes passed before the change. Those six and 24 others passed
+afterwards. Apart from index 389, only three windows failed. Program
+68 drum pad 6 at velocity 112 exceeded the limit by 0.000416 dB at
+2,300 ms. Program 74 drum pads 12 and 11 at velocity 48 missed at
+1,250 and 50 ms respectively.
+
+All 24 strikes on index 389 missed both the note and window checks.
+The largest errors now occur during the attack. In program 19 the
+right channel at velocity 80 was 1.93 dB low over the first 50 ms
+and 0.71 dB high over 450–500 ms. Use this set for calibration of
+the [linked gain curves](sound-rom.md#linked-gain-curves-for-index-389)
+and hold out new recordings for that change.
+
+Repeat all 24 index 389 strikes at a 450 ms gate. Compare identical
+MIDI and fresh hardware references with and without the linked curves.
+Before correction no strike passed. With `cdecde6a`, all 24 passed
+the note check, 22 passed the window check, 22 passed the octave
+check and 21 passed all three. The maximum note error was 0.220 dB.
+
+| Program | Pad | Velocity | Remaining failures |
+| --- | ---: | ---: | --- |
+| 19 | 11 | 48 | Octave 2.643 dB |
+| 43 | 11 | 112 | Window 37.806 dB and octave 35.959 dB |
+| 87 | 11 | 112 | Window 1.111 dB at 1,500 ms |
+
+The program 43 comparison placed the hardware attack about 14 ms
+after the emulator attack, versus about 68 ms on the other two
+velocities. The minimum channel correlation in the first 60 ms
+was 0.025. Program 19 at velocity 48 also had poor alignment.
+Keep both failures pending more timing evidence. The reduced rate
+also limits high-frequency fidelity. Passing the three level tests
+alone does not establish waveform or timing equivalence.
+
+The ten accepted sessions contained 156 usable strikes, no missing
+attacks, clipping, unfinished tails, XRuns or dropped MIDI events.
+Discard a separate 12-strike attempt with one XRun and repeat it
+in full. Use 1,024 frames for acquisition and restore 64 afterwards.

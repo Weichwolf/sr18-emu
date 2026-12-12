@@ -189,6 +189,25 @@ def mono_reductions(old_image, old_inventory, image, inventory):
     return changes
 
 
+def one_shot_rate_changes(old_inventory, inventory):
+    """Compare packed duration and PCM cost when the playback rate changes."""
+    previous = {s["name"]: s for s in old_inventory["samples"]}
+    changes = []
+    for current in inventory["samples"]:
+        old = previous.get(current["name"])
+        if old is None or old["loop_index"] is not None or current["loop_index"] is not None:
+            continue
+        before, after = old["sample_rate_hz"], current["sample_rate_hz"]
+        if before == after:
+            continue
+        first, last = old["frames_per_channel"], current["frames_per_channel"]
+        changes.append(dict(name=current["name"], before_rate_hz=before, after_rate_hz=after,
+                            before_frames=first, after_frames=last,
+                            duration_delta_ms=1000 * (last * before - first * after) / (before * after),
+                            saved_pcm_bytes=2 * (first * old["channel_count"] - last * current["channel_count"])))
+    return changes
+
+
 def sample_changes(before, after):
     """Track sample content and selection, ignoring directory renumbering."""
     old_image, old_inventory, old_report = before
@@ -206,6 +225,7 @@ def sample_changes(before, after):
             "removed": sorted(old.keys() - new.keys()), "modified": sorted(modified), "targets": affected,
             "extensions": sample_extensions(old_image, old_inventory, image, inventory),
             "shortenings": sample_shortenings(old_image, old_inventory, image, inventory),
+            "one_shot_rate_changes": one_shot_rate_changes(old_inventory, inventory),
             "mono_reductions": mono_reductions(old_image, old_inventory, image, inventory)}
 
 

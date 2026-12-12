@@ -14,6 +14,17 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_gain_curve_interpolates_db_and_preserves_stereo_edges(self):
+        import numpy as np
+        from pad_source import apply_gain_curve
+
+        pcm = np.array([[0, 0], [100, -50], [100, -50], [100, -50], [0, 0]], dtype="<i2")
+        result = apply_gain_curve(pcm, 2000, [(0, 0), (1, 20)])
+        np.testing.assert_array_equal(result, [[0, 0], [316, -158], [1000, -500], [1000, -500], [0, 0]])
+        for points in ([(1, 0)], [(0, 0), (0, 1)], [(0, 0), (2.5, 0)], [(0, float("nan"))], [(0, 60)]):
+            with self.assertRaises(ValueError):
+                apply_gain_curve(pcm, 2000, points)
+
     def test_anchor_extension_preserves_the_attack_and_zero_endpoints(self):
         import numpy as np
         from pad_source import encode_anchor

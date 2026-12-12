@@ -4101,3 +4101,101 @@ The updated image has SHA-256
 `84225a1c345c04d79fc7160f6693fab7b1146eab03652abe5cbd0fa436e937fa`.
 Only those two packed samples changed. All 8,100 mapping rows and
 the 306 bytes of remaining space are unchanged.
+
+### Extending six drum sounds in programs 68–89
+
+The aligned `84225a1c` bank left 306 bytes free. Extending the 13
+one-shots below at their previous rates would cost about 396 kB.
+Use `program_coverage.py --sample-baseline` to compare the packed
+recordings and mapped rows. The new `one_shot_rate_changes` list
+reports both rates, frame counts, duration change in milliseconds
+and signed PCM bytes saved, including all channels. It excludes looped
+sources and directory overhead. A lower rate can still cost space
+when retaining a longer tail.
+
+Record indices 192, 355, 356, 388, 389 and 400 dry in kit 00 on
+drum pad 1 at velocities 48, 80 and 112. Use a 3,600 ms gate and
+4,700 ms window. At the 13 source velocities the first 60 ms correlate
+with the original dry recordings at 0.9964 or better. The second 60 ms
+reach 0.9718 or better. The absolute attack level differences stay
+below 0.012 dB.
+
+Refit with `pad_source.py --anchor-ms`. Use the new takes wherever
+the previous gate leaves less than 10 ms after the requested interval.
+Keep the channel count, the plan gain and the velocity assignments.
+Estimate initial gain from the RMS of the previous source WAV over
+a 250 ms fit excluding its last 50 frames. After comparing with the
+250 ms gate recordings, adjust the fit gains for indices 355, 356,
+388 and 389. The table gives final gain before the plan adjustment.
+
+| Record | Input | ms | Hz | Frames | Gain dB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| D192V080 | new | 1850 | 31600 | 58460 | 13.467292955146707 |
+| D192V112 | archive | 2370 | 22000 | 52140 | 10.766355225590114 |
+| D355V048 | new | 1870 | 20500 | 38334 | 18.35865013057548 |
+| D355V080 | archive | 2550 | 22000 | 56100 | 13.66731243091259 |
+| D356V048 | new | 1730 | 23200 | 40136 | 18.55761098651471 |
+| D356V080 | new | 2070 | 23200 | 48024 | 14.178503416631736 |
+| D356V112 | archive | 2420 | 23200 | 56144 | 10.961367309039884 |
+| D388V048 | new | 2070 | 22000 | 45540 | 17.97788589329275 |
+| D388V080 | archive | 2400 | 25600 | 61440 | 13.480434562255882 |
+| D388V112 | archive | 2570 | 25600 | 65792 | 11.149154006134102 |
+| D389V048 | archive | 970 | 18400 | 17849 | 19.001841136283762 |
+| D389V080 | new | 1840 | 18400 | 33856 | 14.260514865104986 |
+| D400V080 | new | 1900 | 22000 | 41800 | 13.689447534126755 |
+
+The extended records cost 328,714 bytes. Four other sources save
+338,326 bytes at new rates without changing their channel counts.
+Use the same source WAVs and set the plan rates as follows.
+
+| Record | Previous Hz | New Hz | PCM bytes saved |
+| --- | ---: | ---: | ---: |
+| S306V080 | 45744 | 22740 | 69570 |
+| S306V112 | 45744 | 15000 | 92232 |
+| S317V080 | 44318 | 22095 | 81772 |
+| S317V112 | 44318 | 19697 | 94752 |
+
+For both 317 sources use the reference gain correction of
+−5.200579569706381 dB. The earlier 250 ms comparison measured a
+5.19–5.27 dB excess in the first 60 ms. Set the first selected frame
+of S317V080 to 173. Retain the original end frame.
+
+The velocity-dependent start is quantized. Estimate the number of
+steps for velocity `v` and depth `d` using `q = (127-v)*d // 127`
+and `steps = q*q // 2`, with about 43.4 source frames per step.
+For 306, reducing the depth from 5 to 4 changes the predicted
+difference between velocities 48 and 80 from four steps to two.
+For 317, reducing depth from 9 to 5 changes it from eight to four.
+The 173-frame trim compensates for the original four steps at
+velocity 80. These settings target the sampled velocities only.
+
+Set decay from 0 to 99 on drum pad 11 of programs 19, 20, 21, 32,
+43, 50, 77 and 87, drum pad 7 of program 23 and drum pad 9 of
+program 48. With decay 0 those recordings lost the release after
+note-off. The [paired hardware comparison](qualification.md#paired-tests-of-the-six-extended-drum-sounds) tests the
+new settings with longer gates.
+
+The resulting aligned image has SHA-256
+`f4640e760bf6a1624a74d40bfe4d3b6b8ce1c80f8c8e7e9bba2efe23fb0d9393`
+with 9,918 bytes free. All 8,100 mapping rows remain identical.
+The 17 modified records affect 57 mapped rows. All 999 records have
+zero endpoints and all looped records are unchanged.
+
+#### Linked gain curves for index 389
+
+Use the fitted gains above, followed by the adjustments below. Supply
+one `--gain-point MS DB` argument per column to `pad_source.py` in
+increasing order. The first point must be at 0 ms. Interpolate in dB
+on the stored frame grid, hold the last value through the end and
+apply the same gain to both channels. Check for PCM16 overflow before
+writing. The original plan gain still applies when building the ROM.
+
+| Source | 0 ms | 30 ms | 80 ms | 130 ms | 180 ms | 280 ms | 480 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| D389V048 | 1.65 | 1.65 | 0.45 | −0.25 | −0.55 | −0.80 | −0.95 |
+| D389V080 | 1.95 | 1.95 | 0.75 | 0 | −0.25 | −0.45 | −0.72 |
+
+Rebuilding these two WAVs from the dry takes with the CLI reproduced
+both hashes exactly. The resulting ROM has SHA-256
+`cdecde6ae545802f4be81677238e5ddabc1f5d0012522423f8f7504d9b97ed1e`.
+Only these two packed records changed relative to `f4640e76`.

@@ -65,6 +65,20 @@ def compensate_envelope(audio, pcm, rate, gain_db):
     return result.astype("<i2")
 
 
+def apply_gain_curve(pcm, rate, points):
+    """Interpolate dB on the stored frame grid with one gain for all channels."""
+    times, gains = np.asarray(points, dtype=float).T
+    if (not np.isfinite(times).all() or not np.isfinite(gains).all()
+            or times[0] != 0 or np.any(np.diff(times) <= 0) or times[-1] * rate >= len(pcm) * 1000):
+        raise ValueError("expected increasing gain points within the sample starting at 0 ms")
+    curve = np.interp(np.arange(len(pcm)) * 1000 / rate, times, gains)
+    with np.errstate(over="ignore", invalid="ignore"):
+        adjusted = np.rint(pcm * 10 ** (curve[:, None] / 20))
+    if not np.isfinite(adjusted).all() or np.any((adjusted < -32768) | (adjusted > 32767)):
+        raise ValueError("gain curve would clip")
+    return adjusted.astype("<i2")
+
+
 def encode_anchor(audio, rate, gain_db, *, stereo=False):
     """Reproduce the original anchor fit over a longer capture interval."""
     if not 2 <= rate <= PLAYER_RATE or not math.isfinite(gain_db):
@@ -134,6 +148,8 @@ def main():
     length.add_argument("--frames", type=int, help="Stored frames per channel before alignment")
     length.add_argument("--anchor-ms", type=int, help="Refit an anchor using this many ms including lead-in")
     parser.add_argument("--gain-db", type=float, required=True)
+    parser.add_argument("--gain-point", type=float, nargs=2, action="append", metavar=("MS", "DB"),
+                        help="Repeat for linked gain after fitting. Start at 0 ms and hold the last gain.")
     parser.add_argument("--stereo", action="store_true", help="Fit left and right separately")
     parser.add_argument("--highpass-hz", type=int, help="Optional −6 dB frequency for low-frequency noise removal")
     parser.add_argument("--compensate", action="store_true", help="Correct local interpolation loss by up to 2 dB")
@@ -142,6 +158,8 @@ def main():
         pcm = prepare(args.manifest, args.digest, args.rate, args.frames, args.gain_db,
                       stereo=args.stereo, highpass_hz=args.highpass_hz, compensate=args.compensate,
                       anchor_ms=args.anchor_ms)
+        if args.gain_point:
+            pcm = apply_gain_curve(pcm, args.rate, args.gain_point)
         with args.output.open("xb") as stream, wave.open(stream, "wb") as output:
             output.setparams((pcm.shape[1], 2, args.rate, 0, "NONE", "uncompressed"))
             output.writeframes(pcm.tobytes())
