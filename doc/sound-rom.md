@@ -3247,3 +3247,35 @@ names, pad mappings and loop points for that revision. The firmware update
 supplies the reader.
 When building a bank from line recordings, retain the original takes and record
 the provenance of each reconstructed sample, source rate, loop and layer.
+
+### Program 40 with individual pad tunings
+
+Use `preset_capture.py --profile dry --dry-tunes FILE` to select a sparse
+set of factory pads. The file contains a JSON array with one record per pad,
+for example `[{"program":40,"layer":"drum","pad":2,"tune":1}]`.
+Each record selects a drum or percussion pad and a signed semitone offset
+from −12 to +12. Property 42 is sent after selecting that pad. The
+`preset-tuned` manifest stores it as `dry_tune` on each take. Use
+`fit_pad_mix.py` with a separate bypass capture at the same velocity.
+
+For each of six uniquely indexed candidates, record the estimated tuning
+at velocity 80 with a 1,050 ms gate and a three-second window. Compare
+with the bypassed preset at 0.12 dB tolerance. Five pads give a unique
+level and pan with constant gain. Drum pad 7 requires `--fit-decay` and
+has a residual of 0.0161 dB RMS. Use decay 99 for the constant-gain pads.
+
+| Layer | Pad | Index | Level | Pan | Tune | Decay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Drum | 2 | 96 | 69 | 50 | +1 | 99 |
+| Drum | 3 | 103 | 62 | 47 | +8 | 99 |
+| Drum | 7 | 63 | 90 | 50 | +9 | 85 |
+| Percussion | 1 | 3 | 99 | 50 | +3 | 99 |
+| Percussion | 2 | 469 | 62 | 50 | +8 | 99 |
+| Percussion | 3 | 543 | 84 | 58 | +7 | 99 |
+
+The aligned image SHA-256 is
+`ab9e01732697d518bf1f06ef66ae665e9da07c1825e61ee02d7407f6344856a7`.
+The change from `f9d12ad7` affects 18 targets without changing PCM.
+Of 8,100 targets, 6,363 are mapped, 1,497 lack assignments, 111 lack
+layers and 129 use provisional shared PCM. Drum pads 5 and 11 and
+percussion pads 5, 7 and 11 still lack assignments in program 40.

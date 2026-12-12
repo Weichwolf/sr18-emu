@@ -15,6 +15,7 @@ import numpy as np
 
 from capture_audio import RATE, validate_manifest
 from fit_kit_levels import level_table
+from sample_capture import dry_pad_properties
 from match_preset_audio import (
     ALIGNMENT, CLIP_FRAMES, FLOOR, PHASES, WINDOW, MissingAttack,
     ReferenceAudio, load_attack, matching_blocker,
@@ -214,7 +215,7 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
     fitter = fit_tuned_pair if fit_tune else fit_pair
     frames = DECAY_FRAMES if fit_decay else CLIP_FRAMES
     references = defaultdict(list)
-    for key, path, m, take in recordings(dry_paths, ("preset-dry",)):
+    for key, path, m, take in recordings(dry_paths, ("preset-dry", "preset-tuned")):
         if selected(take) and matching_blocker(take) is None:
             references[key].append((path, m, take))
     results = []
@@ -242,6 +243,10 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                 solution["reason"] = str(error)
             else:
                 controls = dry_manifest["pad_properties"][take["layer"]]
+                if dry_manifest.get("profile") == "preset-tuned":
+                    tune = dry.get("dry_tune")
+                    dry_pad_properties(take["layer"], tune=tune)
+                    controls = controls | {"42": tune}
                 if (fit_tune or rank_tune) and controls["42"] != 0:
                     raise ValueError("tuning recovery requires an untransposed dry take")
                 ratios = pan_ratios(gains, controls["40"], controls["41"])
@@ -293,7 +298,7 @@ def pad_consensus(takes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("firmware", type=Path)
-    parser.add_argument("--dry", type=Path, action="append", required=True, help="Preset-dry manifest")
+    parser.add_argument("--dry", type=Path, action="append", required=True, help="Preset-dry or preset-tuned manifest")
     parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
     parser.add_argument("--program", type=int, action="append", choices=range(100), metavar="0..99",
                         help="Restrict observations to this factory program (repeatable)")
