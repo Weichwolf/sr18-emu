@@ -6209,3 +6209,61 @@ the six captures completed at 44.1 kHz and 512 frames with no XRuns,
 MIDI drops, clipped peaks or unfinished tails. JACK returned to 64
 frames with four routes and input sensitivities 28/28. The capture
 results do not qualify the emulator's live path or stock effects.
+
+#### Early shared factory pads at three velocities
+
+Use firmware 1.02, Blackfin `fac045b` and the
+[32 additional pads](sound-rom.md#shared-drum-and-percussion-records-in-programs-00-through-36)
+in image `44d34047`. After fitting the controls at velocity 80, take
+separate hardware recordings at velocities 48, 80 and 112. Bypass
+the master effects and send Note Off after 750 ms. Set the strike
+window from the previous bypassed tail measurement at velocity 80.
+
+| Last active bin end | Strike window | Pads | Strikes |
+|---|---:|---:|---:|
+| Through 600 ms | 1,650 ms | 21 | 63 |
+| Above 600 through 1,050 ms | 2,100 ms | 6 | 18 |
+| Above 1,050 through 3,000 ms | 3,550 ms | 5 | 15 |
+
+Check the recorded MIDI events, raw and extracted hashes and image
+digest against the coverage report. Verify the union of all three
+sessions against the 96 changed targets. Replay the events through
+the firmware and measure calibrated stereo note RMS, the worst
+audible 50 ms window and the dominant band in both 60 ms attack
+windows. Use limits of 0.5, 1 and 1.5 dB respectively.
+
+All 96 strikes were usable with complete tails and distinct WAV
+digests outside the fitting set. Their events matched the planned
+schedules. The table gives maximum absolute errors in dB by candidate
+pair. All strikes met the note RMS and dominant-band limits.
+
+| Possible indices | Strikes | All three limits met | Note RMS | Worst window | Dominant band |
+|---|---:|---:|---:|---:|---:|
+| 203, 204 | 6 | 6 | 0.0906 | 0.1796 | 0.0373 |
+| 216, 218 | 3 | 3 | 0.1343 | 0.3966 | 0.0244 |
+| 371, 376 | 3 | 3 | 0.2622 | 0.4918 | 0.1026 |
+| 404, 406 | 6 | 6 | 0.0559 | 0.3411 | 0.0722 |
+| 408, 411 | 57 | 56 | 0.2587 | 3.7181 | 0.0285 |
+| 437, 439 | 21 | 21 | 0.0193 | 0.8580 | 0.0255 |
+
+Program 16 percussion pad 7 at velocity 112 missed the tail limit.
+In the 1,000–1,050 ms window the left channel measured −83.018 dBFS
+on hardware and −79.300 dBFS on the emulator. The latter exceeds the
+−80 dBFS comparison floor. Keep the failure in the 95/96 result.
+
+Three further strikes at velocity 112 repeated the error (3.69–3.76 dB).
+After [correcting the local mean](sound-rom.md#correcting-the-end-of-s408v080)
+in image `5ccd2a50`, all three replay errors fell below 0.336 dB.
+Replay all 96 strikes and another 66 earlier references from the
+`24fe2843` bank. The 57 new and 66 earlier cases using S408V080 cover
+exactly the 123 targets affected by the PCM change. All 162 replays
+meet the three limits. These are regression results because the
+initial comparisons informed the correction.
+
+For an independent check after repacking, record program 16 percussion
+pad 7 again at velocities 48, 80 and 112 with a 1,000 ms gate and
+2,300 ms windows. All three pass with maximum errors of 0.2590 dB for
+note RMS, 0.3356 dB for audible windows and 0.0182 dB for dominant
+band. The new hardware sessions ran at 44,100 Hz and 512 frames with
+zero XRuns and zero lost MIDI events. Restore JACK to 64 frames after
+recording. Live performance and factory effects remain open.

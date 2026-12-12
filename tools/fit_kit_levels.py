@@ -147,10 +147,40 @@ def analyze(stream, matches, tolerance):
             "assignments": gain_compatible_assignments(gains, matches, sources, assignment_tolerance)}
 
 
+def analyze_reports(stream, reports, tolerance):
+    """Fit disjoint kit batches independently, retaining the source of every assignment."""
+    combined = None
+    seen = set()
+    batches = []
+    for evidence in reports:
+        matches = json.loads(evidence)
+        programs = sorted({pad["program"] for pad in matches["pads"]})
+        if not programs:
+            raise ValueError("empty match report")
+        if seen.intersection(programs):
+            raise ValueError("overlapping programs in match reports")
+        seen.update(programs)
+        result = analyze(stream, matches, tolerance)
+        batches.append({"matches_sha256": sha256(evidence).hexdigest(), "programs": programs})
+        if combined is None:
+            combined = result
+        else:
+            combined["sources"].extend(result["sources"])
+            combined["assignments"].extend(result["assignments"])
+    if combined is None:
+        raise ValueError("expected at least one match report")
+    if len(batches) == 1:
+        combined["matches_sha256"] = batches[0]["matches_sha256"]
+    else:
+        combined["batches"] = batches
+    return combined
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("firmware", type=Path, help="Original v1.02 Blackfin loader")
-    parser.add_argument("matches", type=Path, help="JSON report from match_preset_audio.py")
+    parser.add_argument("matches", type=Path, nargs="+",
+                        help="Match reports for disjoint program sets, each fitted independently")
     parser.add_argument("--gain-tolerance-db", type=float, default=0.05)
     parser.add_argument("--bass-reference-level", type=int, metavar="LEVEL",
                         help="Estimate bass header levels relative to a calibrated kit 00 level")
@@ -158,13 +188,11 @@ def main():
     if not math.isfinite(args.gain_tolerance_db) or args.gain_tolerance_db <= 0:
         parser.error("expected a finite positive gain tolerance")
     try:
-        evidence = args.matches.read_bytes()
         stream = args.firmware.read_bytes()
-        result = analyze(stream, json.loads(evidence), args.gain_tolerance_db)
+        result = analyze_reports(stream, (path.read_bytes() for path in args.matches), args.gain_tolerance_db)
         if args.bass_reference_level is not None:
             result["bass_estimates"] = bass_estimates(
                 level_table(stream), result["sources"], result["assignments"], args.bass_reference_level)
-        result["matches_sha256"] = sha256(evidence).hexdigest()
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))
