@@ -9,7 +9,7 @@ import wave
 
 from build_sound_rom import build
 from capture_audio import RATE, extract, file_hash
-from preset_capture import acquisition
+from preset_capture import acquisition, mapped_targets
 from program_coverage import program_coverage, verify_capture, verify_indexed_events
 from sample_capture import write_plan
 from test_build_sound_rom import plan_fixture
@@ -38,6 +38,12 @@ class ProgramCoverageTest(unittest.TestCase):
 
             def changes():
                 report = program_coverage(plan, root, iter([0]), iter([100, 101]), sample_baseline=baseline)
+                path = root / "coverage.json"
+                path.write_text(json.dumps(report))
+                digest, selected = mapped_targets(path, changed=True)
+                self.assertEqual(digest, report["rom_sha256"])
+                self.assertEqual(selected, {(0, "drum", 1, 36, row["velocity"])
+                                            for row in report["sample_changes"]["targets"]})
                 return report["sample_changes"]
 
             # Removing the first directory entry also moves ZSTEREO from index 1 to 0.

@@ -2871,6 +2871,62 @@ Minimum channel correlation across the two 60 ms windows fell from
 0.899 to 0.876. This comparison leaves waveform fidelity, tonal pitch,
 relative onset, live timing and stock effects open.
 
+### Gate comparison for indices 529 and 530
+
+Capture indexed dry sources at velocities 48, 80 and 112. Use 1,600 ms
+gates and 2,500 ms windows. The quiet index 530 take had an unfinished
+tail flag. Repeat all three velocities for that index at 2,600 ms with
+4,000 ms windows. The three retakes passed. Use only the velocity-112
+take from the first session for 529 and from the repeat session for 530.
+
+Compare the [longer sources](sound-rom.md#shared-pad-sources-at-indices-529-and-530)
+with the earlier image on 42 development strikes. Play every affected
+target at 250 and 750 ms gates with master effects bypassed. Use MIDI
+channel 10, 1,650 ms windows and programs 13, 40 and 41 in one session,
+then 83, 84 and 86 in a second session. The longer sources passed all
+21 long gates but only nine short gates. Failures clustered after Note
+Off on five pads with Decay 0. Change those five controls to 99, freeze
+the resulting bank and record both sessions again.
+
+The nine indexed WAVs and 84 comparison WAVs have distinct hashes.
+The OCTA-CAPTURE recorded inputs 5 and 6 at sensitivity 28/28 and
+44.1 kHz with 1,024 frames. Reject the first development recording
+with one XRun and use its complete repeat. Retained comparison sessions
+had zero XRuns, zero dropped MIDI events, no clipping and complete
+tails. JACK reported a memory lock warning. Verify restoration to
+64 frames, the four audio routes and the original preamp settings
+after each batch.
+
+Replay the same timed MIDI through firmware 1.02 for all three images.
+Verify byte-identical MIDI streams and identical note cycles before
+reusing renders. Compare each image with the same 42 independent
+hardware takes. Use the established polarity, 12 dB correction and
+attack alignment. Require note RMS within 0.5 dB, audible decay
+within 1 dB in 50 ms windows and the dominant octave within 1.5 dB
+in both initial 60 ms windows.
+
+| Image | 250 ms | 750 ms | Total |
+| --- | ---: | ---: | ---: |
+| Previous | 5/21 | 10/21 | 15/42 |
+| Longer sources | 9/21 | 21/21 | 30/42 |
+| Longer sources and five Decay edits | 21/21 | 21/21 | 42/42 |
+
+Maximum absolute errors in dB on the final bank cover both gates
+and all three velocities per pad.
+
+| Program | Layer | Pad | Note RMS | Decay | Dominant octave |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 13 | Percussion | 7 | 0.0353 | 0.7054 | 0.0277 |
+| 13 | Percussion | 8 | 0.0783 | 0.2748 | 0.4320 |
+| 40 | Percussion | 6 | 0.0440 | 0.2058 | 0.0079 |
+| 41 | Percussion | 2 | 0.0437 | 0.1666 | 0.0099 |
+| 83 | Drum | 12 | 0.0472 | 0.1777 | 0.0034 |
+| 84 | Drum | 11 | 0.1561 | 0.1887 | 0.2674 |
+| 86 | Percussion | 1 | 0.1547 | 0.1878 | 0.2668 |
+
+These measurements leave stock effects, other velocities, absolute
+timing and the remaining factory grid open.
+
 ### Program 13 percussion tail recheck
 
 Compare the [candidate sources](sound-rom.md#program-13-percussion-tails-at-indices-142-and-524)
