@@ -4965,3 +4965,32 @@ All 635 decoded voices retain their live slots, sample indices and
 controls. Compare the packed headers and PCM by sorted index. The
 996 unaffected records match the preceding image exactly. Sound 566
 matches its stereo record from before the mono override.
+
+### Extending percussion 464 in the short-name bank
+
+Start from the stereo restoration image. The velocity 80 source
+D464V080 has directory name D741 (4 × 464 + 1 in hexadecimal).
+Recreate it from the original held dry capture with `pad_source.py`,
+`--anchor-ms 500`, 40,103 Hz mono and gain 13.464995931538521 dB.
+Keep the plan gain of −5.200579569706381 dB. Rebuild the complete
+image with aligned zero crossings. Leave the programs untouched.
+
+Use `program_coverage.py --zero-crossings --sample-baseline` with the
+previous short-name plan. Only D741 changes. The record grows from
+15,239 to 20,051 frames, retaining the first 15,218 frames exactly.
+Its first and last PCM values are zero. The 9,624 extra bytes leave
+11,504 free. The candidate SHA-256 is
+`51b0cbab7651a49f21a58a8a864e120117c3c13a5a84d84c1fa072c343914521`.
+
+For the second build, set decay to 99 on percussion pad 12 in
+programs 01 and 30. Both previously used 0. Verify with
+`--envelope-baseline` that exactly those two bytes differ from
+the extended image. All 8,100 standard selections stay unchanged.
+The resulting SHA-256 is
+`f5ff18ceeb94f9cb7d0781144eff78109192ccb38267fe9a0ea22201b2ea1188`.
+
+The 150 ms Note Off check identifies a third affected pad. Starting
+from the second build, change percussion pad 12 in program 52 from
+decay 0 to 99. Against the extended PCM image the only differences
+are the three decay bytes in programs 01, 30 and 52. The SHA-256 is
+`9d4dfd8a68efe610cffd657d656065d7cd5d73b70a8fe31ac16a337ac01a8ab0`.

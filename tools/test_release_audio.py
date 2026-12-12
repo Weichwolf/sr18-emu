@@ -7,6 +7,29 @@ from sample_capture import RATE
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the audio comparison")
 class ReleaseAudioTest(unittest.TestCase):
+    def test_pad_strike_follows_hardware_bands_in_both_windows(self):
+        import numpy as np
+        from release_audio import pad_strike_errors
+
+        width = round(0.060 * RATE)
+        time = np.arange(width)[:, None] / RATE
+        tones = 0.1 * np.sin(2 * np.pi * time * [500, 4000])
+        hardware = np.vstack((tones, tones[:, ::-1]))
+        firmware = hardware.copy()
+        firmware[width:, 0] *= 0.5
+        firmware[width:, 0] += tones[:, 0]
+        report = pad_strike_errors(hardware, firmware, RATE // 20)
+        first, second = report["octaves"]
+        self.assertEqual(first["dominant_hz"], [500, 4000])
+        self.assertEqual(first["error_db"], [0, 0])
+        self.assertEqual(second["dominant_hz"], [4000, 500])
+        self.assertAlmostEqual(second["error_db"][0], 6.0206, places=4)
+        self.assertEqual(second["error_db"][1], 0)
+        self.assertAlmostEqual(report["note_db"][0], 10 * np.log10(1.125))
+        self.assertEqual(report["blocks"][-1]["end_frame"], len(hardware))
+        with self.assertRaisesRegex(ValueError, "120 ms"):
+            pad_strike_errors(hardware[:-1], firmware[:-1], RATE // 20)
+
     def test_pad_windows_keep_both_sides_of_note_off_and_partial_tail(self):
         import numpy as np
         from release_audio import pad_window_errors

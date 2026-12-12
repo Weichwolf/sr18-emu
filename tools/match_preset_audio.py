@@ -179,27 +179,56 @@ class ReferenceAudio:
         best_score[~np.isfinite(best_score)] = 0
         return best_start, np.clip(best_score, -1, 1), best_power
 
-    def compare(self, observation, *, fractional=False):
+    def full_alignment(self, cross, early):
+        """Find a fractional peak even when a different cycle wins on the integer grid."""
+        self.prepare_subframes()
+        limit = 2 * ALIGNMENT * PHASES + 1
+        offsets = np.empty(len(cross), dtype=np.int64)
+        early_power = np.square(early).sum()
+        for first in range(0, len(cross), 16):
+            batch = slice(first, first + 16)
+            # As in prepare_subframes, split the original Nyquist bin.
+            spectrum = cross[batch].copy()
+            spectrum[:, -1] *= 0.5
+            products = np.fft.irfft(spectrum, FFT_FRAMES * PHASES, axis=1)[:, :limit] * PHASES
+            power = self.fractional_power[batch, :, 0].swapaxes(1, 2)
+            power = power.reshape(len(spectrum), -1)[:, :limit]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scores = products / np.sqrt(power * early_power)
+            scores[~np.isfinite(scores)] = -np.inf
+            offsets[batch] = np.argmax(scores, axis=1)
+        # Recompute the selected score directly from the interpolated samples.
+        products, power = self.fractional_metrics(offsets, early, 0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            scores = products / np.sqrt(power * early_power)
+        scores[~np.isfinite(scores)] = 0
+        return offsets, np.clip(scores, -1, 1), power
+
+    def compare(self, observation, *, fractional=False, exhaustive=False):
         early = observation[ALIGNMENT : ALIGNMENT + WINDOW].astype(np.float64)
         early -= early.mean(axis=0)
         early_power = np.square(early).sum()
         spectrum = np.fft.rfft(early, FFT_FRAMES, axis=0)
         cross = (self.spectrum * spectrum.conj()).sum(axis=2)
-        products = np.fft.irfft(cross, FFT_FRAMES, axis=1)[:, : 2 * ALIGNMENT + 1]
-        early_reference_power = self.power[:, : 2 * ALIGNMENT + 1]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            scores = products / np.sqrt(early_reference_power * early_power)
-        scores[~np.isfinite(scores)] = 0
-        offsets = np.argmax(scores, axis=1)
-        rows = np.arange(len(offsets))
-        attack = np.clip(scores[rows, offsets], -1, 1)
-        aligned_power = early_reference_power[rows, offsets]
+        if exhaustive:
+            starts, attack, aligned_power = self.full_alignment(cross, early)
+        else:
+            products = np.fft.irfft(cross, FFT_FRAMES, axis=1)[:, : 2 * ALIGNMENT + 1]
+            early_reference_power = self.power[:, : 2 * ALIGNMENT + 1]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scores = products / np.sqrt(early_reference_power * early_power)
+            scores[~np.isfinite(scores)] = 0
+            offsets = np.argmax(scores, axis=1)
+            rows = np.arange(len(offsets))
+            attack = np.clip(scores[rows, offsets], -1, 1)
+            aligned_power = early_reference_power[rows, offsets]
 
         late = observation[ALIGNMENT + WINDOW : ALIGNMENT + 2 * WINDOW].astype(np.float64)
         late -= late.mean(axis=0)
         late_power = np.square(late).sum()
-        if fractional:
-            starts, attack, aligned_power = self.refine_alignment(offsets, early)
+        if fractional or exhaustive:
+            if not exhaustive:
+                starts, attack, aligned_power = self.refine_alignment(offsets, early)
             late_products, late_reference_power = self.fractional_metrics(starts, late, 1)
             offsets = starts / PHASES
         else:
