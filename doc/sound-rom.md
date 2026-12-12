@@ -1796,6 +1796,49 @@ The local 32 MiB image has 999 records, 12,940 bytes free and SHA-256
 The rates and levels describe this reconstruction. See the
 [hardware comparisons](qualification.md#three-key-60-bass-roots).
 
+### Screening the remaining drum pairs
+
+Run `tools/drum_pairs.py` on the [999-record bass image](#three-key-60-bass-roots).
+The `worst_window` field reports the largest absolute level difference
+after aligning each pair at the common lag. Delay the earlier signal
+with zeros and extend the shorter aligned signal with silence. Keep
+both overhangs and measure the last partial window at its actual length.
+Use 50 ms windows at 44,100 Hz and the −80 dBFS audibility threshold
+on either signal. Channel and frame indices start at zero. Levels are
+in pair order with a numerical floor of −300 dBFS. A null window means
+both signals stayed below threshold throughout.
+
+All five full-record matches have at least one window above 1 dB.
+For example, D264V080 still measures −75.41 dBFS in the final 747
+frames while D292V048 has already ended. This screen uses unpitched,
+unscaled PCM. The [program comparisons](qualification.md#additional-drum-and-percussion-pairs)
+measure both alternatives through the firmware against the same hardware
+strikes, including pad tuning, gain and decay.
+
+Change every layer referring to D292V048 to use D264V080 and
+D489V048 to use D488V048. Remove the two unused records, then
+pack with `--zero-crossings`. The 997 remaining sample records are
+byte-identical by name to those in the starting image. The resulting
+SHA-256 is `f24031636b7c7d64e91fda9ac55c507577c687cc0cb3cdacc7cac8550879e85f`
+with 28,424 bytes free.
+
+For D312V080, record dry index 312 on drum pad 1 at note 36 and
+velocity 80 with a 2,800 ms gate in a 4,200 ms window. The extracted
+take has SHA-256
+`e4a877d437d83d6f0a09caa7a4639c32516d85ddb1a1c37333180b1a452526a4`.
+Use the generated entry in place of the old sample spec. The fitted
+PCM already includes the gain.
+
+```sh
+python3 tools/pad_source.py "$manifest" "$digest" build/local/D312V080.wav \
+    --rate 7400 --frames 13320 --gain-db 8.264416361832138 --stereo --highpass-hz 14
+```
+
+The 14 Hz zero-phase high-pass is a correction to the analog recording.
+It does not specify a firmware filter. Both channels have zero endpoints.
+The 997-record result leaves 5,640 bytes and two sample slots free.
+SHA-256 is `1c44355e0b01f7500604870996ce15aaa20f723efb5a3f0f5027911317318b3a`.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

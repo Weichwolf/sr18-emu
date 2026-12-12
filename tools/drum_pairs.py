@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from capture_audio import RATE
+from release_audio import AUDIBLE_POWER
 from sound_rom import inspect
 
 
@@ -24,6 +25,27 @@ def playback(image, sample):
     grid = np.arange(frames)
     return np.array([np.interp(positions, grid, np.frombuffer(image, "<i2", frames, offset))
                      for offset in sample["channel_offsets"]])
+
+
+def worst_window(first, second, lag):
+    """Compare aligned PCM16 levels, retaining the leading and trailing overhang."""
+    width = RATE // 20
+    offsets = max(0, -lag), max(0, lag)
+    length = max(x.shape[1] + offset for x, offset in zip((first, second), offsets))
+    starts = np.arange(0, length, width)
+    sizes = np.minimum(width, length - starts)
+    powers = []
+    for x, offset in zip((first, second), offsets):
+        padded = np.pad(x / 32768., ((0, 0), (offset, length - offset - x.shape[1])))
+        powers.append(np.add.reduceat(padded**2, starts, axis=1) / sizes)
+    audible = np.maximum(*powers) >= AUDIBLE_POWER
+    if not audible.any():
+        return None
+    levels = 10 * np.log10(np.maximum(powers, 1e-30))
+    errors = np.where(audible, abs(levels[0] - levels[1]), -1)
+    channel, block = np.unravel_index(errors.argmax(), errors.shape)
+    return dict(channel=int(channel), start_frame=int(starts[block]), frames=int(sizes[block]),
+                levels_dbfs=levels[:, channel, block].tolist(), error_db=float(errors[channel, block]))
 
 
 def match(first, second):
@@ -46,7 +68,9 @@ def match(first, second):
     best = int(scores.argmax())
     if scores[best] < .999:
         return None
-    return dict(lag_frames=int(lags[best]), min_correlation=float(scores[best]),
+    lag = int(lags[best])
+    return dict(lag_frames=lag, min_correlation=float(scores[best]),
+                worst_window=worst_window(first, second, lag),
                 channel_gain_db=gains.tolist())
 
 
