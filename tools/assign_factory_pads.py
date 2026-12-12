@@ -8,12 +8,39 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from compare_pad_decay import analyze as analyze_decay
 from fit_pad_mix import assignment_candidates, pad_consensus
 from preset_capture import PAD_NOTES, VELOCITIES
 from program_coverage import build_coverage, sample_records
 
 
-def proposals(report, levels, *, include_shared=False):
+def resolve_decay(consensus, measurements):
+    """Narrow existing bypass fits using independent, two-velocity hardware comparisons."""
+    def key(row):
+        return tuple(row[field] for field in ("program", "layer", "pad", "note"))
+
+    pending = {}
+    for pad in measurements:
+        target = key(pad)
+        if target in pending or pad["decay"] is None:
+            raise ValueError(f"duplicate or inconclusive decay test for {target}")
+        pending[target] = pad["decay"]
+    resolved = []
+    for row in consensus:
+        target = key(row)
+        if row["profile"] == "preset-bypass" and target in pending:
+            code = pending.pop(target)
+            fits = [fit for fit in row["candidates"] if fit.get("decay", 99) == code]
+            if not fits:
+                raise ValueError(f"measured decay absent from fits for {target}")
+            row = dict(row, candidates=fits)
+        resolved.append(row)
+    if pending:
+        raise ValueError(f"missing bypass observation for {min(pending)}")
+    return resolved
+
+
+def proposals(report, levels, *, include_shared=False, decay_tests=()):
     if sha256(levels).hexdigest() != report["kit_levels_sha256"]:
         raise ValueError("kit level evidence changed")
     if pad_consensus(report["takes"]) != report["consensus"]:
@@ -22,8 +49,11 @@ def proposals(report, levels, *, include_shared=False):
     candidates = assignment_candidates(report, evidence)
     if candidates != report["assignment_candidates"]:
         raise ValueError("assignment candidates differ from consensus")
-    if include_shared:
-        candidates = assignment_candidates(report, evidence, include_shared=True)
+    if decay_tests:
+        pads = [pad for path in decay_tests for pad in analyze_decay(path)["pads"]]
+        report = dict(report, consensus=resolve_decay(report["consensus"], pads))
+    if include_shared or decay_tests:
+        candidates = assignment_candidates(report, evidence, include_shared=include_shared)
     if not candidates:
         raise ValueError("no eligible assignments")
     return candidates
@@ -90,13 +120,15 @@ def main():
     parser.add_argument("output", type=Path, help="New plan alongside the original, preserving relative paths")
     parser.add_argument("--include-shared", action="store_true",
                         help="Keep ambiguous IDs only if all packed multisample records are identical")
+    parser.add_argument("--decay-test", type=Path, action="append", default=[],
+                        help="Restrict decay candidates using a preset-decay-test manifest (repeatable)")
     args = parser.parse_args()
     try:
         if args.output.parent.resolve() != args.plan.parent.resolve():
             raise ValueError("keep both plans in the same directory")
         original = json.loads(args.plan.read_bytes())
         candidates = proposals(json.loads(args.fits.read_bytes()), args.levels.read_bytes(),
-                               include_shared=args.include_shared)
+                               include_shared=args.include_shared, decay_tests=args.decay_test)
         updated = extend(original, candidates)
         before, after = [build_coverage(plan, args.plan.parent, range(100), VELOCITIES, True)
                          for plan in (original, updated)]

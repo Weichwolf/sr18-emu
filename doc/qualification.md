@@ -6267,3 +6267,55 @@ note RMS, 0.3356 dB for audible windows and 0.0182 dB for dominant
 band. The new hardware sessions ran at 44,100 Hz and 512 frames with
 zero XRuns and zero lost MIDI events. Restore JACK to 64 frames after
 recording. Live performance and factory effects remain open.
+
+#### Paired controls and extended tails
+
+Use firmware 1.02 and Blackfin `fac045b` with the
+[27 paired controls](sound-rom.md#paired-controls-for-27-pads-in-programs-00-through-36).
+All 54 tuning and bypass takes were usable. For the three ambiguous
+decays compare ten 50 ms stereo windows at velocities 64 and 96 with
+`compare_pad_decay.py`. Require the same winner at both velocities,
+attack correlation at least 0.995, RMS error below 0.03 dB and less
+than a quarter of the runner-up error. The table lists RMS errors
+in dB in order of increasing velocity.
+
+| Program and pad | Tested decay | Best code | Best errors | Runner-up errors | Decision |
+|---|---|---:|---|---|---|
+| 28 drum 11 | 94–96 | 95 | 0.0090 / 0.0066 | 0.0438 / 0.0625 | accept |
+| 28 drum 12 | 94–96 | 95 | 0.0109 / 0.0072 | 0.0590 / 0.0592 | accept |
+| 32 drum 8 | 97–98 | 98 | 0.0219 / 0.0050 | 0.0563 / 0.0596 | inconclusive |
+| 32 drum 8, repeat | 96–98 | 98 | 0.0093 / 0.0051 | 0.0529 / 0.0566 | accept |
+
+For the 18 assignments in trial image `ad0c40f9`, capture 54 fresh
+effects-bypassed strikes at velocities 48, 80 and 112 with a 900 ms
+gate. Use 1,900 ms windows for the six pads with prior tails through
+600 ms, 2,450 ms for the four through 1,050 ms and 4,000 ms for the
+remaining eight. Verify all 54 changed targets against the recorded
+events and hashes. Apply the preceding note RMS, audible window and
+dominant band limits. The trial passes 43 of 54.
+
+After extending D143V080 and D395V080, repeat the firmware replays
+on `7c65f510`. Program 17 drum 11 velocity 112 improves from 5.640
+to 0.210 dB worst window error. Program 12 drum 3 velocity 48 changes
+from 1.122 to 1.116 dB and still fails. Keep both full tails.
+The revised image passes 44 of 54 cases. The entire 24-strike long
+window replay is byte-identical to the trial WAV.
+
+| Remaining discrepancy | Velocity | Observation |
+|---|---|---|
+| 00 drum 11 | 112 | At 1,500 ms the right hardware channel still measures −79.59 dBFS, versus −121.28 dBFS on replay. |
+| 12 drum 1 | 48, 80, 112 | Worst window errors of 6.157, 1.837 and 3.542 dB at 400 or 500 ms. |
+| 12 drum 3 | 48 | The 100 ms window exceeds the 1 dB limit. |
+| 12 drum 11 | 48, 80 | Note RMS errors of 7.746 and 2.663 dB. The velocity 112 fit does not generalize. |
+| 12 drum 11 | 112 | The hardware left channel reaches −79.44 dBFS at 2,800 ms after playback has stopped in the emulator. |
+| 36 percussion 6 | 48, 80 | Second attack band errors of 6.786 and 2.292 dB. Both signals are below the RMS comparison floor in that window. Retain the spectral failures. |
+
+Record 12 further strikes on 12 drum 1 and 3, 17 drum 11 and 36
+percussion 6 after repacking, using 1,100 ms gates and 2,100 ms
+windows. Six pass. All three new strikes on 17 drum 11 pass with
+worst window error below 0.212 dB. The other six reproduce the
+failures above. All 150 hardware takes across the 13 sessions were
+usable at 44,100 Hz with 512-frame JACK periods, zero XRuns and zero
+dropped MIDI events. Restore 64 frames and the original monitoring
+routes after each batch. These measurements leave factory effects
+and live performance open.

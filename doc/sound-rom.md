@@ -4592,3 +4592,86 @@ Repack the same plan with aligned PCM to obtain
 Only 1,297 PCM values changed, within zero-based frames 23,259–24,958.
 Both endpoints remain zero. All directory entries, lengths, assignments
 and other sample records are byte-identical to the preceding image.
+
+### Paired controls for 27 pads in programs 00 through 36
+
+Start from aligned image `5ccd2a50` and the four independent kit
+level fits above. Use the 27 remaining pads with compatible indexed
+gain and either one index or identical packed alternatives. Record
+each at velocity 112, once at its proposed tuning with dry controls
+and once with factory controls and master effects bypassed. Keep the
+gate and observation window equal within each pair.
+
+| Prior tail at velocity 80 | Pads | Gate (ms) | Window (ms) |
+|---|---:|---:|---:|
+| Through 600 ms | 12 | 850 | 1,700 |
+| Above 600 through 1,200 ms | 7 | 1,150 | 2,300 |
+| Above 1,200 through 2,900 ms | 8 | 1,650 | 3,700 |
+
+Use `fit_pad_mix.py` with all three pairs of manifests, the combined
+kit levels and `--dry-targets-only --all-windows --retry-short-decay
+--consensus`. Keep the 0.12 dB tolerance. Retry only unmatched strikes
+with adjacent windows of 20, 30 and 40 ms. Count each distinct strike
+once across all fits. Fifteen pads have one fit. Nine have no fit,
+including drum pad 4 in programs 06, 16, 17, 28 and 31. Leave them
+unassigned. The remaining three have several compatible decay codes.
+
+The 220 ms fit now offsets the dry signal by the measured fractional
+delay in the frequency domain with zero padding. Linear interpolation
+attenuated the higher frequencies. For program 28 pad 11 it suggested
+level 95 and decay 85 with 0.1048 dB residual. The phase shift gives
+level 91 and decay 95 with 0.0123 dB residual. Check these estimates
+against direct hardware edits before resolving the ambiguity.
+
+Use `pad_decay_capture.py` on program 28 with `--pad 11 95 --pad 12 95`
+and on program 32 with `--pad 8 98 --radius 2`. The factory strikes and
+temporary edits at velocities 64 and 96 identify 95 on both pads in
+program 28 and 98 on program 32 pad 8. Pass these two extracted
+manifests to `assign_factory_pads.py` with repeated `--decay-test`
+and enable `--include-shared`. This checks the unmodified report first,
+then removes only controls inconsistent with the measured decay for
+the same program, layer, pad and MIDI note.
+
+| Program | Layer | Pad | Possible indices | Level | Pan | Tune | Decay |
+|---:|---|---:|---|---:|---:|---:|---:|
+| 0 | drum | 11 | 371, 376 | 89 | 59 | 1 | 99 |
+| 5 | percussion | 11 | 422 | 96 | 68 | 2 | 99 |
+| 9 | drum | 11 | 376 | 78 | 61 | 0 | 99 |
+| 10 | drum | 11 | 404, 406 | 88 | 50 | 2 | 99 |
+| 12 | drum | 1 | 46 | 95 | 50 | 0 | 99 |
+| 12 | drum | 2 | 137 | 94 | 50 | 0 | 99 |
+| 12 | drum | 3 | 143 | 94 | 67 | -2 | 99 |
+| 12 | drum | 9 | 149, 150 | 97 | 50 | -6 | 99 |
+| 12 | drum | 11 | 404, 406 | 92 | 33 | 0 | 99 |
+| 14 | drum | 10 | 370 | 80 | 29 | 0 | 99 |
+| 17 | drum | 11 | 395 | 88 | 50 | 0 | 99 |
+| 20 | drum | 10 | 370 | 68 | 29 | 0 | 99 |
+| 27 | drum | 11 | 404, 406 | 90 | 61 | 1 | 99 |
+| 28 | drum | 11 | 404, 406 | 91 | 61 | 1 | 95 |
+| 28 | drum | 12 | 404, 406 | 98 | 60 | 0 | 95 |
+| 30 | drum | 12 | 510 | 77 | 60 | 0 | 99 |
+| 32 | drum | 8 | 274 | 72 | 67 | 0 | 98 |
+| 36 | percussion | 6 | 550 | 75 | 50 | 0 | 99 |
+
+The aligned trial ROM has SHA-256
+`ad0c40f94164b28b22cf3e30014e749c5f2b2978c4ff7f0679dd82436db8c24a`.
+The 997 sample records are unchanged. Eleven new assignments have
+one compatible index and seven retain multiple identical alternatives.
+The resulting grid has 7,080 mapped, 279 shared, 636 unassigned and
+105 missing layer cases. These counts describe available playback.
+See [hardware comparisons](qualification.md#paired-controls-and-extended-tails)
+for the remaining audio differences.
+
+Refit the two mono sources below with `pad_source.py` in anchor mode
+at gain 13.464995931538521 dB. Use the full resulting frame ranges
+in the plan. Both sources come from indexed dry velocity 80 takes.
+
+| Sample | Rate (Hz) | Anchor (ms) | Frames | Dry take SHA-256 |
+|---|---:|---:|---:|---|
+| D143V080 | 16,900 | 235 | 3,973 | `88bde823f99a60787d2a9e60778908eec7fc317a58bcc8615676befd0011d3ca` |
+| D395V080 | 28,900 | 790 | 22,831 | `b7000a619ba9456889811b10e94c36ed5be9acdf9e4ba14ee6c35255eb0e84cb` |
+
+Repacking with aligned PCM gives SHA-256
+`7c65f5106b93a6c1f4e7fe87f010670553e644cdfb19e8c20e31dbcc8da36f72`
+with 13,780 bytes free. Only six targets use the changed records.
+The mapping grid remains identical.

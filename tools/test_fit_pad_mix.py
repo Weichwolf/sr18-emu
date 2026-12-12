@@ -258,6 +258,30 @@ class FitPadMixTest(unittest.TestCase):
                                  [71, 24, tune, 95])
                 self.assertLess(candidate["rms_residual_db"], 0.03)
 
+    def test_decay_preserves_bright_attacks_between_sample_positions(self):
+        import numpy as np
+        from fit_pad_mix import DECAY_FRAMES, decay_loss, fit_decay_pair, pan_ratios
+        from match_preset_audio import ALIGNMENT, RATE
+
+        rng = np.random.default_rng(384)
+        frequencies = rng.uniform(1000, 15500, 128)
+        phase = rng.uniform(0, 2 * np.pi, 128)
+        weights = rng.normal(0, 0.01, (128, 2))
+
+        def strike(time):
+            return np.sin(2 * np.pi * time[:, None] * frequencies + phase) @ weights
+
+        ratios = pan_ratios([i * 310 for i in range(100)], 72, 50)
+        time = (np.arange(DECAY_FRAMES) - ALIGNMENT) / RATE
+        for shift in (-0.375, 0.5):
+            with self.subTest(shift=shift):
+                observed = strike(time + shift / RATE) * ratios[79, 44]
+                observed *= 10 ** (-decay_loss(75) * time[:, None] / 20)
+                result = fit_decay_pair(strike(time), observed, ratios, 0.05, fit_tune=False)
+                candidate, = result["candidates"]
+                self.assertEqual([candidate[k] for k in ("level", "pan", "decay")], [79, 44, 75])
+                self.assertLess(candidate["rms_residual_db"], 0.01)
+
     def test_fixed_windows_count_one_observation_and_keep_short_gate_evidence(self):
         from unittest.mock import patch
         import numpy as np
@@ -286,6 +310,30 @@ class FitPadMixTest(unittest.TestCase):
         pad, = pad_consensus(result["takes"])
         self.assertEqual(pad["matched"], 1)
         self.assertEqual(pad["candidates"], [dict(level=72, pan=50, tune=0)])
+
+    def test_short_decay_retry_retains_all_widths_only_for_unmatched_strikes(self):
+        from unittest.mock import patch
+        from fit_pad_mix import compare_fixed_windows, pad_consensus
+
+        def compare(*args, decay_window_ms=None, **kwargs):
+            rows = []
+            for digest in ("first", "second"):
+                choices = []
+                if digest == "first" or decay_window_ms in (20, 40):
+                    choices.append(dict(level=72, pan=50, decay=decay_window_ms or 20))
+                rows.append(dict(program=3, layer="drum", pad=4, note=38, velocity=80,
+                                 observed_sha256=digest, profile="preset-bypass",
+                                 comparisons=[dict(candidates=choices)]))
+            return dict(takes=rows)
+
+        with patch("fit_pad_mix.compare_pads", side_effect=compare):
+            result = compare_fixed_windows(b"", [], [], 0.12, retry_short_decay=True)
+        self.assertEqual(len(result["takes"]), 11)
+        self.assertEqual([(t["observed_sha256"], t["method"]) for t in result["takes"][8:]],
+                         [("second", f"decay_{width}ms") for width in (40, 60, 80)])
+        pad, = pad_consensus(result["takes"])
+        self.assertEqual(pad["matched"], 2)
+        self.assertEqual(pad["candidates"], [dict(level=72, pan=50, tune=0, decay=20)])
 
     def test_consensus_counts_observations_and_keeps_conflicts_and_misses(self):
         from fit_pad_mix import pad_consensus

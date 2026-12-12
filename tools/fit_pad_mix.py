@@ -215,8 +215,13 @@ def fit_decay_pair(dry, observed, ratios, tolerance, *, fit_tune):
         if "delay_frames" not in attack:
             continue
         frames = np.arange(DECAY_BINS * DECAY_BIN) + ALIGNMENT
-        shifted = frames + attack["delay_frames"]
-        expected = np.column_stack([np.interp(shifted, np.arange(len(ch)), ch) for ch in reference.T])
+        # Linear interpolation attenuates bright attacks and biases the fitted level and decay.
+        offset = attack["delay_frames"]
+        start = math.floor(offset)
+        length = 2 * len(reference)
+        phase = np.exp(2j * np.pi * np.fft.rfftfreq(length) * (offset - start))
+        spectrum = np.fft.rfft(reference, length, axis=0)
+        expected = np.fft.irfft(spectrum * phase[:, None], length, axis=0)[frames + start]
         actual = strike[frames]
 
         def rms(signal):
@@ -351,7 +356,7 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
             "gain_tolerance_db": tolerance, "takes": results}
 
 
-def compare_fixed_windows(firmware, dry_paths, observed_paths, tolerance, **selection):
+def compare_fixed_windows(firmware, dry_paths, observed_paths, tolerance, *, retry_short_decay=False, **selection):
     """Keep every fixed-tuning fit. Repeated windows share the observation digest."""
     dry_paths, observed_paths = tuple(dry_paths), tuple(observed_paths)
     results = []
@@ -362,6 +367,19 @@ def compare_fixed_windows(firmware, dry_paths, observed_paths, tolerance, **sele
             if take["profile"] != "preset-bypass":
                 raise ValueError("fixed-window decay comparisons require effects-bypassed observations")
             results.append(take | {"method": method})
+    if retry_short_decay:
+        def observation(take):
+            return tuple(take[field] for field in (*KEYS, "observed_sha256"))
+
+        matched = {observation(t) for t in results if any(c.get("candidates") for c in t["comparisons"])}
+        missing = {observation(t) for t in results} - matched
+        if missing:
+            # Retain all alternative fits for the same strike, even if the first width succeeds.
+            for width in (20, 30, 40):
+                retry = compare_pads(firmware, dry_paths, observed_paths, tolerance, **selection,
+                                     short_decay=True, decay_window_ms=width)
+                results.extend(t | {"method": f"decay_{2 * width}ms"} for t in retry["takes"]
+                               if observation(t) in missing)
     return report | {"takes": results}
 
 
@@ -464,10 +482,14 @@ def main():
     parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
     parser.add_argument("--all-windows", action="store_true",
                         help="Run both gain and both decay fits on bypassed observations at the recorded tuning")
+    parser.add_argument("--retry-short-decay", action="store_true",
+                        help="Retry unmatched --all-windows strikes with pairs of 20, 30 and 40 ms windows")
     parser.add_argument("--consensus", action="store_true",
                         help="Report common pad controls across matched observations and list unmatched takes")
     parser.add_argument("--kit-levels", type=Path, help="Join bypass consensus with a fit_kit_levels.py report")
     args = parser.parse_args()
+    if args.retry_short_decay and not args.all_windows:
+        parser.error("--retry-short-decay requires --all-windows")
     if args.decay_window_ms is not None and not args.short_decay:
         parser.error("--decay-window-ms requires --short-decay")
     if args.kit_levels and not args.consensus:
@@ -480,9 +502,12 @@ def main():
         parser.error("expected a finite positive gain tolerance")
     try:
         compare = compare_fixed_windows if args.all_windows else compare_pads
-        options = {} if args.all_windows else dict(fit_tune=args.fit_tune, fit_decay=args.fit_decay,
-                                                   rank_tune=args.rank_tune, short_attack=args.short_attack,
-                                                   short_decay=args.short_decay, decay_window_ms=args.decay_window_ms)
+        if args.all_windows:
+            options = dict(retry_short_decay=args.retry_short_decay)
+        else:
+            options = dict(fit_tune=args.fit_tune, fit_decay=args.fit_decay, rank_tune=args.rank_tune,
+                           short_attack=args.short_attack, short_decay=args.short_decay,
+                           decay_window_ms=args.decay_window_ms)
         result = compare(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
                          layer=args.layer, pads=args.pad, programs=args.program, velocities=args.velocity,
                          dry_targets_only=args.dry_targets_only, **options)
