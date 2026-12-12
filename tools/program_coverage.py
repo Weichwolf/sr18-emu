@@ -6,7 +6,7 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
-from struct import error as StructError
+from struct import error as StructError, iter_unpack
 import wave
 
 from build_sound_rom import PROGRAM_PAD_FIELDS, build
@@ -104,18 +104,27 @@ def sample_records(image, inventory):
     return records
 
 
-def sample_extensions(old_image, old_inventory, image, inventory):
-    """Measure the exact shared PCM prefix of longer one-shots in the packed images."""
+def resized_one_shots(old_inventory, inventory):
+    """Match comparable records even when the packed offsets change."""
     previous = {s["name"]: s for s in old_inventory["samples"]}
-    extensions = []
     for current in inventory["samples"]:
         name = current["name"]
         old = previous.get(name)
         if old is None or old["loop_index"] is not None or current["loop_index"] is not None:
             continue
-        frames = old["frames_per_channel"]
-        if (frames >= current["frames_per_channel"] or old["sample_rate_hz"] != current["sample_rate_hz"]
+        if (old["frames_per_channel"] == current["frames_per_channel"]
+                or old["sample_rate_hz"] != current["sample_rate_hz"]
                 or old["channel_count"] != current["channel_count"]):
+            continue
+        yield old, current
+
+
+def sample_extensions(old_image, old_inventory, image, inventory):
+    """Measure the exact shared PCM prefix of longer one-shots in the packed images."""
+    extensions = []
+    for old, current in resized_one_shots(old_inventory, inventory):
+        frames = old["frames_per_channel"]
+        if frames > current["frames_per_channel"]:
             continue
         prefix = frames
         for left, right in zip(old["channel_offsets"], current["channel_offsets"], strict=True):
@@ -124,9 +133,31 @@ def sample_extensions(old_image, old_inventory, image, inventory):
             b = memoryview(image)[right:right + 2 * prefix]
             if a != b:
                 prefix = next(i // 2 for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y)
-        extensions.append(dict(name=name, before_frames=frames, after_frames=current["frames_per_channel"],
+        extensions.append(dict(name=current["name"], before_frames=frames, after_frames=current["frames_per_channel"],
                                unchanged_prefix_frames=prefix))
     return extensions
+
+
+def sample_shortenings(old_image, old_inventory, image, inventory):
+    """Measure exact end-aligned PCM and the original peak before that common suffix."""
+    changes = []
+    for old, current in resized_one_shots(old_inventory, inventory):
+        before, after = old["frames_per_channel"], current["frames_per_channel"]
+        if before < after:
+            continue
+        suffix = after
+        for left, right in zip(old["channel_offsets"], current["channel_offsets"], strict=True):
+            # Compare whole planes backwards, including both bytes of the last changed frame.
+            end_a, end_b = left + 2 * before, right + 2 * after
+            a = memoryview(old_image)[end_a - 2 * suffix:end_a]
+            b = memoryview(image)[end_b - 2 * suffix:end_b]
+            if a != b:
+                suffix = next(i // 2 for i, (x, y) in enumerate(zip(reversed(a), reversed(b), strict=True)) if x != y)
+        peak = max(abs(value) for offset in old["channel_offsets"]
+                   for value, in iter_unpack("<h", memoryview(old_image)[offset:offset + 2 * (before - suffix)]))
+        changes.append(dict(name=current["name"], before_frames=before, after_frames=after,
+                            unchanged_suffix_frames=suffix, old_prefix_peak_pcm16=peak))
+    return changes
 
 
 def sample_changes(before, after):
@@ -144,7 +175,8 @@ def sample_changes(before, after):
             affected.append(current | {"before_samples": left, "after_samples": right})
     return {"baseline_sha256": old_report["rom_sha256"], "added": sorted(new.keys() - old.keys()),
             "removed": sorted(old.keys() - new.keys()), "modified": sorted(modified), "targets": affected,
-            "extensions": sample_extensions(old_image, old_inventory, image, inventory)}
+            "extensions": sample_extensions(old_image, old_inventory, image, inventory),
+            "shortenings": sample_shortenings(old_image, old_inventory, image, inventory)}
 
 
 def build_coverage(plan, directory, programs, velocities, align_pcm):

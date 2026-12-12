@@ -5277,3 +5277,98 @@ Omit pads that passed at all three velocities.
 | 94 | 10 | 347 | – | – | RW |
 | 94 | 12 | 354 | W | W | W |
 | 98 | 6 | 459 | W | – | – |
+
+### Shared drum levels and fast decay
+
+Compare images `321fd01d` and `b6347e66` using the
+[three edited records](sound-rom.md#lead-in-and-level-checks-on-three-reused-records).
+Use firmware 1.02, Blackfin `fa24c25`, MIDI channel 10, effects bypassed
+and OCTA-CAPTURE inputs 5 and 6 with gain index 28. At 44,100 Hz record
+each assigned pad at velocities 48, 80 and 112. Include all four pads
+using index 124 (one percussion), eleven using index 205 and seven
+using index 217. Include the seventeen pads with decay zero.
+
+For a paired comparison use a 1,100 ms gate and 2,300 ms windows.
+Replay the same MIDI through both images. In a separate hardware
+session after freezing the trial bank, use a 650 ms gate and windows
+of 1,750, 1,800 and 2,000 ms for 124, 205 and 217 respectively.
+Calibrate the emulator by −1 times the linear gain for 12 dB before
+attack detection and align attacks to 1/16 frame. Compare full-note
+RMS, the largest error in audible 50 ms windows and the dominant octave
+in each of the first two 60 ms windows. Require at most 0.5, 1 and
+1.5 dB respectively.
+
+Check the PCM shared by indices 122 and 124 separately. Use program
+00 drum pad 1, select the sound by index, apply dry properties with
+level 72, pan 50 and zero tune, attack and decay. Record all three
+velocities at a 1,200 ms gate with 2,250 ms windows. Verify the indexed
+MIDI selection before each attack. The hardware waveforms agree within
+0.002 dB in both 60 ms windows at 48 and 80. At 112 the second window
+differs by up to 0.188 dB with correlation down to 0.9857. Retain the
+distinct indices. All six comparisons to the trial bank pass with
+maximum errors of 0.041, 0.308 and 0.011 dB respectively.
+
+On the same 66 long-gate strikes, the first trial raises the number
+passing all three checks from 25 to 49. All 66 pass the RMS and octave
+limits. For index 124 the maximum RMS error drops from 5.213 to 0.064 dB.
+The other two edits isolate the effect of a quiet lead-in on a fast
+envelope. Compare the first 60 ms at velocity 80.
+
+| Program | Index | Fast pad | Decay | First-window gain change L/R (dB) | Pad 6 change L/R at decay 0 (dB) |
+| --- | ---: | ---: | ---: | --- | --- |
+| 57 | 205 | 5 | 35 | +0.437 / +0.438 | +0.022 / +0.020 |
+| 61 | 205 | 5 | 35 | +0.437 / +0.438 | +0.022 / +0.020 |
+| 64 | 205 | 5 | 35 | +0.437 / +0.438 | +0.022 / +0.020 |
+| 50 | 217 | 4 | 25 | +0.700 / +0.700 | +0.002 / +0.002 |
+
+Subtracting the change on pad 6 gives the predicted gain to within
+0.003 dB. The aligned attack advances by about 5.44 ms for 205 and
+4.65 ms for 217 relative to the previous render.
+
+At 650 ms the first trial passes 12/12, 31/33 and 3/21 strikes on
+indices 124, 205 and 217. The two failures on 205 occur on the
+open sound in program 67 at 80 and 112. For 217 every pad 6 strike
+misses the window limit. At velocity 112 the hardware in program 24
+still has −62.7 dBFS on the left in the window starting at 850 ms.
+The rendered signal there has fallen below −190 dBFS. In separate
+indexed tests with the 1,200 ms gate, 205 passes all three velocities
+and 217 passes two. A longer held gate alone cannot restore the
+missing PCM.
+
+For the second trial (`ec30b6d0`), replay the previous captures with
+both tails extended, the fourteen new pad 6 decay settings and the
+shared record stored in mono. After freezing the image, record all 22
+assigned pads again at a 250 ms gate. Use windows of 1,500, 1,750 and
+2,350 ms for 124, 205 and 217 respectively. The table gives maximum
+absolute errors across all three velocities and both channels.
+
+| Gate and selection | Passing all three limits | Note RMS (dB) | Audible window (dB) | Dominant octave (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| 1,100 ms assigned | 66/66 | 0.4394 | 0.6699 | 0.7655 |
+| 650 ms assigned | 66/66 | 0.4382 | 0.6942 | 0.7633 |
+| 250 ms assigned, independent | 66/66 | 0.4375 | 0.7049 | 0.7668 |
+| 1,200 ms indexed, including 122 | 12/12 | 0.3799 | 0.6690 | 0.5840 |
+
+All 210 takes have distinct digests. The thirteen capture sessions
+at 1,024 frames reported zero XRuns and zero dropped MIDI events.
+JACK returned to 64 frames after each batch. The results cover these
+four indices with effects bypassed. The mapping counts are unchanged.
+
+#### Prepared timing with the corrected drum levels
+
+Repeat the [prepared throughput test](#prepared-throughput-and-accumulated-delay)
+on CPU 0 with Blackfin `fa24c25` and the second trial plus the three-note
+diagnostic pattern. The diagnostic image has SHA-256
+`3463a1ebd324651bd49efd85d93eeaaf3310f1f3c4a5c07979b7bbfb3f76f402`.
+After warmup each run loaded 4,739 objects with zero compilations.
+Both passes matched all 262,796 SPORT0 words and 133,509 stereo frames.
+
+| Run | Render ms | Realtime factor | p99 ms | Over budget | Simulated misses | Peak delay ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1458.278 | 1.308 | 1.458 | 15 | 16 | 0.363 |
+| 2 | 1459.416 | 1.307 | 1.548 | 22 | 29 | 1.032 |
+| 3 | 1502.321 | 1.269 | 1.917 | 73 | 135 | 8.402 |
+
+Every run exceeds the 1.451 ms period at the 99th percentile.
+The simulation excludes JACK and MIDI transport. Live qualification
+at 64 frames remains open.

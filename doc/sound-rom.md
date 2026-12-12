@@ -3624,3 +3624,68 @@ All 999 sample records are unchanged. The image has 262 bytes free.
 Across 100 programs, 6,627 targets are mapped, 1,233 have no explicit
 assignment, 111 lack a layer and 129 have provisional shared PCM.
 These counts describe mapping coverage only.
+
+### Lead-in and level checks on three reused records
+
+With `program_coverage.py --sample-baseline`, inspect
+`sample_changes.shortenings` for one-shots whose frame count falls
+without a change of name, rate or channel count. Align the packed
+records at their ends. Report the exact number of matching trailing
+frames across all channels. The absolute PCM16 peak before that
+suffix in the old record includes any frames touched by the new
+zero crossing. This comparison can distinguish a quiet lead-in edit
+from a change throughout the waveform. It does not infer which
+end the editor intended to cut.
+
+Use the [short decay bank](#drum-assignments-with-a-short-decay-search)
+as the baseline. A pad's envelope runs through the recorded lead-in.
+For the two fast envelopes, estimate the expected level change from
+the elapsed player frames removed at tune zero. With a Q15 step of
+`floor(rate * 32768 / 43403)`, choose cuts close to whole player
+frames so the interpolation phase barely changes. Keep the end
+positions, source rates, channels and gains. Rebuild with
+`--zero-crossings` and compare both packed planes where present.
+
+| Record | Start frame | Q15 step | Player frames removed | Decay | Predicted gain (dB) | New frames | Exact suffix | Old prefix peak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| D205V080 | 211 | 29292 | 236.039 | 35 | 0.416 | 25634 | 25630 | 9 |
+| D217V080 | 141 | 22875 | 201.980 | 25 | 0.698 | 30616 | 30615 | 6 |
+
+The start frames are zero-based positions in the original WAV files.
+Use the existing `decay_loss` estimate before rounding the envelope to
+its eight-frame updates. Pads with decay zero provide a control for
+the same edits without the falling envelope.
+
+For J0015952, used by both indices 122 and 124, apply the diagnostic
+to factory header correction from firmware 1.02. The ratio of gain
+table entries 84 and 98 is 14630/26624. Set `source_gain_db` to
+−5.200579569706381 without changing the sample interval.
+
+The trial SHA-256 is
+`b6347e661a8c8b6472257ea1e46e0a1c0a86674aa1d19cd272606d06951500b7`.
+It leaves 1,388 bytes free. Only three of 999 sample records change.
+All loops remain byte-identical. Every channel starts and ends at zero
+and every loop entry is zero. The program tables in the plan and all
+8,100 coverage rows are unchanged.
+
+For the second trial, extend both held sources using `pad_source.py`
+and the same indexed dry velocity 80 references. Set
+`--gain-db 13.464995931538521` on both and preserve the existing
+−5.200579569706381 dB plan correction and the new start frames.
+Fit D205V080 with `--anchor-ms 745 --rate 38800 --stereo` and
+D217V080 with `--anchor-ms 1250 --rate 30300`. Use the entire new end
+of each file. Keep the four fast decay pads. Change drum pad 6 from
+decay 0 to 99 for index 205 in programs 03, 54, 55, 57, 59, 61, 64
+and 67 and index 217 in 14, 19, 20, 24, 50 and 66.
+
+| Record | First trial frames | Extended frames | Exact prefix | Changed earlier frames | Maximum change (PCM16) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| D205V080 | 25634 | 28695 | 25593 | 8 | 12 |
+| D217V080 | 30616 | 37733 | 30612 | 4 | 15 |
+
+Store J0015952 as the channel mean and preserve its original stereo
+WAV locally. The first trial's two channels correlate at 0.999999.
+The RMS difference between the packed mono and stereo signals is
+−90.11 dBFS. The additional space covers both tail extensions.
+The aligned image has 2,004 bytes free and SHA-256
+`ec30b6d099fd4c0423a9725da4555d3586adf5e73133d4c11b8b410188a5e9fc`.
