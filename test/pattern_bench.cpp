@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -18,7 +19,21 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#ifdef __linux__
+#include <sys/resource.h>
+extern "C" {
+#include <time.h>
+}
+#if defined(__GLIBC__) && __has_include(<bits/time.h>)
+#include <bits/time.h>
+#endif
+#if defined(__GLIBC__) && __has_include(<bits/types/struct_rusage.h>)
+#include <bits/types/struct_rusage.h>
+#endif
+#endif
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -109,7 +124,71 @@ struct Capture {
   }
 };
 
-std::vector<double> replay(sr18::Application &app, Capture &capture, sr18::CodePreparation mode) {
+using Milliseconds = std::chrono::duration<double, std::milli>;
+
+struct ThreadUsage {
+  std::chrono::nanoseconds cpu{};
+  long switches{};
+};
+
+ThreadUsage thread_usage() {
+#ifdef __linux__
+  rusage usage{};
+  std::timespec value{};
+  // Linux can charge ru_utime and ru_stime in ticks longer than a period.
+  if (getrusage(RUSAGE_THREAD, &usage) == 0 &&
+      clock_gettime(CLOCK_THREAD_CPUTIME_ID, &value) == 0) {
+    return {.cpu = std::chrono::seconds{value.tv_sec} + std::chrono::nanoseconds{value.tv_nsec},
+            .switches = usage.ru_nvcsw + usage.ru_nivcsw};
+  }
+#endif
+  throw std::runtime_error("Thread resource usage unavailable");
+}
+
+struct Profile {
+  double cpu_ms{};
+  double pcm_ms{};
+  std::size_t wall_over{};
+  std::size_t cpu_over{};
+  std::size_t before_pcm_over{};
+  std::size_t both_over{};
+  std::size_t switched_over{};
+
+  struct Period {
+    double elapsed;
+    double cpu;
+    double before_pcm;
+    bool switched{};
+  };
+
+  constexpr void record(Period period_times) {
+    const auto [elapsed, cpu, before_pcm, switched] = period_times;
+    cpu_ms += cpu;
+    pcm_ms += elapsed - before_pcm;
+    if (elapsed > deadline_ms) {
+      ++wall_over;
+      if (switched) { ++switched_over; }
+    }
+    if (cpu > deadline_ms) { ++cpu_over; }
+    if (before_pcm > deadline_ms) { ++before_pcm_over; }
+    if (elapsed > deadline_ms && cpu > deadline_ms) { ++both_over; }
+  }
+};
+
+static_assert([] {
+  Profile profile;
+  profile.record({.elapsed = 2, .cpu = 1, .before_pcm = 1, .switched = true});
+  profile.record({.elapsed = 4, .cpu = 3, .before_pcm = 2});
+  profile.record({.elapsed = deadline_ms, .cpu = deadline_ms, .before_pcm = deadline_ms});
+  return profile.cpu_ms == 4 + deadline_ms && profile.pcm_ms == 3 && profile.wall_over == 2 &&
+         profile.cpu_over == 1 && profile.before_pcm_over == 1 && profile.both_over == 1 &&
+         profile.switched_over == 1;
+}());
+
+std::vector<double> replay(sr18::Application &app,
+                           Capture &capture,
+                           sr18::CodePreparation mode,
+                           Profile *profile = nullptr) {
   const auto input = pattern();
   std::span<const sr18::MidiByte> events = input;
   std::vector<double> times;
@@ -119,6 +198,8 @@ std::vector<double> replay(sr18::Application &app, Capture &capture, sr18::CodeP
     // Include bytes that can fall within the final instruction.
     std::size_t count{};
     while (count < events.size() && events[count].cycle <= deadline + 16) { ++count; }
+    // Keep both resource queries outside the measured wall interval.
+    const auto cpu_start = profile != nullptr ? thread_usage() : ThreadUsage{};
     const auto then = Clock::now();
     if (!app.queue_midi(events.first(count))) { throw std::runtime_error("MIDI queue full"); }
     events = events.subspan(count);
@@ -127,10 +208,19 @@ std::vector<double> replay(sr18::Application &app, Capture &capture, sr18::CodeP
       throw std::runtime_error("Pattern replay stopped at cycle " + std::to_string(app.cycles()) +
                                " " + result.detail);
     }
+    const auto before_pcm = profile != nullptr ? Clock::now() : Clock::time_point{};
     if (capture.overflow || !capture.pcm.process()) {
       throw std::runtime_error("Audio capture failed");
     }
-    const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - then);
+    const Milliseconds elapsed = Clock::now() - then;
+    if (profile != nullptr && deadline >= boot_cycles && deadline < end_cycle) {
+      const auto end = thread_usage();
+      const Milliseconds cpu = end.cpu - cpu_start.cpu;
+      profile->record({.elapsed = elapsed.count(),
+                       .cpu = cpu.count(),
+                       .before_pcm = Milliseconds(before_pcm - then).count(),
+                       .switched = end.switches != cpu_start.switches});
+    }
     if (deadline >= boot_cycles) { times.push_back(elapsed.count()); }
   }
   if (!events.empty() || !capture.pcm.finish() || capture.samples.empty() || times.empty()) {
@@ -207,8 +297,9 @@ void report(std::vector<double> &times) {
 }
 
 int main(int argc, char **argv) try {
-  if (argc != 4) {
-    std::cerr << "Usage: sr18-pattern-bench FIRMWARE SOUND_ROM AOT_CACHE\n";
+  const bool profiling = argc == 5 && std::string_view(argv[4]) == "--profile";
+  if (argc != 4 && !profiling) {
+    std::cerr << "Usage: sr18-pattern-bench FIRMWARE SOUND_ROM AOT_CACHE [--profile]\n";
     return 2;
   }
   const auto firmware = read_file(argv[1]);
@@ -231,7 +322,9 @@ int main(int argc, char **argv) try {
   if (!app->restart(firmware, options)) { throw std::runtime_error("Cannot restart firmware"); }
   (void)cache->preload(*app);
   app->index_prepared_entries();
-  auto times = replay(*app, warm, sr18::CodePreparation::prepared_only);
+  Profile profile;
+  auto times =
+      replay(*app, warm, sr18::CodePreparation::prepared_only, profiling ? &profile : nullptr);
   if (cold.words != warm.words || !std::ranges::equal(std::as_bytes(std::span(cold.samples)),
                                                       std::as_bytes(std::span(warm.samples)))) {
     throw std::runtime_error("Replays differ");
@@ -245,6 +338,13 @@ int main(int argc, char **argv) try {
             << " write failures=" << cache->stats().write_failures << '\n';
   check_notes(warm.words);
   report(times);
+  if (profiling) {
+    std::cout << "full_period_cpu_ms=" << profile.cpu_ms << " pcm_wall_ms=" << profile.pcm_ms
+              << " wall_over=" << profile.wall_over << " cpu_over=" << profile.cpu_over
+              << " before_pcm_over=" << profile.before_pcm_over
+              << " both_over=" << profile.both_over << " switched_over=" << profile.switched_over
+              << '\n';
+  }
   return 0;
 } catch (const std::exception &error) {
 
