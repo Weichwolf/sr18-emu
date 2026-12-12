@@ -239,6 +239,23 @@ def program_record(spec, directory, *, require_active_pad=False):
     return data
 
 
+def with_benchmark_pattern(plan):
+    """Add the external-clock diagnostic to a separate benchmark image."""
+    if plan.get("patterns"):
+        raise ValueError("benchmark pattern would replace existing patterns")
+    header = bytearray(PATTERN_HEADER_BYTES)
+    header[16:24] = bytes.fromhex("b004040480010000")
+    header[28:45] = b"TESTDRUM\0TESTBASS"
+    tracks = [{"header_word": 0, "events": []} for _ in range(PATTERN_TRACK_COUNT)]
+    tracks[0]["events"] = [
+        {"tick": 0, "payload_hex": "00500c00"},
+        {"tick": 96, "payload_hex": "00500c00"},
+        {"tick": 192, "payload_hex": "01500c00"},
+    ]
+    pattern = {"name": "TIMING", "header_hex": header.hex(), "tracks": tracks}
+    return {**plan, "patterns": [pattern]}
+
+
 def pattern_record(spec):
     data = bytearray.fromhex(spec["header_hex"])
     if len(data) != PATTERN_HEADER_BYTES:
@@ -442,9 +459,13 @@ def main():
     parser.add_argument("plan", type=Path, help="JSON plan with source paths relative to the plan")
     parser.add_argument("output", type=Path, help="New 32 MiB ROM image")
     parser.add_argument("--zero-crossings", action="store_true", help="Align PCM endpoints and loop seams")
+    parser.add_argument("--benchmark-pattern", action="store_true",
+                        help="Add three notes for sr18-pattern-bench to a plan without patterns")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
+        if args.benchmark_pattern:
+            plan = with_benchmark_pattern(plan)
         image, used = build(plan, args.plan.parent, align_pcm=args.zero_crossings)
         with args.output.open("xb") as file:
             file.write(image)

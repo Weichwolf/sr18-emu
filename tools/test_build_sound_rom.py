@@ -12,7 +12,8 @@ import unittest
 from unittest.mock import patch
 import wave
 
-from build_sound_rom import build, place_samples_before_directory, program_record, wave_record
+from build_sound_rom import (build, place_samples_before_directory, program_record, wave_record,
+                             with_benchmark_pattern)
 from sample_capture import property_message
 from sound_rom import MULTISAMPLE_BYTES, NO_LOOP, SAMPLE, U32, inspect
 
@@ -452,6 +453,22 @@ class BuildSoundRomTest(unittest.TestCase):
             program, = inspect(image)["program_tables"]["bass"]["programs"]
             self.assertEqual(program["pad_count"], 1)
             self.assertEqual(program["pads"][0]["level"], 0)
+
+    def test_benchmark_pattern_is_additive_and_preserves_plan(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            (root / "kit.bin").write_bytes(bytes(504))
+            benchmark = with_benchmark_pattern(plan)
+            self.assertNotIn("patterns", plan)
+            with self.assertRaisesRegex(ValueError, "replace existing patterns"):
+                with_benchmark_pattern(benchmark)
+            image, _ = build(benchmark, root)
+        pattern, = inspect(image)["patterns"]
+        self.assertEqual(pattern["length"], 114)
+        events = pattern["tracks"][0]["events"]
+        self.assertEqual([(e["tick"], e["payload_hex"]) for e in events],
+                         [(0, "00500c00"), (96, "00500c00"), (192, "01500c00")])
 
     def test_pattern_table_round_trip_preserves_track_and_event_bytes(self):
         with TemporaryDirectory() as directory:
