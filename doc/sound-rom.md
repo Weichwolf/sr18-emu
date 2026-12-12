@@ -4739,3 +4739,74 @@ with a single layer spanning velocities 1–127, retaining key and root
 64, level 99 and the same source. This produces
 `c3f321ebb47a27a5087d2bb3e3fc407fff08dd3439162c64724ca2c146066b4c`
 with 544 bytes free. The 8,100 standard targets have unchanged mappings.
+
+### Continuous velocity trial for identical drum layers
+
+Start from the local plan for `c3f321eb`. Keep both plans in the same
+directory so that relative PCM references resolve identically.
+
+```sh
+python3 tools/drum_velocity.py "$local/rom-plan.json" "$local/wide.json" \
+  --dry-root build/local/captures > "$local/velocity-audit.json"
+```
+
+The audit checks the event schedule, dry controls, WAV hashes and
+comparable settings for 981 strikes. The 327 selected drum records have
+identical layer fields at velocities 48, 80 and 112 except for the
+velocity bounds. They use fixed key 64 without velocity modulation of
+start, filter or tuning. Collapse these three slots into one covering
+1–127. Verify the entire aligned image against the expected slot edits,
+including packed aliases, and compare all 8,100 anchor mappings.
+
+The result is
+`13efd34d809546ec514a102735d97c7f8e8deac5b3ebb19cc4720b0455900e36`.
+Across the 100 programs, 299 of the indices occur on 519 drum and 778
+percussion pads. This makes 160,828 additional pad and velocity pairs
+addressable. Equality at three anchors cannot exclude an intermediate
+switch or a different response at the extremes.
+
+### Program level and tail trial
+
+The program 01 percussion 4 strike at velocity 96 exposed a 5.21 dB
+excess on J0055376. Apply the firmware level ratio for 84 versus 98,
+`20 log10(14630 / 26624)` or −5.200579569706381 dB, to J0055376 and
+D465V080. For J0055376 return to the dry 432 velocity 80 recording
+`40484302913ad944114f654b86eab41ef03dbb5f982dd858f333ff619ee2bb32`.
+Use frames [2112, 35187), mono, rate 43403 and net gain
+8.26441636183214 dB. The two recorded channels correlate at 0.9999994.
+Using their mean makes room for longer tails. Retain the separate
+upper layer of 432.
+
+For each row below run `tools/pad_source.py` on the original velocity 80
+take with the indicated `--anchor-ms` and `--rate`, adding `--stereo`
+for two channels. Use `--gain-db 13.464995931538521` and retain the
+plan gain of −5.200579569706381 dB. Use the whole prepared file.
+
+| Index | Anchor ms | Rate Hz | Channels | Frames | Dry SHA-256 prefix |
+|---:|---:|---:|---:|---:|---|
+| 1 | 850 | 4450 | 2 | 3783 | be0249964607e266 |
+| 34 | 530 | 4450 | 1 | 2359 | be9db4a9d0f51fec |
+| 58 | 685 | 4450 | 1 | 3049 | 0c135641f3bd0d7a |
+| 76 | 370 | 11500 | 1 | 4256 | ccfe3e1bfcbcf8ee |
+| 83 | 490 | 12500 | 2 | 6126 | 23d2827e0f84482e |
+| 104 | 1000 | 22000 | 1 | 22000 | 2c00ada171cb0699 |
+| 114 | 530 | 11500 | 2 | 6096 | e5cdc89e0532e904 |
+| 201 | 470 | 22050 | 1 | 10364 | 2e2de4b6a71fcc18 |
+| 472 | 580 | 9825 | 1 | 5699 | e8405bd80152e99b |
+| 475 | 425 | 4450 | 1 | 1892 | 8f099d7743f3b040 |
+| 478 | 470 | 30000 | 1 | 14100 | bd72446eed45734c |
+| 554 | 585 | 4450 | 1 | 2604 | b645f17daa1007a6 |
+
+In 69 programs using J0055376, archived velocity 80 strikes with a
+250 ms gate still have audible energy from 300 to 350 ms. Set decay
+to 99 on percussion pad 4 of these programs. Program 25 already uses
+99. A byte comparison against the repacked trial before envelope edits
+confirms exactly 68 changes from 0 to 99 and no other differences.
+This setting models the measured response after Note Off. The original
+factory value remains unknown.
+
+The aligned image
+`f238c711e58c14e4687dac5f025073e4c948674ce817bf80532225b14acc47de`
+has 818 bytes free. The 14 modified PCM records affect 310 anchor
+targets. The decay edits also affect velocity 112 on programs 18 and
+98. See [qualification](qualification.md) for the hardware comparison.

@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Check sparse layer expansion and packed ROM invariants."""
+
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from drum_velocity import expand, verify
+from program_coverage import VELOCITIES, build_coverage
+from test_build_sound_rom import plan_fixture
+
+
+def voice():
+    return dict(name="DRUM", kind="drum", layers=[
+        dict(sample="AMONO", velocity=[v, v], keys=[64, 64], root=64) for v in VELOCITIES])
+
+
+class DrumVelocityTest(unittest.TestCase):
+    def test_expand_only_identical_fixed_drum_anchors(self):
+        drum = voice()
+        skip = [dict(drum, kind="bass"), dict(drum, layers=[]), dict(drum, velocity_to_start=1),
+                dict(drum, velocity_to_filter=1), dict(drum, layers=drum["layers"][:2])]
+        for change in (dict(velocity=[49, 49]), dict(sample="ZSTEREO"), dict(root=65), dict(level=98),
+                       dict(tuning_cents=1), dict(velocity_to_tune=1), dict(keys=[63, 64])):
+            other = voice()
+            other["layers"][1].update(change)
+            skip.append(other)
+        for change in (dict(level=0), dict(velocity_to_tune=1), dict(keys=[63, 65])):
+            skip.append(dict(drum, layers=[dict(layer, **change) for layer in drum["layers"]]))
+        initial = dict(multisamples=[drum, *skip])
+        original = deepcopy(initial)
+        result, indices = expand(initial)
+        self.assertEqual(initial, original)
+        self.assertEqual(indices, [0])
+        self.assertEqual(result["multisamples"][1:], skip)
+        self.assertEqual(result["multisamples"][0]["layers"], [dict(drum["layers"][0], velocity=[1, 127])])
+        self.assertEqual(expand(result), (result, []))
+
+    def test_overlap_preserves_active_layers_and_all_unrelated_bytes(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan.update(programs={}, compact=True, overlap_empty_slots=True)
+            plan["multisamples"].insert(1, voice())
+            plan["multisamples"].insert(2, dict(voice(), name="ALIAS"))
+            trial, indices = expand(plan)
+            before, after = [build_coverage(p, root, [], VELOCITIES, False) for p in (plan, trial)]
+            report = verify(before, after, indices)
+            self.assertEqual(report["expanded_indices"], [1, 2])
+            with self.assertRaisesRegex(ValueError, "unselected"):
+                verify(before, after, [1])
+            altered = bytearray(after[0])
+            altered[-1] ^= 1
+            with self.assertRaisesRegex(ValueError, "unexpected ROM"):
+                verify(before, (altered, *after[1:]), indices)
+            with self.assertRaisesRegex(ValueError, "anchor mappings"):
+                verify(before, (*after[:2], dict(targets=[{}])), indices)
+
+    def test_indexed_evidence_checks_all_velocities_and_digests(self):
+        from importlib.util import find_spec
+        if not find_spec("numpy"):
+            self.skipTest("NumPy is required for matching dry strikes")
+        import json
+        from capture_audio import file_hash
+        from drum_velocity import verify_recordings
+        from sample_capture import acquisition, write_plan
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / "dry"
+            events, plan = acquisition([1], "drum", 1, 10, 36, 0, VELOCITIES, 900, 500, profile="dry")
+            write_plan(folder, events, plan, 10, 0)
+            dest = folder / "extracted"
+            dest.mkdir()
+            rows = []
+            for take in plan["takes"]:
+                path = dest / str(take["velocity"])
+                path.write_bytes(bytes([take["velocity"]]))
+                rows.append(dict(take, file=path.name, sha256=file_hash(path), usable=True))
+            manifest = dict(plan, samples=rows, preamp=[28, 28], octa_inputs=[5, 6], channels=2, pcm_bits=24,
+                            xruns=0, dropped_midi_events=0, events_sha256=file_hash(folder / "events.txt"))
+            meta = dest / "manifest.json"
+            meta.write_text(json.dumps(manifest))
+            self.assertEqual(set(verify_recordings(root, [1])[1]), set(VELOCITIES))
+            with self.assertRaisesRegex(ValueError, "missing comparable"):
+                verify_recordings(root, [1, 2])
+            rows[0]["note"] = 52
+            meta.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "incorrect MIDI"):
+                verify_recordings(root, [1])
+            rows[0]["note"] = 36
+            meta.write_text(json.dumps(manifest))
+            path.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "changed recording"):
+                verify_recordings(root, [1])
