@@ -127,6 +127,28 @@ class ProgramCoverageTest(unittest.TestCase):
             sample["frames"] = [0, 4]
             self.assertEqual(changes(), [])
 
+    def test_rate_changes_use_duration_and_both_plane_sizes(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            sample = plan["samples"][0]
+            del sample["loop_frame"]
+            sample.update(frames=[0, 4], **wave_fixture(root, "before.wav", 40000, 2, 2, bytes(16)))
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps(plan))
+
+            def changes():
+                report = program_coverage(plan, root, [0], [80], sample_baseline=baseline)
+                return report["sample_changes"]["one_shot_rate_changes"]
+
+            self.assertEqual(changes(), [])
+            sample.update(frames=[0, 3], **wave_fixture(root, "after.wav", 20000, 1, 2, bytes(6)))
+            self.assertEqual(changes(), [dict(name="ZSTEREO", before_rate_hz=40000, after_rate_hz=20000,
+                                              before_frames=4, after_frames=3, duration_delta_ms=0.05,
+                                              saved_pcm_bytes=10)])
+            sample["loop_frame"] = 1
+            self.assertEqual(changes(), [])
+
     def test_longer_one_shots_compare_both_packed_planes_at_the_original_rate(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
