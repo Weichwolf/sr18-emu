@@ -195,6 +195,43 @@ class BassVelocityTest(unittest.TestCase):
             batch_candidate(self.plan, 80, requests + requests[:1], self.root)
         self.assertEqual(self.plan, before)
 
+    def test_mixed_anchors_cannot_chain_or_overwrite_layers(self):
+        from bass_velocity import batch_candidate
+
+        layers = self.plan["multisamples"][0]["layers"]
+        layers.append(dict(layers[0], sample="LOUD", velocity=[112, 112], level=98))
+        before = deepcopy(self.plan)
+        paths = [str(self.recording(v).relative_to(self.root)) for v in (48, 64, 80, 112)]
+        low = dict(index=0, note=60, anchor=80, velocities=[48], manifests=paths)
+        high = dict(low, anchor=112, velocities=[64])
+        result, rows = batch_candidate(self.plan, None, [low, high], self.root)
+        self.assertEqual([(r["anchor"], r["velocity"]) for r in rows], [(80, 48), (112, 64)])
+        self.assertEqual(result["multisamples"][0]["layers"][2:], [
+            dict(layers[0], keys=[60, 60], velocity=[48, 48]),
+            dict(layers[1], keys=[60, 60], velocity=[64, 64])])
+        with self.assertRaisesRegex(ValueError, "request 2.*playable anchor"):
+            batch_candidate(self.plan, None, [low, dict(high, anchor=48)], self.root)
+        with self.assertRaisesRegex(ValueError, "request 2.*already assigned"):
+            batch_candidate(self.plan, None, [low, dict(high, velocities=[48])], self.root)
+        with self.assertRaisesRegex(ValueError, "invalid bass velocity request 2"):
+            batch_candidate(self.plan, None, [low, {k: v for k, v in high.items() if k != "anchor"}], self.root)
+        self.assertEqual(self.plan, before)
+
+    def test_cli_accepts_per_request_anchors_and_requires_single_anchor(self):
+        source, dest, batch = (self.root / name for name in ("plan.json", "new.json", "batch.json"))
+        source.write_text(json.dumps(self.plan))
+        paths = [str(self.recording(v).relative_to(self.root)) for v in (80, 48)]
+        batch.write_text(json.dumps([dict(index=0, note=60, anchor=80, velocities=[48], manifests=paths)]))
+        command = [sys.executable, Path(__file__).with_name("bass_velocity.py"), source, dest]
+        failed = subprocess.run(command + ["--index", "0", "--note", "60", "--velocity", "48",
+                                          "--manifest", paths[0]], capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("--anchor", failed.stderr)
+        self.assertFalse(dest.exists())
+        result = subprocess.run(command + ["--batch", batch], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout)[0]["anchor"], 80)
+        self.assertEqual(json.loads(dest.read_text())["multisamples"][0]["layers"][0]["velocity"], [48, 48])
+
     def test_batch_rejects_malformed_requests(self):
         from bass_velocity import batch_candidate
 
