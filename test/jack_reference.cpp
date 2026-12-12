@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -16,6 +17,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -76,11 +78,44 @@ struct Output {
   }
 };
 
+using Clock = std::chrono::steady_clock;
+
+struct PeriodSample {
+  ExecutionSample state;
+  Clock::duration elapsed;
+  host::aot::CacheStats cache;
+};
+
+void write_profile(const std::filesystem::path &directory,
+                   std::span<const PeriodSample> rows,
+                   std::span<const float> samples) {
+  std::ofstream log(directory / "periods.tsv", std::ios::noreplace);
+  log.exceptions(std::ios::badbit | std::ios::failbit);
+  log << "end_frame\twall_ns\tcycles\tinstructions\tpc\timask\tilat\tipend\tloaded\tcompiled\n";
+  unsigned frame{};
+  for (const auto &row : rows) {
+    const auto &s = row.state;
+    log << frame << '\t'
+        << std::chrono::duration_cast<std::chrono::nanoseconds>(row.elapsed).count() << '\t'
+        << s.cycles << '\t' << s.instructions << '\t' << s.pc << '\t' << s.imask << '\t' << s.ilat
+        << '\t' << s.ipend << '\t' << row.cache.loaded << '\t' << row.cache.compiled << '\n';
+    frame += period;
+  }
+  log.close();
+  std::ofstream pcm(directory / "reference.f32", std::ios::noreplace | std::ios::binary);
+  pcm.exceptions(std::ios::badbit | std::ios::failbit);
+  const auto bytes = std::as_bytes(samples);
+  pcm.write(reinterpret_cast<const char *>(bytes.data()),
+            static_cast<std::streamsize>(bytes.size()));
+  pcm.close();
+}
+
 std::vector<float> render(std::span<const std::byte> firmware,
                           host::aot::Cache &cache,
                           std::span<const std::byte> rom,
                           std::span<const MidiByte> input,
-                          unsigned end) {
+                          unsigned end,
+                          std::vector<PeriodSample> *profile) {
   Output out;
   out.samples.reserve((limit + 3 * rate) * host::audio::pcm_channels);
   auto pcm = host::audio::PcmStream::create({.owner = &out, .write = Output::write},
@@ -107,12 +142,22 @@ std::vector<float> render(std::span<const std::byte> firmware,
   const Frame last{samples[samples.size() - 2], samples.back()};
   samples.assign(period * host::audio::pcm_channels, 0.F);
   samples.insert(samples.end(), last.begin(), last.end());
+  if (profile != nullptr) {
+    profile->reserve((end / period) + 1);
+    profile->push_back({.state = app->execution_sample(), .elapsed = {}, .cache = cache.stats()});
+  }
   for (unsigned frame = period; frame <= end; frame += period) {
+    const auto start = profile != nullptr ? Clock::now() : Clock::time_point{};
     std::size_t n{};
     while (n < input.size() && input[n].cycle <= cycle(frame + 1)) { ++n; }
     if (!app->queue_midi(input.first(n))) { throw std::runtime_error("Offline MIDI queue full"); }
     input = input.subspan(n);
     advance(frame);
+    if (profile != nullptr) {
+      const auto elapsed = Clock::now() - start;
+      profile->push_back(
+          {.state = app->execution_sample(), .elapsed = elapsed, .cache = cache.stats()});
+    }
   }
   if (!input.empty() || samples.size() < host::audio::pcm_channels * end) {
     throw std::runtime_error("Incomplete offline output");
@@ -152,9 +197,10 @@ bool compare(std::span<const float> samples, std::span<const Block> audio, unsig
 }
 
 int main(int argc, char **argv) try {
-  if (argc != 7) {
-    throw std::runtime_error(
-        "Usage: sr18-jack-reference FIRMWARE ROM CACHE FIRST_FRAME EVENTS CAPTURE");
+  const bool profiling = argc == 9 && std::string_view(argv[7]) == "--profile";
+  if (argc != 7 && !profiling) {
+    throw std::runtime_error("Usage: sr18-jack-reference FIRMWARE ROM CACHE FIRST_FRAME EVENTS "
+                             "CAPTURE [--profile NEW_DIRECTORY]");
   }
   unsigned origin{};
   const std::string text(argv[4]);
@@ -178,11 +224,22 @@ int main(int argc, char **argv) try {
   }
   auto cache = sr18::host::aot::Cache::open(argv[3]);
   if (!cache) { throw std::runtime_error(cache.error()); }
+  std::vector<sr18::probe::PeriodSample> profile;
+  if (profiling && !std::filesystem::create_directory(argv[8])) {
+    throw std::runtime_error("Profile directory must be new");
+  }
   const auto samples = sr18::probe::render(sr18::probe::load(argv[1]),
                                            *cache,
                                            sr18::probe::load(argv[2]),
                                            input,
-                                           end + sr18::probe::period);
+                                           end + sr18::probe::period,
+                                           profiling ? &profile : nullptr);
+  if (profiling) {
+    sr18::probe::write_profile(
+        argv[8],
+        profile,
+        std::span(samples).first((end + sr18::probe::period) * sr18::host::audio::pcm_channels));
+  }
   return sr18::probe::compare(samples, audio, origin) ? 0 : 1;
 } catch (const std::exception &error) {
 

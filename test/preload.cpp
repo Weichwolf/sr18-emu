@@ -112,6 +112,10 @@ bool check_preload(const std::filesystem::path &directory) {
     return false;
   }
   const auto replay = fresh->run_until(deadline, prepared);
+  const auto sample = fresh->execution_sample();
+  if (sample.cycles != replay.cycles || sample.pc != replay.pc || sample.instructions == 0) {
+    return false;
+  }
   if (replay.stop != first.stop || replay.cycles != first.cycles || replay.pc != first.pc) {
     return false;
   }
