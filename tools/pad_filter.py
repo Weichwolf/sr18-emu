@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Measure SR-18 pad filter frequency and multisample velocity depth."""
+"""Measure SR-18 attack, pad filter frequency and multisample velocity depth."""
 
 import argparse
 import json
@@ -21,16 +21,21 @@ def effective_filter(code, velocity, depth):
     return min(99, code + depth * velocity * velocity // (127 * 127))
 
 
-def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350, *, bass_note=None):
+def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350, *, bass_note=None,
+         parameter="filter"):
+    if parameter not in ("filter", "attack"):
+        raise ValueError("expected filter or attack")
+    field = 46 if parameter == "filter" else 43
     if layer == "bass":
         if pad != 1 or type(bass_note) is not int or not 0 <= bass_note <= 127:
             raise ValueError("select bass pad 1 and specify a MIDI note in 0–127")
     elif bass_note is not None or layer not in ("drum", "percussion") or not 1 <= pad <= 12:
         raise ValueError("expected a drum or percussion pad")
     if len(codes) < 2 or len(set(codes)) != len(codes):
-        raise ValueError("expected at least two distinct filter codes")
+        raise ValueError("expected at least two distinct parameter codes")
     for code in codes:
-        effective_filter(code, 0, 0)
+        if type(code) is not int or not 0 <= code <= 99:
+            raise ValueError("invalid pad parameter code")
     if not velocities or len(set(velocities)) != len(velocities):
         raise ValueError("expected distinct velocities")
     channels = {"drum": 10, "percussion": 10, "bass": 1}
@@ -44,7 +49,7 @@ def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350, *, bas
     takes = []
     for step, code in enumerate([None, *codes]):
         offset = step * (end - start + RATE * 4 // 10)
-        edit = {} if code is None else {46: code}
+        edit = {} if code is None else {field: code}
         if edit:
             for lead, fields in [(300, pad_selection(layer, pad)), (200, edit)]:
                 message = property_message(fields)
@@ -74,14 +79,18 @@ def analyze(folder, events, meta):
     if ((folder / "events.txt").read_text() != payload
             or json.loads((folder / "capture-plan.json").read_bytes()) != expected
             or any(manifest[k] != expected[k] for k in ("profile", "effect_properties", "program_change_channels"))):
-        raise ValueError("capture differs from requested filter sweep")
+        raise ValueError("capture differs from requested pad sweep")
+    fields = {key for take in expected["takes"] for key in take["edit"]}
+    if fields not in ({"43"}, {"46"}):
+        raise ValueError("expected a single attack or filter sweep")
+    field, = fields
     clips = {}
     seen = set()
     for take, row in zip(expected["takes"], manifest["samples"], strict=True):
         if not row["usable"] or row["sha256"] in seen or any(row[k] != value for k, value in take.items()):
-            raise ValueError("invalid or repeated filter observation")
+            raise ValueError("invalid or repeated pad observation")
         seen.add(row["sha256"])
-        code = take["edit"].get("46")
+        code = take["edit"].get(field)
         clips.setdefault(take["velocity"], {})[code], _ = load_attack(path, row, clip_frames=FRAMES)
     candidates = set(range(100))
     depths = set(range(100))
@@ -95,14 +104,18 @@ def analyze(folder, events, meta):
             if matches(score):
                 fits.add(code)
             item = dict(code=code, velocity=velocity, factory=score)
-            if 99 in group and code != 99:
+            if field == "46" and 99 in group and code != 99:
                 item["open"] = compare(group[99], clip)
                 if item["open"]["rms_error_db"] is not None:
                     depths = {d for d in depths if (effective_filter(code, velocity, d) == 99) == matches(item["open"])}
             scores.append(item)
         candidates.intersection_update(fits)
-    return dict(manifest_sha256=file_hash(path), matching_codes=sorted(candidates),
-                compatible_depths=sorted(depths), scores=scores)
+    result = dict(manifest_sha256=file_hash(path), matching_codes=sorted(candidates), scores=scores)
+    if field == "46":
+        result["compatible_depths"] = sorted(depths)
+    else:
+        result["parameter"] = "attack"
+    return result
 
 
 if __name__ == "__main__":
@@ -112,14 +125,15 @@ if __name__ == "__main__":
     parser.add_argument("program", type=int)
     parser.add_argument("pad", type=int)
     parser.add_argument("codes", nargs="+", type=int)
+    parser.add_argument("--parameter", choices=("filter", "attack"), default="filter")
     parser.add_argument("--layer", choices=("drum", "percussion", "bass"), default="drum")
-    parser.add_argument("--bass-note", type=int, help="MIDI key for a bass filter sweep on channel 1")
+    parser.add_argument("--bass-note", type=int, help="MIDI key for a bass pad sweep on channel 1")
     parser.add_argument("--velocity", action="append", type=int)
     parser.add_argument("--window-ms", type=int, default=3350)
     args = parser.parse_args()
     try:
         events, meta = plan(args.program, args.layer, args.pad, args.codes, args.velocity or [48, 80],
-                            args.window_ms, bass_note=args.bass_note)
+                            args.window_ms, bass_note=args.bass_note, parameter=args.parameter)
         if args.action == "plan":
             write_plan(args.folder, events, meta, 10, 0, meta["program_change_channels"])
         else:

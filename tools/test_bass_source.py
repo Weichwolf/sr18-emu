@@ -7,6 +7,31 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the sample fitter")
 class BassSourceTest(unittest.TestCase):
+    def test_mono_loss_finds_stereo_burst_across_window_boundary(self):
+        import numpy as np
+        from bass_period import WINDOW, mono_loss
+
+        stereo = np.full((2 * WINDOW, 2), .25)
+        self.assertEqual(mono_loss(stereo)["max_side_rms"], 0.)
+        start = WINDOW // 2
+        stereo[start:start + WINDOW] += [.125, -.125]
+        loss = mono_loss(stereo)
+        self.assertEqual(loss["mid_rms"], .25)
+        self.assertAlmostEqual(loss["side_rms"], .125 / 2**.5)
+        self.assertEqual(loss["max_side_rms"], .125)
+        self.assertEqual(loss["start_frame"], start)
+
+    def test_mono_loss_keeps_opposite_polarity_and_rejects_bad_input(self):
+        import numpy as np
+        from bass_period import WINDOW, mono_loss
+
+        stereo = np.tile([.5, -.5], (WINDOW, 1))
+        self.assertEqual(mono_loss(stereo)["mid_rms"], 0.)
+        self.assertEqual(mono_loss(stereo)["side_rms"], .5)
+        for audio in (stereo[:-1], stereo[:, 0], stereo[:, :1], stereo * np.nan):
+            with self.assertRaises(ValueError):
+                mono_loss(audio)
+
     def test_transposed_source_keeps_fractional_offset_and_gain(self):
         import numpy as np
         from bass_period import compare_transposed

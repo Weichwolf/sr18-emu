@@ -14,6 +14,23 @@ from capture_audio import RATE, WINDOW
 from match_preset_audio import FLOOR
 
 
+def mono_loss(audio):
+    """Measure the residual per channel if the stereo mean replaces both channels."""
+    samples = np.asarray(audio, dtype=np.float64)
+    if (samples.ndim != 2 or samples.shape[1] != 2 or len(samples) < WINDOW
+            or not np.isfinite(samples).all()):
+        raise ValueError("expected at least 50 ms of finite stereo samples")
+    mid = samples.mean(axis=1)
+    side = (samples[:, 0] - samples[:, 1]) / 2
+    # Check all window positions, including a burst straddling a block boundary.
+    cumulative = np.r_[0., np.cumsum(side**2)]
+    energy = (cumulative[WINDOW:] - cumulative[:-WINDOW]) / WINDOW
+    worst = int(np.argmax(energy))
+    return dict(mid_rms=float(np.sqrt(np.mean(mid**2))),
+                side_rms=float(np.sqrt(np.mean(side**2))),
+                max_side_rms=float(np.sqrt(energy[worst])), start_frame=worst)
+
+
 def repeat_peaks(audio, start, limit=8, *, max_lag=None):
     """Compare a fixed late window to earlier windows of exactly the same length."""
     samples = np.asarray(audio, dtype=np.float64)
@@ -140,6 +157,8 @@ def main():
     parser.add_argument("--max-lag", type=int, help="Largest integer peak lag in frames before refinement")
     parser.add_argument("--check-sustain", action="store_true",
                         help="Check each period across consecutive 50 ms windows from onset")
+    parser.add_argument("--mono-loss", action="store_true",
+                        help="Report stereo residual RMS before fitting a mono source")
     args = parser.parse_args()
     try:
         take, onset = indexed_source(args.manifest, args.digest)
@@ -152,8 +171,11 @@ def main():
             for peak in peaks:
                 lag = peak["refined_frames"]
                 peak["sustain"] = stable_repeat(mono, lag) if 2 * lag <= len(mono) else None
-        print(json.dumps(dict(sha256=args.digest, onset=onset, start=args.start, end=args.end,
-                              max_lag=args.max_lag, peaks=peaks), indent=2, allow_nan=False))
+        report = dict(sha256=args.digest, onset=onset, start=args.start, end=args.end,
+                      max_lag=args.max_lag, peaks=peaks)
+        if args.mono_loss:
+            report["mono_loss"] = mono_loss(audio)
+        print(json.dumps(report, indent=2, allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, EOFError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
 

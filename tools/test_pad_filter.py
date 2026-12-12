@@ -44,6 +44,18 @@ class PadFilterTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 plan(6, layer, pad, [28, 29], bass_note=note)
 
+    def test_attack_sweep_uses_attack_property_and_keeps_factory_reference(self):
+        from pad_filter import plan
+        from sample_capture import property_message, RATE
+
+        events, meta = plan(44, "bass", 1, [0, 1, 2], [80], 1650, bass_note=60, parameter="attack")
+        self.assertEqual([t["edit"] for t in meta["takes"]], [{}, {43: 0}, {43: 1}, {43: 2}])
+        data = {f: bytes(payload) for f, _, *payload in events}
+        for take in meta["takes"][1:]:
+            self.assertEqual(data[take["midi_frame"] - RATE // 5], property_message(take["edit"]))
+        with self.assertRaises(ValueError):
+            plan(44, "bass", 1, [0, 1], bass_note=60, parameter="unknown")
+
     def test_filter_sweep_and_factory_reload(self):
         from pad_filter import plan
         from sample_capture import pad_selection, property_message, RATE
