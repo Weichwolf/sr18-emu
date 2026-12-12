@@ -14,6 +14,26 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_tail_splice_keeps_channels_in_phase_and_preserves_prefix(self):
+        import numpy as np
+        from pad_source import splice_tail
+
+        prefix = np.zeros((12, 2))
+        other = np.column_stack((np.arange(22), -np.arange(22)))
+        options = dict(rate=1000, offset=2, start=6, stop=11, end=20)
+        output = splice_tail(prefix, other, **options)
+        np.testing.assert_array_equal(output[:7], prefix[:7])
+        np.testing.assert_array_equal(output[10:], other[12:])
+        np.testing.assert_allclose(output[8], [5, -5])
+        np.testing.assert_array_equal(output[:, 0], -output[:, 1])
+        filtered = splice_tail(prefix, other, **options, reject_below_hz=10)
+        np.testing.assert_allclose(filtered[10:], other[12:] - other.mean(axis=0))
+        for bad in (dict(stop=7), dict(offset=-7), dict(end=21), dict(stop=13)):
+            with self.assertRaisesRegex(ValueError, "frames"):
+                splice_tail(prefix, other, **(options | bad))
+        with self.assertRaisesRegex(ValueError, "channel"):
+            splice_tail(prefix, other[:, :1], **options)
+
     def test_tail_refit_checks_both_attack_windows_in_every_channel(self):
         import numpy as np
         from pad_source import verify_attack

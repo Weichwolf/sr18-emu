@@ -6769,3 +6769,90 @@ The other 99 results are unchanged. All eleven final WAVs also
 match the extended PCM build before the decay edits byte for byte.
 Programs 76 and 86 still fail decay and 36 fails the second octave
 window. This check covers one bypassed strike per program.
+
+## Drum 353 in five kits and velocity-controlled drum 92
+
+Use the [five-body packing](sound-rom.md#five-overlapping-voices-with-two-byte-names)
+and compare aligned stereo at 44,100 Hz with effects bypassed. Use
+the full fractional search and the same note, block and octave limits
+as for percussion 464. Use channel 10 and OCTA-CAPTURE inputs 5/6
+at sensitivity 28. The sessions used 512-frame buffers and restored
+64 frames and all prior routes afterward.
+
+For drum 353 use pad 12, note 53 in programs 05, 37, 71, 75 and
+76. First capture velocities 48, 80 and 112 with 250 ms gates and
+2,350 ms windows. The previous image passes 0/15. At this gate,
+decay 0 lets Note Off end playback early. Use decay 99 for all five
+assignments and check the following alternatives.
+
+| Source | Passed | Minimum first-window channel correlation |
+|---|---|---|
+| Original dry recording extended to 1,250 ms | 5/15 | 0.99087 |
+| 1,560 ms at 28,900 Hz | 12/15 | 0.95533 |
+| 1,560 ms at 35,900 Hz | 12/15 | 0.99087 |
+| Joined 1,940 ms at 35,900 Hz | 14/15 | 0.99087 |
+| Joined with late gain curve | 15/15 | 0.99087 |
+
+The 1,250 ms trial already passes the original program 76 strike
+at velocity 64. The additional captures reveal audible blocks up
+to 1,950 ms in program 37. Retain the higher attack correlation.
+The first joined trial misses at velocity 112 by 1.401 dB in the
+1,700–1,750 ms block. Apply the late gain correction only to the
+new take after the crossfade. Reject the entire initial 150 ms gate
+series because the program 37 velocity 64 take was still above the
+tail threshold at 2,500 ms. Recapture all 15 with 3,900 ms windows.
+
+The corrected 353 render passes the three level and spectral checks
+on 15/15 at 250 ms, 15/15 at 150 ms and 5/5 additional velocity 88
+strikes with 350 ms gates. Maximum note, block and octave errors
+are 0.1328 / 0.8355 / 0.0077 dB, 0.1325 / 0.8250 / 0.0090 dB and
+0.1298 / 0.8073 / 0.0071 dB respectively. Retain the timing exception.
+Raw emulator-minus-hardware onset offsets span 2.112 ms in the
+250 ms gate set. Program 71 at velocity 112 is the outlier at
+−35.385 ms. A single fixed correction cannot put all 15 within
+±1 ms. The other two sets span 0.602 and 0.344 ms.
+
+For drum 92 record program 02 drum pad 2, note 38, with 250 ms
+gates and 2,650 ms windows. The acquisition bank maps velocities
+48, 80 and 112 and leaves 64, 96 and 120 unassigned. Keep all six
+hardware events, including the three with no corresponding firmware
+attack on that bank. Validate the raw WAV slices, event bytes,
+manifest hashes and new selectors individually. The acquisition
+bank cannot certify the three missing mappings.
+
+Changing only the upper rate to 32,000 Hz disturbs the velocity 80
+attack. The weaker channel correlation falls from 0.992 to 0.928.
+With recalculated skip distances at depth 18, gain correction and
+decay 99, all six pass the audio checks but raw relative delays
+span 4.058 ms. At depth 15 with leading padding adjusted on both
+sources they span 0.350 ms. The upper layer uses less bandwidth,
+with a minimum first-window channel correlation of 0.972 over
+these six takes. The observations support the selected velocities.
+The unmeasured low-velocity split still needs a sweep.
+
+Freeze the combined image and capture velocities 72, 88, 104 and
+124 with 350 ms gates and 3,200 ms windows. At velocity 124 the
+hardware left channel reaches −79.975 dBFS in the 1,450–1,500 ms
+block, while firmware reaches −87.091 dBFS. After extending the
+upper layer the largest block error on this strike is 0.352 dB.
+Treat the four strikes as diagnostic after using them for the edit.
+
+Freeze the extension before a new six-strike test at velocities
+76, 84, 100, 116, 125 and 127 with 450 ms gates and 3,200 ms windows.
+Verify the capture against the new image, including all raw recording
+slices and event timings. All six pass with maximum note, block and
+octave errors of 0.1793, 0.3905 and 0.0158 dB. The earlier two
+sets pass 6/6 and 4/4 with the same bank. Across all 16 strikes
+the raw relative onset spans 0.942 ms. Both stereo channels begin
+and end at zero in both stored 92 samples. The mono 353 record
+also begins and ends at zero.
+
+Run all eleven bypassed sequences again with firmware 1.02 on the
+extended 92 bank. Program 76 at velocity 64 improves from 220.5993
+to 0.1678 dB maximum block error. The other 99 strike results are
+unchanged from the three-edit 464 bank. The eleven sequence renders
+and all three 353 test WAVs match the build before the last 92
+extension byte for byte. This brings the intermediate single-strike
+comparison to 98/100. Program 36 still exceeds the second-window
+octave tolerance and program 86 still has a truncated tail. This
+comparison excludes stock processing and does not qualify live timing.

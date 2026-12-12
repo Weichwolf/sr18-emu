@@ -4994,3 +4994,107 @@ from the second build, change percussion pad 12 in program 52 from
 decay 0 to 99. Against the extended PCM image the only differences
 are the three decay bytes in programs 01, 30 and 52. The SHA-256 is
 `9d4dfd8a68efe610cffd657d656065d7cd5d73b70a8fe31ac16a337ac01a8ab0`.
+
+### Five overlapping voices with two-byte names
+
+Use the three-edit 464 bank as the starting point. Sort the 899 D
+and five J directory names together and number them from zero. Use
+the ASCII character C plus the quotient on division by 62 for the
+first byte. For the second byte index the digits, uppercase letters
+and lowercase letters in ASCII order by the remainder. Rename every
+layer reference consistently. This maps D585 to L1. The directory
+retains its sorted indices, including the B, S and V entries.
+
+With compact packing and empty-slot overlap enabled, compare the
+earlier layouts with this additional layout and select the smallest.
+Group distinct bodies with at most three active layers and zero
+bytes from slot 3 through the trailer. Require bytes 2–8 of each
+slot to be zero. Group three bodies with at most two layers each,
+followed by two bodies with at most three layers each. Reuse any
+surplus short bodies in the last two positions. Pack the remainder
+separately by the existing rules.
+
+Advance by 52, 52, 52, 70 and 70 bytes per group. Any five advances
+span 296 bytes. For the previous one through four bodies, inactive
+slot names land on bytes 2, 4, 6 and 8 of a layer because each
+advance is −2 modulo 18. After four advances the earliest prior
+trailer starts at offset 44 or 62 in the new record. These offsets
+clear its 36 or 54 active bytes respectively. Pad the last body to
+292 bytes. The firmware reads full records at halfword boundaries.
+
+The 626 distinct bodies occupy 53,312 bytes, down from 76,172.
+The packing-only SHA-256 is
+`4682d46b7ba3a618ed7ecf129b981a05f48c883fbdf3d946271c008dc40a1199`.
+All 997 packed sample headers and PCM payloads match by sorted index.
+All 635 voices retain their active slots, controls and sample indices.
+
+### Joining two held takes of drum 353
+
+Use D585 (now L1) and preserve its 35,900 Hz mono grid. Prepare
+two 80-velocity dry recordings with `pad_source.prepare`, gain
+13.464995931538521 dB and the anchor lengths below.
+
+| Take SHA-256 | Anchor (ms) |
+|---|---:|
+| `d7def1dc8e37fc37cfb3c635fe9e4a09480bbcdfe343a16942421166b2353c9c` | 1560 |
+| `bbc543d3e3d0d5705c78e6df8ecad90bb60e09fa65c5647964c04f925f601c43` | 1950 |
+
+The second recording holds the note for three seconds. Align the
+attacks by cross-correlating the first 14,000 and 13,500 stored
+frames respectively. The second attack is 12 frames later. Use
+`splice_tail` with offset 12, start 53,132, stop 55,286, end 69,646
+and `reject_below_hz=100`. The cutoff removes low-frequency noise
+from the second take only. A raised cosine links the takes from
+1,480 to 1,540 ms. Keep the intermediate result in floating point.
+Apply `apply_gain_curve` at (ms, dB) points (0, 0), (1550, 0),
+(1640, −1), (1880, −1) and (1910, 0). Keep the original ROM gain.
+The aligned record preserves 29,296 of the previous 29,298 frames
+as a bit-identical prefix. Its first and last values are zero.
+Set drum pad 12 decay to 99 in programs 05, 37, 71, 75 and 76.
+
+### Adjusting the velocity-controlled start of drum 92
+
+The two sources stay stereo. Set the start depth to 15, drum pad
+2 decay to 99 in program 02 and the plan gain on both recordings
+to −5.200579569706381 dB. Use the following trial ranges. The
+available hardware strikes do not establish the exact low split.
+
+| Source | Velocity | Input frames | Stored Hz | Output frames |
+|---|---|---|---:|---:|
+| S092V048 | 1–63 | [868, 43497) | 40364 | 42629 |
+| S092V112 | 64–111 and 112–127 | [86, 59143) | 21978 | 32156 |
+
+For velocity v and depth d compute q = floor((127 − v) × d / 127).
+The skipped frames are floor(floor(q² / 2) × 434 / 10). At velocity
+48 the skip falls from 2,604 to 1,736, so remove 868 leading frames.
+At velocities 80 and 112 it changes from 1,041 and 86 to 520 and 0.
+Remove the common 86-frame prefix. The new upper rate is the nearest
+integer to 40,364 × 520 / (1,041 − 86). This keeps the relative
+start time of the two anchors and recovers space for drum 353.
+
+The combined image SHA-256 is
+`0f0eca111c38e18144e55ceb46f48164995b4e1e4308cbb0d04bde62fbd172c7`.
+It leaves 65,088 bytes free. The three changed samples keep their
+original channel counts. Check the other 994 records byte for byte
+against the packing-only image. All 8,100 standard selections match.
+
+### Extending the upper 92 layer
+
+The velocity 124 comparison revealed a truncated final block in
+S092V112. Reopen the velocity 112 dry source with SHA-256
+`48e1b89e63899ec1062cd459685e24625905379401b938187abe4af00bb4fcbe`.
+Use the same onset minus 44 frames and keep the recording up to
+Note Off (exclusive). At 44,100 Hz the interval is [2068, 68796).
+Resample both channels to 40,364 Hz and prepend the original 86
+zero frames. Round through PCM24 and multiply normalized audio by
+32,768 × 3.365964998265459 before rounding to signed PCM16. This
+reproduces the original gain and preserves the first 58,643 input
+frames exactly.
+
+Select [86, 61161) for the upper layer, keeping its new rate and
+gain above. Rebuild with aligned endpoints. Only the S092V112
+payload changes from the combined image. Both planes retain a
+32,116-frame bit-identical prefix and now contain 33,255 frames.
+The image SHA-256 is
+`a7ab9b9998691d47c158aa3fcc64e61fdc69fb11fda9847548eab4cd55c38af4`.
+The remaining space is 60,692 bytes.

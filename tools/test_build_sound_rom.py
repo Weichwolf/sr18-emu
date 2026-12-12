@@ -199,6 +199,32 @@ class BuildSoundRomTest(unittest.TestCase):
                 voice["layers"] = [l for l in voice["layers"] if l["sample_index"] is not None]
             self.assertEqual(before, after)
 
+    def test_two_byte_names_protect_four_earlier_voices(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan["samples"][0]["name"] = "L1"
+            layer = dict(plan["multisamples"][1]["layers"][0], sample="L1", tuning_cents=-25)
+            voices = [dict(name=f"M{i}", kind="drum",
+                           layers=[dict(layer, level=i + j) for j in range(2 + (i % 5 >= 3))])
+                      for i in range(15)]
+            voices.insert(1, dict(voices[0], name="ALIAS"))
+            voices.insert(3, dict(voices[0], name="START", velocity_to_start=9))
+            voices.insert(6, dict(voices[0], name="LONG", layers=[dict(layer, sample="AMONO")]))
+            plan.update(compact=True, programs={}, multisamples=voices)
+            plain, _ = build(plan, root)
+            packed, _ = build(dict(plan, overlap_empty_slots=True), root)
+        decoded = inspect(packed)["multisamples"]
+        offsets = {v["name"]: v["offset"] for v in decoded}
+        self.assertEqual(offsets["ALIAS"], offsets["M0"])
+        self.assertEqual([offsets[f"M{i+1}"] - offsets[f"M{i}"] for i in range(14)],
+                         ([52, 52, 52, 70, 70] * 3)[:-1])
+        for before, after in zip(inspect(plain)["multisamples"], decoded, strict=True):
+            for voice in (before, after):
+                del voice["offset"]
+                voice["layers"] = [l for l in voice["layers"] if l["name"]]
+            self.assertEqual(before, after)
+
     def test_short_names_survive_three_overlapping_bodies(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
