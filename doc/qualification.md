@@ -2232,6 +2232,43 @@ velocity 112. All takes had complete decays with zero XRuns and zero
 dropped MIDI events at 44,100 Hz and 1,024 frames. This checks one
 sound with effects bypassed. Full-kit and live checks remain open.
 
+### Drum pads 7 to 9 with active decay
+
+Use firmware 1.02 with Blackfin `fe21963`. Record factory programs 44,
+54, 58, 60, 62 and 64 on MIDI channel 10, notes 48, 47 and 41,
+velocities 48, 80 and 112, master effects bypassed. Keep the same
+gain, polarity and fractional alignment as the preceding drum tests.
+Use the [tom controls](sound-rom.md#tom-levels-and-decay) fitted on
+separate velocity-80 strikes. All recording sessions used 44,100 Hz
+with 1,024 frames, zero XRuns and zero dropped events. The three
+batches contain 96 distinct usable WAV hashes.
+
+1. Freeze the assignments and record all 54 cases with a 750 ms gate
+   and 2,800 ms window. 51 pass. On pad 7 in programs 44, 58 and 60
+   at velocity 48 the emulated note exceeds the hardware by
+   5.17–5.19 dB. With the two layer-level edits the same 54 recordings
+   all pass. This second comparison reuses the diagnostic recordings.
+2. Record all seven assignments using 272 or 273 at all three
+   velocities. Use pad 7 in programs 41, 42, 44, 48, 58 and 60 plus
+   pad 8 in program 48. At a 1,150 ms gate and 2,100 ms window all
+   seven velocity-48 cases pass. At 80 and 112 the ends of the stored
+   samples fall short on program 41 pad 7 and program 48 pad 8.
+   The largest audible window error reaches 5.62 dB.
+3. Freeze the longer PCM records. Repeat these 21 cases with a
+   1,250 ms gate and 2,200 ms window. All pass. Peak whole-note RMS
+   error is 0.028 dB, peak audible 50 ms error 0.183 dB and dominant
+   octave error 0.029 dB or less.
+
+
+Replay the first batch with the longer image, using the same event
+bytes and hardware reference hashes. All 54 pass. Peak whole-note
+error is below 0.084 dB, peak audible window error below 0.406 dB,
+peak attack RMS error below 0.098 dB and dominant octave error below
+0.082 dB. The original three velocity-48 observations informed the
+correction. The third batch provides the independent check of those
+records. These runs leave effects, other velocities and real-time
+behavior open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

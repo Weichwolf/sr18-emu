@@ -8,6 +8,63 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the pad mix fitter")
 class FitPadMixTest(unittest.TestCase):
+    def test_decay_steps_and_constant_gain_rejection(self):
+        import numpy as np
+        from fit_pad_mix import DECAY_FRAMES, decay_loss, fit_decay_pair, pan_ratios
+
+        self.assertAlmostEqual(decay_loss(82), 13.90404538)
+        self.assertAlmostEqual(decay_loss(95), 10.35984455)
+        self.assertAlmostEqual(decay_loss(98), 9.73413711)
+        for code in (0, 99):
+            with self.assertRaises(ValueError):
+                decay_loss(code)
+        ratios = pan_ratios([i * 310 for i in range(100)], 72, 50)
+        audio = np.random.default_rng(99).normal(0, 0.1, (DECAY_FRAMES, 2))
+        with self.assertRaisesRegex(ValueError, "longer attack"):
+            fit_decay_pair(audio[:-1], audio, ratios, 0.12, fit_tune=False)
+        for strike in (audio, audio * [0, 1], np.zeros_like(audio)):
+            result = fit_decay_pair(audio, strike, ratios, 0.12, fit_tune=False)
+            self.assertFalse(result["candidates"])
+
+    def test_decay_skips_short_gates_before_loading_audio(self):
+        from unittest.mock import patch
+        from fit_pad_mix import KEYS, compare_pads
+
+        take = dict(program=44, layer="drum", pad=7, note=48, velocity=80, sha256="hit",
+                    usable=True, midi_frame=0, note_off_frame=8000)
+        key = tuple(take[k] for k in KEYS)
+        records = [[(key, "dry", dict(preamp=[]), take)],
+                   [(key, "bypass", dict(preamp=[], profile="preset-bypass"), take)]]
+        with (patch("fit_pad_mix.recordings", side_effect=records),
+              patch("fit_pad_mix.level_table", return_value=[]),
+              patch("fit_pad_mix.load_attack") as load):
+            result = compare_pads(b"", [], [], 0.12, fit_decay=True)
+        load.assert_not_called()
+        self.assertIn("Note Off", result["takes"][0]["comparisons"][0]["reason"])
+
+    @unittest.skipUnless(find_library("samplerate"), "libsamplerate is required for tuning recovery")
+    def test_decay_follows_played_time_in_both_tuning_directions(self):
+        import numpy as np
+        from fit_pad_mix import DECAY_FRAMES, fit_decay_pair, pan_ratios
+        from match_preset_audio import ALIGNMENT, RATE
+
+        def strike(time):
+            signal = np.sin(2 * np.pi * time[:, None] * [159, 477, 1012])
+            return (signal @ np.array([[0.15, 0.17], [0.09, 0.08], [0.04, 0.05]])
+                    * np.maximum(0, 1 - np.exp(-180 * time[:, None])))
+
+        ratios = pan_ratios([i * 310 for i in range(100)], 72, 50)
+        time = (np.arange(DECAY_FRAMES) - ALIGNMENT) / RATE
+        for tune in (-3, 0, 3):
+            with self.subTest(tune=tune):
+                observed = strike(time * 2 ** (tune / 12)) * ratios[71, 24]
+                observed *= 10 ** (-10.35984455 * time[:, None] / 20)
+                result = fit_decay_pair(strike(time), observed, ratios, 0.12, fit_tune=True)
+                candidate, = result["candidates"]
+                self.assertEqual([candidate[k] for k in ("level", "pan", "tune", "decay")],
+                                 [71, 24, tune, 95])
+                self.assertLess(candidate["rms_residual_db"], 0.03)
+
     def test_consensus_counts_observations_and_keeps_conflicts_and_misses(self):
         from fit_pad_mix import pad_consensus
 
@@ -32,6 +89,9 @@ class FitPadMixTest(unittest.TestCase):
         conflict, = pad_consensus([second, strike("third", 80, b)])
         self.assertTrue(conflict["conflict"])
         self.assertEqual(conflict["candidates"], [])
+        changed_decay, = pad_consensus([strike("slow", 48, dict(a, decay=95)),
+                                       strike("fast", 80, dict(a, decay=82))])
+        self.assertTrue(changed_decay["conflict"])
         empty, = pad_consensus([missed])
         self.assertFalse(empty["conflict"])
         self.assertEqual(empty["matched"], 0)

@@ -13,12 +13,13 @@ import wave
 
 import numpy as np
 
-from capture_audio import validate_manifest
+from capture_audio import RATE, validate_manifest
 from fit_kit_levels import level_table
 from match_preset_audio import (
     ALIGNMENT, CLIP_FRAMES, FLOOR, PHASES, WINDOW, MissingAttack,
     ReferenceAudio, load_attack, matching_blocker,
 )
+from render_sport import CORE_RATE, FRAME_CYCLES
 from resample_pcm import resample
 
 KEYS = ("program", "layer", "pad", "note", "velocity")
@@ -85,11 +86,11 @@ def fit_pair(dry, observed, ratios, tolerance):
     return {"delay_frames": float(shift[0]), "windows": windows, "candidates": candidates}
 
 
-def stretch_attack(signal, semitones):
+def stretch_attack(signal, semitones, frames=CLIP_FRAMES):
     ratio = Fraction(2 ** (semitones / 12)).limit_denominator(65536)
     # Keep the detected onset at the center of the original alignment margin.
     first = round(ALIGNMENT * (ratio - 1))
-    return resample(signal, ratio)[first:first + CLIP_FRAMES]
+    return resample(signal, ratio)[first:first + frames]
 
 
 def fit_tuned_pair(dry, observed, ratios, tolerance):
@@ -107,6 +108,64 @@ def fit_tuned_pair(dry, observed, ratios, tolerance):
     return {"tuning_matches": matches, "candidates": candidates}
 
 
+# The envelope is updated once per eight stereo frames. Estimate it from
+# the first 220 ms in 10 ms bins after checking the two attack windows.
+DECAY_BIN = RATE // 100
+DECAY_BINS = 22
+DECAY_FRAMES = DECAY_BIN * DECAY_BINS + 2 * ALIGNMENT
+
+
+def decay_loss(code):
+    """Positive dB/s at Attack 0, before envelope rounding and the noise floor."""
+    if type(code) is not int or not 1 <= code <= 98:
+        raise ValueError("expected an active decay code from 1 through 98")
+    divisor = max(1, code * code // 2)
+    step = (65000 << 15) // divisor
+    return -20 * math.log10(1 - step / (1 << 31)) * CORE_RATE / (8 * FRAME_CYCLES)
+
+
+def fit_decay_pair(dry, observed, ratios, tolerance, *, fit_tune):
+    """Estimate a falling drum envelope, keeping time in the observed pitch domain."""
+    if min(len(dry), len(observed)) < DECAY_FRAMES:
+        raise MissingAttack("decay fitting needs a longer attack clip")
+    matches = []
+    tunings = range(-12, 13) if fit_tune else (0,)
+    for tune in tunings:
+        reference = stretch_attack(dry, -tune, DECAY_FRAMES) if tune < 0 else dry
+        strike = stretch_attack(observed, tune, DECAY_FRAMES) if tune > 0 else observed
+        attack = fit_pair(reference[:CLIP_FRAMES], strike[:CLIP_FRAMES], ratios, tolerance)
+        if "delay_frames" not in attack:
+            continue
+        frames = np.arange(DECAY_BINS * DECAY_BIN) + ALIGNMENT
+        shifted = frames + attack["delay_frames"]
+        expected = np.column_stack([np.interp(shifted, np.arange(len(ch)), ch) for ch in reference.T])
+        actual = strike[frames]
+
+        def rms(signal):
+            return np.std(signal.reshape(DECAY_BINS, DECAY_BIN, 2), axis=1, dtype=np.float64)
+
+        source, target = rms(expected), rms(actual)
+        if np.any(source < FLOOR) or np.any(target < FLOOR):
+            continue
+        time = (np.arange(DECAY_BINS) + 0.5) * DECAY_BIN / RATE / 2 ** (max(tune, 0) / 12)
+        gain = 20 * np.log10(target / source)
+        slopes, levels = np.polyfit(time, gain, 1)
+        loss = -float(slopes.mean())
+        code = min(range(1, 99), key=lambda value: abs(decay_loss(value) - loss))
+        predicted = decay_loss(code)
+        if abs(predicted - loss) > 0.2:
+            continue
+        with np.errstate(divide="ignore"):
+            errors = np.max(np.abs(20 * np.log10(ratios) - levels), axis=-1)
+        for level, pan in np.argwhere(errors <= tolerance):
+            residual = gain + predicted * time[:, None] - 20 * np.log10(ratios[level, pan])
+            error = float(np.sqrt(np.mean(residual ** 2)))
+            if error <= tolerance:
+                matches.append(dict(level=int(level), pan=int(pan), tune=tune, decay=code,
+                                    loss_db_per_second=loss, rms_residual_db=error))
+    return {"candidates": matches}
+
+
 def recordings(paths, profiles):
     for path in paths:
         manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -117,9 +176,10 @@ def recordings(paths, profiles):
             yield tuple(take[key] for key in KEYS), path, manifest, take
 
 
-def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False):
+def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False):
     gains = level_table(firmware)
     fitter = fit_tuned_pair if fit_tune else fit_pair
+    frames = DECAY_FRAMES if fit_decay else CLIP_FRAMES
     references = defaultdict(list)
     for key, path, m, take in recordings(dry_paths, ("preset-dry",)):
         if matching_blocker(take) is None:
@@ -138,8 +198,11 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                 continue
             solution = {"dry_sha256": dry["sha256"], "dry_manifest": str(reference)}
             try:
-                dry_wave, _ = load_attack(reference, dry)
-                observed_wave, _ = load_attack(path, take)
+                if fit_decay and any(row["note_off_frame"] - row["midi_frame"] < frames - ALIGNMENT
+                                     for row in (dry, take)):
+                    raise MissingAttack("Note Off falls inside the decay comparison window")
+                dry_wave, _ = load_attack(reference, dry, clip_frames=frames)
+                observed_wave, _ = load_attack(path, take, clip_frames=frames)
             except MissingAttack as error:
                 solution["reason"] = str(error)
             else:
@@ -147,7 +210,12 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                 if fit_tune and controls["42"] != 0:
                     raise ValueError("tuning recovery requires an untransposed dry take")
                 ratios = pan_ratios(gains, controls["40"], controls["41"])
-                solution.update(fitter(dry_wave, observed_wave, ratios, tolerance))
+                if fit_decay:
+                    if manifest["profile"] != "preset-bypass" or controls["43"] or controls["44"]:
+                        raise ValueError("decay recovery requires bypass and zero dry attack and decay")
+                    solution.update(fit_decay_pair(dry_wave, observed_wave, ratios, tolerance, fit_tune=fit_tune))
+                else:
+                    solution.update(fitter(dry_wave, observed_wave, ratios, tolerance))
                 if controls["42"]:
                     solution["dry_tune"] = controls["42"]
                     for candidate in solution.get("candidates", []):
@@ -168,13 +236,14 @@ def pad_consensus(takes):
         options = groups[key].setdefault(take["observed_sha256"], set())
         for comparison in take["comparisons"]:
             for controls in comparison.get("candidates", []):
-                options.add((controls["level"], controls["pan"], controls.get("tune", 0)))
+                options.add((controls["level"], controls["pan"], controls.get("tune", 0), controls.get("decay", 0)))
 
     results = []
     for key, observations in sorted(groups.items()):
         matches = [options for options in observations.values() if options]
         common = set.intersection(*matches) if matches else set()
-        candidates = [dict(level=level, pan=pan, tune=tune) for level, pan, tune in sorted(common)]
+        candidates = [dict(level=level, pan=pan, tune=tune) | ({"decay": decay} if decay else {})
+                      for level, pan, tune, decay in sorted(common)]
         results.append(dict(zip(fields, key, strict=True)) | {
             "matched": len(matches),
             "unmatched_sha256": sorted(h for h, options in observations.items() if not options),
@@ -191,6 +260,7 @@ def main():
     parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
     parser.add_argument("--gain-tolerance-db", type=float, default=0.12)
     parser.add_argument("--fit-tune", action="store_true", help="Fit pad tuning from -12 to +12 semitones")
+    parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
     parser.add_argument("--consensus", action="store_true",
                         help="Report common pad controls across matched observations and list unmatched takes")
     args = parser.parse_args()
@@ -198,7 +268,7 @@ def main():
         parser.error("expected a finite positive gain tolerance")
     try:
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
-                              fit_tune=args.fit_tune)
+                              fit_tune=args.fit_tune, fit_decay=args.fit_decay)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:
