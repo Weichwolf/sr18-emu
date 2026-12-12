@@ -9,7 +9,7 @@ import wave
 
 from capture_audio import PRE_ROLL, RATE, file_hash
 from preset_capture import VELOCITIES, acquisition
-from preset_coverage import capture_coverage, targets
+from preset_coverage import capture_coverage, targets, unassigned_attacks
 from sample_capture import write_plan
 
 
@@ -45,6 +45,34 @@ class PresetCoverageTest(unittest.TestCase):
         self.assertEqual(len(set(matrix)), 8100)
         self.assertIn((99, "percussion", 12, 80, 112), matrix)
         self.assertIn((0, "bass", None, 43, 48), matrix)
+
+    def test_unassigned_rechecks_audio_and_distinguishes_absent_receipts(self):
+        matrix = [dict(program=p, layer=l, pad=a, note=n, velocity=v,
+                       status="no_explicit_assignment" if p == 0 and v == 80 else "mapped")
+                  for p, l, a, n, v in targets(range(100), VELOCITIES)]
+        coverage = dict(rom_sha256="test", targets=matrix)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture(root, "before")
+            stock = capture_coverage(root, [0], [80])
+            drum = next(t for t in stock["recordings"] if t["layer"] == "drum")
+            path = Path(drum["manifest"]).parent / drum["file"]
+            with wave.open(str(path), "wb") as output:
+                output.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                output.writeframes(bytes(6 * (PRE_ROLL + 200)) + b"\x00\x00\x01" * RATE)
+            with self.assertRaisesRegex(ValueError, "hash changed"):
+                unassigned_attacks(coverage, stock)
+            drum["sha256"] = file_hash(path)
+            rows = unassigned_attacks(coverage, stock)["observations"]
+            self.assertEqual(len(rows), 27)
+            self.assertEqual(rows[0]["observation"], "attack")
+            self.assertGreater(rows[0]["delay_frames"], 0)
+            self.assertEqual(rows[1]["observation"], "missing_recording")
+            self.assertEqual(rows[-3]["observation"], "unresolved_attack")
+            with self.assertRaisesRegex(ValueError, "duplicate stock"):
+                unassigned_attacks(coverage, dict(recordings=[drum, drum]))
+            with self.assertRaisesRegex(ValueError, "one route"):
+                unassigned_attacks(dict(targets=matrix + matrix[:1]), stock)
 
     def test_requires_program_selection_on_the_bass_channel(self):
         with TemporaryDirectory() as directory:

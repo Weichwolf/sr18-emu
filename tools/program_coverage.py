@@ -28,16 +28,20 @@ def shared_pads(plan, assignments, inventory, image):
         if not isinstance(spec, dict):
             raise ValueError("invalid shared PCM pad")
         program, layer, pad = spec["program"], spec["layer"], spec["pad"]
-        if (layer not in ("drum", "percussion") or type(pad) is not int or not 1 <= pad <= 12
-                or type(program) is not int):
+        if type(program) is not int:
             raise ValueError("invalid shared PCM pad")
-        key = "drum_percussion", program, pad + (12 if layer == "percussion" else 0)
+        if layer == "bass" and pad is None:
+            key = "bass", program, 1
+        elif layer in ("drum", "percussion") and type(pad) is int and 1 <= pad <= 12:
+            key = "drum_percussion", program, pad + (12 if layer == "percussion" else 0)
+        else:
+            raise ValueError("invalid shared PCM pad")
         if key in result or key not in assignments:
             raise ValueError("duplicate or unassigned shared PCM pad")
         indices = spec["candidates"]
         if (not isinstance(indices, list) or len(indices) < 2
                 or any(type(i) is not int or not 0 <= i < len(voices)
-                       or voices[i]["instrument_type"] != 0 for i in indices)
+                       or voices[i]["instrument_type"] != int(layer == "bass") for i in indices)
                 or len(set(indices)) != len(indices)
                 or assignments[key][1]["multisample_index"] not in indices):
             raise ValueError("invalid shared PCM candidates")

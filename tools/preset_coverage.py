@@ -135,9 +135,43 @@ def capture_coverage(root, programs, velocities):
             "rejected_sessions": rejected}
 
 
+def unassigned_attacks(coverage, stock):
+    """Recheck stock audio on unassigned routes in a full standard program report."""
+    from match_preset_audio import MissingAttack, load_attack
+
+    def key(row):
+        return tuple(row[field] for field in ("program", "layer", "pad", "note", "velocity"))
+
+    routes = {key(row): row for row in coverage["targets"]}
+    if len(routes) != len(coverage["targets"]) or set(routes) != set(targets(range(100), VELOCITIES)):
+        raise ValueError("expected exactly one route per standard program target")
+    recordings = {key(row): row for row in stock["recordings"]}
+    if len(recordings) != len(stock["recordings"]):
+        raise ValueError("duplicate stock recording target")
+    observations = []
+    for target, route in routes.items():
+        if route["status"] != "no_explicit_assignment":
+            continue
+        receipt = recordings.get(target)
+        if receipt is None:
+            observations.append(dict(route, observation="missing_recording"))
+            continue
+        manifest = Path(receipt["manifest"])
+        with wave.open(str(manifest.parent / receipt["file"]), "rb") as audio:
+            frames = audio.getnframes()
+        try:
+            _, onset = load_attack(manifest, dict(receipt, frames=frames))
+        except MissingAttack:
+            observations.append(dict(receipt, observation="unresolved_attack"))
+        else:
+            observations.append(dict(receipt, observation="attack", delay_frames=onset - PRE_ROLL))
+    return dict(rom_sha256=coverage["rom_sha256"], observations=observations)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("captures", type=Path, help="Root containing extracted capture manifests")
+    parser.add_argument("--check-unassigned", type=Path, help="Recheck missing assignments in a full program coverage JSON")
     parser.add_argument("--program", type=int, action="append", help="Limit the report to specific factory programs")
     parser.add_argument("--velocity", type=int, action="append", help="Limit the report to specific velocities")
     args = parser.parse_args()
@@ -147,7 +181,12 @@ def main():
         parser.error("expected an existing capture directory")
     if any(not 0 <= program < 100 for program in programs) or any(not 1 <= v <= 127 for v in velocities):
         parser.error("expected factory programs 00–99 and MIDI velocities 1–127")
-    print(json.dumps(capture_coverage(args.captures, programs, velocities), indent=2))
+    if args.check_unassigned and (args.program or args.velocity):
+        parser.error("the assignment audit requires all factory programs and standard velocities")
+    report = capture_coverage(args.captures, programs, velocities)
+    if args.check_unassigned:
+        report = unassigned_attacks(json.loads(args.check_unassigned.read_text()), report)
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
