@@ -5372,3 +5372,108 @@ Both passes matched all 262,796 SPORT0 words and 133,509 stereo frames.
 Every run exceeds the 1.451 ms period at the 99th percentile.
 The simulation excludes JACK and MIDI transport. Live qualification
 at 64 frames remains open.
+
+### Independent checks for programs 00–28
+
+For the [early pad assignments](sound-rom.md#restoring-early-drum-and-percussion-assignments)
+use the archived tuning scan and record tuned dry takes at velocity 80.
+Use MIDI channel 10, OCTA-CAPTURE inputs 5 and 6 at gain index 28,
+44,100 Hz and a 1,050 ms gate. Group the 64 targets by the last active
+bin of the archived velocity-80 bypass take. Use 1,800, 2,100, 2,750
+and 5,400 ms windows for bin ends up to 350, 900, 1,800 and 5,000 ms.
+
+Freeze image `11a610fb` before a fresh effects-bypassed capture of each
+new assignment at velocities 48, 80 and 112. Use a 250 ms gate and
+windows of 1,600, 1,800, 2,100, 2,650, 3,300 and 6,500 ms for bin
+ends up to 250, 350, 650, 1,200, 1,800 and 9,000 ms respectively.
+Replay each MIDI stream at its original timing through firmware 1.02
+with Blackfin `25f0b80`. Apply the calibrated polarity and 12 dB gain
+before attack detection. Align attacks to 1/16 frame. Compare the note
+RMS, audible 50 ms windows and dominant octaves in the first two 60 ms
+windows using the [same limits](#shared-drum-levels-and-fast-decay).
+
+The four dry and six independent capture sessions at 1,024 frames
+reported zero XRuns and zero dropped MIDI events. All 141 independent
+strikes have distinct digests and complete, unclipped audio. They cover
+exactly the 141 newly mapped targets. Of 47 pads, 34 pass all three
+limits at every tested velocity.
+
+| Layer | Strikes | RMS within 0.5 dB | Windows within 1 dB | Octaves within 1.5 dB | All three |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Drum | 69 | 63 | 52 | 66 | 48 |
+| Percussion | 72 | 72 | 66 | 71 | 66 |
+| Total | 141 | 135 | 118 | 137 | 114 |
+
+Only indices 344 and 365 exceed the note RMS limit. Both do so
+at all three velocities. The biggest window errors occur when the
+reconstructed tail has already ended. For 192 at velocity 80 the left
+channel at 1,500 ms measures −79.54 dBFS on hardware and −226.16 dBFS
+in the render. For 350 at velocity 112, hardware still measures
+−76.16 dBFS at 3,800 ms on that channel. For 175 both octave failures
+are in the second window. Even the strongest hardware octave on each
+channel measures below −95 dBFS with a power-normalized Hann window.
+Keep these failures in the totals.
+
+R, W and B denote the RMS, window and octave failures respectively.
+A dash indicates a pass. Omit pads passing all three velocities.
+
+| Program | Layer and pad | Index | 48 | 80 | 112 |
+| --- | --- | ---: | --- | --- | --- |
+| 03 | drum 4 | 172 | – | W | W |
+| 04 | drum 4 | 175 | B | B | – |
+| 06 | drum 6 | 192 | – | W | WB |
+| 06 | drum 10 | 343 | W | – | – |
+| 06 | drum 12 | 355 | – | – | W |
+| 08 | percussion 8 | 458 | – | W | W |
+| 10 | drum 10 | 344 | RW | RW | RW |
+| 11 | drum 7 | 338 | W | W | W |
+| 11 | drum 10 | 365 | R | R | RW |
+| 12 | drum 10 | 350 | W | W | W |
+| 14 | percussion 8 | 460 | W | W | W |
+| 27 | drum 2 | 121 | – | – | W |
+| 28 | percussion 12 | 464 | WB | – | – |
+
+### Direct decay comparisons
+
+Record the factory pad at velocities 64 and 96 with effects bypassed,
+a 950 ms gate and the same gain and routing as above. After that pair,
+select the layer and pad using properties 37 and 38. Wait 100 ms, write
+only property 44, then wait 200 ms and repeat the pair. Repeat for each
+candidate in ascending order without changing the sound or other pad
+controls. Reload the program after each series. Use 2,200 ms windows for
+07 and 1,800 ms for 03, 09 and 62. Reject the first program 21 series
+because the decay 37 strike at velocity 96 still shows activity at
+1,800 ms. Repeat all eight strikes with 3,400 ms windows.
+
+For each velocity align the forced strike to the corresponding factory
+attack, rounding the fractional delay to the nearest frame. Measure the
+standard deviation on each channel in six consecutive 50 ms windows
+from the onset. Use channel windows where the factory signal reaches
+−65 dBFS. Rank by the RMS of the resulting gain differences in dB.
+For 07 and 62 require both velocities to select the same code with
+less than a quarter of the next best error. The other three pads
+test the short decay estimates against their two immediate neighbors.
+
+| Program | Layer and pad | Candidates | Selected | Best / next at 64 (dB) | Best / next at 96 (dB) |
+| --- | --- | --- | ---: | ---: | ---: |
+| 03 | drum 5 | 29–31 | 30 | 0.0067 / 0.4597 | 0.0130 / 0.5176 |
+| 07 | percussion 12 | 68–72 | 70 | 0.0035 / 0.0895 | 0.0012 / 0.0896 |
+| 09 | drum 5 | 29–31 | 30 | 0.0074 / 0.3464 | 0.0156 / 0.4560 |
+| 21 | drum 1 | 36–38 | 37 | 0.0116 / 0.3816 | 0.0502 / 0.3855 |
+| 62 | drum 4 | 49–50 | 50 | 0.0071 / 0.0599 | 0.0142 / 0.0659 |
+
+The 42 retained comparison takes confirm all three short decay codes
+and distinguish both ambiguous pads. Freeze the [updated bank](sound-rom.md#distinguishing-adjacent-decay-codes)
+before recording 07 percussion 12 and 62 drum 4 again at velocities
+48, 80 and 112 with a 250 ms gate and 2,650 ms windows. All six strikes
+pass the three audio checks with maxima of 0.4602 dB for note RMS,
+0.5840 dB for audible windows and 0.4239 dB for dominant octave.
+The control tests and the additional six strikes had zero XRuns and
+zero dropped MIDI events at 1,024 frames. Restore JACK to 64 frames
+after each batch.
+
+Across the two images 120 of 147 independent strikes pass the three
+checks. The first 141 were measured on `11a610fb` and the last six on
+`670f35b5`. All 999 sample records match across the images. Only the
+two added assignments differ in the plan. A full factory and live
+qualification remains open.

@@ -342,6 +342,20 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
             "gain_tolerance_db": tolerance, "takes": results}
 
 
+def compare_fixed_windows(firmware, dry_paths, observed_paths, tolerance, **selection):
+    """Keep every fixed-tuning fit. Repeated windows share the observation digest."""
+    dry_paths, observed_paths = tuple(dry_paths), tuple(observed_paths)
+    results = []
+    for method, options in (("gain_60ms", {}), ("gain_20ms", {"short_attack": True}),
+                            ("decay_120ms", {"short_decay": True}), ("decay_220ms", {"fit_decay": True})):
+        report = compare_pads(firmware, dry_paths, observed_paths, tolerance, **selection, **options)
+        for take in report["takes"]:
+            if take["profile"] != "preset-bypass":
+                raise ValueError("fixed-window decay comparisons require effects-bypassed observations")
+            results.append(take | {"method": method})
+    return report | {"takes": results}
+
+
 def pad_consensus(takes):
     """Combine alternative dry matches per observation before comparing repeated strikes."""
     fields = ("profile", "program", "layer", "pad", "note")
@@ -391,19 +405,25 @@ def main():
     parser.add_argument("--short-decay", action="store_true",
                         help="Fit active decay in two 60 ms stereo windows at the recorded tuning")
     parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
+    parser.add_argument("--all-windows", action="store_true",
+                        help="Run both gain and both decay fits on bypassed observations at the recorded tuning")
     parser.add_argument("--consensus", action="store_true",
                         help="Report common pad controls across matched observations and list unmatched takes")
     args = parser.parse_args()
     if args.rank_tune and args.consensus:
         parser.error("retake suggestions cannot be used for control consensus")
+    if args.all_windows and any((args.rank_tune, args.fit_tune, args.fit_decay, args.short_attack, args.short_decay)):
+        parser.error("--all-windows cannot be combined with individual fit modes")
     if not math.isfinite(args.gain_tolerance_db) or args.gain_tolerance_db <= 0:
         parser.error("expected a finite positive gain tolerance")
     try:
-        result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
-                              fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad,
-                              programs=args.program, velocities=args.velocity, rank_tune=args.rank_tune,
-                              dry_targets_only=args.dry_targets_only, short_attack=args.short_attack,
-                              short_decay=args.short_decay)
+        compare = compare_fixed_windows if args.all_windows else compare_pads
+        options = {} if args.all_windows else dict(fit_tune=args.fit_tune, fit_decay=args.fit_decay,
+                                                   rank_tune=args.rank_tune, short_attack=args.short_attack,
+                                                   short_decay=args.short_decay)
+        result = compare(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
+                         layer=args.layer, pads=args.pad, programs=args.program, velocities=args.velocity,
+                         dry_targets_only=args.dry_targets_only, **options)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:

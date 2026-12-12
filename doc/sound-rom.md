@@ -3689,3 +3689,110 @@ The RMS difference between the packed mono and stereo signals is
 −90.11 dBFS. The additional space covers both tail extensions.
 The aligned image has 2,004 bytes free and SHA-256
 `ec30b6d099fd4c0423a9725da4555d3586adf5e73133d4c11b8b410188a5e9fc`.
+
+### Restoring early drum and percussion assignments
+
+Start from `ec30b6d0`. For programs 00–09, 10–18 and 19–28, rerun
+`fit_kit_levels.py` on the final dry index matches with firmware 1.02.
+Check the match digest in each level report. The three reports reproduce
+all gain-compatible assignments with 0.05 dB table tolerance and
+0.10 dB assignment tolerance. Of 137 open drum and percussion pads,
+39 have no compatible index, 32 have two, two have three and 64 have one.
+For the 64 single-index pads verify both WAV hashes in every contributing
+match. There are 49 pads with one match, three with two and twelve with
+three. One matching index alone does not establish the pad controls.
+
+Use `tools/fit_pad_mix.py --all-windows --dry-targets-only --consensus`
+on the new tuned dry references and the archived bypass captures.
+The method field distinguishes constant gain in two 60 ms or two 20 ms
+windows and active decay over 120 or 220 ms. Each mode retains its
+own rejected comparisons. Pool the options from all windows for each
+observed WAV digest before intersecting across matched observations.
+A repeated analysis of one strike contributes one observation.
+
+There are 67 bypass observations for 64 pads, including second takes of
+05 percussion 11, 06 drum 10 and 12 drum 10. All 268 comparisons match
+the four individual runs. Sixteen pads have no fit. Program 07 percussion
+12 admits decay codes 68 through 72 at level 83, pan 31 and tune +1.
+Leave those seventeen pads unchanged in this image.
+
+For the other 47 pads require a single control tuple. Both fixed gain
+methods agree on 24 pads. The 20 ms method adds 20 pads and the short
+decay fit adds three. Use attack zero, decay 99 for constant gain and
+the measured code for active decay. Keep all other pad fields as in the
+[previous assignment pass](#drum-assignments-with-a-short-decay-search).
+The table lists window lengths in milliseconds.
+
+| Program | Layer and pad | Index | Level | Pan | Tune | Decay | Method |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 01 | drum 4 | 184 | 34 | 32 | +0 | 99 | 20 |
+| 01 | percussion 1 | 413 | 99 | 38 | +0 | 99 | 60, 20 |
+| 02 | drum 4 | 174 | 50 | 24 | +0 | 99 | 20 |
+| 02 | percussion 1 | 413 | 99 | 34 | +0 | 99 | 20 |
+| 03 | drum 4 | 172 | 80 | 23 | +0 | 99 | 20 |
+| 03 | drum 5 | 205 | 80 | 24 | +0 | 30 | 120 decay |
+| 03 | percussion 1 | 415 | 71 | 38 | +1 | 99 | 20 |
+| 03 | percussion 8 | 409 | 65 | 21 | -4 | 99 | 20 |
+| 04 | drum 4 | 175 | 88 | 23 | +0 | 99 | 20 |
+| 04 | percussion 5 | 434 | 74 | 56 | +0 | 99 | 20 |
+| 04 | percussion 8 | 409 | 65 | 21 | -4 | 99 | 60, 20 |
+| 05 | drum 5 | 210 | 84 | 33 | +0 | 99 | 20 |
+| 05 | percussion 10 | 481 | 96 | 50 | -3 | 99 | 60, 20 |
+| 06 | drum 6 | 192 | 75 | 24 | -1 | 99 | 60, 20 |
+| 06 | drum 10 | 343 | 71 | 29 | -1 | 99 | 60, 20 |
+| 06 | drum 11 | 375 | 68 | 61 | +1 | 99 | 20 |
+| 06 | drum 12 | 355 | 68 | 60 | +4 | 99 | 60, 20 |
+| 06 | percussion 8 | 409 | 68 | 58 | -4 | 99 | 60, 20 |
+| 08 | percussion 8 | 458 | 74 | 21 | +2 | 99 | 60, 20 |
+| 09 | drum 5 | 205 | 78 | 24 | +0 | 30 | 120 decay |
+| 09 | percussion 5 | 434 | 86 | 56 | +0 | 99 | 20 |
+| 09 | percussion 8 | 409 | 62 | 21 | -4 | 99 | 60, 20 |
+| 10 | drum 6 | 248 | 89 | 50 | -3 | 99 | 60, 20 |
+| 10 | drum 10 | 344 | 98 | 50 | +3 | 99 | 60, 20 |
+| 11 | drum 7 | 338 | 99 | 50 | +3 | 99 | 60, 20 |
+| 11 | drum 10 | 365 | 92 | 33 | +3 | 99 | 60, 20 |
+| 12 | drum 10 | 350 | 83 | 29 | -5 | 99 | 60, 20 |
+| 12 | percussion 1 | 413 | 97 | 38 | +0 | 99 | 20 |
+| 12 | percussion 8 | 409 | 76 | 60 | -4 | 99 | 60, 20 |
+| 14 | percussion 8 | 460 | 84 | 61 | -4 | 99 | 60, 20 |
+| 15 | drum 4 | 227 | 75 | 33 | +0 | 99 | 20 |
+| 17 | drum 6 | 463 | 88 | 41 | -8 | 99 | 60, 20 |
+| 18 | drum 9 | 539 | 87 | 50 | -6 | 99 | 60, 20 |
+| 19 | percussion 8 | 409 | 65 | 65 | -4 | 99 | 60, 20 |
+| 20 | drum 3 | 110 | 68 | 50 | +0 | 99 | 20 |
+| 20 | percussion 1 | 415 | 65 | 38 | +1 | 99 | 20 |
+| 20 | percussion 8 | 409 | 68 | 63 | -4 | 99 | 60, 20 |
+| 20 | percussion 12 | 438 | 55 | 83 | +0 | 99 | 20 |
+| 21 | drum 1 | 21 | 95 | 50 | +0 | 37 | 120 decay |
+| 21 | percussion 5 | 429 | 71 | 56 | +0 | 99 | 20 |
+| 22 | percussion 8 | 409 | 57 | 60 | -4 | 99 | 60, 20 |
+| 24 | percussion 1 | 415 | 77 | 38 | +1 | 99 | 20 |
+| 24 | percussion 8 | 409 | 67 | 21 | -4 | 99 | 60, 20 |
+| 27 | drum 2 | 121 | 92 | 50 | +2 | 99 | 60, 20 |
+| 28 | drum 2 | 140 | 89 | 50 | +2 | 99 | 60, 20 |
+| 28 | percussion 3 | 429 | 74 | 59 | +0 | 99 | 20 |
+| 28 | percussion 12 | 464 | 80 | 29 | +0 | 99 | 20 |
+
+This change covers 23 drum pads and 24 percussion pads across 22
+programs and 32 indices. All 999 packed sample records and all 635
+multisamples are unchanged. The bank leaves 2,004 bytes free and has
+SHA-256 `11a610fb2b53b21f2e60861d26a516b1b05ad8acd04481feaed21bc3b92e6097`.
+Of 8,100 targets, 6,768 are mapped, 1,092 have no explicit assignment,
+129 use provisional shared PCM and 111 lack a bass layer.
+
+#### Distinguishing adjacent decay codes
+
+Use the [hardware comparison](qualification.md#direct-decay-comparisons)
+to resolve two ambiguous assignments. Set attack zero on both and
+retain the other fields from the preceding pass.
+
+| Program | Layer and pad | Index | Level | Pan | Tune | Decay |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 07 | percussion 12 | 499 | 83 | 31 | +1 | 70 |
+| 62 | drum 4 | 186 | 65 | 33 | +0 | 50 |
+
+The resulting bank has SHA-256
+`670f35b5f54bce2cef255580aefaccc965e7abfcf7e5227bc6465a3536c56bc5`.
+These two pads account for all six mapping changes from `11a610fb`.
+The grid now has 6,774 mapped targets and 1,086 without an explicit
+assignment. Shared PCM and missing layer counts are unchanged.
