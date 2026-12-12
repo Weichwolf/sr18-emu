@@ -31,6 +31,36 @@ def mono_loss(audio):
                 max_side_rms=float(np.sqrt(energy[worst])), start_frame=worst)
 
 
+def strongest_partial(audio, *, minimum=20, maximum=4000):
+    """Estimate the strongest resolved peak in a held mono interval at 44.1 kHz.
+
+    Compare the same harmonic across keys before using its frequency ratio.
+    """
+    samples = np.asarray(audio, dtype=np.float64)
+    if (samples.ndim != 1 or len(samples) < RATE or not np.isfinite(samples).all()
+            or not 0 < minimum < maximum < RATE / 2):
+        raise ValueError("expected at least one second of mono audio and a valid frequency band")
+    samples = samples - samples.mean()
+    if samples.std() < FLOOR:
+        raise ValueError("inaudible interval")
+    size = 1 << (4 * len(samples) - 1).bit_length()
+    window = np.hanning(len(samples))
+    spectrum = np.abs(np.fft.rfft(samples * window, size))
+    lo = max(1, int(np.ceil(minimum * size / RATE)))
+    hi = min(len(spectrum) - 1, int(maximum * size / RATE) + 1)
+    if hi <= lo:
+        raise ValueError("no frequency bin in band")
+    peak = lo + int(np.argmax(spectrum[lo:hi]))
+    a, b, c = spectrum[peak - 1:peak + 2]
+    if not a < b > c or b * np.sqrt(2) < FLOOR * window.sum():
+        raise ValueError("no resolved audible peak in band")
+    shift = .5 * (a - c) / (a - 2 * b + c)
+    frequency = (peak + shift) * RATE / size
+    if not minimum <= frequency <= maximum:
+        raise ValueError("peak outside band")
+    return float(frequency)
+
+
 def repeat_peaks(audio, start, limit=8, *, max_lag=None):
     """Compare a fixed late window to earlier windows of exactly the same length."""
     samples = np.asarray(audio, dtype=np.float64)
