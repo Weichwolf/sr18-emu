@@ -6622,3 +6622,62 @@ All four runs accepted 28 MIDI events without drops or live preparation.
 Both final profiles spent a smaller share in the resolver. Missing
 periods moved in opposite directions. JACK reported memory lock failures
 and ran without real-time scheduling, so LIVE remains open.
+
+## Pad tails and Note Off in programs 61 and 97
+
+Use firmware 1.02 and the aligned bank `66db179f` at 44,100 Hz. Compare
+against `d4081faf` with effects bypassed. In program 61 drum 10, the
+old PCM lasted 2.265 s but the sound stopped at the 1.5 s gate. The
+held portion also ran about 0.5–0.6 dB low. In program 97 percussion
+10, the 400 ms window ran up to 2.36 dB high. Use these two previous
+velocity-96 strikes for diagnosis. Count them as regression cases.
+
+Capture the 93 standard targets affected by the three PCM edits on
+OCTA-CAPTURE inputs 5 and 6 with both sensitivities at 28. Send MIDI
+at velocities 48, 80 and 112. For 368 use 3,500 ms windows in three
+18-strike batches. For 574 reject a nine-strike 100 ms gate batch
+because one take was still active at 1,250 ms. Replace the batch with
+2,000 ms windows. Use 1,250 ms windows for 566. All retained standard
+gates are 250 ms. Separately record programs 61 and 97 with 650 ms
+gates, 3,650 ms windows and velocities 64, 96 and 120. All 99 retained
+takes had complete tails, no clipping, no XRuns and no MIDI losses at
+512 frames. Verify raw frames, extracted WAVs, capture plans and MIDI.
+Restore the 64-frame JACK graph and verify its four connections and
+both sensitivity settings.
+
+On the initial trial `22a34381`, changing decay and correcting the gain
+without extending 368 passed 44/54. The other ten had audible hardware
+windows at 2,250–2,350 ms. A first gain curve for 574 passed 7/9.
+Both misses were on program 90 drum 11 at +2 semitones. Refine the
+gain near 400 ms on the source grid and extend 368 from the indexed
+dry take. These standard targets now form a regression set. The six
+additional strikes use separate recordings and a different gate.
+
+| Comparison | Passed | Max note RMS error (dB) | Max audible window error (dB) | Max dominant octave error (dB) |
+|---|---:|---:|---:|---:|
+| 368 across 18 programs | 54/54 | 0.1835 | 0.9321 | 0.0956 |
+| 574 across three programs | 9/9 | 0.0274 | 0.5405 | 0.1041 |
+| Additional strikes on 61 and 97 | 6/6 | 0.1824 | 0.4494 | 0.1039 |
+| 566 before averaging | 0/30 | 0.3963 | 0.3963 | 17.2217 |
+| 566 after averaging | 0/30 | 0.3976 | 0.3976 | 20.0865 |
+
+For 566 the first 60 ms pass the octave test in all 30 cases in both
+images. The maximum error there goes from 0.4135 to 0.4147 dB. In the
+60–120 ms window the highest channel RMS across all takes is −92.31
+dBFS on hardware, −84.54 dBFS with the old stereo source and −86.98
+dBFS with the new mono source. All are below the −80 dBFS threshold
+for the window level test. The independent spectral test still fails
+in every case and its worst error increases after averaging. Keep
+these failures in the count. The final result across the 93 standard
+targets is 63 passes. Preserve the stereo source locally.
+
+Replay all 100 intermediate strikes with the new image. Verify that
+every reference hash and selected index matches the prior regression
+and that all 100 programs are represented. Program 61 drum 10 now
+passes at velocity 96 with 0.1752 dB note RMS error and 0.4322 dB
+maximum window error. Program 97 percussion 10 now passes at velocity
+96 with 0.0064 and 0.0500 dB respectively. The other 98 outcomes
+are unchanged. This brings the bypassed single-strike regression to
+96/100. Programs 23, 76 and 86 still miss the tail criterion and 36
+still misses the second-window spectrum. Full factory qualification
+including other pads, bass and stock processing remains open.

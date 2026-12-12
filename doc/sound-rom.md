@@ -4882,3 +4882,43 @@ Verify these 18 byte edits independently before shortening 472 to
 with 2,386 bytes free. All ten modified sample records have zero first
 and last frames on every channel. Relative to `f238c711` they affect
 74 standard targets without changing any of the 8,100 mappings.
+
+### Preserving the tails of 368 and 574
+
+Start with `d4081faf`. Use the original velocity-80 indexed dry take of
+368 recorded with a 6.5 second gate. Fit both channels at 16,200 Hz with
+`pad_source.py --stereo --anchor-ms 2435` and the original gain of
+13.464995931538521 + 0.20255971051211963 dB. The first 35,000 frames
+match the old source WAV before gain shaping. Keep 574 at 30,000 Hz
+and use its existing mono source. Apply linked gain in dB at the
+following stored times in ms, interpolating linearly between points
+and holding the last value. Preserve the plan gain of −5.200579569706381 dB.
+
+| Record | Gain points (ms, dB) | Frames before | Frames after | Identical packed prefix |
+|---|---|---:|---:|---:|
+| D368V080 | (0, 0), (125, 0), (180, 0.55), (1450, 0.55), (1680, 0.35) | 36,694 | 39,447 | 2,035 |
+| D574V080 | (0, 0), (394, 0), (397, 1.5), (401, 1.5), (405, −2.45) | 12,483 | 12,483 | 11,831 |
+
+With `program_coverage.py --sample-baseline`, use
+`sample_changes.one_shot_refits` for changed PCM at the same length,
+rate and channel count. It reports the first frame where either byte
+differs on any packed plane. The extension list uses the same comparison.
+Both records retain the first 120 ms exactly after gain and alignment.
+
+To fit the extra 11,012 bytes, average the channels of D566V080 at the
+original 38,453 Hz. The packed input correlation is 0.99999358. Each
+mono frame differs from the previous stereo mean by at most half a
+PCM16 unit. The largest difference from either channel is five units,
+with RMS error 1.272 units. This saves 8,932 bytes.
+
+Change decay from 0 to 99 for drum pad 10 in programs 02, 03, 04, 09,
+23, 24, 43, 54, 55, 59, 61, 63, 64, 66, 67, 79 and 92. Program 89
+already uses 99. Also change percussion pad 10 in 29 and 97 and drum
+pad 11 in 90. Rebuild the PCM-only variant and verify that the final
+image differs from it at exactly these 20 envelope bytes.
+
+The aligned image is
+`66db179f9ea7d2b871398ca8004d8689d830c7f5941e44da96b58d0e89aa5910`.
+It leaves 306 bytes free. The three edited records start and end at
+zero on every channel. They affect 93 standard targets and preserve
+all 8,100 routing results.

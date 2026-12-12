@@ -105,7 +105,7 @@ def sample_records(image, inventory):
     return records
 
 
-def resized_one_shots(old_inventory, inventory):
+def comparable_one_shots(old_inventory, inventory):
     """Match comparable records even when the packed offsets change."""
     previous = {s["name"]: s for s in old_inventory["samples"]}
     for current in inventory["samples"]:
@@ -113,19 +113,18 @@ def resized_one_shots(old_inventory, inventory):
         old = previous.get(name)
         if old is None or old["loop_index"] is not None or current["loop_index"] is not None:
             continue
-        if (old["frames_per_channel"] == current["frames_per_channel"]
-                or old["sample_rate_hz"] != current["sample_rate_hz"]
+        if (old["sample_rate_hz"] != current["sample_rate_hz"]
                 or old["channel_count"] != current["channel_count"]):
             continue
         yield old, current
 
 
-def sample_extensions(old_image, old_inventory, image, inventory):
-    """Measure the exact shared PCM prefix of longer one-shots in the packed images."""
-    extensions = []
-    for old, current in resized_one_shots(old_inventory, inventory):
+def sample_prefixes(old_image, old_inventory, image, inventory, modified):
+    """Measure the exact shared PCM prefix of extended and refitted one-shots in the packed images."""
+    extensions, refits = [], []
+    for old, current in comparable_one_shots(old_inventory, inventory):
         frames = old["frames_per_channel"]
-        if frames > current["frames_per_channel"]:
+        if current["name"] not in modified or frames > current["frames_per_channel"]:
             continue
         prefix = frames
         for left, right in zip(old["channel_offsets"], current["channel_offsets"], strict=True):
@@ -134,17 +133,22 @@ def sample_extensions(old_image, old_inventory, image, inventory):
             b = memoryview(image)[right:right + 2 * prefix]
             if a != b:
                 prefix = next(i // 2 for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y)
-        extensions.append(dict(name=current["name"], before_frames=frames, after_frames=current["frames_per_channel"],
-                               unchanged_prefix_frames=prefix))
-    return extensions
+        if frames == current["frames_per_channel"]:
+            if prefix < frames:
+                refits.append(dict(name=current["name"], frames=frames, unchanged_prefix_frames=prefix,
+                                   sample_rate_hz=current["sample_rate_hz"]))
+        else:
+            extensions.append(dict(name=current["name"], before_frames=frames, after_frames=current["frames_per_channel"],
+                                   unchanged_prefix_frames=prefix))
+    return extensions, refits
 
 
 def sample_shortenings(old_image, old_inventory, image, inventory):
     """Measure exact end-aligned PCM and the original peak before that common suffix."""
     changes = []
-    for old, current in resized_one_shots(old_inventory, inventory):
+    for old, current in comparable_one_shots(old_inventory, inventory):
         before, after = old["frames_per_channel"], current["frames_per_channel"]
-        if before < after:
+        if before <= after:
             continue
         suffix = after
         for left, right in zip(old["channel_offsets"], current["channel_offsets"], strict=True):
@@ -215,6 +219,7 @@ def sample_changes(before, after):
     old = sample_records(old_image, old_inventory)
     new = sample_records(image, inventory)
     modified = {name for name in old.keys() & new.keys() if old[name] != new[name]}
+    extensions, refits = sample_prefixes(old_image, old_inventory, image, inventory, modified)
     affected = []
     for previous, current in zip(old_report["targets"], report["targets"], strict=True):
         left = [old_inventory["samples"][i]["name"] for i in previous.get("sample_indices", [])]
@@ -223,7 +228,7 @@ def sample_changes(before, after):
             affected.append(current | {"before_samples": left, "after_samples": right})
     return {"baseline_sha256": old_report["rom_sha256"], "added": sorted(new.keys() - old.keys()),
             "removed": sorted(old.keys() - new.keys()), "modified": sorted(modified), "targets": affected,
-            "extensions": sample_extensions(old_image, old_inventory, image, inventory),
+            "extensions": extensions, "one_shot_refits": refits,
             "shortenings": sample_shortenings(old_image, old_inventory, image, inventory),
             "one_shot_rate_changes": one_shot_rate_changes(old_inventory, inventory),
             "mono_reductions": mono_reductions(old_image, old_inventory, image, inventory)}
