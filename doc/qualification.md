@@ -2644,6 +2644,53 @@ falls from 19 to 18. The pitch correction does not close the release
 criterion. These parameters describe the reconstructed source and
 do not establish the factory sample rate or tuning.
 
+### Three key 60 bass roots
+
+The [999-record image](sound-rom.md#three-key-60-bass-roots) maps 6,273
+of 8,100 dry targets. Nine missing layers now resolve for programs 04,
+09 and 17. Comparing by sample name leaves every other assignment intact.
+There are still 123 missing layers, 129 provisional shared PCM cases and
+1,575 targets without explicit assignments. The directory is full.
+
+For each indexed source, screen eight velocity pairs against the archived
+takes. Over all 24 pairs the first and second correlations exceed 0.9996
+and 0.9989 respectively. Channel level errors stay below 0.026 dB.
+The three repeats have at least 156 consecutive 50 ms windows each,
+with correlation above 0.9966 and level error below 0.043 dB.
+
+Record separate dry program takes on OCTA-CAPTURE 5/6 at 44,100 Hz.
+Use a 1,850 ms gate at velocities 48, 80 and 112 on key 52 and key 60
+for all three programs, plus key 43 on program 17. Add an 8,050 ms gate
+at velocity 80 on key 60 for each program. Replay the same MIDI through
+firmware 1.02. Compare attack-aligned audio at the fixed board gain.
+The 12 lower-key checks exercise the three mono replacements. Their
+maximum note RMS, held and release errors are 0.221, 0.364 and 27.407 dB.
+The worst release also failed on the previous image at 27.641 dB.
+
+Use the 12 key 60 takes for calibration. Removing 31 and 39 stored guard
+frames on 587 and 616 respectively coincided with excessive attack peaks.
+Restore both guards and apply the measured level corrections. On 587 at
+velocity 80 with the short gate the worst held window drops from 5.602
+to 0.018 dB. Across the 12 replays the maximum note RMS error is below
+0.012 dB and held error below 0.359 dB. Eleven releases still exceed 1 dB.
+
+After freezing the image, record three independent velocity 80 checks
+with 3,650 ms gates and 2,650 ms tails. All three captures completed
+without clipping, XRuns, MIDI loss or truncated tails. The acquisition
+buffer was 1,024 frames. Live qualification at 64 frames remains open.
+
+| Program | Note RMS error dB | Worst held error dB | Pitch error cents | Worst release error dB |
+| ---: | ---: | ---: | ---: | ---: |
+| 04 | 0.0014 | 0.0347 | 0.0109 | 0 |
+| 09 | 0.0037 | 0.0323 | 0.0169 | 0 |
+| 17 | 0.0048 | 0.0429 | 0.0075 | 21.2575 |
+
+A zero release score includes windows with both signals below −80 dBFS.
+For program 17 the first 50 ms after Note-Off measure −64.92 dBFS on
+hardware and −86.18 dBFS in replay. The release crossing occurs at
+5.01 ms on hardware and 1.81 ms in replay. Retain the onset alignment
+throughout the note. The release criterion remains open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

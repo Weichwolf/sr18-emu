@@ -298,6 +298,47 @@ class BuildSoundRomTest(unittest.TestCase):
             self.assertGreater(packed[-2], 0)
             self.assertLess(packed[start + 1], 0)
 
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM edge alignment")
+    def test_loop_entry_and_wrap_must_cross_in_the_same_direction(self):
+        import numpy as np
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            mono = np.array([0, 3, 2, 1, 1, 2, 3, 4, 1, 3, 10, 6, 2, -3, -9, -5, -2, -1],
+                            dtype="<i2")
+            stereo = np.column_stack((mono, -mono))
+            spec = {"frames": [0, len(stereo)], "loop_frame": 8,
+                    **wave_fixture(root, "held.wav", 1000, 2, 2, stereo.tobytes())}
+            # The old seam crosses from negative to positive on wrap only.
+            default = wave_record(spec, root, align_pcm=True)
+            self.assertEqual(SAMPLE.unpack_from(default)[-1], 8)
+            strict = spec | {"match_loop_entry": True}
+            record = wave_record(strict, root)
+            self.assertEqual(record, wave_record(strict, root, align_pcm=True))
+            frames, _, _, _, start = SAMPLE.unpack_from(record)
+            self.assertEqual((start, frames - start), (13, 10))
+            pcm = np.frombuffer(record, dtype="<i2", offset=SAMPLE.size).reshape(2, frames)
+            np.testing.assert_array_equal(pcm[:, [0, start, -1]], 0)
+            np.testing.assert_array_equal(np.sign(pcm[:, start - 1]), [1, -1])
+            np.testing.assert_array_equal(np.sign(pcm[:, -2]), [1, -1])
+            np.testing.assert_array_equal(np.sign(pcm[:, start + 1]), [-1, 1])
+
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM edge alignment")
+    def test_matched_loop_rejects_missing_crossing_in_one_channel(self):
+        import numpy as np
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            pcm = np.column_stack((np.tile([-2, -1, 1, 2], 16), np.ones(64))).astype("<i2")
+            spec = {"frames": [0, len(pcm)], "loop_frame": 32, "match_loop_entry": True,
+                    **wave_fixture(root, "one.wav", 8000, 2, 2, pcm.tobytes())}
+            with self.assertRaisesRegex(ValueError, "no common zero"):
+                wave_record(spec, root)
+            with self.assertRaisesRegex(ValueError, "loop with a lead-in"):
+                wave_record(spec | {"loop_frame": None}, root)
+            with self.assertRaisesRegex(ValueError, "boolean"):
+                wave_record(spec | {"match_loop_entry": "false"}, root)
+
     def test_source_gain_scales_full_input_precision_before_packing(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
