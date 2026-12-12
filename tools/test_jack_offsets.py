@@ -105,3 +105,15 @@ class JackOffsetsTest(unittest.TestCase):
         reference[-1, 1] = float("nan")
         with self.assertRaisesRegex(ValueError, "reference"):
             analyze(self.audio, self.events, self.log, reference)
+
+    def test_uart_loss_fails_even_when_jack_reports_no_drops(self):
+        self.log += "JACK MIDI timing: packets; dropped UART bytes: 1\n"
+        result = self.score()
+        self.assertFalse(result["offset_probe_passed"])
+        self.assertEqual(result["dropped_uart_bytes"], 1)
+        self.assertEqual(result["midi_timing"], "packets")
+        self.log = self.log.replace("bytes: 1", "bytes: 0")
+        self.assertTrue(self.score()["offset_probe_passed"])
+        self.log += "JACK MIDI timing: din; dropped UART bytes: 0\n"
+        with self.assertRaisesRegex(ValueError, "UART"):
+            self.score()

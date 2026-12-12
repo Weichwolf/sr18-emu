@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "host/linux/jack/render_timing.hpp"
 
+#include "host/linux/jack/midi_clock.hpp"
 #include "host/linux/jack/period_clock.hpp"
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -17,6 +19,33 @@ using sr18::host::jack::RenderTiming;
 using std::chrono::microseconds;
 using std::chrono::nanoseconds;
 constexpr auto budget = std::chrono::duration<double>(64.0 / 44'100.0);
+
+bool check_midi_clock() {
+  using sr18::host::jack::MidiClock;
+  using sr18::host::jack::MidiTiming;
+  constexpr auto note = std::to_array<std::uint8_t>({0x99, 36, 100});
+  constexpr auto program = std::to_array<std::uint8_t>({0xc9, 10});
+  constexpr auto sysex = std::to_array<std::uint8_t>({0xf0, 1, 0xf7});
+  constexpr auto truncated = std::to_array<std::uint8_t>({0x99, 36});
+  constexpr auto interleaved = std::to_array<std::uint8_t>({0x99, 0xf8, 100});
+  constexpr auto timestamp = 800'000'000ULL;
+  constexpr auto wire = 128'000ULL;
+  constexpr auto packet = 32'000ULL;
+  MidiClock din;
+  MidiClock packets;
+  const auto standard = din.schedule(timestamp, note, MidiTiming::din);
+  const auto first = packets.schedule(timestamp, note, MidiTiming::packets);
+  const auto second = packets.schedule(timestamp, program, MidiTiming::packets);
+  const auto system = packets.schedule(timestamp, sysex, MidiTiming::packets);
+  const auto later = timestamp + (10 * wire);
+  return standard.first == timestamp && standard.spacing == wire && first.first == timestamp &&
+         first.spacing == packet && second.first == timestamp + note.size() * wire &&
+         second.spacing == packet && system.first == second.first + program.size() * wire &&
+         system.spacing == wire &&
+         packets.schedule(later, note, MidiTiming::packets).first == later &&
+         packets.schedule(later, truncated, MidiTiming::packets).spacing == wire &&
+         packets.schedule(later, interleaved, MidiTiming::packets).spacing == wire;
+}
 
 bool check_period_clock() {
   sr18::host::jack::PeriodClock clock;
@@ -90,6 +119,10 @@ bool check_render_timing() {
 }
 
 int main() {
+  if (!check_midi_clock()) {
+    std::cerr << "Unexpected JACK MIDI byte schedule\n";
+    return EXIT_FAILURE;
+  }
   if (!check_period_clock()) {
     std::cerr << "Unexpected JACK period publication\n";
     return EXIT_FAILURE;

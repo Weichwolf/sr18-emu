@@ -33,6 +33,8 @@ inline constexpr std::uint32_t application_entry = 0xffa08000;
 
 class Board {
 public:
+  [[nodiscard]] std::uint64_t dropped_midi_bytes() const noexcept { return uart_.dropped_bytes(); }
+
   explicit Board(const BootOptions &options);
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   // Instruction storage has a fixed address and size for the lifetime of the board.

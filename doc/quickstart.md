@@ -127,6 +127,14 @@ build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
   --sound-rom build/local/sr18-sound.rom --aot-cache build/local/sr18-aot --jack
 ```
 
+For a faster response to a JACK controller, append `--jack-packets`.
+This option delivers the data bytes of complete channel messages to
+the emulated UART at 80 µs intervals. The default uses 320 µs intervals
+for DIN MIDI comparisons. Both modes keep the same spacing between
+messages and the same SysEx timing. Check the dropped UART byte count
+as well as dropped JACK events when you stop the client. The option
+does not change the cycle timestamps in a rehearsal file.
+
 To prepare the firmware paths for a particular performance, append
 `--jack-prepare build/local/rehearsal.txt` to the command. Supply a nonempty
 file in the two-column `--midi-in` format above. Use absolute core cycles

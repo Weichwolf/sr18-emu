@@ -16,6 +16,8 @@ public:
   [[nodiscard]] bool
   write(std::uint32_t address, PeripheralClock clock, std::uint8_t value) noexcept;
 
+  [[nodiscard]] std::uint64_t dropped_bytes() const noexcept { return dropped_; }
+
   void receive(std::uint8_t value) noexcept;
   [[nodiscard]] std::optional<std::uint64_t> deadline() const noexcept;
   [[nodiscard]] std::optional<MidiByte> service(PeripheralClock clock) noexcept;
@@ -35,6 +37,7 @@ private:
   std::uint8_t scratch_{};
   std::uint8_t global_control_{};
   std::uint8_t receive_buffer_{};
+  std::uint64_t dropped_{};
   bool data_ready_{};
   bool overrun_{};
   bool transmit_request_{true};

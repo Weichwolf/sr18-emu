@@ -69,6 +69,9 @@ def analyze(audio, events, log, reference=None):
     if len(matches) != 1 or log.count("JACK live at 44100 Hz / 64 frames:") != 1:
         raise ValueError("expected one complete 44.1 kHz / 64-frame emulator log")
     first, periods, xruns, missing, received, dropped, over, maximum, prepared = map(int, matches[0])
+    uart = re.findall(r"^JACK MIDI timing: (din|packets); dropped UART bytes: (\d+)$", log, re.M)
+    if log.count("JACK MIDI timing:") != len(uart) or len(uart) > 1:
+        raise ValueError("invalid UART counters")
     if len(audio) != PERIODS or not np.isfinite(audio["pcm"]).all():
         raise ValueError("expected a complete finite stereo capture")
     expected = [(5056 + i * 3000, 240) for i in range(4)]
@@ -100,11 +103,13 @@ def analyze(audio, events, log, reference=None):
     detected = [v for v in hits if v is not None]
     p99 = percentile(hits)
     extra = {}
+    if uart:
+        extra.update(midi_timing=uart[0][0], dropped_uart_bytes=int(uart[0][1]))
     if reference is not None:
         extra["reference"] = compare_reference(audio, starts, reference, notes, hits)
     passed = (p99 is not None and p99 <= 5 and received == len(expected)
               and not any((gaps, discontinuities, xruns, missing, dropped, prepared))
-              and frames[-1] < periods * PERIOD
+              and not extra.get("dropped_uart_bytes") and frames[-1] < periods * PERIOD
               and (reference is None or extra["reference"]["differing_periods"] == 0))
     return dict(offset_probe_passed=passed, detected=len(detected), latency_frames=hits,
                 p99_ms=p99, timestamp_gaps=gaps, schedule_errors=discontinuities,

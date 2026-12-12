@@ -42,10 +42,24 @@ bool configure(sr18::Uart &uart) {
          uart.write(gctl, clock(0), 1);
 }
 
+bool ignored_input() {
+  constexpr auto modem_control = 0xffc00410U;
+  constexpr std::uint8_t loopback = 0x10U;
+  sr18::Uart uart;
+  uart.receive(note_on);
+  if (uart.dropped_bytes() != 1 || !configure(uart) ||
+      !uart.write(modem_control, clock(0), loopback)) {
+    return false;
+  }
+  uart.receive(note);
+  return uart.dropped_bytes() == 2 && uart.read(lsr) == transmit_status;
+}
+
 bool receive_buffer() {
   sr18::Uart uart;
   if (!configure(uart) || !uart.write(ier, clock(0), 7)) { return false; }
   uart.receive(note_on);
+  if (uart.dropped_bytes() != 0) { return false; }
   uart.receive(note);
   if (uart.interrupts() != (receive_irq | transmit_irq | error_irq) ||
       uart.read(iir) != status_receive_error ||
@@ -55,8 +69,8 @@ bool receive_buffer() {
       uart.read(iir) != status_transmit_ready) {
     return false;
   }
-  return uart.read(iir) == status_no_interrupt && uart.read(data) == note &&
-         uart.read(lsr) == transmit_status && uart.interrupts() == 0;
+  return uart.dropped_bytes() == 1 && uart.read(iir) == status_no_interrupt &&
+         uart.read(data) == note && uart.read(lsr) == transmit_status && uart.interrupts() == 0;
 }
 
 bool transmit_timing() {
@@ -91,7 +105,7 @@ bool transmit_timing() {
 }
 
 int main() {
-  if (!receive_buffer() || !transmit_timing()) {
+  if (!ignored_input() || !receive_buffer() || !transmit_timing()) {
     std::cerr << "Blackfin UART register or timing test failed\n";
     return EXIT_FAILURE;
   }
