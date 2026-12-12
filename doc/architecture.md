@@ -89,7 +89,17 @@ this with `--aot-cache`. The host calls `Core::load` for a candidate and uses
 completed temporary file in the same directory. Prepared-only execution
 uses the session's in-memory native blocks.
 
-After boot and before JACK activation, the host enumerates candidate PCs
+With `--jack-prepare`, a separate boot first processes a host MIDI
+schedule through the emulated UART. The board uses the same loader,
+sound ROM, serial flash seed and native preparation callback as the
+live session. It has no output sinks. The deadline is 40,000,000
+cycles after the final serial completion. An unsuccessful run stops
+startup. On success, `Application::restart` creates a fresh CPU and
+board with the live sinks and rebinds the native blocks to its memory.
+The input queue, PCM converter history and guest writes from the
+rehearsal are absent from the live session.
+
+After live boot and before JACK activation, the host enumerates candidate PCs
 in the selected compiler cache. It resolves each path again using the
 current instruction bytes, entry and options and calls `Core::load`.
 This pass skips missing or invalid objects and fills only vacant slots.

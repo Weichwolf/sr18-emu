@@ -3,6 +3,7 @@
 
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
+#include "host/linux/jack/preparation.hpp"
 #include "host/linux/jack/render_timing.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
@@ -301,8 +302,10 @@ std::expected<void, std::string> open_ports(Runtime &state) {
 
 }
 
-std::expected<RunStats, std::string>
-run(std::span<const std::byte> loader, BootOptions options, aot::Cache *cache) {
+std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
+                                         BootOptions options,
+                                         aot::Cache *cache,
+                                         std::span<const MidiByte> rehearsal) {
   Runtime state;
   if (!state.midi || !state.audio) { return std::unexpected("Cannot allocate JACK queues"); }
   std::unique_ptr<jack_client_t, decltype(&jack_client_close)> client(
@@ -319,8 +322,12 @@ run(std::span<const std::byte> loader, BootOptions options, aot::Cache *cache) {
                                audio::PcmMode::live);
   if (!pcm) { return std::unexpected(pcm.error()); }
   options.sport_output = pcm->input();
-  auto application = Application::create(loader, options);
+  constexpr auto tail_cycles = core_rate / 10;
+  auto application = prepare_session(loader, options, rehearsal, tail_cycles);
   if (!application) { return std::unexpected(application.error()); }
+  if (!rehearsal.empty()) {
+    std::cerr << std::format("Prepared {} MIDI bytes before live boot\n", rehearsal.size());
+  }
   const auto boot = application->run_until(boot_cycles);
   if (boot.stop != BootStop::requested_cycle) {
     return std::unexpected(std::format("Live boot stopped at 0x{:08x} ({})", boot.pc, boot.detail));

@@ -127,6 +127,19 @@ build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
   --sound-rom build/local/sr18-sound.rom --aot-cache build/local/sr18-aot --jack
 ```
 
+To prepare the firmware paths for a particular performance, append
+`--jack-prepare build/local/rehearsal.txt` to the command. Supply a nonempty
+file in the two-column `--midi-in` format above. Use absolute core cycles
+from boot. Schedule the first byte after cycle 800,000,000 to exercise
+the same initialized device as live input. Include the setup messages,
+notes and releases you expect to play.
+
+The optional pass runs silently through 100 ms after the last byte.
+It adds startup time. The emulator then reboots with the original flash
+seed, retains the native code and activates JACK. The rehearsal does
+not send MIDI to the hardware or apply its kit edits to the live board.
+Previously unvisited paths may still require preparation.
+
 After the firmware initializes audio, connect a JACK MIDI source to
 `sr18-emu:midi_in` and route `sr18-emu:left` and `sr18-emu:right` to the
 desired audio inputs or playback ports. The program prints the actual port

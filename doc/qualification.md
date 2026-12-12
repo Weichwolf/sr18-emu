@@ -6022,3 +6022,49 @@ The first recording contained only silence and the maximum render
 took 2.433 s. Both subsequent runs missed the 5 ms threshold.
 These dummy-server measurements do not establish hardware JACK
 latency or live PCM equivalence.
+
+#### Rehearsing the UART path before JACK activation
+
+Repeat the preceding dummy-server probe in A/B/B/A order using
+Blackfin `fac045b`, ROM `04769683` and firmware 1.02. Start each run
+from a separate copy of the same 4,686 native artifacts saved before
+the earlier live tests. The A runs use `a5ab2ec`. For B, add
+`--jack-prepare` with a 120-byte rehearsal. All runs reported the
+JACK memory lock warning and received 28 live MIDI messages without
+drops. Latency uses detected strikes only.
+
+Generate the rehearsal with the local sample capture helpers. The
+live probe plays twelve strikes at velocity 100 with different timing.
+The rehearsal plays two at velocity 96. All timestamps below are
+serial byte completion cycles from boot.
+
+```sh
+PYTHONPATH=tools python3 - <<'PY' > build/local/rehearsal.txt
+from sample_capture import DRY_EFFECT_PROPERTIES, DRY_PAD_PROPERTIES, property_message, sound_message
+
+def send(ms, message):
+    for index, value in enumerate(message):
+        print(800_000_000 + ms * 400_000 + index * 128_000, value)
+
+send(100, property_message({60: 1}))
+send(180, sound_message("drum", 1, 10))
+send(260, property_message(DRY_PAD_PROPERTIES))
+send(340, property_message(DRY_EFFECT_PROPERTIES))
+for start in (500, 980):
+    send(start, [0x99, 36, 96])
+    send(start + 350, [0x89, 36, 0])
+PY
+```
+
+| Run | Preparation periods | Max render (ms) | XRuns | Missing periods | Detected | Onset p99 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| A1 | 2 | 2425.144 | 16 | 4688 | 0/12 | unavailable |
+| B1 | 0 | 2.377 | 15 | 507 | 12/12 | 7.0723 |
+| B2 | 0 | 2.443 | 17 | 874 | 11/12 | 12.4785 |
+| A2 | 2 | 2396.668 | 16 | 4689 | 0/12 | unavailable |
+
+Both control captures contained only silence. Rehearsal removed
+native preparation from the measured renders at the cost of an extra
+firmware run before activation. Both prepared runs exceeded the
+1.451 ms period budget and 5 ms onset threshold. Unseen MIDI paths,
+sustained real-time playback and hardware JACK remain open.

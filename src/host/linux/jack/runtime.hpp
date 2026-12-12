@@ -27,7 +27,9 @@ struct RunStats {
   RenderStats render;
 };
 
-std::expected<RunStats, std::string>
-run(std::span<const std::byte> loader, BootOptions options, aot::Cache *cache);
+std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
+                                         BootOptions options,
+                                         aot::Cache *cache,
+                                         std::span<const MidiByte> rehearsal);
 
 }
