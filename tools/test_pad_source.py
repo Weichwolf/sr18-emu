@@ -32,6 +32,26 @@ class PadSourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "would clip"):
             encode_anchor(audio, 22050, 30)
 
+    def test_stereo_anchor_keeps_channel_order_and_shared_timing(self):
+        import numpy as np
+        from pad_source import encode_anchor
+        from sound_rom import PLAYER_RATE
+
+        audio = np.zeros((RATE // 8, 2))
+        audio[100:350, 0] = 0.05
+        audio[500:850, 1] = -0.1
+        for rate in (11025, PLAYER_RATE):
+            stereo = encode_anchor(audio, rate, 6, stereo=True)
+            self.assertEqual(stereo.shape[1], 2)
+            self.assertFalse(np.any(stereo[[0, -1]]))
+            for channel in range(2):
+                expected = encode_anchor(audio[:, channel:channel + 1], rate, 6)
+                # libsamplerate may emit one more silent frame for interleaved input.
+                self.assertLessEqual(abs(len(expected) - len(stereo)), 1)
+                size = max(len(stereo), len(expected))
+                np.testing.assert_array_equal(np.pad(stereo[:, channel], (0, size - len(stereo))),
+                                              np.pad(expected[:, 0], (0, size - len(expected))))
+
     def test_interpolation_loss_uses_one_bounded_stereo_gain(self):
         import numpy as np
         from pad_source import compensate_envelope
@@ -113,7 +133,11 @@ class PadSourceTest(unittest.TestCase):
             self.assertFalse(np.any(anchor))
             with self.assertRaisesRegex(ValueError, "Note Off"):
                 prepare(manifest, digest, 4450, None, 0, anchor_ms=300)
-            for invalid in (dict(stereo=True), dict(highpass_hz=10), dict(compensate=True)):
+            pair = prepare(manifest, digest, 4450, None, 0, anchor_ms=100, stereo=True)
+            self.assertEqual(pair.shape, (len(anchor), 2))
+            self.assertTrue(np.any(pair))
+            np.testing.assert_array_equal(pair[:, 0], -pair[:, 1])
+            for invalid in (dict(highpass_hz=10), dict(compensate=True)):
                 with self.assertRaisesRegex(ValueError, "anchor fit"):
                     prepare(manifest, digest, 4450, None, 0, anchor_ms=100, **invalid)
             data[stop:] = 2000000
