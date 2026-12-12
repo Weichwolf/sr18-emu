@@ -70,6 +70,23 @@ class BassSourceTest(unittest.TestCase):
         self.assertIsNone(stable_repeat(audio, WINDOW))
         self.assertIsNone(stable_repeat(np.ones_like(audio), WINDOW))
 
+    def test_slow_decay_cannot_be_frozen_as_a_loop(self):
+        import numpy as np
+        from bass_period import stable_repeat
+        from capture_audio import WINDOW
+
+        # Every individual repeat loses only 0.08 dB. Across 100 ms
+        # the level moves too far for any sustained suffix to qualify.
+        lag = WINDOW // 5
+        frames = np.arange(20 * WINDOW)
+        tone = np.sin(2 * np.pi * frames / lag)
+        decay = 10 ** (-.08 * frames / lag / 20)
+        self.assertIsNone(stable_repeat(tone * decay, lag))
+        decay[10 * WINDOW:] = decay[10 * WINDOW]
+        result = stable_repeat(tone * decay, lag)
+        self.assertEqual(result["start_frame"], 10 * WINDOW)
+        self.assertAlmostEqual(result["max_level_drift_db"], 0.)
+
     def test_sustained_fractional_period_needs_complete_windows(self):
         import numpy as np
         from bass_period import stable_repeat

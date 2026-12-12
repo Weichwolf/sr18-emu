@@ -60,9 +60,18 @@ def stable_repeat(audio, lag):
         raise ValueError("expected a finite mono recording spanning at least two periods")
     # Interpolate the delayed copy without wrapping Note Off back into the attack.
     count = (len(samples) - int(np.ceil(lag))) // WINDOW
+    if count < 2:
+        return None
     length = count * WINDOW
     earlier = samples[:length].reshape(count, WINDOW)
     later = np.interp(np.arange(length) + lag, np.arange(len(samples)), samples).reshape(count, WINDOW)
+    # A slow decay can pass every adjacent-cycle check. Compare each
+    # window with the latest complete window at the same repeat phase.
+    starts = np.arange(count) * WINDOW
+    cycles = np.floor((len(samples) - WINDOW - starts) / lag)
+    positions = (starts + cycles * lag)[:, None] + np.arange(WINDOW)
+    last = np.interp(positions, np.arange(len(samples)), samples)
+    final_power = np.var(last, axis=1)
     a = earlier - earlier.mean(axis=1, keepdims=True)
     b = later - later.mean(axis=1, keepdims=True)
     left = np.mean(a * a, axis=1)
@@ -70,15 +79,17 @@ def stable_repeat(audio, lag):
     with np.errstate(divide="ignore", invalid="ignore"):
         correlation = np.mean(a * b, axis=1) / np.sqrt(left * right)
         difference = np.abs(10 * np.log10(left / right))
-    good = ((np.minimum(left, right) >= FLOOR**2)
-            & (correlation >= .995) & (difference <= .2))
+        drift = np.abs(10 * np.log10(left / final_power))
+    good = ((np.minimum(left, right) >= FLOOR**2) & (final_power >= FLOOR**2)
+            & (correlation >= .995) & (difference <= .2) & (drift <= .2))
     failed = np.flatnonzero(~good)
     first = int(failed[-1]) + 1 if len(failed) else 0
     if (count - first) * WINDOW < max(lag, RATE // 10):
         return None
     return dict(start_frame=first * WINDOW, windows=count - first,
                 min_correlation=float(correlation[first:].min()),
-                max_level_error_db=float(difference[first:].max()))
+                max_level_error_db=float(difference[first:].max()),
+                max_level_drift_db=float(drift[first:].max()))
 
 
 def main():
