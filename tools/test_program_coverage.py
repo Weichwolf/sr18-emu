@@ -28,6 +28,39 @@ def kit_fixture(root):
 
 
 class ProgramCoverageTest(unittest.TestCase):
+    def test_envelope_only_replay_uses_active_pads_in_packed_tables(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            plan.update(compact=True, overlap_bass_pads=True)
+            (root / "bass.bin").write_bytes(bytes(504))
+            plan["programs"]["bass"] = [
+                dict(name=f"B{i}", record="bass.bin", header=dict(pad_count=1, drum_bass_level=99,
+                     midi_program_number=i), pads=[dict(slot=1, level=72, multisample_name="BASS")])
+                for i in range(2)]
+            pads = [dict(slot=i, multisample_name="TWO") for i in (1, 13, 14)]
+            plan["programs"]["drum_percussion"][0]["pads"] = pads
+            baseline, _ = build(plan, root)
+
+            def compare():
+                return program_coverage(plan, root, [0, 1], [80], envelope_baseline=baseline)
+
+            with self.assertRaisesRegex(ValueError, "no envelope changes"):
+                compare()
+            pads[1]["attack"] = 3
+            plan["programs"]["bass"][1]["pads"][0].update(decay=64, release=18)
+            report = compare()
+            self.assertEqual(report["envelope_changes"]["pads"], [
+                dict(program=0, layer="percussion", pad=1, fields={"attack": [0, 3]}),
+                dict(program=1, layer="bass", pad=None, fields={"decay": [0, 64], "release": [0, 18]})])
+            path = root / "report.json"
+            path.write_text(json.dumps(report))
+            self.assertEqual(mapped_targets(path, envelopes=True)[1],
+                             {(0, "percussion", 1, 60, 80), (1, "bass", None, 43, 80)})
+            pads[1]["pan"] = 51
+            with self.assertRaisesRegex(ValueError, "outside active pad"):
+                compare()
+
     def test_repacked_samples_follow_names_and_include_both_channel_planes(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
