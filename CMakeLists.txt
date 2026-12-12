@@ -99,6 +99,18 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME host.preload COMMAND sr18-preload-test)
 
+  add_executable(sr18-render-timing-test test/render_timing.cpp)
+  set_target_properties(sr18-render-timing-test PROPERTIES CXX_EXTENSIONS OFF)
+  target_include_directories(sr18-render-timing-test PRIVATE src)
+  target_compile_features(sr18-render-timing-test PRIVATE cxx_std_23)
+  target_compile_options(sr18-render-timing-test PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+  if(SR18_SANITIZERS)
+    target_link_options(sr18-render-timing-test PRIVATE -fsanitize=address,undefined)
+    target_compile_options(sr18-render-timing-test PRIVATE
+      -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  endif()
+  add_test(NAME host.render_timing COMMAND sr18-render-timing-test)
+
   add_executable(sr18-stream-test test/stream.cpp)
   set_target_properties(sr18-stream-test PROPERTIES CXX_EXTENSIONS OFF)
   target_link_libraries(sr18-stream-test PRIVATE sr18_vi)

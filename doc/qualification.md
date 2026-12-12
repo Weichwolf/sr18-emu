@@ -2670,6 +2670,38 @@ to best quality, the measured 16–20 kHz band error changed by at most
 16–20 kHz difference from hardware remained 3.754 dB (rounded up).
 Minimum attack correlation fell from 0.99878 to 0.99443.
 
+### JACK render backlog
+
+An isolated synchronous JACK dummy server ran at 44,100 Hz with 64 frames
+per period and no real-time scheduling. The release client preloaded 484
+additional native blocks. Neither run below compiled blocks during playback.
+Both received all 28 MIDI events.
+
+| Run | Callbacks | Completed renders | Late starts | Peak backlog (periods) | Over budget | Render p99 / max (µs) | Missing periods | XRuns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal clock | 4,900 | 4,733 | 2,440 | 185 | 1,235 | 2,660 / 3,154 | 4,004 | 21 |
+| Paced freewheel | 5,194 | 4,879 | 38 | 109 | 3,402 | 2,974 / 7,916 | 379 | 1 |
+
+The normal run exceeded the 1,451.25 µs period budget often enough to
+accumulate about 268 ms of backlog at peak. Even a short render can miss
+its deadline when earlier work has piled up. Only eight of twelve note
+windows crossed the detection threshold within 100 ms.
+
+In a separate instrumented run, mean thread CPU time per render was
+1,411 µs and mean elapsed time was 1,420 µs. When the worker was idle
+before a callback, median delay from callback entry to render start was
+62 µs. A busy-wait experiment with separate CPU placement brought that
+median below 1 µs but still missed 4,567 of 4,880 periods. Load and CPU
+placement varied across runs. The client retains its existing sleep interval.
+
+Paced freewheel detected all twelve attacks with a logical p99 of 4.827 ms.
+After one fixed alignment, 290,180 of 290,308 overlapping stereo frames
+matched offline replay with `--resampler live` at PCM24 precision. All
+121,315 captured frames above 839 counts matched exactly. No expected
+frame above that threshold was missing. Neither run passes live qualification.
+
+### Live acceptance run
+
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
 Run isolated notes across all frame offsets, then a dense sequence with all three
 layers, fill transitions and overlapping drum tails. Require zero xruns, zero

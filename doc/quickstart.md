@@ -136,6 +136,15 @@ for XRuns, unavailable audio periods, lost MIDI events, and over-budget
 renders. The preparation period count reports how many renders needed
 additional native blocks after activation. The summary also gives the first
 JACK frame to anchor a MIDI replay.
+
+The render summary counts completed periods only. A late start means JACK
+had already requested a later period when the worker picked up this one.
+Maximum backlog counts those additional periods. An over-budget render
+took longer than 64/44100 seconds, even if it started on time. The two
+counts can overlap and neither counts missing output directly. Render
+p99 uses nearest rank in whole microseconds rounded down, with the last
+bucket reported as `>=16384 us`. The maximum remains uncapped.
+
 Live MIDI begins at guest cycle 800,000,000. The live path is under
 [qualification](qualification.md#live-qualification).
 

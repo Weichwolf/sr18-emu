@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "host/linux/jack/render_timing.hpp"
 #include "vi/boot.hpp"
 
 #include <cstddef>
@@ -23,8 +24,7 @@ struct RunStats {
   std::uint64_t midi_events{};
   std::uint64_t dropped_midi_events{};
   std::uint64_t preparation_periods{};
-  std::uint64_t over_budget_periods{};
-  std::uint64_t max_render_us{};
+  RenderStats render;
 };
 
 std::expected<RunStats, std::string>
