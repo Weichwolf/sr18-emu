@@ -146,9 +146,7 @@ def encode_anchor(audio, rate, gain_db, *, stereo=False):
     return np.frombuffer(planes, dtype="<i2").reshape(count, -1).T
 
 
-def prepare(manifest_path, digest, rate, frames, gain_db, *, stereo=False, highpass_hz=None, compensate=False,
-            anchor_ms=None):
-    """Fit only held audio. The aligned ROM build chooses the final zero crossings."""
+def dry_take(manifest_path, digest):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_manifest(manifest_path, manifest)
     matches = [row for row in manifest["samples"] if row["sha256"] == digest]
@@ -158,13 +156,44 @@ def prepare(manifest_path, digest, rate, frames, gain_db, *, stereo=False, highp
     if (not take["usable"] or take["layer"] not in ("drum", "percussion")
             or take.get("requested_multisample_index") is None):
         raise ValueError("expected a complete indexed pad take")
+    return manifest, take
+
+
+def fit_anchor(path, take, rate, gain_db, stereo, duration_ms):
+    if duration_ms <= 0:
+        raise ValueError("anchor fit requires a positive duration")
+    _, onset = load_attack(path, take)
+    first = max(PRE_ROLL, onset - RATE // 200)
+    audio = read_held(path, take, first, round(duration_ms * RATE / 1000))
+    return encode_anchor(audio, rate, gain_db, stereo=stereo)
+
+
+def joined_anchors(path, digest, tail_path, tail_digest, *, rate, gain_db, stereo,
+                   anchor_ms, tail_ms, splice_frames, cutoff_hz=0):
+    """Keep both takes on the same PCM grid until the final gain and quantization."""
+    first_manifest, attack = dry_take(path, digest)
+    second_manifest, tail = dry_take(tail_path, tail_digest)
+    for field in ("preamp", "pad_properties", "effect_properties"):
+        if first_manifest.get(field) != second_manifest.get(field):
+            raise ValueError(f"anchor recordings differ in {field}")
+    for field in ("requested_multisample_index", "layer", "note", "velocity"):
+        if field not in attack or attack[field] != tail.get(field):
+            raise ValueError(f"anchor takes must agree on {field}")
+    prefix = fit_anchor(path, attack, rate, gain_db, stereo, anchor_ms)
+    longer = fit_anchor(tail_path, tail, rate, gain_db, stereo, tail_ms)
+    offset, start, stop, end = splice_frames
+    return splice_tail(prefix, longer, rate, offset=offset, start=start, stop=stop, end=end,
+                       reject_below_hz=cutoff_hz)
+
+
+def prepare(manifest_path, digest, rate, frames, gain_db, *, stereo=False, highpass_hz=None, compensate=False,
+            anchor_ms=None):
+    """Fit only held audio. The aligned ROM build chooses the final zero crossings."""
+    _, take = dry_take(manifest_path, digest)
     if anchor_ms is not None:
-        if frames is not None or highpass_hz is not None or compensate or anchor_ms <= 0:
+        if frames is not None or highpass_hz is not None or compensate:
             raise ValueError("anchor fit requires a positive duration and unfiltered input")
-        _, onset = load_attack(manifest_path, take)
-        first = max(PRE_ROLL, onset - RATE // 200)
-        audio = read_held(manifest_path, take, first, round(anchor_ms * RATE / 1000))
-        return encode_anchor(audio, rate, gain_db, stereo=stereo)
+        return fit_anchor(manifest_path, take, rate, gain_db, stereo, anchor_ms)
     if frames < 2:
         raise ValueError("expected at least two PCM frames")
     _, onset = load_attack(manifest_path, take)
@@ -212,13 +241,33 @@ def main():
     parser.add_argument("--tail-dc-ms", type=int, help="Start removing local DC drift at this position in ms")
     parser.add_argument("--preserve-attack", type=Path, metavar="WAV",
                         help="Require the first 120 ms to match this earlier PCM fit exactly")
+    parser.add_argument("--tail-source", nargs=2, metavar=("MANIFEST", "SHA256"),
+                        help="Join another dry take of the same layer, index, note and velocity")
+    parser.add_argument("--tail-anchor-ms", type=int, help="Held interval of the second take")
+    parser.add_argument("--splice-frames", type=int, nargs=4, metavar=("OFFSET", "START", "STOP", "END"),
+                        help="Signed tail offset, crossfade bounds and exclusive end on the stored grid")
+    parser.add_argument("--tail-cutoff-hz", type=float, help="Remove frequencies through this bin on the tail")
     args = parser.parse_args()
     try:
-        pcm = prepare(args.manifest, args.digest, args.rate, args.frames, args.gain_db,
-                      stereo=args.stereo, highpass_hz=args.highpass_hz, compensate=args.compensate,
-                      anchor_ms=args.anchor_ms)
-        if args.gain_point:
-            pcm = apply_gain_curve(pcm, args.rate, args.gain_point)
+        if args.tail_source:
+            if not (args.anchor_ms and args.tail_anchor_ms and args.splice_frames):
+                parser.error("--tail-source requires --anchor-ms, --tail-anchor-ms and --splice-frames")
+            if args.highpass_hz is not None or args.compensate:
+                parser.error("joined anchors cannot use --highpass-hz or --compensate")
+            path, digest = args.tail_source
+            joined = joined_anchors(args.manifest, args.digest, Path(path), digest, rate=args.rate,
+                                    gain_db=args.gain_db, stereo=args.stereo, anchor_ms=args.anchor_ms,
+                                    tail_ms=args.tail_anchor_ms, splice_frames=args.splice_frames,
+                                    cutoff_hz=args.tail_cutoff_hz or 0)
+            pcm = apply_gain_curve(joined, args.rate, args.gain_point or [(0, 0)])
+        else:
+            if any(v is not None for v in (args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
+                parser.error("tail splice settings require --tail-source")
+            pcm = prepare(args.manifest, args.digest, args.rate, args.frames, args.gain_db,
+                          stereo=args.stereo, highpass_hz=args.highpass_hz, compensate=args.compensate,
+                          anchor_ms=args.anchor_ms)
+            if args.gain_point:
+                pcm = apply_gain_curve(pcm, args.rate, args.gain_point)
         if args.tail_dc_ms is not None:
             pcm = remove_tail_offset(pcm, args.rate, args.tail_dc_ms)
         if args.preserve_attack:

@@ -186,7 +186,7 @@ class PadSourceTest(unittest.TestCase):
                     wav.writeframes(data.view("u1").reshape(-1, 4)[:, :3].tobytes())
                 digest = file_hash(recording)
                 take = dict(file=recording.name, frames=frames, sha256=digest, layer="drum",
-                            requested_multisample_index=203, usable=True, midi_frame=RATE,
+                            requested_multisample_index=203, velocity=80, note=36, usable=True, midi_frame=RATE,
                             note_off_frame=RATE + gate)
                 manifest.write_text(json.dumps(dict(samples=[take], sample_rate_hz=RATE, octa_inputs=[5, 6],
                                                     channels=2, pcm_bits=24, xruns=0, dropped_midi_events=0,
@@ -209,6 +209,34 @@ class PadSourceTest(unittest.TestCase):
             self.assertEqual(pair.shape, (len(anchor), 2))
             self.assertTrue(np.any(pair))
             np.testing.assert_array_equal(pair[:, 0], -pair[:, 1])
+            # A second manifest may originate from a different recording session.
+            from pad_source import joined_anchors, splice_tail
+
+            second = root / "long.json"
+            second.write_bytes(manifest.read_bytes())
+            options = dict(rate=4450, gain_db=0, stereo=True, anchor_ms=100, tail_ms=200,
+                           splice_frames=(-1, 200, 350, 800), cutoff_hz=40)
+            joined = joined_anchors(manifest, digest, second, digest, **options)
+            longer = prepare(second, digest, 4450, None, 0, anchor_ms=200, stereo=True)
+            expected = splice_tail(pair, longer, 4450, offset=-1, start=200, stop=350, end=800,
+                                   reject_below_hz=40)
+            np.testing.assert_array_equal(joined, expected)
+            np.testing.assert_array_equal(joined[:200], pair[:200])
+            with self.assertRaisesRegex(ValueError, "Note Off"):
+                joined_anchors(manifest, digest, second, digest, **(options | dict(tail_ms=300)))
+            for field in ("preamp", "pad_properties", "effect_properties"):
+                other = json.loads(manifest.read_text())
+                other[field] = {"setting": 1}
+                second.write_text(json.dumps(other))
+                with self.assertRaisesRegex(ValueError, field):
+                    joined_anchors(manifest, digest, second, digest, **options)
+            for field, value in (("velocity", 81), ("note", 38), ("layer", "percussion"),
+                                 ("requested_multisample_index", 204)):
+                other = json.loads(manifest.read_text())
+                other["samples"][0][field] = value
+                second.write_text(json.dumps(other))
+                with self.assertRaisesRegex(ValueError, field):
+                    joined_anchors(manifest, digest, second, digest, **options)
             for invalid in (dict(highpass_hz=10), dict(compensate=True)):
                 with self.assertRaisesRegex(ValueError, "anchor fit"):
                     prepare(manifest, digest, 4450, None, 0, anchor_ms=100, **invalid)
