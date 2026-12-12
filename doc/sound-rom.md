@@ -5882,3 +5882,39 @@ Only B586N060 and B620N060 change among the packed records.
 Nine missing layers become direct selections across the 100
 programs. Of 8,100 targets, 7,146 are direct, 279 share pad
 PCM, 636 lack an explicit assignment and 39 lack a bass layer.
+
+### Preset 45 bass transient
+
+Keep attack 0 on program 45. On key 43 at velocity 80,
+`pad_filter.py` with `--parameter attack` and codes 0 through
+6 finds only code 0 compatible with the factory recording.
+Correlation is 0.999994 for code 0 and 0.978401 for code 3.
+Changing the attack to 3 in the emulator reduces the initial
+level error but contradicts this independent parameter sweep.
+
+In the dry B620N060 source the first trough reaches −5433
+PCM16 counts. Measure the corresponding transient from the
+independent bypassed program 45 filter sweep, key 60, velocity
+80, code 99, WAV SHA-256
+`821d92c63088be14c200721d6e6385f62fbb54a011c655da4cca7611b389513b`.
+Read 4,410 stereo frames beginning 88 frames before the detected
+onset. Run `bass_source.encode` with 30,733 Hz, 1,000 frames
+and 14.105803030820946 dB. For each integer offset from −10
+through 89, take the encoded interval [58, 320) shifted by that
+offset. Fit a scalar gain by least squares to the untrimmed
+dry PCM in [58, 320). The smallest residual occurs at +26 frames
+and gain 0.40122643991473667. Round the scaled, aligned values
+to the nearest integer. The first trough now reaches −1383.
+
+Starting from `8073cf07`, replace dry frames [35, 57) with these
+values. In [57, 77) linearly reduce their weight from 1 to 0
+inclusive and round the blend with the original dry PCM. Retain
+the 31-frame cut. Check packed start, loop and end zeros and
+the wrap direction. Only 61 bytes in B620N060 differ. All 8,100
+routing probes and 997 other sample records are unchanged.
+
+Reproduce with `bass_source.splice_attack` on the two PCM16
+arrays using `fit=(58, 320)`, `offsets=range(-10, 90)`,
+`start=35`, `fade=57` and `stop=77`. The resulting image has
+SHA-256 `afecdfbd023f22be88a806f860b1d4a16467a48f2b32db9a889c0da3b821d1a1`.
+The cause of the stronger dry transient remains unknown.

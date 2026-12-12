@@ -7,6 +7,29 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the sample fitter")
 class BassSourceTest(unittest.TestCase):
+    def test_attack_alignment_gain_and_fade_preserve_dry_suffix(self):
+        import numpy as np
+        from bass_source import splice_attack
+
+        dry = np.array([0, 1, 99, 80, 60, 40, 20, 6, -8, 10, 0], dtype=np.int16)
+        preset = np.array([0, 0, 0, 0, 1, 2, 3, 4, 5, 3, -4, 5, 0], dtype=np.int16)
+        output, offset, gain = splice_attack(dry, preset, fit=(7, 10), offsets=range(-1, 4),
+                                             start=2, fade=4, stop=7)
+        self.assertEqual((offset, gain), (2, 2.))
+        np.testing.assert_array_equal(output, [0, 1, 2, 4, 6, 24, 20, 6, -8, 10, 0])
+        self.assertEqual(dry[2], 99)
+
+    def test_attack_splice_rejects_silence_clipping_and_missing_frames(self):
+        import numpy as np
+        from bass_source import splice_attack
+
+        dry = np.full(10, 2, dtype=np.int16)
+        for preset, offset in (([0] * 10, 0), ([1, 20000] + [1] * 8, 0),
+                               ([1] * 10, 1), ([1] * 10, -2)):
+            with self.assertRaises(ValueError):
+                splice_attack(dry, np.array(preset, dtype=np.int16), fit=(6, 10),
+                              offsets=[offset], start=1, fade=3, stop=6)
+
     def test_mono_loss_finds_stereo_burst_across_window_boundary(self):
         import numpy as np
         from bass_period import WINDOW, mono_loss

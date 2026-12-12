@@ -106,6 +106,46 @@ def encode(audio, rate, count, gain_db):
     return pcm.astype("<i2")
 
 
+def splice_attack(dry, preset, *, fit, offsets, start, fade, stop):
+    """Align two PCM16 sources after the transient and replace [start, stop).
+
+    A positive offset reads later frames from the preset. The interval
+    [fade, stop) blends linearly back to the dry signal, including endpoints.
+    """
+    dry, preset = np.asarray(dry), np.asarray(preset)
+    if any(a.ndim != 1 or a.dtype != np.int16 for a in (dry, preset)):
+        raise ValueError("expected mono PCM16 sources")
+    first, last = fit
+    if not 0 < start < fade <= first < last <= len(dry) or not fade + 2 <= stop <= last:
+        raise ValueError("invalid attack or fit interval")
+    target = dry[first:last].astype(float)
+    source = preset.astype(float)
+
+    def candidates():
+        for offset in offsets:
+            if start + offset < 0 or last + offset > len(source):
+                raise ValueError("incomplete preset interval")
+            x = source[first + offset:last + offset]
+            power = x @ x
+            if power:
+                gain = (target @ x) / power
+                if gain > 0:
+                    yield np.linalg.norm(target - gain * x), offset, gain
+
+    best = min(candidates(), default=None)
+    if best is None:
+        raise ValueError("no positive gain fit")
+    _, offset, gain = best
+    attack = np.rint(source[start + offset:stop + offset] * gain)
+    weight = np.linspace(1, 0, stop - fade)
+    attack[fade - start:] = np.rint(weight * attack[fade - start:] + (1 - weight) * dry[fade:stop])
+    if np.min(attack) < -32768 or np.max(attack) > 32767:
+        raise ValueError("attack would clip")
+    result = dry.copy()
+    result[start:stop] = attack
+    return result, offset, float(gain)
+
+
 def indexed_source(manifest_path, digest):
     """Select a complete dry bass take and its detected onset by WAV hash."""
     manifest = json.loads(manifest_path.read_text())
