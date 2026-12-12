@@ -367,17 +367,44 @@ def place_samples_before_directory(samples, overflow, *, maximize=False):
 
 def pack_multisamples(entries, *, overlap):
     """Return offsets by directory name and the packed read-only bodies."""
+    regular = multisample_layout(entries, overlap=overlap, dense=False)
+    if not overlap:
+        return regular
+    # Separating a few short records can cost more than it saves.
+    short = multisample_layout(entries, overlap=True, dense=True)
+    return short if len(short[1]) < len(regular[1]) else regular
+
+
+def multisample_layout(entries, *, overlap, dense):
     bodies = bytearray()
     offsets = {}
+    # Four short layers leave room for two following bodies. The
+    # distances below put each earlier empty name on byte 14 or 8
+    # of the next layer and byte 4 of the layer two bodies ahead.
+    # Even the closest trailer starts at 288 - 212 = 76, beyond the
+    # 72 live bytes. Every three strides span at least 294 bytes.
+    if dense:
+        strides = (94, 100, 112, 100)
+        count = 0
+        for _, data in entries:
+            if (data in offsets or any(data[4 * LAYER.size:]) or
+                    any(any(data[pos::LAYER.size]) for pos in (4, 8, 14))):
+                continue
+            if count:
+                del bodies[-MULTISAMPLE_BYTES + strides[(count - 1) % len(strides)]:]
+            offsets[data] = len(bodies)
+            bodies.extend(data)
+            count += 1
     # Slot indices are zero-based. Start the next body inside unused
     # slot 8 so slots 9..15 see byte 8 of its first seven layers as
     # their name terminator. Leave the four-byte trailer untouched.
+    dense_end = len(bodies)
     stride = 9 * LAYER.size - 8
     shared = MULTISAMPLE_BYTES - stride
     for _, data in entries:
         if data in offsets:
             continue
-        if (overlap and bodies and not any(bodies[-MULTISAMPLE_BYTES + 8 * LAYER.size:])
+        if (overlap and len(bodies) > dense_end and not any(bodies[-MULTISAMPLE_BYTES + 8 * LAYER.size:])
                 and not any(data[8:shared:LAYER.size]) and not any(data[7 * LAYER.size:])):
             del bodies[-shared:]
         offsets[data] = len(bodies)
