@@ -1598,6 +1598,61 @@ empty slots and aligned PCM the image has 997 records, 11,696 bytes free
 and SHA-256 `3d1bed30f0868d568309d5d311325641cb8a884a5dc6a780013704c0b6dd3f5b`.
 The other 989 existing sample records are byte-identical.
 
+### Two bass roots for programs 11 and 46
+
+Start with the 997-record image for programs 33, 35 and 36. Record
+dry indexed bass notes at velocity 80 with a 9 s gate and 4 s release
+allowance. Use keys 52 and 60 for index 624 and 52 and 43 for index
+626. For each index, check linear velocity gain at key 52 against the
+indexed archive and run `bass_keys.candidate` for the second key at
+velocities 48, 80 and 112. All 16 velocity comparisons and 12 attack
+transpositions pass. Use exact layers at level 99 with root 52.
+
+Run `tools/bass_period.py` with `--start 200000 --end 380000 --check-sustain`
+on both key-52 sources. For each candidate lag, compare the held signal
+from onset to a linearly interpolated copy one period later. Remove the
+mean in each 50 ms window. Require both sides above the −80 dBFS floor,
+correlation at least 0.995 and absolute RMS difference at most 0.2 dB.
+Report the first complete window after the last failure if at least
+100 ms and a whole period remain verified. A null result leaves the
+period unresolved. The start is a lower bound for trimming the attack.
+Leave two more windows before the loop for these sources.
+
+| Index | Lag at 44.1 kHz | Stable from frame | Windows | Minimum correlation | Maximum error (dB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 624 | 40664.356133 | 30870 | 139 | 0.99830 | 0.057 |
+| 626 | 72328.985178 | 24255 | 128 | 0.99874 | 0.050 |
+
+Use `bass_source.prepare` on the first peak with the following parameters.
+These are fitted source rates. The final ROM has zero endpoints on every
+channel. Both new loops cross upwards at their starts and ends.
+
+| Index | Lead frames | Search Hz | Gain dB | Stored Hz | Frames | Loop start |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 624 | 35280 | 23500–25500 | 14.105803030820947 | 24857 | 42805 | 19885 |
+| 626 | 28665 | 20400–22000 | 16.272803030820947 | 21996 | 50372 | 14297 |
+
+For 626 include the 2.167 dB correction already measured for
+[program 46](qualification.md#packed-bass-programs-2999).
+Set tuning to +1 cent for key 43 only. Keep the existing key-60 layers.
+Set channels to one for B625N052 and S306V112. Stereo correlations are
+0.999942 and 0.999983 with level differences under 0.003 dB. Preserve
+the original stereo files locally. The remaining 995 existing records
+are byte-identical.
+
+Keep compact layout with overlapping empty slots and aligned PCM.
+The final SHA-256 is
+`fd4ed953972445ea24114aceb14751650fd4b253e3f7f5cc5a2e059ba0322301`.
+The image has 14,952 bytes free and all 999 usable sample entries filled.
+Adding a new source now requires freeing a directory entry.
+
+Index 610 remains unresolved at key 43. Transposing the indexed
+key-52 recording passes the attack screen at 48, 80 and 112. The
+existing key-52 layer itself plays a key-60 root. Direct transposition
+of that root to 43 fails all three comparisons. Avoid chaining the
+two attack matches. A fresh key-52 recording has a 91,403.969-frame
+repeat with a stable suffix from frame 33,075.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

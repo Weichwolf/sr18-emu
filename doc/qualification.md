@@ -2391,6 +2391,54 @@ release crossing leads hardware by 12.08–12.33 ms with the shorter
 gate and 0.71 ms with the longer gate. A single fixed delay cannot
 explain the spread. Leave release timing and stock processing open.
 
+### Held transpositions for bass programs 11 and 46
+
+The [two new bass roots](sound-rom.md#two-bass-roots-for-programs-11-and-46)
+change exactly 12 factory targets from missing to mapped. Resolving
+record indices by name leaves every other selection unchanged.
+Across 100 programs there are now 6,258 mapped targets, 138 missing
+layers, 129 shared PCM cases and 1,575 without explicit assignments.
+These counts measure routing.
+
+Use independent dry notes at velocities 48, 80 and 112 with a
+2,350 ms gate and 3,150 ms release allowance. Repeat velocity 80 with
+an 8,050 ms gate and 3,400 ms release allowance. The initial image
+`2c5fd708a6bef1dafc355023fc018a700dc32110fbaae8d60452dc353c24def3`
+left program 46 key 52 about 2.17 dB low. Key 43 played 0.605 cent
+flat. Apply the documented gain and tuning corrections and check
+program 46 with eight fresh takes. Use 1,850 and 7,150 ms gates and
+3,350 and 3,450 ms release allowances respectively. Keep the original
+program 11 holdout. Its timed SPORT0 trace and rendered WAV are
+bit-identical on both images.
+
+The table shows maximum absolute errors across the four validation
+takes per key with the fixed 12 dB gain and polarity correction.
+Held and envelope errors use 50 ms windows. The envelope includes
+the release. Pitch is measured during sustain.
+
+| Program | Key | Note RMS dB | Held dB | Pitch cents | Envelope dB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 11 | 52 | 0.154 | 0.561 | 0.012 | 10.561 |
+| 11 | 60 | 0.163 | 0.624 | 0.461 | 0.624 |
+| 46 | 43 | 0.023 | 0.253 | 0.182 | 15.556 |
+| 46 | 52 | 0.010 | 0.030 | 0.010 | 7.399 |
+
+All 16 notes meet the RMS and sustained pitch limits. The largest
+dominant octave error across both 60 ms attack windows is 0.163 dB.
+Ten envelopes exceed 1 dB in the first 50 ms after Note Off. On the
+long program 46 key-43 hold the firmware release crossing precedes the
+hardware by 5.282 ms. Keep release timing and decay open.
+
+Recheck the affected drum assignment with two effects-bypassed hits
+on program 48 pad 9 at velocity 112. After averaging S306V112, the worst
+window differs by 0.141 dB or less. The final image reproduces both
+timed traces and rendered audio exactly as on the initial image.
+B625N052 has no selection on the factory grid. All 32 hardware takes
+including indexed sources and calibration used 44,100 Hz, 1,024 frames
+and inputs 5 and 6 at preamp setting 28. Every tail completed with
+zero XRuns and no MIDI drops. Restore the 64-frame period and four
+JACK connections after acquisition.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
