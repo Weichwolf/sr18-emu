@@ -98,6 +98,63 @@ class ReleaseAudioTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             paired_release_ms(short[:, 0], held[:, 0], gate)
 
+    def test_paired_fall_separates_delay_from_attenuation_rate(self):
+        import numpy as np
+        from release_audio import compare_gate_controls
+
+        gate = RATE // 2
+        held = np.full((RATE, 2), .1)
+        held[:5000] = np.random.default_rng(10).normal(0, .1, (5000, 2))
+
+        def decay(delay, db_per_ms):
+            elapsed = np.maximum(np.arange(RATE) - gate - delay, 0) * 1000 / RATE
+            return held * 10 ** (-db_per_ms * elapsed[:, None] / 20)
+
+        first = decay(0, 1)
+        shifted = compare_gate_controls(first, decay(441, 1), held, held, gate, RATE)
+        self.assertAlmostEqual(shifted["crossing_delta_ms"], 10)
+        self.assertAlmostEqual(shifted["fall_delta_ms"], 0)
+        slower = compare_gate_controls(first, decay(0, .5), held, held, gate, RATE)
+        self.assertAlmostEqual(slower["fall_delta_ms"], 9, delta=2000 / RATE)
+
+    def test_paired_fall_requires_audible_targets_and_confirmed_crossings(self):
+        import numpy as np
+        from release_audio import paired_envelope
+
+        gate = RATE // 2
+        held = np.full((RATE, 2), .1)
+        short = held.copy()
+        short[gate:] *= .4
+        partial = paired_envelope(short, held, gate)
+        self.assertIsNotNone(partial["crossing_ms"])
+        self.assertIsNone(partial["minus_12_ms"])
+        self.assertIsNone(partial["fall_3_to_12_ms"])
+        short[gate:] = 0
+        quiet = paired_envelope(short * .003, held * .003, gate)
+        self.assertIsNotNone(quiet["crossing_ms"])
+        self.assertIsNone(quiet["minus_12_ms"])
+        self.assertIsNone(quiet["fall_3_to_12_ms"])
+        self.assertTrue(all(value is None for value in paired_envelope(short, -held, gate).values()))
+
+    def test_sustain_lag_ignores_dc_and_excludes_note_off(self):
+        import numpy as np
+        from release_audio import sustain_lag
+
+        gate = RATE // 2
+        first = np.random.default_rng(13).normal(0, .1, (RATE, 2))
+        second = np.roll(first, 68, axis=0) * [1.1, .9] + [.01, -.01]
+        second[gate - RATE // 50:] = 0
+        result = sustain_lag(first, second, gate)
+        self.assertEqual(result["lag_frames"], 68)
+        self.assertAlmostEqual(result["peak_correlation"], 1)
+        self.assertLess(result["aligned_correlation"], .1)
+        self.assertEqual(sustain_lag(second, first, gate)["lag_frames"], -68)
+        limit = 4 * RATE // 1000
+        self.assertIsNone(sustain_lag(first, np.roll(first, limit, axis=0), gate))
+        self.assertIsNone(sustain_lag(first, second * [1, 0], gate))
+        with self.assertRaises(ValueError):
+            sustain_lag(first, second, RATE // 10)
+
     def test_long_note_alignment_never_moves_short_gate(self):
         import numpy as np
         from release_audio import measure_paired_release

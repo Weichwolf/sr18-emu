@@ -95,8 +95,8 @@ def compare_release(hardware, firmware, hardware_gate, firmware_gate):
             "firmware_crossing_ms": release_crossing(rendered), "windows": windows}
 
 
-def paired_release_ms(short, held, gate):
-    """Measure −6 dB relative to an attack-aligned longer take of the same note.
+def paired_envelope(short, held, gate):
+    """Measure attenuation relative to an attack-aligned longer take of the same note.
 
     Both inputs must share the same frame origin and gain. The held take
     must sustain through the end of the 100 ms search and confirmation.
@@ -111,25 +111,45 @@ def paired_release_ms(short, held, gate):
     # Reject unrelated takes before looking for divergence near the gate.
     before = pair[:, :RATE // 40]
     power = np.mean(before ** 2, axis=(1, 2))
+    result = {"minus_3_ms": None, "crossing_ms": None, "minus_12_ms": None,
+              "fall_3_to_12_ms": None}
     if power.min() < AUDIBLE_POWER or np.mean((before[0] - before[1]) ** 2) > .01 * power[1]:
-        return None
+        return result
 
     centers = np.arange(-RATE // 50, RATE // 10 + 1)
     starts = centers + gate - first - RATE // 1000
     width = 2 * (RATE // 1000) + 1
     prefix = np.pad(np.cumsum(np.mean(pair ** 2, axis=2), axis=1), ((0, 0), (1, 0)))
     released, sustained = (prefix[:, starts + width] - prefix[:, starts]) / width
-    limit = 10 ** (-6 / 10)
-    below = (sustained >= AUDIBLE_POWER) & (released <= sustained * limit)
+    for db, field in ((3, "minus_3_ms"), (6, "crossing_ms"), (12, "minus_12_ms")):
+        limit = 10 ** (-db / 10)
+        # Preserve the existing −6 dB score. Require audible target levels
+        # for both additional thresholds used to estimate the fall time.
+        floor = AUDIBLE_POWER if db == 6 else AUDIBLE_POWER / limit
+        result[field] = _confirmed_crossing(pair, starts + width, centers, released,
+                                            sustained, limit, floor)
+    early, middle, late = result["minus_3_ms"], result["crossing_ms"], result["minus_12_ms"]
+    if None not in (early, middle, late) and early <= middle <= late:
+        result["fall_3_to_12_ms"] = late - early
+    return result
+
+
+def _confirmed_crossing(pair, ends, centers, released, sustained, limit, floor):
+    below = (sustained >= floor) & (released <= sustained * limit)
     for i in np.flatnonzero(below[1:] & ~below[:-1]) + 1:
-        if sustained[i - 1] < AUDIBLE_POWER:
+        if sustained[i - 1] < floor:
             continue
         # Confirm attenuation over the following 10 ms, including quiet troughs.
-        window = slice(starts[i] + width, starts[i] + width + RATE // 100)
+        window = slice(ends[i], ends[i] + RATE // 100)
         levels = np.mean(pair[:, window] ** 2, axis=(1, 2))
-        if levels[1] >= AUDIBLE_POWER and levels[0] <= levels[1] * limit:
+        if levels[1] >= floor and levels[0] <= levels[1] * limit:
             return float(centers[i] * 1000 / RATE)
     return None
+
+
+def paired_release_ms(short, held, gate):
+    """Return the confirmed −6 dB crossing relative to Note Off."""
+    return paired_envelope(short, held, gate)["crossing_ms"]
 
 
 def measure_paired_release(short, held, gate, held_gate):
@@ -147,7 +167,8 @@ def measure_paired_release(short, held, gate, held_gate):
     offsets, scores, _, _ = reference.compare(short[:CLIP_FRAMES], fractional=True)
     offset = float(offsets[0])
     report = {"held_offset_frames": offset, "attack_correlation": float(scores[0]),
-              "crossing_ms": None}
+              "crossing_ms": None, "minus_3_ms": None, "minus_12_ms": None,
+              "fall_3_to_12_ms": None}
     if abs(offset) >= ALIGNMENT or scores[0] < .995:
         return report
     end = gate + RATE // 8
@@ -156,8 +177,44 @@ def measure_paired_release(short, held, gate, held_gate):
     positions = np.arange(end) + offset
     frames = np.arange(len(held))
     aligned = np.column_stack([np.interp(positions, frames, channel) for channel in held.T])
-    report["crossing_ms"] = paired_release_ms(short, aligned, gate)
+    report.update(paired_envelope(short, aligned, gate))
     return report
+
+
+def sustain_lag(first, second, gate):
+    """Estimate local stereo lag without changing the alignment used for scoring.
+
+    Use 100 ms ending 25 ms before Note Off. Positive lag means that the
+    second path trails the first. Reject maxima at the search boundary.
+    """
+    width = RATE // 10
+    radius = 4 * RATE // 1000
+    end = gate - RATE // 40
+    start = end - width
+    if start < radius or min(len(first), len(second)) < gate:
+        raise ValueError("incomplete sustain comparison")
+    a = np.asarray(first[start:end], dtype=np.float64)
+    b = np.asarray(second[start - radius:end + radius], dtype=np.float64)
+    if (a.shape != (width, 2) or b.shape != (width + 2 * radius, 2)
+            or not np.isfinite(a).all() or not np.isfinite(b).all()):
+        raise ValueError("expected finite stereo samples")
+    a = a - a.mean(axis=0)
+    energy = np.sum(a ** 2, axis=0)
+
+    def sums(data):
+        prefix = np.pad(data.cumsum(axis=0), ((1, 0), (0, 0)))
+        return prefix[width:] - prefix[:-width]
+
+    energies = sums(b ** 2) - sums(b) ** 2 / width
+    if min(energy.min(), energies.min()) < width * AUDIBLE_POWER:
+        return None
+    products = np.column_stack([np.correlate(y, x, "valid") for x, y in zip(a.T, b.T)])
+    scores = (products / np.sqrt(energy * energies)).min(axis=1)
+    best = int(np.argmax(scores))
+    if best in (0, len(scores) - 1):
+        return None
+    return {"lag_frames": best - radius, "aligned_correlation": float(scores[radius]),
+            "peak_correlation": float(scores[best])}
 
 
 def compare_gate_controls(first, second, first_held, second_held, gate, held_gate):
@@ -169,8 +226,12 @@ def compare_gate_controls(first, second, first_held, second_held, gate, held_gat
     crossings = [measure_paired_release(signal, held, gate, held_gate)
                  for signal, held in ((first, first_held), (second, second_held))]
     a, b = (item["crossing_ms"] for item in crossings)
+    first_fall, second_fall = (item["fall_3_to_12_ms"] for item in crossings)
     windows = window_errors(first, second, gate, ((-50, -10), (0, 50), (50, 100)))
     return {"takes": crossings, "crossing_delta_ms": None if a is None or b is None else b - a,
+            "sustain_lag": sustain_lag(first, second, gate),
+            "fall_delta_ms": (None if None in (first_fall, second_fall)
+                              else second_fall - first_fall),
             "windows": windows}
 
 
