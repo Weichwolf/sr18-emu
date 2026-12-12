@@ -4110,6 +4110,73 @@ p99 was 2,204 µs and the maximum was 2,723 µs. All twelve attacks crossed
 0.0001 within 100 ms. Three arrived within 5 ms. The interpolated p99
 was 28.095 ms with a maximum of 30.340 ms. Live qualification remains open.
 
+### Audible pattern benchmark
+
+Build a separate diagnostic ROM from a local plan with playable drum
+pads 0 and 1 in kit 00 and no preset patterns. Set `PLAN` to its path and
+`FIRMWARE` to the unmodified v1.02 LDR. Use the Python environment for
+the sound ROM builder and install the libsamplerate development package.
+
+```sh
+cmake --preset release
+cmake --build --preset release --target sr18-pattern-bench
+python3 tools/build_sound_rom.py "$PLAN" build/local/timing.rom \
+    --benchmark-pattern --zero-crossings
+build/release/sr18-pattern-bench "$FIRMWARE" build/local/timing.rom build/local/timing-cache
+```
+
+The builder refuses to replace an existing pattern list or output file.
+The 114-byte diagnostic plays pads 0, 0 and 1 at velocity 80 on ticks
+0, 96 and 192. The benchmark sends MIDI Start, 80 clock pulses at
+120 BPM and Stop. It runs to cycle 1,220,000,000 on demand, restarts,
+preloads the cache and repeats with only prepared code. A missing block
+fails the second pass. The passes must match every timestamped SPORT0
+word and every byte of live-mode float PCM. Silent PCM fails. Each beat
+must have nonzero SPORT0 data within 50 ms. A preceding tail can also
+satisfy this activity check. Use isolated strikes for latency qualification.
+
+Report the prepared pass at 44,100 Hz in 64-frame steps with deadlines
+from cycle 457,000,000 onward. Time MIDI queueing, firmware execution,
+capture and PCM conversion. The median, nearest-rank p99 and maximum
+cover 1,315 steps including the final partial step. Count times above
+64 / 44,100 seconds as late. This offline test excludes JACK scheduling.
+
+With the 996-sample plan from #309, the regular image produced silence
+under this transport input. The diagnostic image had 2,896 bytes free
+and SHA-256 `b78222573b69347a3a331a482a3009a2df133ee50caf7df80424c68fbbaae51b`.
+Both passes matched 262,796 words and 133,509 stereo frames. The first
+active cycles were 500,370,020, 700,394,084 and 900,344,420. One warm
+release run loaded 3,405 objects, compiled none and took 1.192 ms at
+the median and 2.241 ms at p99 with 212 late steps.
+
+#### Host profile experiment
+
+Use Clang 19 release ThinLTO with Blackfin 93c6b8b. Train the host CLI
+with `-fprofile-generate` on the separate twelve-strike replay. Merge the
+raw counters with `llvm-profdata-19 merge` and rebuild the host with
+`-fprofile-use`. Leave the generated Blackfin objects unchanged. The
+local measurement driver replaced the CLI entry point, so Clang
+discarded the mismatched main profile. Collect host counters after
+startup in the prepared pass. Alternate order on CPU 0 in four pairs.
+
+An initial control with ROM prefix `79b3fd46` produced all-zero PCM.
+Its 122 late control steps and 220 late profiled steps out of 5,260
+measure silent transport. Repeat with the audible diagnostic above.
+All eight audible runs matched the reference SPORT0 and PCM byte streams
+and loaded 3,405 objects without compilation or fallback.
+
+| Pair | First | Release p99 ms | Profiled p99 ms | Release late | Profiled late |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Release | 1.747 | 2.991 | 55 | 651 |
+| 2 | Profiled | 2.191 | 2.039 | 209 | 154 |
+| 3 | Release | 2.893 | 2.939 | 1,315 | 1,271 |
+| 4 | Profiled | 2.772 | 2.494 | 1,080 | 488 |
+
+Retired host instructions fell from 15.538 to 15.407 billion per run
+(0.84%). Host load varied during these measurements, including concurrent
+builds. The p99 rose in two pairs and fell in two. Keep the release flags
+unchanged. Live qualification remains open.
+
 ### Live acceptance run
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
