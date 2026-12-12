@@ -52,7 +52,7 @@ def indexed_events(path):
     return events
 
 
-def screen(paths, index, note, anchor, velocities):
+def _comparisons(paths, index, note, anchor, velocities):
     """Test a shared attack and linear velocity gain over two 60 ms windows."""
     recordings = {}
     controls = None
@@ -88,7 +88,6 @@ def screen(paths, index, note, anchor, velocities):
         if velocity not in recordings:
             raise ValueError(f"missing velocity {velocity} for index {index}, note {note}")
     references = ReferenceAudio([audio for _, audio in recordings[anchor]])
-    results = []
     for velocity in velocities:
         expected = 20 * math.log10(velocity / anchor)
         for digest, audio in recordings[velocity]:
@@ -96,14 +95,49 @@ def screen(paths, index, note, anchor, velocities):
             errors = window_errors(references, audio, offsets, expected)
             for i, (reference, _) in enumerate(recordings[anchor]):
                 error = float(gain[i]) - expected
-                if not (abs(offsets[i]) < ALIGNMENT and early[i] >= 0.995 and late[i] >= 0.995
-                        and errors[i] <= 0.5):
-                    raise ValueError(f"velocity {velocity} failed the shared attack or gain screen")
-                results.append(dict(velocity=velocity, reference_sha256=reference, take_sha256=digest,
-                                    attack_correlation=float(early[i]), second_correlation=float(late[i]),
-                                    gain_db=float(gain[i]), gain_error_db=error,
-                                    max_channel_error_db=float(errors[i])))
+                failures = []
+                if not abs(offsets[i]) < ALIGNMENT:
+                    failures.append(f"alignment {offsets[i]:.4f} frames")
+                for window, correlation in enumerate((early[i], late[i]), 1):
+                    if not correlation >= 0.995:
+                        failures.append(f"attack window {window} correlation {correlation:.6f}")
+                if not errors[i] <= 0.5:
+                    failures.append(f"channel gain error {errors[i]:.4f} dB")
+                yield offsets[i], failures, dict(
+                    velocity=velocity, reference_sha256=reference, take_sha256=digest,
+                    attack_correlation=float(early[i]), second_correlation=float(late[i]),
+                    gain_db=float(gain[i]), gain_error_db=error, max_channel_error_db=float(errors[i]))
+
+
+def screen(paths, index, note, anchor, velocities):
+    """Require every reference/take combination to fit the anchor."""
+    results = []
+    for _, failures, row in _comparisons(paths, index, note, anchor, velocities):
+        if failures:
+            raise ValueError(f"index {index}, note {note}, velocity {row['velocity']} vs {anchor}: "
+                             + ", ".join(failures))
+        results.append(row)
     return results
+
+
+def screen_transition(paths, index, note, anchors, boundary):
+    """Check four independent velocities on either side of a proposed layer switch."""
+    paths = tuple(paths)
+    low, high = anchors
+    if not (all(type(v) is int for v in (low, high, boundary))
+            and 1 <= low < boundary - 1 < boundary < high <= 127):
+        raise ValueError("expected two adjacent probes strictly between the anchors")
+    evidence = []
+    for probe, expected, other in ((boundary - 1, low, high), (boundary, high, low)):
+        rows = screen(paths, index, note, expected, [probe])
+        for offset, _, row in _comparisons(paths, index, note, other, [probe]):
+            # A level difference, a silent window or an alignment limit alone
+            # cannot establish that the other waveform is distinct.
+            if not (abs(offset) < ALIGNMENT and row["attack_correlation"] < 0.995
+                    and row["second_correlation"] < 0.995):
+                raise ValueError(f"ambiguous velocity {probe} against anchor {other}")
+        evidence.extend(dict(row, anchor=expected) for row in rows)
+    return evidence
 
 
 def _add_layers(plan, index, note, anchor, velocities, paths):

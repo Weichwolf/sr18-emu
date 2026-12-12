@@ -73,8 +73,12 @@ class BassVelocityTest(unittest.TestCase):
         from bass_velocity import candidate
 
         anchor = self.recording(80)
-        for settings, reason in [({"preamp": 52}, "settings"), ({"factor": 80}, "gain"),
-                                 ({"altered": -1}, "attack"), ({"altered": 2}, "gain")]:
+        for settings, reason in [
+            ({"preamp": 52}, "settings"),
+            ({"factor": 80}, "velocity 112 vs 80.*channel gain error"),
+            ({"altered": -1}, "attack window 2 correlation"),
+            ({"altered": 2}, "channel gain error"),
+        ]:
             with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, reason):
                 candidate(self.plan, 0, 60, 80, [112], [anchor, self.recording(112, **settings)])
         with self.assertRaisesRegex(ValueError, "missing velocity"):
@@ -87,6 +91,25 @@ class BassVelocityTest(unittest.TestCase):
         (anchor.parents[1] / "events.txt").write_text("")
         with self.assertRaisesRegex(ValueError, "event hash"):
             candidate(self.plan, 0, 60, 80, [48], [anchor])
+
+    def test_transition_requires_distinct_waveforms_and_adjacent_probes(self):
+        from bass_velocity import screen_transition
+
+        paths = [self.recording(v) for v in (80, 110, 111, 112)]
+        with self.assertRaisesRegex(ValueError, "ambiguous velocity"):
+            screen_transition(paths, 0, 60, (80, 112), 111)
+        with self.assertRaisesRegex(ValueError, "strictly between"):
+            screen_transition(paths, 0, 60, (80, 112), 112)
+        with self.assertRaisesRegex(ValueError, "missing velocity 109"):
+            screen_transition(paths, 0, 60, (80, 112), 110)
+
+        self.source = self.source[::-1].copy()
+        paths[2:] = [self.recording(v) for v in (111, 112)]
+        rows = screen_transition(paths, 0, 60, (80, 112), 111)
+        self.assertEqual([(r["anchor"], r["velocity"]) for r in rows], [(80, 110), (112, 111)])
+        paths[-1] = self.recording(112, preamp=29)
+        with self.assertRaisesRegex(ValueError, "settings differ"):
+            screen_transition(paths, 0, 60, (80, 112), 111)
 
     def test_rejects_ambiguous_or_overfull_layers(self):
         from bass_velocity import candidate
