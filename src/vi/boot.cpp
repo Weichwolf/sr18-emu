@@ -45,11 +45,13 @@ struct CachedBlock {
   const std::uint64_t *bank_version{};
   std::uint64_t verified_version{};
   std::uint32_t address{};
+  std::uint32_t window_end{};
   blackfin::NativeImage image;
   std::array<std::byte, block_bytes> bytes{};
 
   [[nodiscard]] bool version_matches() const noexcept {
-    return bank_version != nullptr && verified_version != 0 && *bank_version == verified_version;
+    // Only spans with a bank counter receive a nonzero verified version.
+    return verified_version != 0 && *bank_version == verified_version;
   }
 
   [[nodiscard]] bool matches() noexcept {
@@ -77,6 +79,7 @@ struct CachedBlock {
     source = code.first(prepared->prepared_span_size({.variant = 0, .address = pc}));
     std::ranges::copy(source, bytes.begin());
     address = pc;
+    window_end = Board::instruction_window_end(pc, source.size());
     bank_version = board.instruction_bank_version(pc, source.size());
     verified_version = bank_version != nullptr ? *bank_version : 0;
     image = std::move(*prepared);
@@ -138,6 +141,7 @@ public:
         if (size == 0) { continue; }
         const auto code = board.instructions(block.address);
         block.source = code.size() >= size ? code.first(size) : std::span<const std::byte>{};
+        block.window_end = Board::instruction_window_end(block.address, block.source.size());
         block.bank_version = board.instruction_bank_version(block.address, size);
         block.verified_version = 0;
       }
@@ -374,7 +378,7 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                         .cycles = current};
     }
   }
-  board.watch_instructions(block->address, block->source.size());
+  board.watch_instructions(block->address, block->window_end);
   core.install(block->image, 0);
   return std::nullopt;
 }
@@ -386,7 +390,7 @@ blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcep
   auto *&hint = recent[(pc / halfword_size) % recent.size()];
   const auto *block = hint;
   if (block != nullptr && block->address == pc && block->version_matches()) {
-    board.watch_instructions(pc, block->source.size());
+    board.watch_instructions(pc, block->window_end);
     return {.image = &block->image, .variant = 0};
   }
   return resolve_block(pc, hint);
@@ -401,7 +405,7 @@ blackfin::NativeTarget Application::Impl::resolve_block(std::uint32_t pc,
     if (block->address == pc) { hint = block; }
   }
   if (!block->matches()) { return {}; }
-  board.watch_instructions(block->address, block->source.size());
+  board.watch_instructions(block->address, block->window_end);
   return {.image = &block->image, .variant = 0};
 }
 

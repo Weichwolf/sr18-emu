@@ -54,6 +54,9 @@ comparisons for the rest of the board's lifetime.
 During a native transfer, the runner checks the most recent exact
 entry for that slot. A matching address and nonzero bank version let
 it update the active write window and return the image directly.
+Each slot stores the exclusive end of its SDRAM window alongside the
+entry address. Preparation and restart derive it from the actual prepared
+span. L1 uses zero as the end, leaving no overlapping CPU data stores.
 A slot collision, a continuation or an unverified span goes through
 the full lookup or byte comparison. The runner checks the stop address
 and peripheral deadline before either path.
