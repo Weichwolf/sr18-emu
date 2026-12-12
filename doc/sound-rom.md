@@ -6460,3 +6460,45 @@ strikes in each of the five placements of 466. Directory
 renumbering is ignored by resolving each record by name. The
 slot and byte savings are useful for longer decays. The trial
 remains provisional at the softest velocities.
+
+### Extending five more stored drum and percussion fits
+
+Start with `87b7a56b`. Use the mono PCM16 WAV of each original
+record as the prefix for `pad_source.py --extend-wav`. Supply
+the indexed take below, its original stored rate, a 220 ms
+anchor and preparation gain 14.105803030820947 dB. The first
+half of each stored fit correlates above 0.99999 with the longer
+anchor at offset zero. Fit one gain by least squares over the
+full overlap, using the same gain for both channels of stereo
+inputs. The tool rejects rate and channel changes, a shortened
+interval or an attack correlation below 0.995 on either channel.
+
+| Record | Index | Rate (Hz) | Indexed take SHA-256 |
+|---|---:|---:|---|
+| Mf | 422 | 40103 | `b7948cc3959388cf274c9c8e620fa5756e805f6e4869e85576e657d80e598fa9` |
+| GB | 183 | 31600 | `c6fc8767901636a138856475c157887bc67d54efcc5d33e930182ff07f3174ea` |
+| NQ | 454 | 23000 | `322d613907aee8300ba020b751cf80c9b9f362a67bced0a7cafc2f56fdff1408` |
+| GI | 187 | 31600 | `d3bb13489468289242233ba83817e2ebecb2194929d25fd3f17505fed3393a2e` |
+| Fw | 173 | 30000 | `3afb2fad6e4ed3011700020e229ac8bfd9bc178e9065beaad139a863493c6395` |
+
+Use the four values of `--splice-frames` in the table below.
+The last value is exclusive. For nonzero adjustments, supply
+`--gain-point` at zero and at the start of the ramp, both at
+0 dB, then at the end with the stated adjustment. Hold that
+gain through the remaining frames and retain the existing ROM
+source gain. Pack with PCM alignment enabled.
+
+| Record | Splice frames | Ramp (ms) | Final dB | Original frames | First packed difference |
+|---|---|---|---:|---:|---:|
+| Mf | 0 6256 6537 8021 | — | 0 | 6581 | 6418 |
+| GB | 0 4930 5151 6320 | — | 0 | 5281 | 5060 |
+| NQ | 0 2438 2599 3450 | 96–100 | +0.88 | 2671 | 2229 |
+| GI | 0 3350 3571 4740 | 96–100 | +0.15 | 3669 | 3123 |
+| Fw | 0 4680 4890 6000 | 146–150 | −0.45 | 4984 | 4439 |
+
+The five CLI outputs match the development WAVs byte for byte.
+Image `6b7feeeb989dae19f00cfcdd8dc68672dc46ca8d11a40b0df987df92037e8662`
+retains 12,122 free bytes. All five packed records begin and end
+at zero. The remaining 992 records are unchanged. The affected
+grid contains 81 strikes on Mf, six on GB, 15 on NQ, four on GI
+and six on Fw. Index 187 at 112 uses GJ and is unaffected.

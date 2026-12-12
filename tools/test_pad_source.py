@@ -14,6 +14,30 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_extend_stored_wave_uses_linked_gain_and_checks_alignment(self):
+        import numpy as np
+        from pad_source import extend_wav
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "prefix.wav"
+            rng = np.random.default_rng(466)
+            longer = rng.integers(-5000, 5000, size=(80, 2), dtype="<i2")
+            prefix = longer[3:43] * 2
+            with wave.open(str(path), "wb") as wav:
+                wav.setparams((2, 2, RATE, 0, "NONE", "uncompressed"))
+                wav.writeframes(prefix.tobytes())
+            splice = (3, 32, 39, 64)
+            result = extend_wav(path, longer, RATE, splice)
+            np.testing.assert_allclose(result, longer[3:67] * 2)
+            with self.assertRaisesRegex(ValueError, "attack"):
+                extend_wav(path, longer, RATE, (2, 32, 39, 64))
+            with self.assertRaisesRegex(ValueError, "attack"):
+                extend_wav(path, longer * [1, -1], RATE, splice)
+            with self.assertRaisesRegex(ValueError, "longer"):
+                extend_wav(path, longer, RATE, (3, 32, 39, 40))
+            with self.assertRaisesRegex(ValueError, "channels"):
+                extend_wav(path, longer[:, :1], RATE, splice)
+
     def test_tail_splice_keeps_channels_in_phase_and_preserves_prefix(self):
         import numpy as np
         from pad_source import splice_tail
