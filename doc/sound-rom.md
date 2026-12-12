@@ -6710,3 +6710,36 @@ bring the total to 7,605 direct and 288 shared PCM selections.
 All other entries in the coverage report are identical. The
 201 unresolved pad targets correspond to 67 pads. Six bass
 layer targets also remain open.
+
+### Longer tails for program 38 drum pad 11
+
+Start from `ee9796b5`. Record index 358 on drum pad 1, key 36,
+channel 10, kit 00 with dry controls, 3,400 ms gates and
+4,400 ms windows. Capture two repetitions at 48, 80 and 112.
+Use the second strike at 80 for LD (48 and 80) and the second
+strike at 112 for LE. Keep the assignment and source gain of
+−5.200579569706381 dB. Only index 358 references these records.
+
+| Name | Dry WAV SHA-256 | Rate (Hz) | Anchor (ms) | Fit gain (dB) |
+|---|---|---:|---:|---:|
+| LD | `e9cda9d8b3e620fdfcf1228cccca259c9a6ac59b030c06ad546567c61233a1f9` | 26000 | 1350 | 13.464995931538521 |
+| LE | `b4ef9b6cb5e29d98b1e69d361cec57e3e16ea8701ebf815b619dfa3a8373259e` | 24000 | 1900 | 10.54219191111337 |
+
+Run `pad_source.py MANIFEST SHA256 OUTPUT --rate RATE --anchor-ms MS --gain-db GAIN`.
+The first trial with just these arguments underestimates the
+first 50 ms by 0.92–1.05 dB. For both records append
+`--gain-point 0 1 --gain-point 35 0.9 --gain-point 80 0.35 --gain-point 150 0.1 --gain-point 240 0`.
+This empirical correction leaves the late decay unchanged.
+The CLI reproduced both source WAV files byte for byte.
+
+Build with PCM alignment. The packed mono records have 35,100
+and 45,600 frames respectively. Both start and end at zero,
+without loops. At the stored pitches the durations increase by
+383.91 and 318.83 ms. The internal rates are reconstruction
+choices. Acquisition and output remain at 44.1 kHz.
+
+Image `43a917bb97d967dafa55e064f7dea07c9c2148731fcab72af98e26c842088bc6`
+saves 1,418 bytes of PCM, leaving 9,628 bytes free. The sample
+comparison identifies only LD and LE as changed. Rebuilding
+the coverage report reproduces all 8,100 targets, with three
+selections of changed audio on program 38.
