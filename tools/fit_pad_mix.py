@@ -391,8 +391,8 @@ def pad_consensus(takes):
     return results
 
 
-def assignment_candidates(report, levels):
-    """Join unique sound and control fits without treating partial evidence as consensus."""
+def assignment_candidates(report, levels, *, include_shared=False):
+    """Join complete control fits to unique IDs or provisional groups pending ROM verification."""
     if levels["firmware_sha256"] != report["firmware_sha256"]:
         raise ValueError("kit levels and pad controls use different firmware")
 
@@ -422,10 +422,18 @@ def assignment_candidates(report, levels):
         seen.add(target)
         if target not in indices:
             raise ValueError(f"missing kit assignment for {target}")
-        if (len(indices[target]) == 1 and len(row["candidates"]) == 1 and row["matched"]
+        choices = indices[target]
+        if not choices or (len(choices) > 1 and not include_shared):
+            continue
+        if (len(row["candidates"]) == 1 and row["matched"]
                 and not row["unmatched_sha256"] and not row["conflict"]):
-            candidates.append({"program": row["program"], "layer": row["layer"], "pad": row["pad"],
-                               "note": row["note"], "index": indices[target][0], "controls": row["candidates"][0]})
+            candidate = dict(program=row["program"], layer=row["layer"], pad=row["pad"],
+                             note=row["note"], index=min(choices), controls=row["candidates"][0])
+            if len(choices) > 1:
+                if len(set(choices)) != len(choices):
+                    raise ValueError(f"duplicate candidate indices for {target}")
+                candidate["candidate_indices"] = sorted(choices)
+            candidates.append(candidate)
     return candidates
 
 

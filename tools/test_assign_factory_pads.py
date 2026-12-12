@@ -32,6 +32,31 @@ class AssignFactoryPadsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "candidates differ"):
             proposals(dict(report, assignment_candidates=[]), raw)
 
+    def test_provisional_indices_require_opt_in_and_full_evidence(self):
+        from assign_factory_pads import proposals
+        from fit_pad_mix import pad_consensus
+
+        key = dict(program=0, layer="drum", pad=1)
+        controls = dict(level=72, pan=50, tune=0)
+        take = dict(key, profile="preset-bypass", note=36, observed_sha256="one",
+                    comparisons=[dict(candidates=[controls])])
+
+        def propose(indices, takes, shared=True):
+            levels = dict(firmware_sha256="fw", assignments=[dict(key, gain_compatible_indices=indices)])
+            raw = json.dumps(levels).encode()
+            report = dict(firmware_sha256="fw", takes=takes, consensus=pad_consensus(takes),
+                          kit_levels_sha256=sha256(raw).hexdigest(), assignment_candidates=[])
+            return proposals(report, raw, include_shared=shared)
+
+        self.assertEqual(propose([1, 0], [take]),
+                         [dict(key, note=36, index=0, candidate_indices=[0, 1], controls=controls)])
+        with self.assertRaisesRegex(ValueError, "no eligible"):
+            propose([1, 0], [take], False)
+        with self.assertRaisesRegex(ValueError, "duplicate candidate"):
+            propose([1, 1], [take])
+        with self.assertRaisesRegex(ValueError, "no eligible"):
+            propose([1, 0], [take, dict(take, observed_sha256="two", comparisons=[])])
+
     def test_packed_percussion_and_drum_assignments(self):
         from assign_factory_pads import extend, verify
         from program_coverage import build_coverage, VELOCITIES
@@ -65,3 +90,16 @@ class AssignFactoryPadsTest(unittest.TestCase):
                            dict(controls=dict(drum["controls"], attack=1))):
                 with self.assertRaises(ValueError):
                     extend(original, [drum | update])
+
+            original["multisamples"][0] = original["multisamples"][1] | {"name": "OTHER"}
+            shared = dict(drum, index=0, candidate_indices=[0, 1])
+            updated = extend(original, [shared, percussion])
+            before, after = [build_coverage(p, root, [0], VELOCITIES, True) for p in (original, updated)]
+            verify(before, after, [shared, percussion])
+            with self.assertRaisesRegex(ValueError, "unexpected mapping"):
+                verify(before, after, [dict(drum, index=0), percussion])
+            with self.assertRaisesRegex(ValueError, "unexpected mapping"):
+                verify(before, after, [dict(shared, candidate_indices=[0, 2]), percussion])
+            updated["multisamples"][1]["velocity_to_start"] = 6
+            with self.assertRaisesRegex(ValueError, "different multisample"):
+                build_coverage(updated, root, [0], VELOCITIES, True)

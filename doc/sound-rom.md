@@ -4392,3 +4392,37 @@ only that program in the plan. The resulting aligned ROM has SHA-256
 and 30,232 bytes free. Across 8,100 cases there are 7,041 mapped,
 147 shared PCM, 801 without an explicit assignment and 111 missing
 velocity layers. All 66 newly assigned cases were previously unassigned.
+
+### Shared drum records in five additional programs
+
+Start with aligned ROM `04769683`. Select the five unassigned pads with
+two gain-compatible indices in the all-velocity kit level report
+`62d2fe732eb076b2992a477ece91462a95e7558e4738d2d25ccbe5c0ee0701ed`.
+Capture the effects-bypassed preset and the dry pad at the indicated
+tune at velocity 112 with a 2,100 ms gate and a 3,600 ms window.
+
+| Program | Drum pad | Possible indices | Level | Pan | Tune |
+|---:|---:|---|---:|---:|---:|
+| 38 | 6 | 216, 218 | 70 | 24 | 2 |
+| 47 | 12 | 404, 406 | 80 | 59 | 3 |
+| 78 | 11 | 404, 406 | 88 | 61 | 1 |
+| 88 | 10 | 404, 406 | 78 | 29 | 3 |
+| 95 | 11 | 404, 406 | 73 | 33 | 0 |
+
+Each pad has one control fit. Set attack 0, decay 99, filter frequency
+99, main output, mix EQ 0 and effect send 0. Keep the input and output
+plans in the same directory.
+
+```sh
+python3 tools/fit_pad_mix.py "$FIRMWARE" --dry "$TUNED" --observed "$BYPASS" \
+    --dry-targets-only --all-windows --consensus --kit-levels "$LEVELS" > fits.json
+python3 tools/assign_factory_pads.py base.json fits.json "$LEVELS" rom-plan.json --include-shared
+```
+
+The default still requires a single ID. With `--include-shared`, keep
+every candidate ID and use the lowest for playback. The packed records
+must match byte for byte, including tuning and all layers. The tool
+rejects the entire update on a mismatch. The new aligned ROM has SHA-256
+`9b9890adffbbc58195c9db112376e82a6c49990c899a0d5bb2d0def68dca7ac8`
+with unchanged sample records and 30,232 bytes free. The 8,100 cases
+include 7,041 mapped, 162 shared, 786 unassigned and 111 missing layers.
