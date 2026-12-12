@@ -6110,3 +6110,31 @@ preparation, 28 MIDI messages, zero drops and 12/12 detected strikes.
 B missed fewer periods in this probe. Neither the XRun counts nor the
 onset measurements show a consistent improvement. Hardware qualification
 remains open.
+
+#### Shared drum playback in five more programs
+
+Test aligned ROM `9b9890ad` with firmware 1.02 and Blackfin `fac045b`.
+Use new bypassed hardware recordings at velocities 48, 80 and 112
+with 850 ms gates. Allow 2,350 ms per strike in program 38 and
+3,650 ms elsewhere. The ten fitting takes and fifteen test takes
+have distinct hashes. All four OCTA-CAPTURE sessions at 44.1 kHz and
+512 frames completed without XRuns, dropped MIDI events, clipping or
+unfinished tails. Restore the 64-frame period and verify routing and
+both input sensitivity settings (28).
+
+Replay the capture events through the firmware and compare calibrated
+stereo PCM. Each row gives maximum absolute errors in dB over the three
+velocities. Check both 60 ms attack windows for the dominant band
+and every audible 50 ms window for tail error.
+
+| Program | Drum pad | Note RMS | Tail | Dominant band |
+|---:|---:|---:|---:|---:|
+| 38 | 6 | 0.0185 | 0.5484 | 0.1107 |
+| 47 | 12 | 0.1233 | 0.4423 | 0.1311 |
+| 78 | 11 | 0.0463 | 0.1349 | 0.0701 |
+| 88 | 10 | 0.1178 | 0.2089 | 0.1562 |
+| 95 | 11 | 0.0719 | 0.1672 | 0.0251 |
+
+All 15 cases meet the 0.5, 1 and 1.5 dB limits respectively.
+The original IDs remain ambiguous. Stock effects, independent timing
+and live playback require separate qualification.

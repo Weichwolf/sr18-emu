@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Extend a local sound ROM plan with unique, effects-bypassed factory pad fits."""
+"""Extend a local sound ROM plan with effects-bypassed factory pad fits."""
 
 import argparse
 from copy import deepcopy
@@ -13,16 +13,19 @@ from preset_capture import PAD_NOTES, VELOCITIES
 from program_coverage import build_coverage, sample_records
 
 
-def proposals(report, levels):
+def proposals(report, levels, *, include_shared=False):
     if sha256(levels).hexdigest() != report["kit_levels_sha256"]:
         raise ValueError("kit level evidence changed")
     if pad_consensus(report["takes"]) != report["consensus"]:
         raise ValueError("pad consensus differs from observations")
-    candidates = assignment_candidates(report, json.loads(levels))
+    evidence = json.loads(levels)
+    candidates = assignment_candidates(report, evidence)
     if candidates != report["assignment_candidates"]:
         raise ValueError("assignment candidates differ from consensus")
+    if include_shared:
+        candidates = assignment_candidates(report, evidence, include_shared=True)
     if not candidates:
-        raise ValueError("no unique assignments")
+        raise ValueError("no eligible assignments")
     return candidates
 
 
@@ -38,6 +41,9 @@ def extend(plan, candidates):
             raise ValueError("invalid factory pad or note")
         if type(index) is not int or not 0 <= index < len(voices) or voices[index]["kind"] != "drum":
             raise ValueError(f"missing drum multisample {index}")
+        if "candidate_indices" in row:
+            result.setdefault("shared_pcm_pads", []).append(
+                dict(program=program, layer=layer, pad=pad, candidates=row["candidate_indices"]))
         slot = pad + (12 if layer == "percussion" else 0)
         edits = kits[program].setdefault("pads", [])
         if any(edit["slot"] == slot for edit in edits):
@@ -60,14 +66,17 @@ def verify(before, after, candidates):
     image, inventory, updated = after
     if sample_records(old_image, old_inventory) != sample_records(image, inventory):
         raise ValueError("packed sample records changed")
-    expected = {(row["program"], row["layer"], row["pad"], v): row["index"]
+    expected = {(row["program"], row["layer"], row["pad"], v): row
                 for row in candidates for v in VELOCITIES}
     for old, new in zip(baseline["targets"], updated["targets"], strict=True):
         key = tuple(new[k] for k in ("program", "layer", "pad", "velocity"))
         if old == new:
             continue
-        if (old["status"] != "no_explicit_assignment" or new["status"] != "mapped"
-                or new["multisample_index"] != expected.pop(key, None)):
+        row = expected.pop(key, None)
+        if (row is None or old["status"] != "no_explicit_assignment"
+                or new["status"] != ("shared_pcm" if "candidate_indices" in row else "mapped")
+                or new.get("candidate_indices") != row.get("candidate_indices")
+                or new["multisample_index"] != row["index"]):
             raise ValueError(f"unexpected mapping change for {key}")
     if expected:
         raise ValueError("incomplete factory mapping")
@@ -79,12 +88,15 @@ def main():
     parser.add_argument("fits", type=Path, help="fit_pad_mix.py report with --consensus and --kit-levels")
     parser.add_argument("levels", type=Path)
     parser.add_argument("output", type=Path, help="New plan alongside the original, preserving relative paths")
+    parser.add_argument("--include-shared", action="store_true",
+                        help="Keep ambiguous IDs only if all packed multisample records are identical")
     args = parser.parse_args()
     try:
         if args.output.parent.resolve() != args.plan.parent.resolve():
             raise ValueError("keep both plans in the same directory")
         original = json.loads(args.plan.read_bytes())
-        candidates = proposals(json.loads(args.fits.read_bytes()), args.levels.read_bytes())
+        candidates = proposals(json.loads(args.fits.read_bytes()), args.levels.read_bytes(),
+                               include_shared=args.include_shared)
         updated = extend(original, candidates)
         before, after = [build_coverage(plan, args.plan.parent, range(100), VELOCITIES, True)
                          for plan in (original, updated)]
