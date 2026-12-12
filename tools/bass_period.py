@@ -52,6 +52,45 @@ def repeat_peaks(audio, start, limit=8, *, max_lag=None):
     return rows
 
 
+def compare_transposed(source, target, ratio, search=64):
+    """Compare dry mono attacks and sustains at a measured playback ratio.
+
+    The offset is in source frames. Use the same target interval for every
+    candidate, leaving enough source data on both sides for interpolation.
+    """
+    source, target = (np.asarray(x, dtype=np.float64) for x in (source, target))
+    if (any(x.ndim != 1 or not np.isfinite(x).all() for x in (source, target))
+            or not np.isfinite(ratio) or ratio <= 0 or type(search) is not int or search < 1):
+        raise ValueError("expected finite mono signals, a positive ratio and an integer search")
+    positions = np.arange(len(target)) * ratio
+    valid = (positions >= search) & (positions <= len(source) - 1 - search)
+    positions = positions[valid]
+    if len(positions) < WINDOW:
+        raise ValueError("insufficient shared interval")
+    observed = target[valid] - target[valid].mean()
+    power = np.mean(observed**2)
+    if power < FLOOR**2:
+        raise ValueError("inaudible target")
+    grid = np.arange(len(source), dtype=np.float64)
+
+    def score(offset):
+        predicted = np.interp(positions + offset, grid, source)
+        predicted -= predicted.mean()
+        energy = np.mean(predicted**2)
+        if energy < FLOOR**2:
+            return -np.inf, offset, energy
+        correlation = np.mean(predicted * observed) / np.sqrt(energy * power)
+        return correlation, offset, energy
+
+    _, center, _ = max(score(i) for i in range(-search, search + 1))
+    correlation, offset, energy = max(score(center + i / 20) for i in range(-19, 20)
+                                      if abs(center + i / 20) <= search)
+    if not np.isfinite(correlation):
+        raise ValueError("inaudible source")
+    return dict(offset_frames=offset, frames=len(positions), correlation=float(correlation),
+                gain_db=float(10 * np.log10(power / energy)))
+
+
 def stable_repeat(audio, lag):
     """Find a sustained suffix with at least one full repeat after the transient."""
     samples = np.asarray(audio, dtype=np.float64)

@@ -7,6 +7,32 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the sample fitter")
 class BassSourceTest(unittest.TestCase):
+    def test_transposed_source_keeps_fractional_offset_and_gain(self):
+        import numpy as np
+        from bass_period import compare_transposed
+
+        grid = np.arange(10000)
+        source = np.cos(grid * .051) + .25 * np.sin(grid * .273)
+        positions = np.arange(7000) * 1.5
+        target = .5 * np.interp(positions - 4.35, grid, source) + .01
+        target[(positions < 12) | (positions > 9987)] = 100.
+        fit = compare_transposed(source, target, 1.5, search=12)
+        self.assertEqual(fit["frames"], 6651)
+        self.assertAlmostEqual(fit["offset_frames"], -4.35)
+        self.assertAlmostEqual(fit["gain_db"], -6.0206, places=4)
+        self.assertAlmostEqual(fit["correlation"], 1.)
+
+    def test_transposed_source_rejects_inaudible_or_short_overlap(self):
+        import numpy as np
+        from bass_period import compare_transposed
+
+        tone = np.sin(np.arange(4000) * .1)
+        silence = np.zeros_like(tone)
+        for args in ((silence, tone, 1.), (tone, silence, 1.), (tone, tone, 4.),
+                     (tone, tone, np.nan), (tone, tone, 0.), (tone[:, None], tone, 1.)):
+            with self.assertRaises(ValueError):
+                compare_transposed(*args)
+
     def test_repeat_matches_scaled_earlier_window_without_wraparound(self):
         import numpy as np
         from bass_period import repeat_peaks

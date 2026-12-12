@@ -7624,3 +7624,38 @@ bank. The audio limits still pass. The rendered stereo WAVs
 differ in 12,519 channel samples between 34.9286 and 35.6682 s,
 with a peak difference of 54 signed 24-bit units. Digital
 equivalence for this control remains unresolved.
+
+#### Velocity boundaries and lower layers in programs 07 and 10
+
+Use the [lower velocity bank](sound-rom.md#lower-velocity-sources-for-bass-programs-07-and-10)
+with firmware 1.02 and effects bypassed. Compare program 07 at
+keys 43 and 52 with a 1,550 ms gate and program 10 at keys 52
+and 60 with a 1,900 ms gate. Use the first 20 notes to check
+the boundaries and correct the two one-shots. Freeze image
+`217cf71a` before acquiring velocities 64 and 96 with 2,100 ms
+and 2,600 ms gates respectively. Keep the following 2,300 ms
+for release. Use gain 28 on OCTA-CAPTURE inputs 5/6 at 44,100 Hz.
+
+| Program | Velocities | Notes | RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) | −6 dB crossing (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 07 | 48, 75 | 4 | 0.0072 | 0.4257 | — | 0.0890 | — | — |
+| 07 | 76, 80, 112 | 6 | 0.2536 | 0.2961 | 0.8923 | 0.2386 | 0.0101 | 2.3871 |
+| 10 | 48, 80, 110 | 6 | 0.1762 | 0.1847 | 0.4749 | 0.1840 | 0.0110 | 1.6114 |
+| 10 | 111, 112 | 4 | 0.1668 | 0.3063 | 0.6868 | 0.1736 | 0.4607 | 0.6289 |
+| 07 | 64 | 2 | 0.0057 | 0.4436 | — | 0.0905 | — | — |
+| 07 | 96 | 2 | 0.2461 | 0.2948 | 0.6455 | 0.2381 | 0.0118 | 4.4338 |
+| 10 | 64, 96 | 4 | 0.1761 | 0.1867 | 0.5254 | 0.1838 | 0.0131 | 0.3722 |
+
+All 28 strikes meet the measurable audio limits, including the
+eight independent strikes. For the six low program 07 one-shots,
+the signal decays before Note Off. There is no measurable
+sustained partial or release crossing. Keep timing open. The
+largest crossing offset is 4.4338 ms at velocity 96 in program
+07. The initial and revised program 10 renders of the ten
+boundary and control strikes are byte-identical.
+
+Check the reference WAV hashes against the four capture manifests.
+All takes are usable with complete tails, no XRuns and no MIDI
+loss at 512 frames. Restore 64 frames and verify all four JACK
+routes and both preamps. Live performance at 64 frames remains
+a separate test.

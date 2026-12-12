@@ -5531,3 +5531,82 @@ change in programs 18 and 23, including ten previously missing
 layers. Of 8,100 routes, 7,107 are direct, 279 use shared pad PCM,
 636 lack explicit assignments and 78 lack a bass layer across
 16 programs. This counts selections independently of audio quality.
+
+### Lower velocity sources for bass programs 07 and 10
+
+Start from aligned image `0d18833b`. Capture dry index 614 at
+keys 43 and 52 with velocity 48 and index 623 at keys 52 and
+60 with velocity 80. Hold each for 7,400 ms at 44,100 Hz. Capture
+the two adjacent velocities in each row again with a 900 ms gate.
+Compare both 60 ms windows using the earlier indexed recordings
+and the new takes in `bass_velocity.py`. Discard the initial 623
+key 52 boundary run after a message buffer warning. The repeat
+has no warning.
+
+| Index | Keys | Low anchor | Last low | First high | High anchor |
+|---|---|---:|---:|---:|---:|
+| 614 | 43, 52 | 48 | 75 | 76 | 80 |
+| 623 | 52, 60 | 80 | 110 | 111 | 112 |
+
+Across both keys the within-layer tests give correlation at least
+0.99866 and at most 0.0237 dB channel error. The first high
+velocity against the low anchor differs by at least 4.78 dB.
+These measurements support using inclusive ranges 48–75 and
+76–112 for 614, 48–110 and 111–112 for 623 on these keys.
+Leave the other key ranges unchanged.
+
+For 623, compare seconds 5–7 against earlier windows of equal
+length in the held mono mean. At key 52 the strongest peak up to
+50,000 frames occurs at 20,338.2171 frames (38 cycles). At key
+60 it is 20,227.7172 frames (60 cycles). The corresponding cycle
+lengths are 535.21624 and 337.12862 frames. The stable suffixes
+begin at frames 39,690 and 26,460 respectively.
+
+Use `bass_period.compare_transposed` with seven seconds from
+onset of the lower key as source. Compare the first four seconds
+at key 60 using the measured ratio 535.21624 / 337.12862.
+Search ±64 source frames with linear interpolation on a fixed
+overlap, then refine to 0.05 frame. The offset is −44.6 frames,
+correlation 0.999006 and gain +0.0260 dB over 176,359 frames.
+Share the root at key 52. For index 614 compare 210 ms at key
+52 against key 43 using the nominal nine-semitone ratio. The
+correlation of 0.94915 and −1.4114 dB gain support retaining
+separate one-shots at these keys.
+
+Use `fit_shared_loop(20338.2171, 42000, 43403, [(800, 535.21624 / 337.12862)])`.
+The 42,517 Hz source with 19,608 loop frames uses a 42,476 Hz
+header and +2 cents at both keys. This gives Q16 steps 64,198
+and 101,919. Preserve the two existing B624N052 high layers.
+Use `bass_source.prepare` on the following dry WAV hashes
+(prefixes), setting the minimum and maximum rate to the source
+rate. Enable `match_loop_entry` for V623N052 and pack with
+zero crossings.
+
+| Record | Input | Lead at 44,100 Hz | Source rate (Hz) | Gain (dB) | Packed frames | Loop entry |
+|---|---|---:|---:|---:|---:|---:|
+| V614N043 | a8edf21c | 16,000 | 43,403 | 18.121127023148073 | 15,747 | — |
+| V614N052 | 83be1238 | 11,900 | 43,403 | 18.121127023148073 | 11,712 | — |
+| V623N052 | 89d283bc | 41,900 | 42,517 | 14.105803030820946 | 59,788 | 40,180 |
+
+The first image `318cbed5` has 998 samples and 9,174 free
+bytes. At level 99 the two quiet 614 sources miss the hardware
+by −0.91 and −0.56 dB over the first 60 ms. At key 43 velocity
+75, the hardware is still at −77.6 dBFS in the 350–400 ms
+window. The initial cut attenuates that window by 3.15 dB.
+Regenerate the two one-shots with the following parameters.
+
+| Record | Lead at 44,100 Hz | Gain (dB) | Packed frames |
+|---|---:|---:|---:|
+| V614N043 | 18,750 | 19.031127023148073 | 18,454 |
+| V614N052 | 13,000 | 18.681127023148075 | 12,794 |
+
+Image `217cf71af12f122ffa247fc4f4a152adbed80585aa0a427ff13c424485348293`
+keeps the previous 995 records byte for byte. The three additions
+have zero first and last samples. V623N052 also has a zero loop
+entry, with falling crossings on first entry and wrap. The bank
+has 1,596 bytes free. Check each velocity from 1 to 127 at the
+four revised keys for exactly one layer within 48–112 and none
+outside. The six new standard routes bring direct selections to
+7,113, shared pad selections to 279, missing layers to 72 and
+cases without explicit assignment to 636. All other standard
+routes retain the same sample names.
