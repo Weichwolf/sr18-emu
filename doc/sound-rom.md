@@ -5161,3 +5161,39 @@ The new image SHA-256 is
 `b638bac76f0ac5c6014634571691e48062722b97024e78a0292289998beba59b`.
 There are 562 bytes free. All 8,100 standard selections remain
 unchanged. The three records affect 226 of these targets.
+
+### Independent decay gains for drum 401
+
+Use the [stereo 401 reconstruction](#reconstructing-stereo-drum-401)
+with the same two dry recordings, offset, splice frames, cutoff and
+nominal gain. Replace all linked gain points in that command with
+the following arguments. The columns are milliseconds on the stored
+PCM grid, left gain in dB and right gain in dB.
+
+```sh
+--stereo-gain-point 0 0 0 \
+--stereo-gain-point 600 0 0 \
+--stereo-gain-point 900 -0.5 0 \
+--stereo-gain-point 1080 -1.1 -0.144 \
+--stereo-gain-point 1200 -1.6 -0.24 \
+--stereo-gain-point 1400 -1.76 -0.4 \
+--stereo-gain-point 1450 -1.8 -0.4875 \
+--stereo-gain-point 1600 -1.83488372093 -0.75 \
+--stereo-gain-point 1770 -1.87441860465 -1.35 \
+--stereo-gain-point 1880 -1.9 -1.9
+```
+
+Interpolate each column in dB before rounding to PCM16. The right
+curve follows the previous linked gain at every breakpoint. Check
+the resulting 54,468-frame WAV against a separate fit using each
+channel's own breakpoints. Both produce SHA-256
+`d8db08c72183b06b4dd21a3219d22c20cae4b477d06fbc165f206b0903b816c4`.
+
+Rebuild the aligned image with the updated MI WAV and hash.
+The image SHA-256 is
+`ae298fdcf683a7b78c4b73ac75da101f50585dc1250c3395fee0cc0a8ef67e09`.
+Exactly 4,105 bytes differ from the previous bank. Every changed
+byte belongs to the left plane of MI, between zero-based frames
+16,767 and 50,003 inclusive. The right plane, all four endpoint
+zeros, the other records and all 8,100 standard selections are
+unchanged. There are still 562 bytes free.

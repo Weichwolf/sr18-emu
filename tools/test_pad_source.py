@@ -86,6 +86,24 @@ class PadSourceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 apply_gain_curve(pcm, 2000, points)
 
+    def test_stereo_curve_rounds_each_channel_once_on_the_same_grid(self):
+        import numpy as np
+        from pad_source import apply_gain_curve
+
+        pcm = np.array([[0, 0], [99.7, -49.6], [100, -50], [25, -10], [0, 0]])
+        points = [(0, 0, 0), (1, -20, 20)]
+        result = apply_gain_curve(pcm, 2000, points)
+        np.testing.assert_array_equal(result, [[0, 0], [32, -157], [10, -500], [2, -100], [0, 0]])
+        self.assertEqual(result.dtype, np.dtype("<i2"))
+        for side in (0, 1):
+            linked = [(p[0], p[side + 1]) for p in points]
+            np.testing.assert_array_equal(result[:, side], apply_gain_curve(pcm, 2000, linked)[:, side])
+        with self.assertRaisesRegex(ValueError, "stereo"):
+            apply_gain_curve(pcm[:, :1], 2000, points)
+        for invalid in ([], [(0, 1, 2, 3)], [(0, 0, float("inf"))], [(0, 0, 60)]):
+            with self.assertRaises(ValueError):
+                apply_gain_curve(pcm, 2000, invalid)
+
     def test_anchor_extension_preserves_the_attack_and_zero_endpoints(self):
         import numpy as np
         from pad_source import encode_anchor

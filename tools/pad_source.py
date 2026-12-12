@@ -90,14 +90,20 @@ def splice_tail(prefix, longer, rate, *, offset, start, stop, end, reject_below_
 
 
 def apply_gain_curve(pcm, rate, points):
-    """Interpolate dB on the stored frame grid with one gain for all channels."""
-    times, gains = np.asarray(points, dtype=float).T
+    """Interpolate linked or independent stereo gains in dB before rounding."""
+    data = np.asarray(points, dtype=float)
+    if data.ndim != 2 or not len(data) or data.shape[1] not in (2, 3):
+        raise ValueError("expected time and one or two gains per point")
+    if data.shape[1] == 3 and pcm.shape[1] != 2:
+        raise ValueError("independent gains require stereo PCM")
+    times, gains = data[:, 0], data[:, 1:]
     if (not np.isfinite(times).all() or not np.isfinite(gains).all()
             or times[0] != 0 or np.any(np.diff(times) <= 0) or times[-1] * rate >= len(pcm) * 1000):
         raise ValueError("expected increasing gain points within the sample starting at 0 ms")
-    curve = np.interp(np.arange(len(pcm)) * 1000 / rate, times, gains)
+    frames_ms = np.arange(len(pcm)) * 1000 / rate
+    curve = np.column_stack([np.interp(frames_ms, times, channel) for channel in gains.T])
     with np.errstate(over="ignore", invalid="ignore"):
-        adjusted = np.rint(pcm * 10 ** (curve[:, None] / 20))
+        adjusted = np.rint(pcm * 10 ** (curve / 20))
     if not np.isfinite(adjusted).all() or np.any((adjusted < -32768) | (adjusted > 32767)):
         raise ValueError("gain curve would clip")
     return adjusted.astype("<i2")
@@ -233,8 +239,12 @@ def main():
     length.add_argument("--frames", type=int, help="Stored frames per channel before alignment")
     length.add_argument("--anchor-ms", type=int, help="Refit an anchor using this many ms including lead-in")
     parser.add_argument("--gain-db", type=float, required=True)
-    parser.add_argument("--gain-point", type=float, nargs=2, action="append", metavar=("MS", "DB"),
-                        help="Repeat for linked gain after fitting. Start at 0 ms and hold the last gain.")
+    gain = parser.add_mutually_exclusive_group()
+    gain.add_argument("--gain-point", type=float, nargs=2, action="append", metavar=("MS", "DB"),
+                      help="Repeat for linked gain after fitting. Start at 0 ms and hold the last gain.")
+    gain.add_argument("--stereo-gain-point", type=float, nargs=3, action="append",
+                      metavar=("MS", "LEFT_DB", "RIGHT_DB"),
+                      help="Repeat for separate channel gains starting at 0 ms. Requires --stereo.")
     parser.add_argument("--stereo", action="store_true", help="Fit left and right separately")
     parser.add_argument("--highpass-hz", type=int, help="Optional −6 dB frequency for low-frequency noise removal")
     parser.add_argument("--compensate", action="store_true", help="Correct local interpolation loss by up to 2 dB")
@@ -248,6 +258,9 @@ def main():
                         help="Signed tail offset, crossfade bounds and exclusive end on the stored grid")
     parser.add_argument("--tail-cutoff-hz", type=float, help="Remove frequencies through this bin on the tail")
     args = parser.parse_args()
+    if args.stereo_gain_point and not args.stereo:
+        parser.error("--stereo-gain-point requires --stereo")
+    points = args.stereo_gain_point or args.gain_point
     try:
         if args.tail_source:
             if not (args.anchor_ms and args.tail_anchor_ms and args.splice_frames):
@@ -255,19 +268,18 @@ def main():
             if args.highpass_hz is not None or args.compensate:
                 parser.error("joined anchors cannot use --highpass-hz or --compensate")
             path, digest = args.tail_source
-            joined = joined_anchors(args.manifest, args.digest, Path(path), digest, rate=args.rate,
-                                    gain_db=args.gain_db, stereo=args.stereo, anchor_ms=args.anchor_ms,
-                                    tail_ms=args.tail_anchor_ms, splice_frames=args.splice_frames,
-                                    cutoff_hz=args.tail_cutoff_hz or 0)
-            pcm = apply_gain_curve(joined, args.rate, args.gain_point or [(0, 0)])
+            pcm = joined_anchors(args.manifest, args.digest, Path(path), digest, rate=args.rate,
+                                 gain_db=args.gain_db, stereo=args.stereo, anchor_ms=args.anchor_ms,
+                                 tail_ms=args.tail_anchor_ms, splice_frames=args.splice_frames,
+                                 cutoff_hz=args.tail_cutoff_hz or 0)
         else:
             if any(v is not None for v in (args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
                 parser.error("tail splice settings require --tail-source")
             pcm = prepare(args.manifest, args.digest, args.rate, args.frames, args.gain_db,
                           stereo=args.stereo, highpass_hz=args.highpass_hz, compensate=args.compensate,
                           anchor_ms=args.anchor_ms)
-            if args.gain_point:
-                pcm = apply_gain_curve(pcm, args.rate, args.gain_point)
+        if points or args.tail_source:
+            pcm = apply_gain_curve(pcm, args.rate, points or [(0, 0)])
         if args.tail_dc_ms is not None:
             pcm = remove_tail_offset(pcm, args.rate, args.tail_dc_ms)
         if args.preserve_attack:
