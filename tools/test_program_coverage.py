@@ -10,7 +10,7 @@ import wave
 from build_sound_rom import build
 from capture_audio import RATE, extract, file_hash
 from preset_capture import acquisition
-from program_coverage import program_coverage, verify_capture
+from program_coverage import program_coverage, verify_capture, verify_indexed_events
 from sample_capture import write_plan
 from test_build_sound_rom import plan_fixture
 
@@ -50,6 +50,25 @@ class ProgramCoverageTest(unittest.TestCase):
             plan["multisamples"][0]["velocity_to_start"] = 6
             with self.assertRaisesRegex(ValueError, "different multisample"):
                 program_coverage(plan, root, [0], [100])
+
+    def test_indexed_events_require_sound_and_dry_settings_after_program_change(self):
+        args = ([45, 47], {"drum": 10, "percussion": 10}, [6, 12], [], [48, 80],
+                2, 1550, 650, 0, ["percussion"])
+        events, plan = acquisition(*args, dry=True, reference_index=439, pad_gate_ms=650)
+
+        def payload(rows):
+            return "".join(" ".join(map(str, row)) + "\n" for row in rows).encode()
+
+        verify_indexed_events(payload(events), plan["takes"])
+        other, _ = acquisition(*args, dry=True, reference_index=437, pad_gate_ms=650)
+        with self.assertRaisesRegex(ValueError, "indexed sound"):
+            verify_indexed_events(payload(other), plan["takes"])
+        for index, event in enumerate(events):
+            if event[2] == 0xF0:
+                with self.assertRaisesRegex(ValueError, "indexed sound"):
+                    verify_indexed_events(payload(events[:index] + events[index + 1:]), plan["takes"])
+        with self.assertRaisesRegex(ValueError, "missing indexed attack"):
+            verify_indexed_events(payload(events), plan["takes"] * 2)
 
     def test_capture_is_bound_to_playable_target_and_image(self):
         with TemporaryDirectory() as directory:

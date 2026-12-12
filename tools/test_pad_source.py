@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Exercise pad reconstruction using synthetic stereo capture data."""
+
+from ctypes.util import find_library
+from importlib.util import find_spec
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+import wave
+
+from capture_audio import PRE_ROLL, RATE, file_hash
+
+
+@unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
+class PadSourceTest(unittest.TestCase):
+    def test_stereo_phase_and_held_window(self):
+        import numpy as np
+        from pad_source import prepare
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            recording = root / "pad.wav"
+            gate = RATE // 4
+            frames = RATE
+            data = np.zeros((frames, 2), dtype="<i4")
+            start = PRE_ROLL + 500
+            stop = PRE_ROLL + gate
+            data[start:stop, 0] = np.rint(500000 * np.sin(np.arange(stop - start) * 0.1))
+            data[start:stop, 1] = -data[start:stop, 0]
+
+            def save():
+                with wave.open(str(recording), "wb") as wav:
+                    wav.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                    wav.writeframes(data.view("u1").reshape(-1, 4)[:, :3].tobytes())
+                digest = file_hash(recording)
+                take = dict(file=recording.name, frames=frames, sha256=digest, layer="drum",
+                            requested_multisample_index=203, usable=True, midi_frame=RATE,
+                            note_off_frame=RATE + gate)
+                manifest.write_text(json.dumps(dict(samples=[take], sample_rate_hz=RATE, octa_inputs=[5, 6],
+                                                    channels=2, pcm_bits=24, xruns=0, dropped_midi_events=0,
+                                                    profile="dry")))
+                return digest
+
+            digest = save()
+            stereo = prepare(manifest, digest, 36000, 8000, 0, stereo=True)
+            self.assertEqual(stereo.shape, (8000, 2))
+            self.assertTrue(np.any(stereo[:, 0]))
+            np.testing.assert_array_equal(stereo[:, 0], -stereo[:, 1])
+            mono = prepare(manifest, digest, 36000, 8000, 0)
+            self.assertEqual(mono.shape, (8000, 1))
+            self.assertFalse(np.any(mono))
+            data[stop:] = 2000000
+            changed = save()
+            np.testing.assert_array_equal(stereo, prepare(manifest, changed, 36000, 8000, 0, stereo=True))
+            with self.assertRaisesRegex(ValueError, "too short"):
+                prepare(manifest, changed, 36000, 10000, 0)
+            with self.assertRaisesRegex(ValueError, "one dry recording"):
+                prepare(manifest, digest, 36000, 8000, 0)
+            recording.write_bytes(b"altered")
+            with self.assertRaisesRegex(ValueError, "hash changed"):
+                prepare(manifest, changed, 36000, 8000, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

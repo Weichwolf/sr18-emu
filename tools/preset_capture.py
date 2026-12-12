@@ -58,7 +58,7 @@ def mapped_targets(path, *, shared=False):
 
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
                 bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False, pending=None,
-                layer_windows_ms=None, mapped=None, reference_index=None):
+                layer_windows_ms=None, mapped=None, reference_index=None, pad_gate_ms=250):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -86,7 +86,7 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         if layer == "bass":
             targets.extend((layer, None, note, bass_gate_ms) for note in bass_notes)
         else:
-            targets.extend((layer, pad, PAD_NOTES[layer][pad - 1], 250) for pad in pads)
+            targets.extend((layer, pad, PAD_NOTES[layer][pad - 1], pad_gate_ms) for pad in pads)
     if not targets or not velocities:
         raise ValueError("expected capture targets and velocities")
 
@@ -181,6 +181,8 @@ def main():
     parser.add_argument("--window-ms", type=int, default=2500, help="Default capture window in milliseconds")
     for layer in (*PAD_NOTES, "bass"):
         parser.add_argument(f"--{layer}-window-ms", type=int, help=f"Capture window for {layer} in milliseconds")
+    parser.add_argument("--pad-gate-ms", type=int, default=250,
+                        help="Drum and percussion note length in milliseconds")
     parser.add_argument("--bass-gate-ms", type=int, default=650)
     parser.add_argument("--profile", choices=("stock", "dry", "bypass"), default="stock",
                         help="Use stock controls, neutralize the pads, or bypass only the master effects")
@@ -208,7 +210,7 @@ def main():
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
             bypass_effects=args.profile == "bypass", pending=pending, layer_windows_ms=layer_windows_ms,
-            mapped=mapped, reference_index=args.reference_index,
+            mapped=mapped, reference_index=args.reference_index, pad_gate_ms=args.pad_gate_ms,
         )
         if digest:
             plan["rom_sha256"] = digest

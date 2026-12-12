@@ -12,6 +12,7 @@ import wave
 from build_sound_rom import build
 from capture_audio import FRAME_WIDTH, PCM_WIDTH, PRE_ROLL, RATE, file_hash, validate_manifest
 from preset_coverage import VELOCITIES, event_evidence, take_problems, targets
+from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties, property_message, sound_message
 from sound_rom import MULTISAMPLE_BYTES, inspect
 
 
@@ -145,6 +146,38 @@ def verify_windows(folder, plan, manifest):
                     raise ValueError(f"sample differs from raw recording in {folder}")
 
 
+def verify_indexed_events(payload, takes):
+    """Bind each indexed attack to the temporary sound and dry controls since program selection."""
+    effects = property_message(DRY_EFFECT_PROPERTIES)
+    selected = None
+    packets = []
+    notes = iter(takes)
+    for line in payload.splitlines():
+        frame, _, status, *data = map(int, line.split())
+        if status & 0xF0 == 0xC0:
+            selected = None
+            packets.clear()
+        elif status == 0xF0:
+            packets.append(bytes([status, *data]))
+        elif status & 0xF0 == 0x90 and len(data) == 2 and data[1]:
+            take = next(notes, None)
+            if take is None or take["midi_frame"] != frame:
+                raise ValueError("unexpected indexed attack")
+            layer = take["layer"]
+            selection = sound_message(layer, take["pad"] or 1, take["requested_multisample_index"])
+            controls = property_message(dry_pad_properties(layer))
+            # Each program starts with an effects bypass. Repeats reuse the selected pad.
+            expected = [effects] if selected is None else []
+            if selection != selected or packets:
+                expected.extend((selection, controls))
+            if packets != expected:
+                raise ValueError("indexed sound or dry controls differ from plan")
+            selected = selection
+            packets.clear()
+    if next(notes, None) is not None:
+        raise ValueError("missing indexed attack")
+
+
 def verify_capture(folder, report):
     """Verify a mapped hardware session against a rebuilt image and its planned MIDI."""
     path = folder / "extracted/manifest.json"
@@ -163,7 +196,10 @@ def verify_capture(folder, report):
     fields = ("program", "layer", "pad", "note", "velocity")
     playable = {tuple(row[k] for k in fields) for row in report["targets"]
                 if row["status"] in ("mapped", "shared_pcm")}
-    on, off = event_evidence((folder / "events.txt").read_bytes())
+    payload = (folder / "events.txt").read_bytes()
+    on, off = event_evidence(payload)
+    if plan["profile"] == "preset-indexed":
+        verify_indexed_events(payload, plan["takes"])
     for expected, row in zip(plan["takes"], manifest["samples"], strict=True):
         if any(row[k] != value for k, value in expected.items()):
             raise ValueError(f"take differs from capture plan in {folder}")
