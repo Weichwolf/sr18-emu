@@ -193,7 +193,7 @@ def multisample_record(spec, sample_names):
         raise ValueError(f"invalid velocity controls in {spec['name']}")
     data[-4], data[-3] = start, filter_depth
     data[-2] = spec["kind"] == "bass"
-    return data
+    return bytes(data)
 
 
 def apply_program_fields(destination, changes, fields, context):
@@ -287,7 +287,7 @@ def aligned_size(data):
     return (len(data) + 1) & ~1
 
 
-def place_samples_before_directory(samples, overflow):
+def place_samples_before_directory(samples, overflow, *, maximize=False):
     if overflow <= 0:
         return {}
     needed = (overflow + 1) // 2
@@ -304,15 +304,22 @@ def place_samples_before_directory(samples, overflow):
     for _, length in candidates:
         previous = reachable[-1]
         reachable.append(previous | ((previous << length) & mask))
-        fits = reachable[-1] >> needed
-        if fits:
+        if maximize:
+            if reachable[-1].bit_length() == capacity + 1:
+                remaining = capacity
+                break
+        elif fits := reachable[-1] >> needed:
             remaining = needed + (fits & -fits).bit_length() - 1
             break
     else:
-        raise ValueError(f"sound ROM cannot pack its records in {ROM_BYTES} bytes")
+        remaining = reachable[-1].bit_length() - 1
+        if remaining < needed:
+            raise ValueError(f"sound ROM cannot pack its records in {ROM_BYTES} bytes")
 
     offsets = {}
-    for (name, length), previous in reversed(list(zip(candidates, reachable[:-1]))):
+    for index in reversed(range(len(reachable) - 1)):
+        name, length = candidates[index]
+        previous = reachable[index]
         if (previous >> remaining) & 1 == 0:
             remaining -= length
             offsets[name] = 2 * remaining
@@ -320,6 +327,9 @@ def place_samples_before_directory(samples, overflow):
 
 
 def build(plan, directory, *, align_pcm=False):
+    compact = plan.get("compact", False)
+    if not isinstance(compact, bool):
+        raise ValueError("compact must be a boolean")
     samples = sorted(table_specs(plan["samples"], SAMPLE_PLAYBACK_CAPACITY, unique=True),
                      key=lambda item: item[0])
     sample_names = {name for name, _ in samples}
@@ -363,8 +373,17 @@ def build(plan, directory, *, align_pcm=False):
                for section, entries, encode, word in tables]
     table_at = DIRECTORY_OFFSET + DIRECTORY_BYTES
     data_at = table_at + sum(U32.size + len(entries) * ENTRY.size for _, entries, _ in records)
-    data_bytes = sum(aligned_size(data) for _, entries, _ in records for _, data in entries)
-    before_directory = place_samples_before_directory(records[0][1], data_at + data_bytes - ROM_BYTES)
+    data_bytes = 0
+    for section, entries, _ in records:
+        bodies = (data for _, data in entries)
+        # Directory names and indices stay distinct. Only share complete,
+        # byte-identical multisample bodies, including the instrument class.
+        if compact and section == MULTISAMPLE_SECTION:
+            bodies = set(bodies)
+        data_bytes += sum(map(aligned_size, bodies))
+    before_directory = place_samples_before_directory(
+        records[0][1], data_at + data_bytes - ROM_BYTES, maximize=compact)
+    voice_offsets = {}
     image = bytearray(ROM_BYTES)
     for section, entries, word in records:
         field = DIRECTORY_OFFSET + section
@@ -373,8 +392,12 @@ def build(plan, directory, *, align_pcm=False):
         table_at += U32.size
         for name, data in entries:
             offset = before_directory.get(name) if section == SAMPLE_SECTION else None
+            if compact and section == MULTISAMPLE_SECTION:
+                offset = voice_offsets.get(data)
             if offset is None:
                 offset = data_at
+                if compact and section == MULTISAMPLE_SECTION:
+                    voice_offsets[data] = offset
                 data_at += aligned_size(data)
             relative = (offset - table_at) & U32_MASK
             ENTRY.pack_into(image, table_at, relative, len(data) if word is None else word, name)
