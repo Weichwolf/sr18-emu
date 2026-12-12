@@ -1218,6 +1218,64 @@ records are byte-identical. The image has 136 bytes free and SHA-256
 These edits preserve the 6,010 mapped targets and the provisional
 and missing counts.
 
+### Upper bass keys of index 632
+
+Start with the [longer index 409 source](#longer-source-for-index-409).
+At notes 52 and 60, verify velocities 110 and 111 against 80 and 112
+using `bass_velocity.screen_transition`. The switch at 111 matches
+the earlier result for note 43. The first note-60 comparison against
+the opposite anchor reached the 264-frame alignment boundary. A fresh
+four-velocity session resolved the ambiguity. Both notes passed the
+positive and negative waveform checks. Positive correlations were at
+least 0.99985 with at most 0.012 dB channel error.
+
+Use the dry indexed manifests for the same key at both indices.
+For example, with `tools` on the Python import path, check
+
+```python
+from bass_velocity import screen_shared
+
+rows = screen_shared(paths, index=632, note=60, velocities=[111, 112],
+                     source_index=633, anchor=80, source_level=99,
+                     level=93, firmware=loader_bytes)
+```
+
+The screen verifies MIDI selection and gates for each index and checks
+for matching capture controls across both. It predicts the gain from
+the velocity ratio times the firmware level-table ratio. Across ten
+reference pairs at notes 52 and 60 the lowest attack correlation
+was 0.99994 and the largest channel error was 0.141 dB.
+
+For both keys, copy the existing velocity-80 layer at 632 to velocity
+110. For 111 and 112 use the corresponding root at 633 with level 93.
+Keep each velocity distinct. Retain B633N052 and add B633N060 as a
+level-99 root for note 60 at velocity 80 on 633. Fit the latter with
+`bass_source.py` from the indexed 8,950 ms hold at velocity 80
+(`76ef56055e995b24a1d1498af1b5822992ee8af55020853b09808bd9dcf0adda`).
+Use a lead of 26,460 capture frames, gain 14.105803030820947 dB and
+a rate search from 43,000 to 44,000 Hz. The late signal from frame
+200,000 to 375,000 gave a lag of 163,153.1446 frames at 0.999946
+correlation. Use four of its 242 repeats. At 43,893 Hz, alignment moves
+the loop from 26,335 to 26,134 and the end from 29,019 to 28,818,
+preserving the 2,684-frame period.
+
+To make room, average the two channels of S306V080 (correlation
+0.99999897) and retain stereo for S306V112. Apply the existing
+[kit gain correction](#transferring-packed-anchors-to-a-factory-program)
+to both. For S306V112, take frames [2112, 68262) of indexed dry WAV
+`c0f23070064bcd3381e2572bc64667d3318b46414028d920d15c08302c74418f`
+at 44,100 Hz. Set the stored rate to 45,744 Hz and the combined
+source gain to 5.341612341406989 dB. This extends the record from
+62,309 to 68,616 frames. Keep the velocity-to-start depth at 5.
+
+The aligned image has SHA-256
+`591595a019074931b71b8db580545f1764cb0e4703072aa2a9094fdd87be0bc9`.
+Of 993 sample records, 990 remain byte-identical by name. All endpoints
+and loop starts are zero. The image has 55,584 bytes free. Program 15
+adds two mapped positions at velocity 112, leaving 6,012 mapped, 162
+missing layers, 129 provisional and 1,797 without assignments.
+See the [playback measurements](qualification.md#upper-bass-keys-of-index-632).
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.

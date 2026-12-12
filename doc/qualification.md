@@ -2039,6 +2039,46 @@ warning. After capture, the period was back at 64 frames with the
 four original routes and preamps 28/28. These comparisons leave
 stock processing, absolute latency and other velocities open.
 
+### Upper bass keys of index 632
+
+The [source and layer recipe](sound-rom.md#upper-bass-keys-of-index-632)
+extends program 15 on keys 52 and 60. Use firmware 1.02, the existing
+polarity and 12 dB gain calibration and attack alignment. For the
+switch test use dry preset captures at velocities 110, 111 and 112
+with a 2,350 ms gate. Also hold both keys for 8,050 ms at velocity
+112. All eight takes passed the 0.5 dB attack and whole-note checks,
+the 1.5 dB dominant octave check and the 0.5 cent pitch check. The
+largest error before Note Off was 0.480 dB in 50 ms windows. All eight
+exceeded 1 dB at release, reaching 9.389 dB in the first 50 ms after
+Note Off. Keep release and absolute timing open.
+
+The conversion of S306V080 to mono also required checking program
+48 drum pad 9. The initial playback was about 5.2 dB too loud even
+on the unchanged stereo velocity-112 control. Apply the diagnostic
+to factory gain correction on both records. Test the resulting image
+(`16303ff6f223e0fcb02e29d555f25d8bab688254191d4ae51a20a1fa8b1d52a2`)
+at velocities 48, 80 and 112 twice each. Six neutral pad takes passed,
+as did the four lower hits with factory pad settings and master effects
+bypassed. Both harder factory hits ended early in the 1,500–1,550 ms
+window, with errors of 1.525 and 1.593 dB.
+
+Extend only S306V112 and freeze the new image. Repeat both drum
+profiles with gates of 1,950 ms for dry and 2,050 ms for bypass.
+All twelve passed with maximum errors of 0.112 dB in the two attack
+windows, 0.032 dB over the note and 0.277 dB in audible 50 ms windows.
+Also repeat both program 15 bass keys twice at velocity 112 and a
+2,650 ms gate. The maximum held error was 0.331 dB and the largest
+pitch difference was 0.0074 cent. Release still differed by up to
+7.234 dB. These four takes reproduce the unresolved bass discrepancy.
+
+The two verification rounds used 36 distinct WAVs. Verify the raw
+windows, MIDI schedules and corresponding ROM digests with the extra
+velocities 110 and 111 enabled, then count only 48, 80 and 112 on the
+standard grid. Capture used 44.1 kHz at 1,024 frames with no XRuns,
+MIDI drops, clipped samples or unfinished tails. JACK reported a
+memory lock warning. The final check confirmed 64 frames, four routes
+and preamp settings 28/28.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
