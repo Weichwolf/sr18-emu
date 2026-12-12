@@ -1561,6 +1561,43 @@ sample records differ from the initial image. The other 987 match
 byte for byte. All channels retain zero endpoints and every declared
 loop starts at zero.
 
+### Bass roots for programs 33, 35 and 36
+
+Start with the corrected mixed-program image above. Record each dry indexed
+source at velocity 80 with a 9 s gate and 4 s release allowance. Compare
+the attacks against the indexed archive at 48, 80 and 112. All 32 velocity
+comparisons pass. Use one PCM record per index and key with three explicit
+velocity assignments at level 99. Keep separate recordings for 628 and 629
+even where the periods agree.
+
+Run `tools/bass_period.py` on the stereo mean with `--start 200000
+--end 380000 --max-lag 1500` at 44,100 Hz. The bound applies to integer
+local maxima before ranking and interpolation. Repeat without the bound
+to estimate the period across many cycles. Multiply the long lag by the
+ratio below to obtain the target loop duration in output frames.
+
+| Program | Index | Key | Short lag | Long lag | Ratio | Stored Hz | Frames | Loop start |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 33 | 613 | 60 | 1349.1541 | 183484.9746 | 1/136 | 21215 | 10195 | 9546 |
+| 35 | 628 | 60 | 337.0264 | 101782.0263 | 4/302 | 21820 | 10486 | 9819 |
+| 36 | 629 | 43 | 899.9412 | 122392.0341 | 4/136 | 22383 | 20852 | 19025 |
+| 36 | 629 | 60 | 337.0263 | 101782.0257 | 4/302 | 21820 | 10486 | 9819 |
+
+Use `bass_source.prepare` with 37,485 lead frames for key 43 and
+19,845 for key 60, a 20,900–22,500 Hz search range and
+14.105803030820947 dB gain. These rates describe the reconstruction.
+Each new loop returns to zero in the same crossing direction as the
+source at loop start. All channels in the image have zero endpoints
+and every declared loop starts at zero.
+
+Set channels to one on S126V080, S126V112, S128V080 and S128V112.
+Their channel correlations exceed 0.99998 and their level differences
+are below 0.004 dB. None is selected by the 8,100 factory targets.
+Keep the stereo originals locally. With compact layout, overlapping
+empty slots and aligned PCM the image has 997 records, 11,696 bytes free
+and SHA-256 `3d1bed30f0868d568309d5d311325641cb8a884a5dc6a780013704c0b6dd3f5b`.
+The other 989 existing sample records are byte-identical.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

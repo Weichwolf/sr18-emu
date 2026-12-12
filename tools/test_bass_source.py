@@ -39,6 +39,19 @@ class BassSourceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             repeat_peaks(audio, 400)
 
+    def test_short_repeat_before_stronger_multiple(self):
+        import numpy as np
+        from bass_period import repeat_peaks
+
+        audio = np.cos(2 * np.pi * np.arange(6400) / 210.25)
+        self.assertEqual(repeat_peaks(audio, 1000, limit=1)[0]["lag_frames"], 841)
+        peak, = repeat_peaks(audio, 1000, limit=1, max_lag=210)
+        self.assertAlmostEqual(peak["refined_frames"], 210.25, places=3)
+        self.assertEqual(repeat_peaks(audio, 1000, max_lag=209), [])
+        for bound in (1, 1000, 210.5, True):
+            with self.assertRaisesRegex(ValueError, "maximum lag"):
+                repeat_peaks(audio, 1000, max_lag=bound)
+
     def test_held_interval_rejects_release_before_opening_file(self):
         from bass_source import PRE_ROLL, read_held
 
