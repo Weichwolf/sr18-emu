@@ -65,6 +65,30 @@ def compensate_envelope(audio, pcm, rate, gain_db):
     return result.astype("<i2")
 
 
+def splice_tail(prefix, longer, rate, *, offset, start, stop, end, reject_below_hz=0):
+    """Join two fits on a common frame grid, retaining float precision for subsequent gain."""
+    if (prefix.ndim != 2 or longer.ndim != 2 or prefix.shape[1] not in (1, 2)
+            or prefix.shape[1] != longer.shape[1] or not np.isfinite(prefix).all()
+            or not np.isfinite(longer).all()):
+        raise ValueError("expected finite PCM with matching channel counts")
+    if (not all(isinstance(i, int) for i in (offset, start, stop, end))
+            or not 0 <= start < stop - 1 < len(prefix) or not stop <= end
+            or start + offset < 0 or end + offset > len(longer)):
+        raise ValueError("crossfade or requested tail exceeds available frames")
+    if not 0 <= reject_below_hz < rate / 2:
+        raise ValueError("invalid tail cutoff")
+    if reject_below_hz:
+        spectrum = np.fft.rfft(longer, axis=0)
+        spectrum[np.fft.rfftfreq(len(longer), 1 / rate) <= reject_below_hz] = 0
+        longer = np.fft.irfft(spectrum, len(longer), axis=0)
+    joined = np.empty((end, prefix.shape[1]), dtype=np.float64)
+    joined[:start] = prefix[:start]
+    joined[start:] = longer[start + offset:end + offset]
+    weight = (0.5 - 0.5 * np.cos(np.linspace(0, np.pi, stop - start)))[:, None]
+    joined[start:stop] = prefix[start:stop] * (1 - weight) + joined[start:stop] * weight
+    return joined
+
+
 def apply_gain_curve(pcm, rate, points):
     """Interpolate dB on the stored frame grid with one gain for all channels."""
     times, gains = np.asarray(points, dtype=float).T

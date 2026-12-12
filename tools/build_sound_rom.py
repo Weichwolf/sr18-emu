@@ -372,12 +372,43 @@ def pack_multisamples(entries, *, overlap):
         return regular
     # Separating a few short records can cost more than it saves.
     short = multisample_layout(entries, overlap=True, dense=True)
-    return short if len(short[1]) < len(regular[1]) else regular
+    interleaved = multisample_layout(entries, overlap=True, dense=True, interleave=True)
+    return min((regular, short, interleaved), key=lambda layout: len(layout[1]))
 
 
-def multisample_layout(entries, *, overlap, dense):
+def pack_two_character_layers(entries, offsets, bodies):
+    """Interleave three short and two longer voices in each 296-byte cycle."""
+    short, long = [], []
+    for data in dict.fromkeys(data for _, data in entries):
+        if any(data[3 * LAYER.size:]):
+            continue
+        if any(any(data[start + 2:start + 9]) for start in range(0, 3 * LAYER.size, LAYER.size)):
+            continue
+        if any(data[2 * LAYER.size:]):
+            long.append(data)
+        else:
+            short.append(data)
+    cycles = min(len(short) // 3, (len(short) + len(long)) // 5)
+    if not cycles:
+        return
+    longer = long + short[3 * cycles:]
+    # All advances are -2 mod 18. The four preceding empty slot
+    # names therefore see bytes 2, 4, 6 and 8, all zero. The oldest
+    # trailer starts at 288 - (296 - stride), beyond the live layers
+    # for either stride (44 >= 36 and 62 >= 54).
+    for i in range(cycles):
+        group = short[3 * i:3 * i + 3] + longer[2 * i:2 * i + 2]
+        for data, stride in zip(group, (52, 52, 52, 70, 70), strict=True):
+            offsets[data] = len(bodies)
+            bodies.extend(data[:stride])
+    bodies.extend(bytes(MULTISAMPLE_BYTES - 70))
+
+
+def multisample_layout(entries, *, overlap, dense, interleave=False):
     bodies = bytearray()
     offsets = {}
+    if interleave:
+        pack_two_character_layers(entries, offsets, bodies)
     # Four short layers leave room for two following bodies. The
     # distances below put each earlier empty name on byte 14 or 8
     # of the next layer and byte 4 of the layer two bodies ahead.
