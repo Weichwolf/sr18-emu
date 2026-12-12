@@ -4999,3 +4999,48 @@ velocity 112 strike of program 40 percussion pad 3, the right channel
 at 500–550 ms measures −81.079 dBFS on hardware and −79.902 dBFS
 in playback. The 1.1775 dB difference remains a failure. The other
 repeat differs by 0.655 dB in that window.
+
+### Drum pads 2, 3 and 7 across 18 programs
+
+Freeze the [20 tuned assignments](sound-rom.md#tuned-drum-pads-in-programs-38-through-99)
+in image `43de6d72`. Record MIDI channel 10 through OCTA-CAPTURE inputs
+5 and 6 at gain index 28, 44,100 Hz, with effects bypassed, velocities
+48, 80 and 112 and a 250 ms gate. Split the sorted pad list into three
+sessions by taking every third entry. One velocity 80 capture in program
+85 reached the end of its 1.6-second window above threshold. Replace
+that entire 21-strike session using 2.4-second windows. The other 39
+strikes retain 1.6-second windows. Verify all 60 targets against the
+image, capture hashes and MIDI plans, excluding control-fit takes.
+
+Replay each stream through firmware 1.02 and correct board gain and
+polarity before aligning attacks. Program 87 drum pad 2 exceeded the
+note RMS limit at all velocities, with a peak error of 5.429 dB. Repeat
+those three strikes independently with 2.1-second windows after the
+source correction in `b8c3a844`. The new maximum is below 0.229 dB.
+All accepted sessions have complete tails, zero XRuns and zero dropped
+MIDI events at 1,024 frames. Restore 64 frames after acquisition.
+
+Across the 57 unaffected strikes and three replacements, maximum note
+RMS error is 0.404 dB and maximum dominant octave error in the two
+60 ms attack windows is 1.015 dB or less. All 60 meet both limits.
+Only 35 meet the 1 dB limit across audible 50 ms windows. The table
+lists every failing combination.
+
+| Program | Drum pad | Index | Failing velocities | Peak window error (dB) |
+| --- | ---: | ---: | --- | ---: |
+| 38 | 2 | 87 | 48, 80, 112 | 115.514 |
+| 39 | 2 | 136 | 48, 80, 112 | 90.798 |
+| 46 | 2 | 97 | 48, 80, 112 | 127.683 |
+| 56 | 2 | 98 | 48, 80, 112 | 131.909 |
+| 66 | 2 | 98 | 48, 80, 112 | 123.993 |
+| 87 | 2 | 128 | 48 | 1.635 |
+| 90 | 2 | 74 | 48, 80, 112 | 97.825 |
+| 95 | 3 | 113 | 48, 80 | 1.089 |
+| 96 | 3 | 159 | 48, 80, 112 | 21.223 |
+| 96 | 7 | 69 | 48 | 1.111 |
+
+For indices 74, 87, 97, 98 and 136, the stored samples run out while
+hardware remains audible. For example, D098V080 holds 366 ms before
+transposition. At 500 ms in program 56 velocity 112 the left channel
+measures −78.24 dBFS on hardware and −210.15 dBFS after filtering
+the silent playback. These tails need longer source intervals.
