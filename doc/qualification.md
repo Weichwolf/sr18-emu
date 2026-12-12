@@ -4963,3 +4963,39 @@ exceptions are quieter in firmware playback than on the hardware.
 For pad 1 at velocity 48, the louder hardware channel measures
 −78.04 dBFS in that window and playback measures −98.02 dBFS.
 Keep this failure in the count.
+
+### Percussion tail extension and Note Off in programs 40 and 97
+
+Compare the [extended anchors](sound-rom.md#extending-the-percussion-anchors-for-programs-40-and-97)
+with image `ab9e0173` using the same eight effects-bypassed strikes.
+Use the two changed velocities on program 40 percussion pad 1 and all
+three on program 40 percussion pad 3 and program 97 percussion pad 9.
+Capture at 44,100 Hz on OCTA-CAPTURE inputs 5 and 6, gain index 28,
+channel 10, with 250 ms gates and 1,700 ms windows. Replay through
+firmware 1.02. After polarity and gain correction and attack alignment,
+compare note RMS, the dominant octave in two 60 ms windows and peak
+audible 50 ms window error.
+
+| Program / pad | Prior peak (dB) | Extended PCM and decay 99, source 543 at velocity 80 (dB) | Same settings, source 543 at velocity 112 (dB) |
+| --- | ---: | ---: | ---: |
+| 40 / 1 | 20.010 | 0.196 | 0.196 |
+| 40 / 3 | 1.687 | 1.325 | 0.743 |
+| 97 / 9 | 171.542 | 1.195 | 0.299 |
+
+With decay 0 in program 97 the emulator falls silent after Note Off.
+Extending the PCM alone leaves the note RMS error above 1.66 dB.
+Decay 99 with the louder source brings this below 0.020 dB.
+
+Freeze image `c40033b7` and repeat each target twice with a 150 ms
+gate and a 1,600 ms window. The 16 new captures passed ROM and event
+verification. All had complete tails, distinct hashes and no overlap
+with the eight selection takes. Both sessions used 1,024-frame periods
+and recorded zero XRuns and zero dropped MIDI events. Restore 64 frames
+after capture.
+
+All 16 note RMS errors are below 0.020 dB and dominant octave errors
+below 0.092 dB. Fifteen pass the 1 dB window limit. On the second
+velocity 112 strike of program 40 percussion pad 3, the right channel
+at 500–550 ms measures −81.079 dBFS on hardware and −79.902 dBFS
+in playback. The 1.1775 dB difference remains a failure. The other
+repeat differs by 0.655 dB in that window.

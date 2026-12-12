@@ -3279,3 +3279,32 @@ The change from `f9d12ad7` affects 18 targets without changing PCM.
 Of 8,100 targets, 6,363 are mapped, 1,497 lack assignments, 111 lack
 layers and 129 use provisional shared PCM. Drum pads 5 and 11 and
 percussion pads 5, 7 and 11 still lack assignments in program 40.
+
+### Extending the percussion anchors for programs 40 and 97
+
+Use `tools/pad_source.py MANIFEST SHA256 OUTPUT --rate HZ --gain-db DB
+--anchor-ms MS` on the original indexed dry WAVs. The interval starts
+220 frames before the detected attack, bounded by the MIDI onset, and
+must finish before Note Off. Average the stereo channels, use the original
+43,403 Hz integer player grid and fit each mono source against the nominal
+rate sinc prior. Include the final interpolation neighbour. Set both PCM
+endpoints to zero before writing the WAV.
+
+| Record | Source velocity | Gain (dB) | Stored Hz | Interval (ms) | Old frames | New frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| D003V048 | 48 | 17.90184113628376 | 4450 | 310 | 740 | 1381 |
+| D003V080 | 80 | 13.464995931538521 | 4450 | 310 | 963 | 1381 |
+| D543V080 | 112 | 10.54219191111337 | 22050 | 850 | 15790 | 18743 |
+
+Keep the existing −5.200579569706381 dB source gain in the bank plan.
+The two index 3 records retain their first 739 and 961 packed frames
+exactly. The shared record for index 543 keeps its directory name and
+uses the louder dry take at all three velocities. The velocity 80 source
+with the same extension still missed three tail limits. In program 97,
+percussion pad 9, set decay to 99 so the sample continues past Note Off.
+This is the sole program control change.
+
+The aligned image SHA-256 is
+`c40033b7bafe83c1c05eac1cfaabbbcbaaf100e510b6eaefd206d27b32eb0b2d`.
+It has 2,268 bytes free. Compared with `ab9e0173`, exactly three PCM
+records change, affecting eight targets without changing coverage.
