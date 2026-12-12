@@ -5918,3 +5918,87 @@ arrays using `fit=(58, 320)`, `offsets=range(-10, 90)`,
 `start=35`, `fade=57` and `stop=77`. The resulting image has
 SHA-256 `afecdfbd023f22be88a806f860b1d4a16467a48f2b32db9a889c0da3b821d1a1`.
 The cause of the stronger dry transient remains unknown.
+
+### Bass roots for programs 04 and 42
+
+Start with `afecdfbd`. Capture indices 616 and 607 on keys
+43, 52 and 60 at velocity 80 with 10,800 ms gates and 2,500 ms
+after Note Off. Take ten seconds from detected onset at 44,100 Hz.
+Across all six recordings the largest discarded side RMS in any
+50 ms window is below −99 dBFS. Screen both attack windows
+against the archived velocities 48 and 112. The 26 comparisons
+have minimum correlation 0.99913 and maximum channel level
+difference 0.0315 dB.
+
+Use `bass_period.strongest_partial` on seconds 2–10 of the
+channel mean. Check harmonic identity first. Index 616 has
+its strongest peak at the fundamental and 607 at the ninth
+harmonic on all three keys. Divide the key 60 frequency by
+each lower frequency, using the six decimals below.
+
+| Index | Key 43 WAV | Key 52 WAV | Key 60 WAV | Key 43 Hz | Key 52 Hz | Key 60 Hz |
+|---|---|---|---|---:|---:|---:|
+| 616 | 48647647 | 8cf3b378 | 8dd38148 | 48.994343 | 82.402511 | 130.820502 |
+| 607 | 1d7ee2c8 | 8d30450d | f9f5f9a0 | 441.162508 | 742.181399 | 1178.047596 |
+
+Compare the last two seconds of the root with earlier intervals
+at lags up to 260,000 frames. For 616 use 81578.94695 / 2
+frames (121 cycles). For 607 use 11791.9691 × 3 / 7 frames
+(15 cycles). Stable suffixes start at 30,870 and 48,510.
+Over 167 and 175 windows the respective minimum correlations
+are 0.99841 and 0.99983 with maximum drift below 0.031 dB.
+
+Use `bass_step.fit_shared_loop` with reciprocal frequency
+ratios and offsets −1700 and −800 cents. Use 14.105803030820946 dB
+source gain. Trim with `bass_preroll.checked_cut` including the
+onset bin and match the loop entry during packing.
+
+| Index | Lead | Search Hz | Source Hz | Header Hz | Cents | Steps 43 / 52 / 60 | Cut | Packed frames | Loop index |
+|---|---:|---|---:|---:|---:|---|---:|---:|---:|
+| 616 | 33075 | 33500–36800 | 33509 | 33575 | −3 | 18949 / 31870 / 50596 | 35 | 55918 | 24925 |
+| 607 | 55000 | 37000–41600 | 37986 | 37019 | 45 | 21479 / 36135 / 57356 | 65 | 51559 | 47206 |
+
+For 607 a second search up to 180 Hz gives 49.017820,
+82.464617 and 130.894203 Hz, confirming harmonic nine to
+within 0.00005 in the frequency ratio. Compare the first
+9.8 seconds of each lower note with the corresponding
+shorter root interval and search ±140 source frames. The
+43 and 52 correlations are 0.91067 and 0.94614 for 616
+and 0.99794 and 0.99964 for 607. In a separate ten-second
+dry test, interpolate the root at the measured ratio and
+offset and high-pass both signals at 20 Hz. The worst
+absolute 50 ms level errors are 0.542 and 0.382 dB for
+616 and 0.508 and 0.144 dB for 607. The weaker waveform
+agreement for 616 warrants checking the firmware render
+on each key.
+
+Reject image `4f02b843` with a shared 616 root. Despite
+the dry level results, the firmware misses sustained pitch
+by up to 5.9586 cents on key 43 and 1.3067 cents on key 52.
+The three attacks at key 60 stay within 0.0185 cent. Keep
+the shared 607 root. For 616 fit three independent sources
+with `bass_source.prepare` and use the played key as root.
+Use 11 periods of the measured fundamental, rate bounds
+23,000–25,800 Hz, the same gain and trim policy as above
+and a further 0.354 dB via `source_gain_db` before packing.
+
+| Key | Lead | Period | Stable from | Rate Hz | Cut | Packed frames | Loop index |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 43 | 30870 | 9901.143077 | 28665 | 24587 | 40 | 22665 | 17145 |
+| 52 | 30870 | 5886.956527 | 26460 | 24864 | 41 | 20528 | 17209 |
+| 60 | 33075 | 3708.134372 | 30870 | 25737 | 24 | 21266 | 19102 |
+
+Keep one layer per key at velocities 48–112 with level 99.
+A separate check of each packed PCM finds zero at the first
+frame, loop entry and last frame with matching crossing
+directions across the wrap. In program order 04 and 42,
+use pad levels 73 and 72, decay 63 and 59, release 20 and
+25, attack 0 and filter 99. These are reconstructed values.
+
+Image `8b535b7e6f720a03b3bad0acff49b0390fa29090074acf7cded69fe54d48becd`
+has 999 records and 10,496 bytes free. Only B616N052, B616N060
+and B607N060 change among existing records. B616N043 is new.
+After resolving sample numbers to names, nine missing selections
+become direct and all others are unchanged. Across programs
+00–99, 7,155 selections are direct, 279 share pad PCM, 636
+have no explicit assignment and 30 lack a bass layer.

@@ -7878,3 +7878,46 @@ the 5 ms limit. The onset-relative diagnostic stays within
 0.352 ms, but the unfiltered relative rise differs by up to
 16.774 ms. Keep the scheduled measurement and the separate
 path calibration requirement.
+
+### Bass reconstruction on programs 04 and 42
+
+Use the [individual 616 keys and shared 607 root](sound-rom.md#bass-roots-for-programs-04-and-42).
+Record independent bypassed preset references on keys 43, 52
+and 60 at velocities 48, 80 and 112 with a 2,150 ms gate.
+Check filter codes 20, 25, 29, 30, 35, 40, 45, 50, 60, 70,
+80, 90 and 99 at key 60 velocity 80 against each untouched
+preset. For 04, all tested codes from 60 upward match. For 42,
+only 99 matches. Code 99 has the lowest RMS difference for
+both at about 0.00166 dB.
+
+Sweep decay/release pairs in firmware at key 52 velocity 80.
+For 04 pair codes 58–68 with 15–25 in order. For 42 use
+54–64 and 20–30. Minimize the standard deviation of signed
+level differences in held 50 ms windows 2–39 (zero based).
+Match the first three release windows relative to the final
+held window. Freeze image `8b535b7e` before the second round
+at velocities 64 and 96 with a 2,750 ms gate.
+
+| Program | Velocities | Notes | RMS dB | Held dB | Release dB | Attack band dB | Pitch cents | Crossing ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 04 | 48, 80, 112 | 9 | 0.0557 | 0.1717 | 0.4359 | 0.0457 | 0.0394 | 2.6470 |
+| 42 | 48, 80, 112 | 9 | 0.0917 | 0.8180 | 0.3255 | 0.0892 | 0.0365 | 15.6096 |
+| 04 | 64, 96 | 6 | 0.0555 | 0.1750 | 0.4524 | 0.0465 | 0.0434 | 3.0904 |
+| 42 | 64, 96 | 6 | 0.0656 | 0.7974 | 0.7933 | 0.0882 | 0.0468 | 11.2485 |
+
+All 30 strikes meet the measured level, dominant attack band
+and pitch limits. Both the standard and extended pitch bands
+give the same maxima. Verify all 30 reference hashes against
+the recordings, MIDI events, plans and render hashes. All four
+recordings have complete tails, zero XRuns and no MIDI loss at
+44,100 Hz and 512 frames. No render clips or has an unpaired
+last word. Restore 64 frames, four JACK routes and gain 28 on
+both preamps after capture.
+
+Timing remains open. On program 42, key 43, velocity 112,
+the release crossing is 60.0553 ms on hardware and 44.4457 ms
+in firmware. Across both programs the scheduled filtered rise
+difference reaches 11.894 ms using the full streams in
+`attack_audio.measure_attack` and the final UART byte in the
+render. The onset-relative diagnostic still reaches 5.173 ms
+on 42. Retain both failures for further analysis.

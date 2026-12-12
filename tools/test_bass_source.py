@@ -7,6 +7,31 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the sample fitter")
 class BassSourceTest(unittest.TestCase):
+    def test_strongest_partial_can_track_the_same_harmonic_across_keys(self):
+        import numpy as np
+        from bass_period import RATE, strongest_partial
+
+        phase = 2 * np.pi * np.arange(2 * RATE) / RATE
+        estimates = []
+        for hz in (49.01782, 130.894203):
+            signal = .2 * np.cos(phase * hz) + .5 * np.sin(phase * 9 * hz)
+            estimates.append(strongest_partial(signal))
+            self.assertAlmostEqual(estimates[-1], 9 * hz, delta=.002)
+            self.assertAlmostEqual(strongest_partial(signal, maximum=200), hz, delta=.002)
+        self.assertAlmostEqual(estimates[1] / estimates[0], 130.894203 / 49.01782, delta=.00002)
+
+    def test_strongest_partial_rejects_invalid_and_inaudible_intervals(self):
+        import numpy as np
+        from bass_period import RATE, strongest_partial
+
+        tone = np.sin(2 * np.pi * 130 * np.arange(RATE) / RATE)
+        for bad in (tone[:-1], tone[:, None], tone * np.nan, tone * 1e-7, np.ones(RATE)):
+            with self.assertRaises(ValueError):
+                strongest_partial(bad)
+        for low, high in ((200, 100), (20, RATE), (180, 220)):
+            with self.assertRaises(ValueError):
+                strongest_partial(tone, minimum=low, maximum=high)
+
     def test_attack_alignment_gain_and_fade_preserve_dry_suffix(self):
         import numpy as np
         from bass_source import splice_attack
