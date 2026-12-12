@@ -392,6 +392,9 @@ def build(plan, directory, *, align_pcm=False):
     overlap = plan.get("overlap_empty_slots", False)
     if not isinstance(overlap, bool) or (overlap and not compact):
         raise ValueError("overlap_empty_slots must be a boolean and requires compact mode when enabled")
+    overlap_bass = plan.get("overlap_bass_pads", False)
+    if not isinstance(overlap_bass, bool) or (overlap_bass and not compact):
+        raise ValueError("overlap_bass_pads must be a boolean and requires compact mode when enabled")
     samples = sorted(table_specs(plan["samples"], SAMPLE_PLAYBACK_CAPACITY, unique=True),
                      key=lambda item: item[0])
     sample_names = {name for name, _ in samples}
@@ -433,6 +436,17 @@ def build(plan, directory, *, align_pcm=False):
 
     records = [(section, [(name, encode(spec)) for name, spec in entries], word)
                for section, entries, encode, word in tables]
+    if overlap_bass:
+        # Firmware reads 504 bytes, but only decodes pad_count pads. Keep
+        # the directory length and the last record intact so even the final
+        # read stays in range. Preserve any authored nonzero inactive data.
+        prefix = PROGRAM_HEADER_BYTES + PROGRAM_PAD_BYTES
+        for section, entries, _ in records:
+            if section != PROGRAM_SECTIONS["bass"]:
+                continue
+            for i, (name, data) in enumerate(entries[:-1]):
+                if data[PROGRAM_HEADER_FIELDS["pad_count"][0]] == 1 and not any(data[prefix:]):
+                    entries[i] = name, data[:prefix]
     table_at = DIRECTORY_OFFSET + DIRECTORY_BYTES
     data_at = table_at + sum(U32.size + len(entries) * ENTRY.size for _, entries, _ in records)
     data_bytes = 0

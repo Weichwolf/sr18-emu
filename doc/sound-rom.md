@@ -3070,6 +3070,42 @@ The [paired hardware comparison](qualification.md#higher-storage-rate-for-drum-i
 uses the same 15 independent strikes for both images. The storage rate
 is a reconstruction choice. The factory rate remains unknown.
 
+### Overlapping inactive bass pads
+
+Enable `"overlap_bass_pads": true` with `"compact": true` to pack one-pad
+bass programs. The firmware reads 504 bytes per program. Keep that length
+in every directory entry and advance by 44 bytes after an eligible record
+(24 header bytes and one 20-byte pad). The next program then starts at
+the second, inactive pad. Require all 460 inactive bytes to be zero in
+the input. Keep multi-pad records, nonzero tails and the final program
+in full. Even the final read remains within the stored program data.
+Rebuild from the source plan before editing any inactive slot.
+
+Apply the option to the 996-sample bank from #328, retaining zero-crossing
+alignment. The 99 shortened strides recover 45,540 bytes, leaving 45,728
+bytes free. The new SHA-256 is
+`b5d4e754d1b3464ecacd302d2eccd1e7e263e6a5755aa0341f9bbff26bc5c425`.
+Both images have identical sample and multisample data at the same
+addresses. All 201 decoded programs agree apart from addresses, as do
+all 8,100 target rows. This packing is a reconstruction choice.
+
+Replay firmware 1.02 with Blackfin `7a3be24`. Run one 70-second sweep
+each for notes 43, 52 and 60. Set property 60 to one at 2 s. Starting at
+4 s, select programs 00 through 99 every 650 ms. Send bank MSB 0, LSB 0
+and Program Change on channel 10, then the same on channel 1, spacing
+messages 8 ms apart. Send the channel 1 note at 350 ms after the first
+bank message with velocity 80 and a 160 ms gate. Allow 128,000 core
+cycles per serial byte.
+
+All 18,223,284 timestamped SPORT0 words and 9,258,012 rendered stereo
+frames at 44.1 kHz match byte for byte across the three pairs. In the
+150 ms windows starting 5 ms after each scheduled Note On, all 254
+mapped targets produced nonzero PCM. The 40 missing layers were silent.
+Programs 12 and 13 produced nonzero PCM at all three notes despite their
+level-zero placeholders. Keep those six targets unassigned. This test
+establishes equivalence between layouts only. Independent hardware
+comparisons are still required.
+
 ### PCM storage before the directory
 
 Moving the three index `443` records into offsets starting at `0x20000`
