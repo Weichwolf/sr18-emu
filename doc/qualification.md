@@ -5093,3 +5093,47 @@ master effects and does not establish stock processing or live timing.
 | 78 | 5 | 0.355 | 0.892 | 0.376 |
 | 90 | 3 | 0.312 | 0.921 | 0.523 |
 | 96 | 3 | 0.109 | 0.357 | 0.021 |
+
+### Percussion holdouts across 23 factory programs
+
+Check the [32 percussion assignments](sound-rom.md#percussion-controls-from-short-attacks)
+at velocities 48, 80 and 112 with effects bypassed. Use channel 10,
+250 ms gates and OCTA-CAPTURE inputs 5 and 6 at gain index 28 and
+44,100 Hz. Record the first 93 strikes against `2298575b` in groups
+of 33, 30 and 30, using windows of 1,550, 1,550 and 1,900 ms respectively.
+Check the three new targets on program 37 pad 5 separately against
+`957c91f8` with 3,200 ms windows. Verify MIDI plans, ROM hashes and
+distinct recording hashes. All 96 takes have complete tails without
+clipping or missing attacks. Acquisition used 1,024-frame periods with
+zero XRuns and zero lost MIDI events. Restore 64 frames afterwards.
+
+Replay through firmware 1.02 with board polarity and gain correction
+and aligned attacks. Use two 60 ms windows for dominant octave errors
+even where the gain fit used shorter windows. Score full-note RMS and
+all audible 50 ms windows. Initially 73 strikes pass all three limits.
+Index 412 exceeds the window limit in all six cases, peaking at
+37.604 dB. After extending the source, record those six targets again
+against image `a26205ab` with 200 ms gates and two-second windows.
+The largest window error for index 412 falls below 0.230 dB.
+
+Combine those six fresh strikes with the 90 unchanged targets. All
+96 meet the 0.5 dB note RMS limit, with a maximum below 0.292 dB.
+95 meet the 1.5 dB dominant octave limit and 79 meet the 1 dB window
+limit. Of the 27 strikes identified only with the shorter gain windows,
+26 pass all three limits. These are effects-bypassed results.
+
+| Program | Pad | Index | Failed velocities | Peak window error (dB) |
+| --- | ---: | ---: | --- | ---: |
+| 00 | 5 | 430 | 48, 80, 112 | 4.393 |
+| 37 | 5 | 185 | 112 | 48.645 |
+| 47 | 9 | 570 | 48, 80, 112 | 126.116 |
+| 47 | 10 | 483 | 112 | 81.221 |
+| 62 | 6 | 424 | 80, 112 | 1.620 |
+| 72 | 10 | 480 | 80 | 10.029 |
+| 90 | 1 | 433 | 80 | 8.039 |
+| 91 | 12 | 512 | 48, 112 | 4.268 |
+| 99 | 4 | 511 | 48, 80, 112 | 46.584 |
+
+The velocity 48 strike on program 91 pad 12 also misses the dominant
+octave limit by producing a 7.460 dB error. Its largest window error
+is at the attack. Retain this as a separate spectral failure.

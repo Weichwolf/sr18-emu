@@ -40,9 +40,11 @@ def pan_ratios(gains, dry_level, dry_pan):
     return scale / baseline
 
 
-def fit_pair(dry, observed, ratios, tolerance):
+def fit_pair(dry, observed, ratios, tolerance, *, short_attack=False):
+    width = RATE // 50 if short_attack else WINDOW
+
     def attack_rms(signal):
-        return np.std(signal[ALIGNMENT:ALIGNMENT + WINDOW], axis=0, dtype=np.float64)
+        return np.std(signal[ALIGNMENT:ALIGNMENT + width], axis=0, dtype=np.float64)
 
     dry_rms, observed_rms = attack_rms(dry), attack_rms(observed)
     active = (dry_rms >= FLOOR) & (observed_rms >= FLOOR)
@@ -59,13 +61,15 @@ def fit_pair(dry, observed, ratios, tolerance):
     start = np.rint((shift + ALIGNMENT) * PHASES).astype(int)
     allowed = np.ones(ratios.shape[:2], dtype=bool)
     windows = []
-    for offset in (0, WINDOW):
-        expected = original.fractional_window(start, offset)[0]
-        comparison = observed[ALIGNMENT + offset:ALIGNMENT + offset + WINDOW].astype(np.float64)
+    for offset in (0, width):
+        expected = original.fractional_window(start, offset)[0, :width]
+        if short_attack:
+            expected -= expected.mean(axis=0)
+        comparison = observed[ALIGNMENT + offset:ALIGNMENT + offset + width].astype(np.float64)
         comparison -= comparison.mean(axis=0)
         power = np.square(expected).sum(axis=0)
         observed_power = np.square(comparison).sum(axis=0)
-        audible = observed_power >= FLOOR**2 * WINDOW
+        audible = observed_power >= FLOOR**2 * width
         covariance = (expected * comparison).sum(axis=0)
         with np.errstate(divide="ignore", invalid="ignore"):
             correlations = covariance / np.sqrt(power * observed_power)
@@ -77,8 +81,8 @@ def fit_pair(dry, observed, ratios, tolerance):
                         "measured_gain_db": [20 * math.log10(g) if valid and g > 0 and np.isfinite(g) else None
                                              for g, valid in zip(measured, audible)]})
         allowed &= np.all(np.abs(predicted_db - gain_db) <= tolerance, axis=-1)
-        quiet = (power >= FLOOR**2 * WINDOW) & ~audible
-        allowed &= np.all(ratios[:, :, quiet] * np.sqrt(power[quiet] / WINDOW)
+        quiet = (power >= FLOOR**2 * width) & ~audible
+        allowed &= np.all(ratios[:, :, quiet] * np.sqrt(power[quiet] / width)
                           <= FLOOR * 10**(tolerance / 20), axis=-1)
         if not np.all(correlations[audible] >= MINIMUM_CORRELATION):
             return {"reason": "waveforms differ", "windows": windows}
@@ -201,7 +205,10 @@ def recordings(paths, profiles):
 
 
 def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False, rank_tune=False,
-                 layer=None, pads=None, programs=None, velocities=None, dry_targets_only=False):
+                 layer=None, pads=None, programs=None, velocities=None, dry_targets_only=False,
+                 short_attack=False):
+    if short_attack and (fit_tune or fit_decay or rank_tune):
+        raise ValueError("short attacks require fixed tuning and constant gain")
     if rank_tune and (fit_tune or fit_decay):
         raise ValueError("rank tunings separately from fitting tune or decay")
 
@@ -212,7 +219,6 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                 and (velocities is None or take["velocity"] in velocities))
 
     gains = level_table(firmware)
-    fitter = fit_tuned_pair if fit_tune else fit_pair
     frames = DECAY_FRAMES if fit_decay else CLIP_FRAMES
     references = defaultdict(list)
     targets = set()
@@ -264,8 +270,12 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                     if manifest["profile"] != "preset-bypass" or controls["43"] or controls["44"]:
                         raise ValueError("decay recovery requires bypass and zero dry attack and decay")
                     solution.update(fit_decay_pair(dry_wave, observed_wave, ratios, tolerance, fit_tune=fit_tune))
+                elif fit_tune:
+                    solution.update(fit_tuned_pair(dry_wave, observed_wave, ratios, tolerance))
                 else:
-                    solution.update(fitter(dry_wave, observed_wave, ratios, tolerance))
+                    solution.update(fit_pair(dry_wave, observed_wave, ratios, tolerance, short_attack=short_attack))
+                    if short_attack:
+                        solution["gain_window_ms"] = 20
                 if controls["42"]:
                     solution["dry_tune"] = controls["42"]
                     for candidate in solution.get("candidates", []):
@@ -323,6 +333,8 @@ def main():
     parser.add_argument("--fit-tune", action="store_true", help="Fit pad tuning from -12 to +12 semitones")
     parser.add_argument("--rank-tune", action="store_true",
                         help="Suggest two dry retake pitches by attack correlation without fitting controls")
+    parser.add_argument("--short-attack", action="store_true",
+                        help="Fit fixed-tuning pad gain in two 20 ms windows for rapidly fading hits")
     parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
     parser.add_argument("--consensus", action="store_true",
                         help="Report common pad controls across matched observations and list unmatched takes")
@@ -335,7 +347,7 @@ def main():
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
                               fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad,
                               programs=args.program, velocities=args.velocity, rank_tune=args.rank_tune,
-                              dry_targets_only=args.dry_targets_only)
+                              dry_targets_only=args.dry_targets_only, short_attack=args.short_attack)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:

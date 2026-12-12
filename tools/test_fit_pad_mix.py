@@ -29,6 +29,24 @@ class FitPadMixTest(unittest.TestCase):
                 self.assertGreater(best["attack_correlation"], other["attack_correlation"])
         self.assertEqual(rank_tunes(strike(time), strike(time) * 0), [])
 
+    def test_short_attack_uses_two_independent_gain_windows(self):
+        import numpy as np
+        from fit_pad_mix import compare_pads, fit_pair, pan_ratios
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, RATE, WINDOW
+
+        ratios = pan_ratios([i * 300 for i in range(100)], 72, 50)
+        dry = np.random.default_rng(12).normal(0, 0.05, (CLIP_FRAMES, 2))
+        observed = dry * ratios[54, 39]
+        observed[ALIGNMENT + WINDOW:] *= 0.4
+        self.assertFalse(fit_pair(dry, observed, ratios, 0.12)["candidates"])
+        short = fit_pair(dry, observed, ratios, 0.12, short_attack=True)
+        self.assertEqual(short["candidates"], [dict(level=54, pan=39)])
+        observed[ALIGNMENT + RATE // 50:ALIGNMENT + 2 * RATE // 50] *= 0.5
+        self.assertFalse(fit_pair(dry, observed, ratios, 0.12, short_attack=True)["candidates"])
+        for option in ("fit_decay", "fit_tune", "rank_tune"):
+            with self.assertRaisesRegex(ValueError, "fixed tuning"):
+                compare_pads(b"", [], [], 0.12, short_attack=True, **{option: True})
+
     def test_decay_steps_and_constant_gain_rejection(self):
         import numpy as np
         from fit_pad_mix import DECAY_FRAMES, decay_loss, fit_decay_pair, pan_ratios
