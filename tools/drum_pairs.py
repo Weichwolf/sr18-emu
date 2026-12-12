@@ -49,11 +49,14 @@ def worst_window(first, second, lag):
 
 
 def match(first, second):
-    """Require one common lag within 1 ms, counting all unmatched tail energy."""
+    """Require one common lag, counting all unmatched tail energy."""
+    return _compare(first, second, np.sum(first * first, axis=1), np.sum(second * second, axis=1),
+                    cross_rate=False)
+
+
+def _compare(first, second, energy_a, energy_b, *, cross_rate):
     if first.shape[0] != second.shape[0]:
         return None
-    energy_a = np.sum(first * first, axis=1)
-    energy_b = np.sum(second * second, axis=1)
     if np.any(energy_a == 0) or np.any(energy_b == 0):
         return None
     gains = 10 * np.log10(energy_a / energy_b)
@@ -61,12 +64,12 @@ def match(first, second):
         return None
     size = 1 << (first.shape[1] + second.shape[1] - 1).bit_length()
     spectrum = np.fft.rfft(first, size) * np.fft.rfft(second, size).conj()
-    limit = RATE // 1000
+    limit = 300 if cross_rate else RATE // 1000
     lags = np.arange(-min(limit, second.shape[1] - 1), min(limit, first.shape[1] - 1) + 1)
     dots = np.fft.irfft(spectrum, size)[:, lags]
     scores = np.min(dots / np.sqrt(energy_a * energy_b)[:, None], axis=0)
     best = int(scores.argmax())
-    if scores[best] < .999:
+    if scores[best] < (.99 if cross_rate else .999):
         return None
     lag = int(lags[best])
     return dict(lag_frames=lag, min_correlation=float(scores[best]),
@@ -74,7 +77,7 @@ def match(first, second):
                 channel_gain_db=gains.tolist())
 
 
-def candidates(image):
+def candidates(image, *, cross_rate=False):
     inventory = inspect(image)
     kinds = defaultdict(set)
     for voice in inventory["multisamples"]:
@@ -83,23 +86,35 @@ def candidates(image):
     groups = defaultdict(list)
     for sample in inventory["samples"]:
         if kinds[sample["index"]] == {0} and sample["loop_index"] is None:
-            groups[sample["sample_rate_hz"], sample["channel_count"]].append(sample)
+            rate = None if cross_rate else sample["sample_rate_hz"]
+            groups[rate, sample["channel_count"]].append(sample)
     for group in groups.values():
         if len(group) < 2:
             continue
-        waves = [(s["name"], playback(image, s)) for s in group]
-        for (a, first), (b, second) in combinations(waves, 2):
-            result = match(first, second)
+        # A cross-rate group spans the bank. Compute each plane's energy once.
+        waves = []
+        for sample in group:
+            signal = playback(image, sample)
+            waves.append((sample, signal, np.sum(signal * signal, axis=1)))
+        for (a, first, energy_a), (b, second, energy_b) in combinations(waves, 2):
+            if cross_rate and a["sample_rate_hz"] == b["sample_rate_hz"]:
+                continue
+            result = _compare(first, second, energy_a, energy_b, cross_rate=cross_rate)
             if result is not None:
-                yield dict(first=a, second=b, **result)
+                if cross_rate:
+                    result["rates_hz"] = [a["sample_rate_hz"], b["sample_rate_hz"]]
+                yield dict(first=a["name"], second=b["name"], **result)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path)
+    parser.add_argument("--cross-rate", action="store_true",
+                        help="Audition only unlike rates at correlation >= 0.99 within 300 capture frames")
     args = parser.parse_args()
     try:
-        print(json.dumps(list(candidates(args.rom.read_bytes())), indent=2, allow_nan=False))
+        rows = list(candidates(args.rom.read_bytes(), cross_rate=args.cross_rate))
+        print(json.dumps(rows, indent=2, allow_nan=False))
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
 

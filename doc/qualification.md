@@ -2810,6 +2810,49 @@ key 52 trials also cross early by up to 5.57 ms. Gate timing and
 effects-enabled qualification remain open. Key 43 still lacks a layer
 in both programs.
 
+### Key 43 and drum pad 9
+
+Compare the [new key 43 sources](sound-rom.md#key-43-for-bass-indices-603-and-615)
+against the preceding envelope image by sample name. Two new sources
+resolve six previously missing rows. Six drum rows change selection
+and three bass rows retain a name with new PCM. The full grid now has
+6,345 mapped targets, 111 missing layers, 129 provisional shared PCM
+targets and 1,515 without explicit assignments.
+
+Use firmware 1.02 and Blackfin `7a3be24` throughout. Record program 02
+and 03 key 43 with a 3,200 ms gate at velocity 80 and measure the
+attack gain at the fixed board calibration. Increase the source gains
+by 0.126 and 0.374 dB respectively. Compare drum pad 9 in programs
+02 and 63 at velocities 48, 80 and 112 with a 2,250 ms gate before
+and after sharing. Five of the six original takes exceed 1 dB error
+late in the decay. With the longer source all six are within 0.294 dB.
+
+Freeze the revised bank. Record the 15 affected targets at velocities
+48, 80 and 112 with master effects bypassed. Use a 2,650 ms gate for
+bass key 43 and drum pad 9 and a 1,900 ms gate for bass key 60.
+Check that the union of the three plans matches `--changed-from`
+on the sample comparison. Verify the capture hashes, event schedules,
+source independence and full tails. The eight calibration and 15 new
+takes on OCTA-CAPTURE 5/6 at 44,100 Hz and 1,024 frames completed
+without XRuns, MIDI loss, clipping or missing attacks. Restore the four
+routes, 64 frames and gain indices 28/28.
+
+Maximum absolute errors over each group use the same calibrated attack
+alignment, 50 ms windows, two attack octave measurements and sustained
+partial comparison as the preceding test.
+
+| Program and target | Note RMS dB | Worst window dB | Attack octave dB | Partial cents | −6 dB crossing ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 02 bass 43 | 0.0086 | 0.1450 | 0.0073 | 0.0593 | 0.173 |
+| 03 bass 43 | 0.0141 | 0.4698 | 0.0090 | 0.0129 | 0.820 |
+| 02 bass 60 | 0.1052 | 0.3930 | 0.1606 | 0.1943 | 0.353 |
+| 02 drum pad 9 | 0.1071 | 0.1903 | 0.0070 | — | — |
+| 63 drum pad 9 | 0.0882 | 0.2624 | 0.0280 | — | — |
+
+The measured bass release crossings are within 1 ms. The drum sounds
+have already decayed by Note Off. These aligned checks leave relative
+onset, timing at other gates and stock effects open.
+
 ### Additional drum and percussion pairs
 
 Start from the 999-record image with three key 60 bass roots.

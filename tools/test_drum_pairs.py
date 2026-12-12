@@ -27,6 +27,32 @@ class DrumPairTest(unittest.TestCase):
         image[0x120122] = 1
         self.assertEqual(list(candidates(image)), [])
 
+    def test_cross_rate_audition_accounts_for_delay_and_rejects_truncated_tails(self):
+        from drum_pairs import candidates
+        from test_sound_rom import fixture
+
+        image = fixture()
+        image[0x120122] = 0
+        # Linear interpolation of the second source gives the same triangle.
+        pack_into("<IHBBI3h", image, 0x110000, 3, 22050, 1, 2, 0xFFFFFFFF, 0, 100, 0)
+
+        def screen(delay, tail=0):
+            data = [0] * delay + [0, 50, 100, 50, tail, 0]
+            pack_into(f"<IHBBI{len(data)}h", image, 0xFFFF4, len(data), 44100, 1, 2, 0xFFFFFFFF, *data)
+            return list(candidates(image, cross_rate=True))
+
+        pair, = screen(300)
+        self.assertEqual(pair["rates_hz"], [44100, 22050])
+        self.assertEqual(pair["lag_frames"], 300)
+        self.assertEqual(list(candidates(image)), [])
+        self.assertEqual(screen(301), [])
+        self.assertEqual(screen(0, 100), [])
+        pack_into("<H", image, 0x110004, 44100)
+        pack_into("<I5h", image, 0x110008, 0xFFFFFFFF, 0, 50, 100, 50, 0)
+        pack_into("<I", image, 0x110000, 5)
+        self.assertEqual(screen(0), [])
+        self.assertEqual(len(list(candidates(image))), 1)
+
     def test_planar_playback(self):
         import numpy as np
         from drum_pairs import playback

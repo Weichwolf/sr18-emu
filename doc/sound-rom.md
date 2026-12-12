@@ -3141,6 +3141,50 @@ The two additions leave 3,268 bytes free with 998 samples and SHA-256
 The previous 996 sample records remain byte-identical. See the
 [held-note comparison](qualification.md#bass-note-52-in-programs-02-and-03).
 
+### Key 43 for bass indices 603 and 615
+
+Start from the [factory envelope image](qualification.md#factory-bass-envelopes-in-programs-02-and-03).
+Two additional roots require a free directory entry beyond the one
+remaining and room for their PCM. Screen the preceding image with
+`python3 tools/drum_pairs.py --cross-rate "$ROM"`. This option tests
+only unlike stored rates, with equal channel counts and the existing
+0.1 dB full-record energy tolerance. Compare interpolated signals on
+the 44,100 Hz grid, allowing 300 frames of lag and requiring at least
+0.99 correlation on each channel. These relaxed limits propose pairs
+for audition. The default same-rate report remains byte-identical.
+
+Of seven candidates, test D285V080 at 5,200 Hz against the longer
+D312V080 at 7,400 Hz. The former trails by 158 capture frames, with
+minimum correlation 0.99189. The right channel still measures −75.81 dBFS
+on 312 in the window beginning at 1.5 seconds, after 285 has ended.
+Retain 312 for both drum indices and remove D285V080. This direction
+preserves the refitted tail of 312. Keep the program tuning and levels.
+Average both planes of B603N060 with `channels: 1` and enable
+`match_loop_entry`. Their correlation was 0.999989 and the absolute
+level difference was 0.0012 dB.
+
+For the two new mono sources use indexed key 43 at velocity 80.
+Check velocities 48 and 112 against those anchors. Fit with
+`tools/bass_source.py` at rates from 16,800 through 18,600 Hz with
+the original onset guard. Lead and period use 44,100 Hz frames.
+Use the following parameters after calibrating on separate program
+takes at velocity 80.
+
+| Index | Source SHA-256 | Lead | Period | Gain dB | Stored Hz | Frames | Loop start |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 603 | `75931d1790843b7e0139b32731fd65c49acc9224015ee545a9ab2419356cc1ea` | 46800 | 3597.580938 | 14.231803030820947 | 17763 | 20265 | 18816 |
+| 615 | `5a8acee7df6ba94a2cbae4120a20a0fadea2b9c37dcd62037b946d00a6eb13bb` | 37500 | 899.770 | 14.479803030820947 | 16812 | 14657 | 14314 |
+
+Set root and key to 43 and level to 99 for each of the three measured
+velocities. Build with matched loop entries and `--zero-crossings`.
+All three edited bass records start, loop and end at exact zero with
+the same crossing direction on initial entry and wrap. All 996 other
+retained sample records match by name and content. The image has
+999 records, 10,292 bytes free and SHA-256
+`f9d12ad7b8928f673cee8b8d6efbbc2dd70272c79965ef22d7d77aa5f907a9aa`.
+These choices apply to the reconstruction. See the
+[hardware checks](qualification.md#key-43-and-drum-pad-9).
+
 ### PCM storage before the directory
 
 Moving the three index `443` records into offsets starting at `0x20000`
