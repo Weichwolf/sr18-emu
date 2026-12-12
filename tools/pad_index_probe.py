@@ -13,10 +13,12 @@ from preset_capture import PAD_NOTES, VELOCITIES, acquisition
 from sample_capture import RATE, sound_message
 
 
-def attack_candidates(takes, minimum=0.995, *, intersect=False):
+def attack_candidates(takes, minimum=0.995, *, intersect=False, unique_at=None):
     """Suggest a single substitution compatible with every standard velocity and repeat."""
     if not 0 < minimum <= 1:
         raise ValueError("invalid attack correlation threshold")
+    if unique_at is not None and (not intersect or unique_at not in VELOCITIES):
+        raise ValueError("a distinguishing velocity requires intersection at 48, 80 or 112")
     groups = defaultdict(list)
     for take in takes:
         if take["layer"] in PAD_NOTES and take["velocity"] in VELOCITIES:
@@ -37,6 +39,8 @@ def attack_candidates(takes, minimum=0.995, *, intersect=False):
                         or any(not -1 <= r["attack_correlation"] <= 1 for r in scores)):
                     break
                 matches.append({r["index"] for r in scores if r["attack_correlation"] >= minimum})
+                if row["velocity"] == unique_at and len(matches[-1]) != 1:
+                    break
                 rejected.update(distinct - matches[-1])
                 continue
             leaders = row.get("attack_leaders", [])
@@ -235,6 +239,8 @@ def main():
     inputs.add_argument("--attacks", type=Path, help="Dry factory report from match_preset_audio.py --attack-leaders")
     create.add_argument("--intersect", action="store_true",
                         help="Require a unique index across all velocities in an --all-attacks report")
+    create.add_argument("--unique-at-probe", action="store_true",
+                        help="With --intersect, require a single match on every repeat at --velocity")
     create.add_argument("--velocity", type=int, default=112)
     create.add_argument("--gate-ms", type=int, default=350)
     create.add_argument("--window-ms", type=int, default=1200)
@@ -250,10 +256,11 @@ def main():
                 report = json.loads(args.attacks.read_text())
                 if report["reference_profile"] != "dry":
                     parser.error("expected an indexed dry corpus comparison")
-                choices = attack_candidates(report["takes"], intersect=args.intersect)
+                choices = attack_candidates(report["takes"], intersect=args.intersect,
+                                            unique_at=args.velocity if args.unique_at_probe else None)
             else:
-                if args.intersect:
-                    parser.error("--intersect requires --attacks")
+                if args.intersect or args.unique_at_probe:
+                    parser.error("attack screening requires --attacks")
                 choices = {(int(p), layer, int(pad)): int(index) for p, layer, pad, index in args.pad}
                 if len(choices) != len(args.pad):
                     parser.error("duplicate factory pad")

@@ -8346,3 +8346,36 @@ have no clipped samples or unpaired final words. JACK warned
 about memory locking and initial scheduling. All four restoration
 checks found 44.1 kHz, 64 frames, four routes and gains 28/28.
 These offline results leave live timing and stock effects open.
+
+### Cross-velocity substitutions on 17 factory pads
+
+Image `ee9796b5` adds 17 assignments after 57 development strikes.
+Record 51 independent effects-bypassed factory strikes at 48,
+80 and 112. Use windows of 1,600, 2,250 and 3,100 ms with
+450, 1,050 and 1,450 ms gates respectively. Compare against
+firmware 1.02 with the fixed inverted 12 dB calibration.
+The standard ±6 ms and diagnostic ±10 ms searches both give
+47/51 within all three limits. Maximum note RMS error is
+0.42379 dB. Preserve the four failures below.
+
+| Program | Drum pad | Index | Velocity | Failed measurement | Error (dB) |
+|---:|---:|---:|---:|---|---:|
+| 88 | 2 | 129 | 48 | Dominant octave, 60–120 ms | 1.50507 |
+| 88 | 2 | 129 | 112 | Level, 150–200 ms | 1.00053 |
+| 38 | 11 | 358 | 80 | Level, 1,050–1,100 ms | 121.17391 |
+| 38 | 11 | 358 | 112 | Level, 1,600–1,650 ms | 117.34968 |
+
+Program 38 transposes the sound up one semitone. At this pitch
+LD (35,555 frames at 36,803 Hz) lasts approximately 912 ms
+and LE (45,854 frames at 29,000 Hz) lasts 1,492 ms. In the
+failed intervals the right hardware channel still measures
+−79.82 and −79.46 dBFS, while the render has fallen below
+−196 dBFS. Check longer dry sources before accepting the tails.
+
+All 51 hardware WAV hashes are distinct and disjoint from the
+development and ROM sources. All 108 strikes have complete
+recorded tails, no clipping, zero XRuns and no dropped MIDI
+at 44.1 kHz and 512 frames. Renders have complete stereo pairs
+and no clipping. JACK issued memory lock and initial scheduling
+warnings. All three restoration checks found 44.1 kHz, 64 frames,
+four routes and input gains 28/28. Live qualification remains open.

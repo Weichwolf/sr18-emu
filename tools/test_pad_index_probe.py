@@ -68,6 +68,14 @@ class PadIndexTest(unittest.TestCase):
         rows = [take(48, [1, 2, 3]), take(80, [2, 3]), take(112, [1, 3])]
         self.assertEqual(attack_candidates(rows, intersect=True), {(7, "drum", 4): 3})
         self.assertEqual(attack_candidates(rows), {})
+        isolated = [take(48, [3]), *rows[1:]]
+        self.assertEqual(attack_candidates(isolated, intersect=True, unique_at=48), {(7, "drum", 4): 3})
+        self.assertEqual(attack_candidates(isolated, intersect=True, unique_at=112), {})
+        self.assertEqual(attack_candidates(isolated + rows[:1], intersect=True, unique_at=48), {})
+        with self.assertRaises(ValueError):
+            attack_candidates(isolated, intersect=True, unique_at=127)
+        with self.assertRaises(ValueError):
+            attack_candidates(isolated, unique_at=48)
         absent = take(112, [1, 3])
         del absent["attack_scores"][1]
         absent["reference_indices_compared"] -= 1
