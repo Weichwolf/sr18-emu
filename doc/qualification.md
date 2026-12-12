@@ -6451,3 +6451,72 @@ The 412 retained hardware strikes across both comparisons had no
 XRuns or MIDI drops at 512 frames. Verify restoration of JACK at
 44,100 Hz and 64 frames, four connections and preamp settings 28/28.
 Full kit coverage, effects and live qualification remain open.
+
+#### Tail and Note Off checks for ten PCM records
+
+Use the [tail reconstruction](sound-rom.md#drum-tail-and-note-off-reconstruction)
+with firmware 1.02 and Blackfin `fac045b`. Retain the same calibrated
+stereo RMS, 50 ms window and dominant octave limits. Use the existing
+62 anchor strikes on the eight refitted records as regression cases.
+The other two records, 131 and 152, have twelve assigned targets.
+Replay the seven affected intermediate velocity strikes from the
+100-program comparison separately.
+
+The initial 510 ms fit of 472 with unchanged program decays
+(`dfcf8efa`) passes 59/62 anchor regression cases, up from 41/62
+on `f238c711`. The failures are percussion pad 4 in programs 85 and
+89 and drum pad 12 in program 98, all at velocity 112. The 500 ms
+window has excess energy. A fresh set covering all 74 affected targets
+repeats those three failures. It uses gates of 1,500 ms for 1 and 104,
+500 ms for 131 and 152 and 850 ms elsewhere. It also finds nine
+spectral differences on the two short sounds.
+
+For 131 and 152 replay the twelve fresh strikes with the prior stereo
+bank as a control. Both versions are below −80 dBFS in both channels
+in the second 60 ms attack window on all twelve strikes. The dominant
+octave comparison still counts errors there. The stereo bank passes
+2/12 and the mono fit passes 3/12. The latter has at most 0.014 dB
+note RMS error, 0.014 dB audible window error and 0.021 dB dominant
+octave error in the first 60 ms. Keep the failures in the totals.
+
+Use one additional 100 ms strike per assigned pad at velocity 80,
+except for the separate upper layer of 432 at 112. Of the 26 strikes,
+five pass on `dfcf8efa`. For 18 of the other 21 the firmware has
+already silenced the sound in a window where the hardware still
+produces audible output. The remaining three fail on the second
+attack window of the short sounds.
+
+On `d4081faf`, replay the same strikes after the 18 decay edits and
+the shorter 472 cut. For the independent 250 ms gate comparison use
+fresh captures of all 74 targets. Reject three batches with XRuns.
+One subsequent batch had a strike still active at the end of its
+1,250 ms window. Replace that whole batch with a 1,800 ms window.
+All 174 retained new strikes used 44,100 Hz and 512 frames, zero
+XRuns and no dropped MIDI events. Restore JACK to 64 frames and verify
+its four connections and both preamp settings at 28.
+
+All 18 edited pads now pass with 100 ms gates. Their maximum errors
+are 0.20444 dB note RMS, 0.84941 dB audible window and 0.39349 dB
+dominant octave. The separate upper layer of 432 now passes both
+original checks at velocity 112. The 250 ms comparison passes 62/62
+on the eight refits. The same nine second-window spectral failures
+remain on the two short sounds.
+
+| Comparison on `d4081faf` | Passed | Maximum note RMS error (dB) | Maximum audible window error (dB) |
+|---|---:|---:|---:|
+| Original eight-source regression | 62/62 | 0.20660 | 0.93491 |
+| All ten sources, 500–1,500 ms gates | 65/74 | 0.20814 | 0.92938 |
+| All ten sources, 100 ms gates | 23/26 | 0.20444 | 0.84941 |
+| All ten sources, fresh 250 ms gates | 65/74 | 0.21049 | 0.88885 |
+
+For both complete 74-strike sets the unresolved cases are program 15
+drum 3 at 48 and 112, program 16 drum 3 at 48 and 80, program 51
+drum 6 at 48 and 80, and program 88 percussion 5 at all three
+velocities. The maximum second-window octave errors are 16.77922 dB
+and 15.97827 dB respectively.
+
+Replay all 100 intermediate velocity strikes on the final image.
+All seven affected strikes pass. Program 95 drum 1 at velocity 96
+is the sole change in outcome, bringing the total to 94/100.
+Programs 23, 36, 61, 76, 86 and 97 retain the failures listed above.
+This comparison covers one strike per program with effects bypassed.

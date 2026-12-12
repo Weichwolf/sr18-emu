@@ -155,6 +155,21 @@ def prepare(manifest_path, digest, rate, frames, gain_db, *, stereo=False, highp
     return compensate_envelope(audio, pcm, rate, gain_db) if compensate else pcm
 
 
+def verify_attack(pcm, rate, reference):
+    """Require both 60 ms attack windows to survive a tail refit byte for byte."""
+    frames = round(rate * .120)
+    with wave.open(str(reference), "rb") as source:
+        channels = source.getnchannels()
+        if (source.getframerate() != rate or source.getsampwidth() != 2
+                or channels != pcm.shape[1]):
+            raise ValueError("attack reference format differs from fitted PCM")
+        original = source.readframes(frames)
+    if frames < 1 or len(original) != frames * channels * 2 or len(pcm) < frames:
+        raise ValueError("need 120 ms of PCM to verify the attack")
+    if pcm[:frames].astype("<i2", copy=False).tobytes() != original:
+        raise ValueError("tail refit changed the first 120 ms of PCM")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
@@ -171,6 +186,8 @@ def main():
     parser.add_argument("--highpass-hz", type=int, help="Optional −6 dB frequency for low-frequency noise removal")
     parser.add_argument("--compensate", action="store_true", help="Correct local interpolation loss by up to 2 dB")
     parser.add_argument("--tail-dc-ms", type=int, help="Start removing local DC drift at this position in ms")
+    parser.add_argument("--preserve-attack", type=Path, metavar="WAV",
+                        help="Require the first 120 ms to match this earlier PCM fit exactly")
     args = parser.parse_args()
     try:
         pcm = prepare(args.manifest, args.digest, args.rate, args.frames, args.gain_db,
@@ -180,6 +197,8 @@ def main():
             pcm = apply_gain_curve(pcm, args.rate, args.gain_point)
         if args.tail_dc_ms is not None:
             pcm = remove_tail_offset(pcm, args.rate, args.tail_dc_ms)
+        if args.preserve_attack:
+            verify_attack(pcm, args.rate, args.preserve_attack)
         with args.output.open("xb") as stream, wave.open(stream, "wb") as output:
             output.setparams((pcm.shape[1], 2, args.rate, 0, "NONE", "uncompressed"))
             output.writeframes(pcm.tobytes())
