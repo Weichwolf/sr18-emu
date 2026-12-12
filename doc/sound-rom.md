@@ -6652,3 +6652,61 @@ Another 26 have a velocity without a passing index and 16 have
 multiple common indices. The remaining 27 are candidates for
 further tests, including ten without a unique control fit in
 the previous round. None change the image or coverage counts.
+
+### Factory pads distinguished by a subset of velocities
+
+Start from `28c7b5b4`. Of the 27 cross-velocity candidates,
+retain the ten unresolved control fits as open. Check the other
+17 with same-kit sound substitutions at 112. Record the factory
+pad, change only its sound index in the temporary kit, then
+record a second strike. Compare the pair with effects bypassed.
+Require attack correlation of at least 0.995 and absolute gain
+change of at most 0.05 dB. Use a third strike with dry controls
+and the estimated pitch for fixed-window fitting, with 0.12 dB
+gain tolerance and short decay retries.
+
+Use `pad_index_probe.py plan OUTPUT --attacks REPORT --intersect
+--unique-at-probe --velocity 112` on the complete dry scores
+to check which candidates have no rival on any repeat at 112.
+Only 14 of the 17 meet that condition. The other three require
+an additional comparison. Repeat the selection at 48.
+
+| Program | Layer | Pad | Candidates at 112 | Unique at 48 |
+|---:|---|---:|---|---:|
+| 32 | percussion | 5 | 427, 429 | 429 |
+| 54 | drum | 11 | 371, 372, 376 | 371 |
+| 84 | percussion | 4 | 108, 119 | 108 |
+
+Repeat the substitutions for these three pads at 48 with
+1,450 ms gates and 3,100 ms windows. The minimum correlation
+is 0.99898 and the maximum absolute change is 0.01956 dB.
+Each of the 17 pads has one control fit at 112. Use decay 99
+for a constant gain fit. Only program 84 requires a falling
+envelope in this group.
+
+| Program | Layer | Pad | Index | Level | Pan | Tune | Decay |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 11 | percussion | 2 | 461 | 91 | 50 | +0 | 99 |
+| 11 | percussion | 5 | 430 | 93 | 59 | +0 | 99 |
+| 14 | drum | 4 | 176 | 82 | 23 | +0 | 99 |
+| 21 | percussion | 1 | 413 | 71 | 38 | +0 | 99 |
+| 31 | percussion | 2 | 413 | 99 | 56 | +0 | 99 |
+| 32 | percussion | 1 | 413 | 83 | 38 | +0 | 99 |
+| 32 | percussion | 5 | 429 | 66 | 56 | +0 | 99 |
+| 34 | percussion | 1 | 413 | 93 | 38 | +0 | 99 |
+| 38 | drum | 11 | 358 | 74 | 61 | +1 | 99 |
+| 42 | drum | 11 | 362 | 71 | 59 | +0 | 99 |
+| 45 | percussion | 5 | 430 | 89 | 57 | +0 | 99 |
+| 54 | drum | 11 | 371 | 85 | 61 | +0 | 99 |
+| 73 | percussion | 1 | 413 | 85 | 39 | +0 | 99 |
+| 77 | percussion | 1 | 413 | 90 | 37 | +0 | 99 |
+| 80 | percussion | 1 | 413 | 99 | 38 | +0 | 99 |
+| 84 | percussion | 4 | 108 | 99 | 50 | +0 | 44 |
+| 88 | drum | 2 | 129 | 99 | 50 | +1 | 99 |
+
+Image `ee9796b5dcc6a68c7230374d70d42c8f3ef880720af04653b9975c4453553152`
+keeps every packed sample record unchanged. The 51 new targets
+bring the total to 7,605 direct and 288 shared PCM selections.
+All other entries in the coverage report are identical. The
+201 unresolved pad targets correspond to 67 pads. Six bass
+layer targets also remain open.
