@@ -12,6 +12,28 @@ from preset_capture import acquisition, mapped_targets, pending_targets
 
 
 class PresetCaptureTest(unittest.TestCase):
+    def test_factory_strikes_precede_each_pads_temporary_decay_edits(self):
+        from pad_decay_capture import plan
+        from sample_capture import property_message
+
+        events, meta = plan(32, {9: 98, 7: 97})
+        self.assertEqual(meta["profile"], "preset-decay-test")
+        self.assertTrue(all(a[0] < b[0] for a, b in zip(events, events[1:])))
+        expected = [(pad, code, velocity) for pad, codes in [(7, [None, 96, 97, 98]), (9, [None, 97, 98])]
+                    for code in codes for velocity in (64, 96)]
+        takes = meta["takes"]
+        self.assertEqual([(t["pad"], t["test_decay"], t["velocity"]) for t in takes], expected)
+        by_frame = {frame: list(data) for frame, _, *data in events}
+        for take in takes:
+            start = take["midi_frame"]
+            self.assertEqual(by_frame[start], [0x99, take["note"], take["velocity"]])
+            self.assertEqual(take["note_off_frame"] - start, RATE * 95 // 100)
+            if take["velocity"] == 64 and take["test_decay"] is not None:
+                self.assertEqual(by_frame[start - RATE // 5], list(property_message({44: take["test_decay"]})))
+        for program, centers in [(100, {1: 80}), (0, {}), (0, {13: 50}), (0, {1: 99}), (0, {1: 0})]:
+            with self.assertRaises(ValueError):
+                plan(program, centers)
+
     def test_envelope_selection_checks_fields_and_includes_shared_pads(self):
         row = dict(program=1, layer="drum", pad=1, note=36, velocity=80,
                    status="shared_pcm", sample_indices=[1])

@@ -63,7 +63,7 @@ def load_attack(path, take, *, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
             RATE, PCM_WIDTH, 2, take["frames"],
         ):
             raise ValueError(f"recording format or length differs from the manifest for {wav_path}")
-        frames = min(wav.getnframes(), RATE // 2)
+        frames = min(wav.getnframes(), RATE // 2 + max(0, clip_frames - CLIP_FRAMES))
         raw = wav.readframes(frames)
     if len(raw) != frames * 2 * PCM_WIDTH:
         raise ValueError(f"incomplete recording in {wav_path}")
@@ -73,7 +73,7 @@ def load_attack(path, take, *, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
     if calibration_gain != 1.0:
         samples = samples.astype(np.float64) * calibration_gain
     bin_width = RATE // 1000
-    span = samples[: len(samples) // bin_width * bin_width]
+    span = samples[: min(len(samples), RATE // 2) // bin_width * bin_width]
     powers = np.mean(span.reshape(-1, bin_width, 2) ** 2, axis=(1, 2))
     first_bin = (PRE_ROLL + bin_width - 1) // bin_width
     response = powers[first_bin:]

@@ -3846,3 +3846,105 @@ The result has SHA-256
 and 308 bytes free. All 999 records have zero endpoints on each
 channel. Loop starts are zero and looped records are unchanged.
 All 8,100 mapping rows match the starting image.
+
+### Combining sound and pad evidence for programs 29–36
+
+Start from `4a5040aa`. Rebuild the dry index matches with
+`match_preset_audio.py` using the velocity-80 identification takes and
+all available velocity-48 and velocity-112 dry checks for these eight
+programs. Use the 0.995 waveform threshold and feed the combined report
+to `fit_kit_levels.py` with the original firmware and 0.05 dB table
+tolerance. This gives a 0.10 dB assignment tolerance.
+
+For each open drum and percussion pad, rank the tuning using the dry
+and longest usable effects-bypassed velocity-80 takes. Of 62 open pads,
+60 exceed 0.75 attack correlation. Use this screen only to choose which
+tunings to record. Leave percussion pad 11 in programs 32 and 34 out.
+Fit each new tuned take at its recorded pitch with the four fixed
+windows and 0.12 dB gain tolerance.
+
+Pass the level report to `fit_pad_mix.py` with `--kit-levels`,
+`--all-windows --dry-targets-only --consensus`. The report records
+the SHA-256 of the level evidence. Both reports must use the same
+firmware. Join by program, layer and pad. The `assignment_candidates`
+list requires one compatible sound index and one common set of controls
+across all observed bypass strikes. A missing fit for any strike excludes
+the pad. Stock observations and bass assignments do not enter this list.
+
+| Program | Layer and pad | Index | Level | Pan | Tune | Decay | Method |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 29 | drum 5 | 227 | 60 | 50 | +0 | 99 | 20 |
+| 29 | drum 8 | 534 | 94 | 50 | -7 | 99 | 60, 20 |
+| 29 | percussion 6 | 424 | 98 | 50 | +0 | 99 | 20 |
+| 30 | percussion 8 | 409 | 64 | 21 | -4 | 99 | 60, 20 |
+| 31 | drum 2 | 141 | 99 | 50 | +1 | 99 | 60, 20 |
+| 31 | drum 11 | 361 | 90 | 61 | +1 | 99 | 20 |
+| 31 | percussion 5 | 429 | 79 | 56 | +0 | 99 | 20 |
+| 31 | percussion 8 | 409 | 71 | 21 | -4 | 99 | 60, 20 |
+| 32 | percussion 8 | 409 | 50 | 21 | -4 | 99 | 60, 20 |
+| 32 | percussion 12 | 464 | 60 | 83 | +0 | 99 | 20 |
+| 33 | drum 4 | 175 | 85 | 23 | +0 | 99 | 20 |
+| 33 | percussion 5 | 434 | 83 | 56 | +0 | 99 | 20 |
+| 33 | percussion 8 | 409 | 82 | 21 | -4 | 99 | 60, 20 |
+| 34 | percussion 8 | 409 | 64 | 64 | -4 | 99 | 60, 20 |
+| 34 | percussion 12 | 464 | 77 | 24 | +0 | 99 | 20 |
+| 35 | drum 4 | 181 | 54 | 33 | +1 | 99 | 20 |
+| 36 | percussion 12 | 457 | 75 | 24 | +0 | 99 | 60, 20 |
+
+The method column gives the successful constant-gain windows in ms.
+Use decay 99 for these 17 pads. Set attack to 0, filter frequency to 99
+and output, mix EQ and effect send to 0 throughout both tables. Only
+the effects-bypassed signal was measured. The intermediate image has
+SHA-256 `49a1818f79886dfd27c18f9d7b4cbc9b13d10b226bc8cb15df722992ccfcf648`.
+
+Use `tools/pad_decay_capture.py OUTPUT 32 --pad 7 97 --pad 8 98 --pad 9 98`
+to generate the first test plan. The two arguments after each
+`--pad` give the pad number and the center decay code.
+
+For 16 other pads, the fit identified a single sound, level, pan and
+tuning, with several possible decay codes. For each pad, play the
+effects-bypassed factory setting at velocities 64 and 96. Select the
+pad with properties 37 and 38, temporarily set property 44 to each
+test value and repeat the pair. Center the search on the 220 ms fit
+and include adjacent codes in the variable decay range up to 98.
+Use a 950 ms gate and 2,450 ms recording window. Store the code under
+`test_decay` in each `preset-decay-test` manifest row, with JSON null
+for the unedited pair.
+
+Run `tools/compare_pad_decay.py` on each extracted manifest. Align
+attacks and compare the first ten 50 ms stereo blocks, keeping channel
+levels at or above −65 dBFS in the factory recording. Require at least
+four channel measurements. Select the same code at both velocities
+with attack correlation at least 0.995 and RMS level error below
+0.03 dB and below one quarter of the next best error at each velocity.
+Program 32 drum pad 8 stays open. At velocity 64, codes 98 and 97
+gave 0.01597 and 0.06088 dB respectively.
+
+| Program | Drum pad | Index | Level | Pan | Tune | Decay | Tested range |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 32 | 7 | 268 | 69 | 43 | +0 | 98 | 96–98 |
+| 32 | 9 | 280 | 72 | 84 | -2 | 98 | 97–98 |
+| 33 | 7 | 314 | 83 | 50 | +0 | 98 | 97–98 |
+| 33 | 8 | 316 | 83 | 50 | +0 | 98 | 97–98 |
+| 33 | 9 | 313 | 85 | 50 | +0 | 98 | 97–98 |
+| 34 | 7 | 295 | 78 | 43 | +0 | 73 | 72–74 |
+| 34 | 8 | 297 | 98 | 67 | +0 | 81 | 80–82 |
+| 34 | 9 | 298 | 70 | 84 | -2 | 85 | 83–85 |
+| 35 | 7 | 314 | 82 | 50 | +0 | 94 | 93–95 |
+| 35 | 8 | 316 | 86 | 50 | +0 | 94 | 93–95 |
+| 35 | 9 | 313 | 82 | 50 | +0 | 94 | 93–95 |
+| 36 | 1 | 5 | 89 | 50 | -3 | 85 | 84–86 |
+| 36 | 7 | 273 | 72 | 43 | +0 | 90 | 89–91 |
+| 36 | 8 | 276 | 72 | 67 | +0 | 93 | 92–94 |
+| 36 | 9 | 276 | 72 | 84 | -2 | 95 | 94–96 |
+
+The resulting image has SHA-256
+`e5f22d86bd52cafce9c25809ac334b676f1ac1268b645fa68c83142cecdb79f9`
+and 308 bytes free. The 32 assignments change 96 of 8,100 mapping
+rows across 100 programs, all previously unassigned. Of these pads,
+22 have one dry index match and ten have three. Index 297 still uses
+a single velocity range from 1 through 127. All 999 sample records,
+loops and existing multisample definitions are unchanged. The grid
+has 6,870 mapped rows, 990 without an explicit assignment, 129 with
+provisional shared PCM and 111 missing a layer. See the
+[independent comparisons](qualification.md#independent-pad-checks-for-programs-2936).
