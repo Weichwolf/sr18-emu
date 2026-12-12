@@ -790,6 +790,35 @@ Freeze the rebuilt image before comparing independent preset captures.
 The screen cannot establish sustain, release, stock effects or the
 original factory velocity boundaries.
 
+### Checking the bass capture pre-roll
+
+Some fitted bass WAVs start one onset bin before the measured attack.
+That bin holds 44 frames at 44.1 kHz. The firmware can play the recorded
+lead-in as part of the note while Note Off still arrives on the original
+MIDI schedule. Use this trial only on sources known to include that bin.
+
+```sh
+python3 tools/bass_preroll.py build/local/bank-plan.json build/local/cut-plan.json \
+  --sample B600N060 --sample B612N043 > build/local/cuts.json
+python3 tools/build_sound_rom.py --zero-crossings build/local/cut-plan.json build/local/cut.rom
+```
+
+The tool accepts untrimmed looped PCM16 records used only by bass layers.
+It searches at most the duration of the guard at the source rate. In
+either channel, a magnitude above 16 counts (about −66 dBFS) stops the
+search about 0.125 ms before that frame. The last sign change or zero
+shared by all channels selects one cut. Without such a crossing the
+selection stays unchanged.
+
+Only the first frame of the WAV selection moves. Its end and absolute
+loop frame remain fixed. The tool checks both packed records with
+zero-crossing alignment enabled, including any gain and downmix. It
+rejects a loud packed prefix, a shifted loop relative to the waveform,
+nonzero endpoints or a change to any retained frame after the initial
+zero. Keep the original plan for comparison. Identical loop PCM alone
+does not guarantee the same attack or sustain after firmware playback.
+See the [hardware trial](qualification.md#bass-capture-pre-roll).
+
 ### Reusing PCM across velocity layers
 
 The Alesis manual describes changes in timbre with playing strength and
