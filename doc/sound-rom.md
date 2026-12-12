@@ -3419,3 +3419,81 @@ eight targets and leave all 997 other records unchanged. The resulting
 image SHA-256 is
 `5d6fd6ffb99e467fb6f9cdeea26c6735b53412222cb404bb53571bb050286742`
 with 1,708 bytes free.
+
+### Percussion controls from short attacks
+
+For unassigned percussion pads with a unique indexed candidate and
+both tuning scan correlations at or above 0.96, capture dry references
+at the estimated pitch. Use velocity 80, a 1,050 ms gate and 2,400 ms
+windows. Compare both 16-pad sessions against the archived bypass
+recordings with `fit_pad_mix.py --dry-targets-only --consensus`.
+
+For rapidly fading percussion, repeat with `--short-attack`. This fits
+a constant gain in two consecutive 20 ms windows at the reference pitch.
+It retains the fractional alignment search, per-channel threshold,
+0.995 correlation requirement and 0.12 dB gain tolerance. A solution
+must satisfy both windows. Use it only to propose level and pan. Score
+the whole note including the late tail in the independent replay.
+
+The ordinary 60 ms windows give 22 unique fits. All 22 agree with the
+short windows, which add nine candidates. Use attack 0 and decay 99.
+The first aligned image SHA-256 is
+`2298575b499619d5132ea12f026e0e6cb5e54f7408ac65d6b0a0a17fb262a3d9`.
+
+Program 37 percussion pad 5 needs a separate check. The initial dry
+onset detector fired 2,420 frames before the onsets in two archived
+bypass captures. Aligning both comparisons to the later event suggested
+level 87 and pan 56. Two fresh pairs recorded at velocities 80 and 112
+with 1,050 ms gates and three-second windows independently confirm
+those values with the ordinary 60 ms fit at −2 semitones.
+
+| Program | Percussion pad | Index | Level | Pan | Tune | Gain windows (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 00 | 5 | 430 | 99 | 58 | +0 | 20, 60 |
+| 00 | 6 | 412 | 99 | 50 | +0 | 20, 60 |
+| 37 | 4 | 210 | 98 | 42 | +0 | 20, 60 |
+| 37 | 5 | 185 | 87 | 56 | -2 | retake |
+| 37 | 6 | 479 | 86 | 50 | +0 | 20 |
+| 38 | 3 | 521 | 94 | 59 | -6 | 20, 60 |
+| 38 | 4 | 530 | 99 | 42 | -12 | 20, 60 |
+| 38 | 12 | 529 | 62 | 83 | -12 | 20, 60 |
+| 41 | 9 | 543 | 80 | 36 | +6 | 20, 60 |
+| 47 | 9 | 570 | 94 | 50 | -2 | 20, 60 |
+| 47 | 10 | 483 | 74 | 50 | -1 | 20, 60 |
+| 50 | 5 | 429 | 91 | 57 | +0 | 20, 60 |
+| 56 | 1 | 415 | 80 | 38 | +1 | 20, 60 |
+| 58 | 5 | 434 | 65 | 56 | +0 | 20 |
+| 61 | 12 | 438 | 55 | 83 | +0 | 20 |
+| 62 | 6 | 424 | 94 | 50 | +0 | 20, 60 |
+| 63 | 1 | 415 | 72 | 38 | +1 | 20 |
+| 66 | 1 | 415 | 67 | 38 | +1 | 20 |
+| 66 | 5 | 434 | 66 | 56 | +0 | 20 |
+| 66 | 6 | 424 | 87 | 50 | +0 | 20, 60 |
+| 67 | 1 | 415 | 77 | 38 | +1 | 20, 60 |
+| 71 | 1 | 413 | 68 | 37 | +0 | 20, 60 |
+| 72 | 10 | 480 | 80 | 50 | -2 | 20, 60 |
+| 77 | 10 | 480 | 88 | 50 | -2 | 20, 60 |
+| 81 | 5 | 434 | 61 | 56 | +0 | 20 |
+| 82 | 9 | 529 | 94 | 36 | -5 | 20, 60 |
+| 86 | 9 | 532 | 63 | 36 | -5 | 20, 60 |
+| 90 | 1 | 433 | 89 | 38 | +0 | 20 |
+| 90 | 5 | 429 | 71 | 56 | +3 | 20 |
+| 91 | 12 | 512 | 77 | 83 | +7 | 20, 60 |
+| 93 | 6 | 412 | 99 | 50 | +0 | 20, 60 |
+| 99 | 4 | 511 | 99 | 50 | -1 | 20, 60 |
+
+The 32 assignments span 23 programs and 22 distinct multisample indices.
+The aligned image SHA-256 is
+`957c91f850a3ba498048716ac11a4c6bd1348049c4333ea25d72cee3e008b43e`.
+All 999 sample records match image `5d6fd6ff` byte for byte. Of 8,100
+targets, 6,519 are mapped, 1,341 lack assignments, 111 lack layers
+and 129 have provisional shared PCM.
+
+D412V080 ends early on percussion pad 6 in programs 00 and 93. Refit
+the original velocity 80 indexed dry source with `pad_source.py` using
+`--anchor-ms 206 --rate 9425 --gain-db 13.464995931538521`. Preserve
+the −5.200579569706381 dB source correction. The mono record grows
+from 1,105 to 1,943 frames. This changes only six velocity targets.
+The aligned image SHA-256 becomes
+`a26205ab5206411879a7140a2fe3ac15f5beac199c6d0e801e604efaa1102648`
+with 32 bytes free.
