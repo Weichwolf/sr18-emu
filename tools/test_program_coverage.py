@@ -16,6 +16,41 @@ from test_build_sound_rom import plan_fixture
 
 
 class ProgramCoverageTest(unittest.TestCase):
+    def test_shared_pcm_preserves_ambiguity_and_requires_matching_controls(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            kit = bytearray(504)
+            kit[0:2] = bytes([95, 86])
+            kit[21] = 24
+            for offset in range(24, len(kit), 20):
+                kit[offset:offset + 3] = b"TWO"
+                kit[offset + 9] = 99
+            (root / "kit.bin").write_bytes(kit)
+            plan["programs"]["drum_percussion"][0]["pads"] = [
+                {"slot": 19, "multisample_name": "TWO"}]
+            plan["multisamples"][0] = plan["multisamples"][1] | {"name": "OTHER"}
+            spec = dict(program=0, layer="percussion", pad=7, candidates=[1, 0])
+            plan["shared_pcm_pads"] = [spec]
+            result = program_coverage(plan, root, [0], [100, 101])
+            shared = [t for t in result["targets"] if t["status"] == "shared_pcm"]
+            self.assertEqual(len(shared), 2)
+            for row in shared:
+                self.assertEqual(row["candidate_indices"], [0, 1])
+                self.assertEqual(row["multisample_index"], 1)
+            self.assertNotIn("mapped", result["counts"])
+            for indices in ([0], [1, 1], [0, 2], [0, -1], [0, 1, 99], [False, 1]):
+                spec["candidates"] = indices
+                with self.assertRaisesRegex(ValueError, "invalid shared PCM"):
+                    program_coverage(plan, root, [0], [100])
+            spec["candidates"] = [0, 1]
+            for invalid in ({}, [None], [spec, spec], [spec | {"pad": 8}]):
+                with self.assertRaisesRegex(ValueError, "shared PCM"):
+                    program_coverage(plan | {"shared_pcm_pads": invalid}, root, [0], [100])
+            plan["multisamples"][0]["velocity_to_start"] = 6
+            with self.assertRaisesRegex(ValueError, "different multisample"):
+                program_coverage(plan, root, [0], [100])
+
     def test_capture_is_bound_to_playable_target_and_image(self):
         with TemporaryDirectory() as directory:
             folder = Path(directory) / "session"

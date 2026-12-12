@@ -32,8 +32,8 @@ def pending_targets(path):
         raise ValueError("expected a factory coverage report with pending capture targets") from error
 
 
-def mapped_targets(path):
-    """Select explicit playable layers from a program_coverage report."""
+def mapped_targets(path, *, shared=False):
+    """Select either confirmed or provisional playable layers from a program_coverage report."""
     report = json.loads(path.read_text(encoding="utf-8"))
     try:
         digest = report["rom_sha256"]
@@ -46,7 +46,7 @@ def mapped_targets(path):
             if key in seen:
                 raise ValueError("duplicate program coverage target")
             seen.add(key)
-            if row["status"] == "mapped":
+            if row["status"] == ("shared_pcm" if shared else "mapped"):
                 indices = row["sample_indices"]
                 if not isinstance(indices, list) or not indices or any(type(i) is not int or i < 0 for i in indices):
                     raise ValueError("mapped target needs valid sample indices")
@@ -188,7 +188,9 @@ def main():
     selection.add_argument("--pending-from", type=Path, metavar="REPORT",
                            help="Capture only matching pending targets in a factory coverage report")
     selection.add_argument("--mapped-from", type=Path, metavar="REPORT",
-                           help="Capture only playable targets in a program coverage report")
+                           help="Capture only explicitly mapped targets in a program coverage report")
+    selection.add_argument("--shared-from", type=Path, metavar="REPORT",
+                           help="Capture only provisional shared PCM targets in a program coverage report")
     parser.add_argument("--drum-channel", type=int, default=10, help="Drum kit selection and note channel")
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
@@ -199,7 +201,8 @@ def main():
     layer_windows_ms = {layer: duration for layer, duration in overrides.items() if duration is not None}
     try:
         pending = pending_targets(args.pending_from) if args.pending_from else None
-        digest, mapped = mapped_targets(args.mapped_from) if args.mapped_from else (None, None)
+        report = args.mapped_from or args.shared_from
+        digest, mapped = mapped_targets(report, shared=bool(args.shared_from)) if report else (None, None)
         events, plan = acquisition(
             args.programs, channels, args.pad or range(1, 13), args.bass_note or BASS_NOTES,
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,

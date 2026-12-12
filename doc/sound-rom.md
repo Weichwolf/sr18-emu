@@ -1033,6 +1033,47 @@ A second build reproduced SHA-256
 `39d77d36f3fbdbbf389832b0f0d7f2708c22940a8964bb86513ecd9e42c3e026`.
 See the [independent comparison](qualification.md#low-bass-comparison-at-keys-43-and-52).
 
+### Shared percussion at indices 408 and 411
+
+The earlier bank stored two short versions of the same measured sound.
+Replace D408V080 and D411V080 with S408V080. Use the long dry take from
+index 408 at velocity 80, SHA-256
+`ba4a363204c7d63ff6da4d2308a2d9adccb1d2e9e7685c438e3736adb7f9f934`.
+Start at frame 2,112, 44 frames before the measured onset. Use
+`bass_source.encode` with 8.264416361832138 dB gain, 24,000 Hz and 24,960
+mono frames. The resulting 1.04 s one-shot has zero endpoints. The rate
+is a reconstruction choice within the ROM budget. All recordings and
+output comparisons use 44,100 Hz.
+
+Keep separate multisample indices. Give each three single-velocity
+layers at 48, 80 and 112, key and root 64, level 99. Use 408 as the
+representative for percussion pad 7 (slot 19) with Attack 0, Decay 99
+and Tune 0. The fitted program, level and pan values follow in that order.
+
+```text
+39 60 50    41 66 42    42 77 37    45 84 37    48 62 50    49 82 39
+50 82 39    53 63 41    62 65 39    70 84 40    71 40 41    72 62 40
+73 70 44    74 82 40    75 77 39    76 56 42    77 65 41    85 62 50
+89 76 50    93 80 50    95 68 39    98 65 40
+```
+
+The plan records each ambiguity in the optional `shared_pcm_pads` array.
+An entry looks like
+`{"program":39,"layer":"percussion","pad":7,"candidates":[408,411]}`.
+`program_coverage.py` requires a unique explicitly assigned pad, at least
+two distinct drum indices including its representative, and byte-identical
+packed multisample records across all candidates. This checks the rebuilt
+bank. The original factory selection remains unknown.
+
+The aligned bank has 998 samples, 710 unused bytes and SHA-256
+`24fe28431c49687c5b52bc905ed5546d192568e622c6342f0c2b001e281cc0cd`.
+All 997 retained sample records match by name and bytes. The coverage
+report keeps 5,929 mapped cases and lists 66 as `shared_pcm`, 1,941 without
+an explicit assignment and 164 with missing layers. Select provisional
+cases separately with `preset_capture.py --shared-from REPORT`.
+`--mapped-from` continues to select only mapped cases.
+See the [hardware comparison](qualification.md#percussion-pad-7-at-indices-408-and-411).
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.

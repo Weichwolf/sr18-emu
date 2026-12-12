@@ -1808,6 +1808,56 @@ time and disable file and JACK audio output. Each invocation loaded
 This measures the whole firmware run, including startup. Live callback
 deadlines require a separate measurement.
 
+### Percussion pad 7 at indices 408 and 411
+
+For the [shared percussion bank](sound-rom.md#shared-percussion-at-indices-408-and-411)
+compare MIDI channel 10, key 67, velocities 48, 80 and 112. Each of two
+rounds included six dry hits per index on program 89 (two repeats) and
+one hit per velocity for each of 22 factory programs with only master
+effects bypassed. All 156 extracted clips had distinct hashes and were
+separate from the PCM source. Regenerating the plans reproduced the
+event lists including the indexed SysEx writes. The capture checks also
+verified the image digest, note events and raw stereo windows.
+
+The initial 250 ms gates exposed a release problem. With the 29 kHz,
+860 ms candidate and pad Decay 0 all 66 preset tails missed the 1 dB
+limit. Changing only the 22 Decay bytes to 99 on replay brought 62
+within tolerance. The remaining four exceeded it near 850 ms. In dry
+indexed mode only five of 12 short releases passed. Even between two
+hardware repeats of 408 a short release window differed by 4.44 dB.
+Keep the short dry gate issue open.
+
+Freeze the longer 24 kHz reconstruction before the second round.
+Use 900 ms gates and 1,800 ms windows for dry indexed hits. For the six
+pairs of 408 and 411 matched by velocity and repeat, the minimum full
+clip channel correlation after alignment was 0.99978. Their largest
+audible 50 ms window difference was 0.126 dB. This supports shared
+playback at the three tested velocities. It cannot resolve the factory
+index or prove bit identity in the original ROM.
+
+Use 450 ms gates and 1,500 ms windows for the independent preset takes.
+Replay both groups through firmware 1.02 and render SPORT at 44.1 kHz.
+Apply the fixed inverted polarity and +12 dB gain, 20 Hz high pass and
+fractional onset alignment. Compare two 60 ms attack windows and 50 ms
+level windows audible at or above −80 dBFS on either path.
+
+| Maximum absolute error | 12 dry indexed | 66 bypassed preset |
+| --- | ---: | ---: |
+| Attack RMS | 0.326 dB | 0.327 dB |
+| Dominant attack octave | 0.009 dB | 0.022 dB |
+| Whole note RMS | 0.273 dB | 0.281 dB |
+| Audible 50 ms windows | 0.348 dB | 0.349 dB |
+
+The maximum post-gate preset error was 0.239 dB. The long dry notes
+had already faded below threshold by Note Off. Minimum preset attack
+correlation was 0.96457, down from 0.98175 in the shorter reconstruction.
+Stock effects, calibrated onset timing and live deadlines remain open.
+
+Both rounds recorded at 44.1 kHz and 1,024 frames with zero XRuns,
+dropped MIDI events, clipped takes or unfinished tails. JACK reported
+a memory lock warning. Both restoration checks found 64 frames, four
+routes and input 5/6 preamp settings 28/28.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

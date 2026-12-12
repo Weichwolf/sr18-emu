@@ -12,7 +12,39 @@ import wave
 from build_sound_rom import build
 from capture_audio import FRAME_WIDTH, PCM_WIDTH, PRE_ROLL, RATE, file_hash, validate_manifest
 from preset_coverage import VELOCITIES, event_evidence, take_problems, targets
-from sound_rom import inspect
+from sound_rom import MULTISAMPLE_BYTES, inspect
+
+
+def shared_pads(plan, assignments, inventory, image):
+    """Keep a playable representative separate from an identified factory pad."""
+    result = {}
+    voices = inventory["multisamples"]
+    specs = plan.get("shared_pcm_pads", [])
+    if not isinstance(specs, list):
+        raise ValueError("expected a list of shared PCM pads")
+    for spec in specs:
+        if not isinstance(spec, dict):
+            raise ValueError("invalid shared PCM pad")
+        program, layer, pad = spec["program"], spec["layer"], spec["pad"]
+        if (layer not in ("drum", "percussion") or type(pad) is not int or not 1 <= pad <= 12
+                or type(program) is not int):
+            raise ValueError("invalid shared PCM pad")
+        key = "drum_percussion", program, pad + (12 if layer == "percussion" else 0)
+        if key in result or key not in assignments:
+            raise ValueError("duplicate or unassigned shared PCM pad")
+        indices = spec["candidates"]
+        if (not isinstance(indices, list) or len(indices) < 2
+                or any(type(i) is not int or not 0 <= i < len(voices)
+                       or voices[i]["instrument_type"] != 0 for i in indices)
+                or len(set(indices)) != len(indices)
+                or assignments[key][1]["multisample_index"] not in indices):
+            raise ValueError("invalid shared PCM candidates")
+        # Include all velocity slots, tuning, key ranges and trailer controls.
+        offsets = [voices[i]["offset"] for i in indices]
+        if len({bytes(image[start:start + MULTISAMPLE_BYTES]) for start in offsets}) != 1:
+            raise ValueError("shared PCM candidates have different multisample records")
+        result[key] = sorted(indices)
+    return result
 
 
 def playback_changes(baseline, image, inventory):
@@ -49,6 +81,7 @@ def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, 
                 key = group, program["index"], edit["slot"]
                 assignments[key] = program, pad
 
+    shared = shared_pads(plan, assignments, inventory, image)
     rows = []
     for program, layer, pad, note, velocity in targets(programs, velocities):
         if layer == "bass":
@@ -67,6 +100,9 @@ def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, 
         index = controls["multisample_index"]
         voice = inventory["multisamples"][index]
         row["multisample_index"] = index
+        candidates = shared.get((group, program, slot))
+        if candidates:
+            row["candidate_indices"] = candidates
         volume = header["percussion_level" if layer == "percussion" else "drum_bass_level"]
         if header["midi_program_number"] != program:
             row["status"] = "program_number_mismatch"
@@ -80,6 +116,8 @@ def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, 
                 and part["key_low"] <= key <= part["key_high"]
             ]
             row["status"] = "mapped" if row["sample_indices"] else "missing_layer"
+            if candidates and row["sample_indices"]:
+                row["status"] = "shared_pcm"
     report = {"rom_sha256": inventory["sha256"], "targets": rows,
               "counts": Counter(row["status"] for row in rows)}
     if rate_baseline is not None:
@@ -123,7 +161,8 @@ def verify_capture(folder, report):
                                 ("profile", "program_change_channels", "pad_properties", "effect_properties")):
         raise ValueError(f"missing takes or inconsistent profile in {folder}")
     fields = ("program", "layer", "pad", "note", "velocity")
-    playable = {tuple(row[k] for k in fields) for row in report["targets"] if row["status"] == "mapped"}
+    playable = {tuple(row[k] for k in fields) for row in report["targets"]
+                if row["status"] in ("mapped", "shared_pcm")}
     on, off = event_evidence((folder / "events.txt").read_bytes())
     for expected, row in zip(plan["takes"], manifest["samples"], strict=True):
         if any(row[k] != value for k, value in expected.items()):
