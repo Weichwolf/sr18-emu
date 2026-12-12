@@ -5658,3 +5658,58 @@ zero XRuns and zero dropped MIDI events. All 274 takes had usable
 attacks and complete hardware tails. Restore 64 frames after capture.
 These comparisons leave stock effects, other velocities, all-kit
 qualification and live execution open.
+
+### Paired level and tail tests in programs 31 and 34
+
+Record indexed dry controls at velocities 80, 112 and 127 twice per
+sound. Use a 900 ms gate for 141, 175 and 464 and 2,100 ms for 361.
+The latter remained active to 1,300 ms at velocity 112. Reuse the
+original velocity-80 sources to reconstruct 141 and 361. Keep the
+new indexed measurements separate from preset qualification.
+
+An eight-record trial (`8e0edb67`) covered 42 changed preset targets
+with a 400 ms gate. The 43,403 Hz version of 464 missed seven of 21
+strikes, including large end-of-record errors in program 23. Drop
+this change. Also retain the original stereo records for 131 and 152.
+Their mono trial missed the second octave check on nine of twelve
+strikes. Sound 175 remains unresolved.
+
+Use the same calibration and acceptance limits as the preceding
+comparison. For each gate replay identical MIDI through firmware
+1.02 and Blackfin `6a3d4c1` with both `e5f22d86` and the revised
+bank. Each row gives maxima in dB over velocities 48, 80 and 112
+for note RMS, 50 ms window level and dominant octave. The first two
+gates use `d1e1bb0f`. The last uses the final bank `53bb7fde`.
+The intervening level correction affects only index 226.
+
+| Gate ms | Program | Drum pad | Index | Original R / W / B | Revised R / W / B | Pass before | Pass after |
+| ---: | ---: | ---: | ---: | --- | --- | ---: | ---: |
+| 250 | 31 | 2 | 141 | 0.146 / 4.106 / 0.229 | 0.038 / 0.103 / 0.038 | 2 | 3 |
+| 250 | 34 | 8 | 297 | 5.112 / 5.130 / 5.105 | 0.102 / 0.242 / 0.105 | 0 | 3 |
+| 250 | 31 | 11 | 361 | 0.503 / 124.504 / 0.082 | 0.378 / 0.464 / 0.215 | 1 | 3 |
+| 750 | 31 | 2 | 141 | 0.146 / 5.924 / 0.229 | 0.038 / 0.101 / 0.038 | 2 | 3 |
+| 750 | 34 | 8 | 297 | 5.113 / 5.143 / 5.104 | 0.102 / 0.280 / 0.105 | 0 | 3 |
+| 750 | 31 | 11 | 361 | 0.501 / 122.356 / 0.082 | 0.379 / 0.465 / 0.217 | 1 | 3 |
+| 550 | 31 | 2 | 141 | 0.146 / 5.792 / 0.229 | 0.037 / 0.100 / 0.037 | 2 | 3 |
+| 550 | 34 | 8 | 297 | 5.112 / 5.190 / 5.105 | 0.102 / 0.257 / 0.106 | 0 | 3 |
+| 550 | 31 | 11 | 361 | 0.503 / 133.599 / 0.080 | 0.378 / 0.464 / 0.220 | 1 | 3 |
+
+The three revised pads passed 27 of 27 strikes across these gates.
+The original passed nine. Large window errors on index 361 occur
+where the old sample ends while the hardware is still above −80 dBFS.
+The new sample retains that tail. Its maximum octave error increased
+to 0.220 dB and remains within tolerance.
+
+Test 225 and 226 directly on kit 00 drum pad 1 with effects bypassed
+at velocity 48. After three 650 ms calibration strikes per index,
+capture four fresh 850 ms strikes per index. For 226 the original
+failed all four. The adjusted version passed all four with a maximum
+note level error of 0.0021 dB. Both versions of 225 passed three of
+four. The fourth strike missed the second octave check at 1.697 dB
+before conversion and 3.943 dB after. Retain this failure even though
+the second 60 ms window was below the RMS scoring floor.
+
+All 107 takes across ten sessions were usable, with zero XRuns
+and zero lost MIDI events at 44.1 kHz and 1,024 frames. Inputs 5 and
+6 used gain index 28. Restore 64 frames after capture. This test
+covers individual sounds and bypassed pads only.
