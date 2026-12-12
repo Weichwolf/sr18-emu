@@ -7730,3 +7730,69 @@ Verify the capture, event, plan and WAV hashes, including
 sources. All four factory takes are complete with no XRuns
 or MIDI loss. Restore 64 frames, the four JACK routes and
 the original preamp settings.
+
+#### Bass programs 44 and 49
+
+Use the [shared roots for 627 and 588](sound-rom.md#shared-loops-for-bass-programs-44-and-49).
+Record bypassed factory programs 44 and 49 at keys 43, 52
+and 60 with velocities 48, 80 and 112. Gate for 2,150 ms
+and capture another 2,300 ms. Use 44,100 Hz, OCTA-CAPTURE
+inputs 5/6 at gain 28 and JACK at 512 frames for recording.
+
+On image `3e74de8c`, program 44 with decay 69 and release
+20 reaches 2.6938 dB note RMS error. Program 49 with decay
+59 and release 20 reaches 10.0624 dB release error. Sweep
+key 52 at velocity 80 on firmware 1.02. Pair releases 14–24
+with decays 64–74 for 44 and even decays 50–70 for 49.
+Compare the held envelope and the first 150 ms after Note
+Off separately. Use decay/release 74/20 for 44 and 69/17
+for 49. Restore the 2.167 dB source gain on 627. The
+resulting image `69866e9b` reduces the note RMS errors to
+0.1093 and 0.2272 dB. The first 50 ms of the 44 bass at
+key 43 still differ by up to 2.9391 dB.
+
+At key 60 velocity 80 run `pad_filter.py` with a 1,650 ms
+window and codes 20, 25, 29, 30, 35, 40, 45, 50, 60, 70, 80,
+90 and 99. Keep filter 99 for 44. The five codes from 60
+through 99 all match. Only 50 matches for 49 (0.00146 dB
+RMS error). Test attack 1 on 44 in the emulator. This still
+leaves 2.9450 dB held error. Verify the setting on the unit
+by comparing the unmodified bass pad with property 43 codes
+0 through 10. Use a separate capture directory for the sweep.
+
+```sh
+python3 tools/pad_filter.py plan "$OUT" 44 1 0 1 2 3 4 5 6 7 8 9 10 \
+    --parameter attack --layer bass --bass-note 60 --velocity 80 --window-ms 1650
+```
+
+After capture and extraction repeat with `compare` in place of
+`plan`. Code 0 alone matches, with correlation 0.999996 and
+0.000925 dB RMS error. Use attack 0 and the initial lobe
+correction on 627. Keep the revised bank `bc725fc4` fixed.
+Repeat program 44 key 52 velocity 80 five times with the
+same gate. Also capture all three keys at velocities 64
+and 96 with a 2,750 ms gate on each program.
+
+| Program | Velocities | Notes | RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) | −6 dB crossing (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 44 | 48, 80, 112 | 9 | 0.0562 | 0.2089 | 1.1313 | 0.0233 | 0.0263 | 6.5632 |
+| 49 | 48, 80, 112 | 9 | 0.2114 | 0.8577 | 0.4579 | 0.1679 | 0.0156 | 5.8073 |
+| 44 | 80, repeats at key 52 | 5 | 0.0171 | 0.1171 | 0.4259 | 0.0065 | 0.0105 | 5.9793 |
+| 44 | 64, 96 | 6 | 0.0599 | 0.2093 | 0.3304 | 0.0227 | 0.0239 | 0.3349 |
+| 49 | 64, 96 | 6 | 0.2068 | 0.8573 | 0.4701 | 0.1674 | 0.0164 | 0.3877 |
+
+Of 35 strikes, 34 meet the measured audio limits. Keep the
+original program 44 key 52 velocity 80 miss of 1.1313 dB.
+The hardware release crossing there is 44.811 ms and the
+firmware crossing is 38.247 ms. Across the five repeats the
+hardware spans 37.876–44.048 ms and the emulator spans
+37.679–38.094 ms. Timing remains unresolved. The crossing
+maxima cover 33 measurable pairs. Program 44 key 60 at
+velocities 64 and 96 lacks a measurable pair.
+
+Check all 35 reference hashes and the corresponding capture
+plans, recordings and MIDI events. All five comparison runs
+have complete tails and render without clipping or unpaired
+final words. Hardware capture uses inputs 5/6 at gain 28,
+44,100 Hz and 512 frames with zero XRuns and no MIDI loss.
+Restore the four JACK routes and 64 frames after recording.

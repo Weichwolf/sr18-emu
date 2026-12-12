@@ -5708,3 +5708,112 @@ quiet cut. The resulting bank
 preserves the edge values in the table, available space and
 routing counts. The source and playback rates above describe
 the reconstructed bank. The output rate remains 44,100 Hz.
+
+### Shared loops for bass programs 44 and 49
+
+Start with aligned bank `ed418a51`. Record indices 627 and 588
+dry at keys 43, 52 and 60 with velocity 80, holding for 10,800 ms
+and allowing 2,500 ms after Note Off. Use the first ten seconds
+from onset at 44,100 Hz. Compare the new and archived velocity
+80 takes to velocities 48 and 112 with `bass_velocity.screen`.
+All 30 comparisons agree in the first two 60 ms windows, with
+minimum correlation 0.99502 and maximum channel error 0.0657 dB.
+
+Before fitting a mono record, check what the channel mean
+discards. In `bass_period.py` use `--mono-loss` alongside
+`--start 352800 --end 441000 --max-lag 260000 --check-sustain`.
+The residual on one channel is half the left minus right
+difference. The other channel has the opposite sign. Report
+its RMS relative to the channel mean over the take and its
+largest absolute RMS over every possible 50 ms window.
+
+| Index | Key | Dry WAV prefix | Channel correlation | Residual / mean (dB) | Maximum residual (dBFS) |
+|---|---:|---|---:|---:|---:|
+| 627 | 43 | 3f50d92f | 0.9999929 | −54.471 | −98.597 |
+| 627 | 52 | 0fb7d582 | 0.9999936 | −54.966 | −98.846 |
+| 627 | 60 | 840e09c2 | 0.9999940 | −55.178 | −99.040 |
+| 588 | 43 | 5e2c4329 | 0.9999920 | −53.995 | −98.725 |
+| 588 | 52 | 41df4fb9 | 0.9999923 | −54.131 | −99.116 |
+| 588 | 60 | adc6eefb | 0.9999924 | −54.158 | −98.990 |
+
+Use the mean of the two channels to prepare both key 60 sources.
+For 627 the strongest repeat at the root is 35,421.91889 frames.
+Use 94,572.46796 and 56,238.38396 frames at keys 43 and 52.
+The stable suffix of the root starts at frame 52,920. Over 159
+windows the minimum correlation is 0.99965 and maximum level
+drift is 0.0173 dB or less.
+
+For 588 the strongest peak at the root is 20,221.97559 frames.
+Divide this by five. The resulting six-cycle loop passes
+`stable_repeat` from frame 22,050 with minimum correlation
+0.99989 and maximum drift below 0.039 dB across 188 windows.
+Measure the strongest partial over seconds 2–10 with a Hann
+window, 2²¹ point FFT and parabolic magnitude interpolation.
+The peaks at keys 43, 52 and 60 are 48.997793, 82.433311 and
+130.847728 Hz. The lower partial at half the peak frequency
+also repeats over the chosen interval.
+
+Use a 140-frame search with `compare_transposed` against the
+first `round(9.8 * 44100 / ratio)` root frames. For 627 divide
+each lower key period by the root period. For 588 divide the
+root peak frequency by each lower peak frequency.
+
+| Index | Key | Offset (frames) | Correlation | Gain (dB) |
+|---|---:|---:|---:|---:|
+| 627 | 43 | −6.25 | 0.99809 | +0.0757 |
+| 627 | 52 | +17.8 | 0.99970 | +0.0259 |
+| 588 | 43 | +0.7 | 0.99707 | +0.0841 |
+| 588 | 52 | +20.0 | 0.99965 | +0.0283 |
+
+Use `fit_shared_loop` with the root interval and voices at
+−1700 and −800 cents targeting the reciprocal of each ratio.
+Prepare the mono root at the returned source rate using
+14.105803030820946 dB gain. Apply the fitted playback rate
+to the header, enable `match_loop_entry` and set
+`checked_cut(..., onset_bin=True)` as the first frame.
+Use three distinct keys 43, 52 and 60 with root 60, level 99,
+velocities 48–112 and the indicated tuning on each key.
+
+| Index | Rate search (Hz) | Lead at 44,100 Hz | Source (Hz) | Header (Hz) | Tuning (cent) | Cut | Loop frames | Q16 steps at 43, 52, 60 |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| 627 | 29900–31800 | 53,600 | 29954 | 29976 | −1 | 26 | 24,059 | 16940, 28487, 45228 |
+| 588 | 41100–43403 | 22,800 | 41741 | 42456 | −29 | 37 | 3,828 | 23601, 39706, 63026 |
+
+The first 627 record replaces the previous gain correction
+with the common dry conversion. Restore `source_gain_db` of
++2.167 dB after verifying program 44 with the firmware.
+The narrow initial peak still exceeds the corresponding
+hardware peak by a factor of about four. At key 43 the
+calibrated channel reaches roughly 0.091 versus 0.022 on
+hardware in the first two milliseconds. Both agree closely
+after the peak. Apply this measured approximation only to
+the initial lobe of B627N060. Keep the original take locally.
+
+In the fitted PCM16 WAV before trimming, samples 34 and 35
+straddle zero and samples 67 and 68 straddle zero in the
+opposite direction. Multiply frames 0–45 by 0.25, interpolate
+the factor linearly from 0.25 at 45 to 1 at 52, round to
+nearest with ties to even and leave frames 52 onward intact.
+This compensates the measured onset. The original factory
+PCM bytes are unknown. Preserve the cut at 26 and the measured
+period. Apply the +2.167 dB correction in the ROM builder.
+
+| Record | Packed frames | Entry | Entry neighbors | Last three samples |
+|---|---:|---:|---|---|
+| B627N060 | 60,199 | 36,140 | −12, 0, 18 | −55, −45, 0 |
+| B588N060 | 25,128 | 21,300 | 24, 0, −36 | 83, 51, 0 |
+
+Both first samples are zero. The loop entry and wrap rise
+for 627 and fall for 588. Set the program 44 bass pad to
+attack 0, decay 74, release 20 and filter frequency 99.
+Use attack 0, decay 69, release 17 and filter frequency 50 for
+program 49. Retain pad level 72 on both.
+
+Aligned image
+`bc725fc4f09ca8bbbb9d31c97ea7d8f305b9d87642dc9e85c4af16ad8411a90f`
+has 998 records and 10,922 free bytes. The 996 other packed
+records match the input byte for byte. All twelve changed
+standard selections are newly mapped bass layers on keys
+43 and 52 in the two programs. Of 8,100 selections, 7,137
+are direct, 279 use shared pad PCM, 636 lack an explicit
+assignment and 48 lack a bass layer.
