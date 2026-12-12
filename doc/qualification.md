@@ -6319,3 +6319,46 @@ usable at 44,100 Hz with 512-frame JACK periods, zero XRuns and zero
 dropped MIDI events. Restore 64 frames and the original monitoring
 routes after each batch. These measurements leave factory effects
 and live performance open.
+
+#### Program 12 drum 11 filter and shared sample tail
+
+With firmware 1.02 and Blackfin `fac045b`, isolate program 12 drum 11
+at velocities 48 and 80. On the effects-bypassed SR-18, changing only
+property 46 to 99 raises the first 60 ms left RMS by 9.516 and 3.147 dB.
+Setting attack and decay to zero afterwards changes those readings by
+less than 0.03 dB. The indexed dry attacks match both 404 and 406.
+Use the [filter sweeps](sound-rom.md#velocity-dependent-pad-filter-in-program-12)
+to fit the pad code and velocity depth. Replaying the velocity 80
+sweep with depth zero underestimates the attack by 18.86 dB at code
+20. With depth 99 all ten strikes have note RMS error below 0.056 dB.
+
+Take 39 independent strikes on the 13 assigned pads using S404V080 at
+velocities 48, 80 and 112. Use a 1,200 ms gate, 3,600 ms windows and
+effects bypass. Check raw, extracted and event hashes and confirm that
+these targets exactly cover the affected set. With the longer source
+before local mean correction, image `c9dfc951` passes 38/39. Program
+12 drum 11 at velocity 112 measures −78.95 dBFS versus −81.28 dBFS
+on the left at 2,850 ms. After correction all 39 regression cases pass
+on `d6a22b82`. Apply the same 0.5 dB note RMS, 1 dB audible 50 ms
+window and 1.5 dB dominant attack band limits throughout.
+
+On `c3f321eb` the three complete rendered WAVs for the same 39 cases
+are byte-identical to the corresponding files from `d6a22b82`.
+Only S404V080 changed relative to `7c65f510` among the packed PCM
+records. Its first and last frames are zero. A separate hardware
+session after the velocity range change uses program 12 drum 11,
+a 1,550 ms gate and 4,000 ms windows at 32, 56, 64, 72, 88, 96, 104,
+112, 120 and 127. These ten strikes include a fresh check of the
+previously failing tail. Maximum absolute differences are in dB.
+
+| Programs | Passed | Note RMS | Audible window | Dominant band |
+|---|---:|---:|---:|---:|
+| 12, original velocities | 3/3 | 0.05543 | 0.39693 | 0.03109 |
+| 10, 27, 28, 30, 31 | 18/18 | 0.08431 | 0.61778 | 0.10659 |
+| 47, 78, 80, 88, 95 | 18/18 | 0.12096 | 0.44838 | 0.13834 |
+| 12, independent session | 10/10 | 0.05894 | 0.50297 | 0.03217 |
+
+All 81 strikes in seven hardware sessions were usable at 44,100 Hz
+and 512 frames with no XRuns or dropped MIDI. Restore 64 frames after
+capture. Intermediate velocities outside the measured set and values
+below 32 remain extrapolations. This test bypasses master effects.

@@ -172,7 +172,8 @@ The pitched branch computes `100 * (played_key - root_key)` at
 `0x1bbc0`–`0x1bbdc`. Slot tuning contributes at `0x1b5aa`–`0x1b5c0`.
 
 The record ends with four bytes at `0x120`–`0x123`. The first two are
-velocity-to-start and velocity-to-filter controls, each 0–100. The firmware
+velocity-to-start and velocity-to-filter controls. The record reader accepts
+0–100 for both. Voice initialization requires filter depth 0–99. The firmware
 uses the third byte as an instrument class marker. It counts zeros in that
 field at `0x13f1a`–`0x13f7c` to find the first bass index. The sound selector
 at `0x15fce`–`0x1604e` restricts drum and percussion indices to the slots before
@@ -4675,3 +4676,66 @@ Repacking with aligned PCM gives SHA-256
 `7c65f5106b93a6c1f4e7fe87f010670553e644cdfb19e8c20e31dbcc8da36f72`
 with 13,780 bytes free. Only six targets use the changed records.
 The mapping grid remains identical.
+
+### Velocity-dependent pad filter in program 12
+
+Firmware 1.02 copies the multisample byte at offset `0x121` into
+runtime byte `0x0a` at `0x14c40`–`0x14c48`. At `0x1b694`–`0x1b6a8`
+the voice initializer passes pad byte `0x0f`, velocity and the runtime
+byte to `0xffa124be`. The function asserts on a filter code or depth
+of 100, or a velocity above 127. For valid inputs it looks up a 32-bit
+coefficient at `0x42f64c + 4 * index`. Integer division truncates.
+
+```python
+index = min(99, filter_frequency + velocity_to_filter * velocity**2 // 16129)
+```
+
+Use `tools/pad_filter.py plan` to create a temporary sweep for one
+factory drum or percussion pad. After capture and extraction, repeat
+with `compare` in place of `plan` and the same arguments. This verifies
+the event list and recording digests. The first strike at each velocity
+uses factory controls with effects bypassed. Subsequent groups change
+only property 46 on that pad. The final program changes reload kit 00.
+
+```sh
+python3 tools/pad_filter.py plan "$curve" 12 11 20 30 40 50 60 70 80 90 99 --velocity 80
+python3 tools/pad_filter.py plan "$fine" 12 11 34 35 36 37 38
+```
+
+At velocity 80, code 60 and higher agree with the fully open filter
+over ten 50 ms stereo windows. Code 60 gives 0.0033 dB RMS error
+and 0.99954 attack correlation. Code 50 differs by 0.757 dB.
+Only depth 99 adds the required 39 steps at this velocity. The fine
+sweep uniquely matches filter frequency 36 at both 48 and 80, with
+0.0085 and 0.0041 dB RMS error. The effective indices at 48, 80 and
+112 are 50, 75 and 99. This explains why a fit at 112 alone missed
+the filter.
+
+Starting with `7c65f510`, set program 12 drum pad 11 filter frequency
+to 36. Set velocity-to-filter to 99 for both provisional alternatives
+404 and 406. The measurement identifies the behavior of this pad.
+The underlying factory index remains ambiguous. The other twelve
+assignments use fully open filters and cannot distinguish the depths.
+
+Extend S404V080 from 97,920 to 104,400 mono frames using the same
+dry indexed take as the original shared sample. Use the local mean
+correction only on this noisy tail. A centered 361-frame mean with
+reflected boundaries fades in over 720 frames from 2,680 ms. Verify
+the corrected WAV against SHA-256
+`e854b2e03096f54feb9aa4f65c26ee4d3a88a01f82093b0e19f19de618cddea5`.
+
+```sh
+python3 tools/pad_source.py "$manifest" \
+  ae2dd0e4c306518e0e8482e61355919239923634fb5584508883eaebc2c6b30b \
+  "$local/S404V080.wav" --rate 36000 --frames 104400 \
+  --gain-db 8.264416361832138 --tail-dc-ms 2680
+```
+
+Use the full frame range and aligned packing. Keeping three separate
+velocity slots gives image
+`d6a22b82e9ab1e185ad286d18a96b43184009ea938b3b34689a5d8da1ba2cdeb`.
+For 404 and 406 only, replace the identical slots at 48, 80 and 112
+with a single layer spanning velocities 1–127, retaining key and root
+64, level 99 and the same source. This produces
+`c3f321ebb47a27a5087d2bb3e3fc407fff08dd3439162c64724ca2c146066b4c`
+with 544 bytes free. The 8,100 standard targets have unchanged mappings.

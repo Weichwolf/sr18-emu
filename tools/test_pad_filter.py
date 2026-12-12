@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Check temporary filter edits and SR-18 filter table selection."""
+
+from importlib.util import find_spec
+import unittest
+
+
+@unittest.skipUnless(find_spec("numpy"), "NumPy is required for filter comparisons")
+class PadFilterTest(unittest.TestCase):
+    def test_quadratic_velocity_term_and_upper_limit(self):
+        from pad_filter import effective_filter
+        from build_sound_rom import multisample_record
+
+        self.assertEqual([effective_filter(36, v, 99) for v in (0, 48, 80, 112, 127)], [36, 50, 75, 99, 99])
+        self.assertEqual(effective_filter(60, 80, 98), 98)
+        self.assertEqual(effective_filter(60, 80, 99), 99)
+        self.assertEqual(effective_filter(0, 127, 73), 73)
+        for args in ((100, 80, 0), (99, 128, 0), (0, -1, 0), (0, 80, 100)):
+            with self.assertRaises(ValueError):
+                effective_filter(*args)
+        spec = dict(name="DRUM", kind="drum", layers=[], velocity_to_filter=99)
+        self.assertEqual(multisample_record(spec, {})[-3], 99)
+        with self.assertRaisesRegex(ValueError, "velocity controls"):
+            multisample_record(dict(spec, velocity_to_filter=100), {})
+
+    def test_filter_sweep_and_factory_reload(self):
+        from pad_filter import plan
+        from sample_capture import pad_selection, property_message, RATE
+        from preset_capture import acquisition
+
+        events, meta = plan(12, "drum", 11, [35, 36, 37])
+        self.assertEqual([(t["edit"], t["velocity"]) for t in meta["takes"]],
+                         [(edit, v) for edit in ({}, {46: 35}, {46: 36}, {46: 37}) for v in (48, 80)])
+        self.assertTrue(all(a[0] < b[0] for a, b in zip(events, events[1:])))
+        data = {f: bytes(payload) for f, _, *payload in events}
+        for t in meta["takes"][2::2]:
+            start = t["midi_frame"]
+            self.assertEqual(data[start - 3 * RATE // 10], property_message(pad_selection("drum", 11)))
+            self.assertEqual(data[start - RATE // 5], property_message(t["edit"]))
+        base, _ = acquisition([12], {"drum": 10, "percussion": 10}, [11], [], [48, 80], 1, 3350,
+                              650, 0, ["drum"], bypass_effects=True, pad_gate_ms=900)
+        self.assertEqual([e[1:] for e in events[-6:]], [e[1:] for e in base[-6:]])
+        for codes in ([36], [35, 35], [0, 100]):
+            with self.assertRaises(ValueError):
+                plan(12, "drum", 11, codes)
+
+    def test_filter_measurement_requires_unmodified_events_and_independent_takes(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import numpy as np
+        from capture_audio import RATE, file_hash
+        from compare_pad_decay import FRAMES
+        from pad_filter import analyze, plan
+        from sample_capture import write_plan
+
+        events, meta = plan(12, "drum", 11, [35, 36, 37, 59, 60, 99], [80])
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "sweep"
+            write_plan(root, events, meta, 10, 0, meta["program_change_channels"])
+            (root / "octa-5-6-raw.wav").write_bytes(b"audio")
+            samples = [dict(t, usable=True, sha256=str(i)) for i, t in enumerate(meta["takes"])]
+            manifest = dict(meta, samples=samples, sample_rate_hz=RATE, octa_inputs=[5, 6], channels=2,
+                            pcm_bits=24, xruns=0, dropped_midi_events=0,
+                            events_sha256=file_hash(root / "events.txt"),
+                            plan_sha256=file_hash(root / "capture-plan.json"),
+                            capture_sha256=file_hash(root / "octa-5-6-raw.wav"))
+            path = root / "extracted/manifest.json"
+            path.parent.mkdir()
+            path.write_text(json.dumps(manifest))
+            audio = np.random.default_rng(12).normal(0, 0.01, (FRAMES, 2))
+
+            def load(path, row, clip_frames):
+                code = row["edit"].get("46", 36)
+                return audio * min(code + 39, 99), 0
+
+            with patch("pad_filter.load_attack", side_effect=load):
+                result = analyze(root, events, meta)
+                self.assertEqual(result["matching_codes"], [36])
+                self.assertEqual(result["compatible_depths"], [99])
+                samples[1]["sha256"] = samples[0]["sha256"]
+                path.write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(ValueError, "repeated"):
+                    analyze(root, events, meta)
+                with self.assertRaisesRegex(ValueError, "requested"):
+                    analyze(root, events[:-1], meta)

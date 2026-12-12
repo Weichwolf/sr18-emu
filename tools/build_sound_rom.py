@@ -211,7 +211,7 @@ def multisample_record(spec, sample_names):
         LAYER.pack_into(data, index * LAYER.size, sample, 0, level,
                         low_velocity, high_velocity, low_key, high_key, tuning, root, velocity_to_tune)
     start, filter_depth = spec.get("velocity_to_start", 0), spec.get("velocity_to_filter", 0)
-    if not 0 <= start <= 100 or not 0 <= filter_depth <= 100:
+    if not 0 <= start <= 100 or not 0 <= filter_depth <= 99:
         raise ValueError(f"invalid velocity controls in {spec['name']}")
     data[-4], data[-3] = start, filter_depth
     data[-2] = spec["kind"] == "bass"
