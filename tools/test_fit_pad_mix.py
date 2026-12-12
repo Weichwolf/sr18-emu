@@ -47,6 +47,41 @@ class FitPadMixTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fixed tuning"):
                 compare_pads(b"", [], [], 0.12, short_attack=True, **{option: True})
 
+    def test_short_decay_checks_both_channels_and_keeps_ambiguous_codes(self):
+        import numpy as np
+        from fit_pad_mix import compare_pads, decay_loss, fit_short_decay, pan_ratios
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, MissingAttack, RATE, WINDOW
+
+        ratios = pan_ratios([i * 310 for i in range(100)], 72, 50)
+        dry = np.random.default_rng(23).normal(0, 0.1, (CLIP_FRAMES, 2))
+        time = np.maximum(0, np.arange(CLIP_FRAMES) - ALIGNMENT)[:, None] / RATE
+
+        def strike(code):
+            return dry * ratios[71, 24] * 10 ** (-decay_loss(code) * time / 20)
+
+        def fit(signal):
+            return fit_short_decay(dry, signal, ratios, 0.12)["candidates"]
+
+        for code in (25, 35):
+            candidate, = fit(strike(code))
+            self.assertEqual([candidate[k] for k in ("level", "pan", "decay")], [71, 24, code])
+            self.assertGreater(candidate["min_correlation"], 0.999)
+            self.assertLess(candidate["max_error_db"], 0.01)
+        shifted = fit_short_decay(np.roll(dry, 11, axis=0), strike(25), ratios, 0.12)
+        self.assertEqual(shifted["delay_frames"], 11)
+        self.assertEqual([c["decay"] for c in shifted["candidates"]], [25])
+        self.assertEqual([c["decay"] for c in fit(strike(45))], [44, 45, 46])
+        self.assertFalse(fit(dry))
+        self.assertFalse(fit(strike(25) * [0, 1]))
+        altered = strike(25)
+        altered[ALIGNMENT + WINDOW:, 1] *= -1
+        self.assertFalse(fit(altered))
+        with self.assertRaises(MissingAttack):
+            fit(dry[:-1])
+        for option in ("fit_tune", "rank_tune", "fit_decay", "short_attack"):
+            with self.assertRaisesRegex(ValueError, "short decay"):
+                compare_pads(b"", [], [], 0.12, short_decay=True, **{option: True})
+
     def test_decay_steps_and_constant_gain_rejection(self):
         import numpy as np
         from fit_pad_mix import DECAY_FRAMES, decay_loss, fit_decay_pair, pan_ratios
@@ -132,12 +167,19 @@ class FitPadMixTest(unittest.TestCase):
         key = tuple(take[k] for k in KEYS)
         records = [[(key, "dry", dict(preamp=[]), take)],
                    [(key, "bypass", dict(preamp=[], profile="preset-bypass"), take)]]
-        with (patch("fit_pad_mix.recordings", side_effect=records),
-              patch("fit_pad_mix.level_table", return_value=[]),
-              patch("fit_pad_mix.load_attack") as load):
-            result = compare_pads(b"", [], [], 0.12, fit_decay=True)
-        load.assert_not_called()
-        self.assertIn("Note Off", result["takes"][0]["comparisons"][0]["reason"])
+        for option, gate in (("fit_decay", 8000), ("short_decay", 5000)):
+            take["note_off_frame"] = gate
+            with (patch("fit_pad_mix.recordings", side_effect=records),
+                  patch("fit_pad_mix.level_table", return_value=[]),
+                  patch("fit_pad_mix.load_attack") as load):
+                result = compare_pads(b"", [], [], 0.12, **{option: True})
+            load.assert_not_called()
+            row, = result["takes"]
+            if option == "short_decay":
+                self.assertEqual(row["comparisons"], [])
+                self.assertIn("Note Off", row["reason"])
+            else:
+                self.assertIn("Note Off", row["comparisons"][0]["reason"])
 
     @unittest.skipUnless(find_library("samplerate"), "libsamplerate is required for tuning recovery")
     def test_decay_follows_played_time_in_both_tuning_directions(self):

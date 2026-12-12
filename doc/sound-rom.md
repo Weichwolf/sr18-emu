@@ -3543,3 +3543,84 @@ The resulting SHA-256 is
 The image has 262 bytes free. The nine extensions retain all but the
 last one to four frames of each original one-shot exactly. The other
 989 sample records are unchanged after accounting for the mono mix.
+
+### Drum assignments with a short decay search
+
+Start with `43909c84`. Select unassigned drum pads with one indexed
+candidate and correlations of at least 0.90 in both tuning scan windows.
+Re-record these 46 pads at the estimated tuning with velocity 80, a
+1,050 ms gate and dry controls. Group them by the last active 50 ms
+bin of the archived bypass strike. Use windows of 1,950, 2,200, 3,400
+and 8,300 ms for bin ends up to 500, 1,250, 2,600 and 8,000 ms.
+
+Use `fit_pad_mix.py --dry-targets-only --layer drum --consensus` on
+the four dry manifests and corresponding archived bypass observations.
+Run it separately at the default window, with `--short-attack`, with
+`--fit-decay` and with `--short-decay`. Preserve every candidate.
+Take a pad only when the union of the four consensus lists contains
+one distinct set of level, pan, tune and decay controls. Leave seven
+pads with no fit and three with conflicting or multiple fits open.
+In particular, program 62 pad 4 admits both decay 49 and 50.
+
+The 220 ms decay search estimates a slope after checking for a common
+waveform. A fast decay can already change the first 60 ms enough to
+fail that check. The short decay search first aligns dry and observed
+strikes at their recorded pitch with 1/16-frame resolution. Apply
+each active code from 1 to 98 to the aligned dry signal at Attack 0,
+using the existing firmware loss model. Remove each window's mean
+after applying the envelope. Require both channels in both 60 ms
+windows to reach −80 dBFS, correlation at least 0.995 and gain within
+0.12 dB of the same level and pan pair.
+
+The method column gives the duration of each of two constant-gain
+windows in ms. “120 decay” denotes the full short decay interval.
+Use decay 99 for constant-gain candidates. This choice requires a
+separate check after Note Off. All added pads use attack 0, filter
+frequency 99, main output, no mix EQ and no effect send.
+
+| Program | Drum pad | Index | Level | Pan | Tune | Decay | Method |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 00 | 10 | 369 | 78 | 41 | -1 | 99 | 60, 20 |
+| 38 | 5 | 196 | 89 | 24 | +2 | 99 | 60, 20 |
+| 39 | 11 | 390 | 80 | 61 | +1 | 99 | 60, 20 |
+| 41 | 4 | 184 | 42 | 23 | +0 | 99 | 20 |
+| 41 | 11 | 373 | 62 | 77 | +0 | 99 | 20 |
+| 45 | 4 | 186 | 65 | 40 | +0 | 99 | 20 |
+| 45 | 12 | 377 | 72 | 63 | +1 | 99 | 60, 20 |
+| 46 | 11 | 380 | 77 | 65 | +0 | 99 | 20 |
+| 48 | 4 | 184 | 35 | 33 | +1 | 99 | 20 |
+| 48 | 10 | 351 | 63 | 39 | +0 | 99 | 20 |
+| 50 | 4 | 217 | 77 | 23 | +0 | 25 | 120 decay |
+| 57 | 5 | 205 | 74 | 24 | +0 | 35 | 120 decay |
+| 61 | 5 | 205 | 71 | 24 | +0 | 35 | 120 decay |
+| 61 | 11 | 374 | 37 | 61 | +0 | 99 | 20 |
+| 64 | 5 | 205 | 85 | 24 | +0 | 35 | 120 decay |
+| 66 | 11 | 389 | 90 | 61 | +0 | 99 | 20 |
+| 68 | 10 | 343 | 74 | 29 | -1 | 99 | 60, 20 |
+| 73 | 12 | 377 | 65 | 50 | +1 | 99 | 60, 20 |
+| 77 | 4 | 184 | 44 | 33 | +0 | 99 | 60, 20 |
+| 77 | 5 | 210 | 75 | 33 | +0 | 99 | 60, 20 |
+| 78 | 7 | 539 | 99 | 23 | +1 | 99 | 60, 20 |
+| 78 | 8 | 529 | 99 | 50 | -3 | 99 | 60, 20 |
+| 78 | 9 | 575 | 99 | 76 | +12 | 99 | 60, 20 |
+| 78 | 12 | 576 | 82 | 60 | -3 | 99 | 60, 20 |
+| 79 | 2 | 124 | 70 | 50 | +2 | 99 | 60, 20 |
+| 82 | 2 | 127 | 99 | 50 | +1 | 99 | 60, 20 |
+| 85 | 8 | 534 | 68 | 35 | -4 | 99 | 60, 20 |
+| 85 | 11 | 526 | 90 | 50 | +4 | 99 | 60, 20 |
+| 86 | 11 | 401 | 99 | 61 | +1 | 99 | 60, 20 |
+| 88 | 8 | 527 | 94 | 50 | -12 | 99 | 60, 20 |
+| 88 | 9 | 549 | 65 | 76 | -1 | 99 | 20 |
+| 88 | 11 | 521 | 68 | 46 | +1 | 99 | 60, 20 |
+| 94 | 6 | 207 | 46 | 33 | +2 | 99 | 60, 20 |
+| 94 | 10 | 347 | 80 | 39 | -1 | 99 | 60, 20 |
+| 94 | 12 | 354 | 84 | 59 | -2 | 99 | 60, 20 |
+| 98 | 6 | 459 | 80 | 24 | +0 | 99 | 20 |
+
+The new assignments span 23 programs and 31 multisample indices.
+The aligned image SHA-256 is
+`321fd01d927fd3e43db541fc8fb2e4b0928d70981a5e731a94a5314c6b222eeb`.
+All 999 sample records are unchanged. The image has 262 bytes free.
+Across 100 programs, 6,627 targets are mapped, 1,233 have no explicit
+assignment, 111 lack a layer and 129 have provisional shared PCM.
+These counts describe mapping coverage only.

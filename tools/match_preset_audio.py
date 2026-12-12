@@ -51,7 +51,10 @@ def comparison_key(manifest, take):
     return key, take["velocity"], controls
 
 
-def load_attack(path, take, *, clip_frames=CLIP_FRAMES):
+def load_attack(path, take, *, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
+    """Apply a signed linear calibration before the absolute onset floor and return the scaled clip."""
+    if not np.isfinite(calibration_gain) or calibration_gain == 0:
+        raise ValueError("expected a finite nonzero calibration gain")
     wav_path = path.parent / take["file"]
     if file_hash(wav_path) != take["sha256"]:
         raise ValueError(f"recording hash changed for {wav_path}")
@@ -67,6 +70,8 @@ def load_attack(path, take, *, clip_frames=CLIP_FRAMES):
     if frames < PRE_ROLL + clip_frames:
         raise MissingAttack("recording ends inside the comparison window")
     samples = np.asarray(stereo_pcm(raw), dtype=np.float32).T / FULL_SCALE
+    if calibration_gain != 1.0:
+        samples = samples.astype(np.float64) * calibration_gain
     bin_width = RATE // 1000
     span = samples[: len(samples) // bin_width * bin_width]
     powers = np.mean(span.reshape(-1, bin_width, 2) ** 2, axis=(1, 2))
