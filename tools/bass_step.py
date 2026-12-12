@@ -225,6 +225,46 @@ def fit_step(rate, interval, loop_frames, period):
                 root_step=root, original_step=original, target_step=target, fitted_step=fitted_step)
 
 
+def verify_retuned_source(before, after, original_voices, updated_voices, name):
+    """Verify the packed record and every pre-existing use of a shared bass sample.
+
+    Pass the same ordered set of existing multisamples on both sides,
+    excluding the program destinations being reconstructed.
+    """
+    frames, rate, channels, width, loop = SAMPLE.unpack_from(before)
+    new_rate = SAMPLE.unpack_from(after)[1]
+    expected = SAMPLE.pack(frames, new_rate, channels, width, loop)
+    if after[:SAMPLE.size] != expected or before[SAMPLE.size:] != after[SAMPLE.size:]:
+        raise ValueError("rate change altered packed PCM or loop metadata")
+    checked = 0
+    for old, new in zip(original_voices, updated_voices, strict=True):
+        slots = [i for i, layer in enumerate(old["layers"]) if layer["sample"] == name]
+        if slots != [i for i, layer in enumerate(new["layers"]) if layer["sample"] == name]:
+            raise ValueError("shared bass layer moved or disappeared")
+        if not slots:
+            continue
+        if old["kind"] != "bass" or new["kind"] != "bass":
+            raise ValueError("expected a bass-only source")
+        if {k: v for k, v in old.items() if k != "layers"} != {k: v for k, v in new.items() if k != "layers"}:
+            raise ValueError("multisample settings changed")
+        for i in slots:
+            a, b = old["layers"][i].copy(), new["layers"][i].copy()
+            old_tune, new_tune = a.pop("tuning_cents", 0), b.pop("tuning_cents", 0)
+            if a != b or a.get("velocity_to_tune", 0):
+                raise ValueError("expected unchanged layers without velocity tuning")
+            low, high = a["keys"]
+            if not 0 <= low <= high <= 127:
+                raise ValueError("invalid key interval")
+            for key in range(low, high + 1):
+                shift = 100 * (key - a["root"])
+                if phase_step(rate, shift + old_tune) != phase_step(new_rate, shift + new_tune):
+                    raise ValueError(f"rate change altered playback step on key {key}")
+                checked += 1
+    if not checked:
+        raise ValueError("no existing bass layer to verify")
+    return checked
+
+
 def candidate(plan, directory, name, note, period):
     """Fit only exact, untuned layers sharing one loop and one root."""
     result = deepcopy(plan)

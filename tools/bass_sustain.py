@@ -59,6 +59,31 @@ def detuned_partials(single, pair, frequency):
     return rows
 
 
+def fit_detuned_mix(single, pair, offsets_cents, shift, *, first, stop):
+    """Fit two gains on a held interval using the measured attack alignment.
+
+    The shift is in pair frames before transposition. Do not extrapolate
+    the single voice beyond the captured interval or normalize the gains.
+    """
+    source, target = (np.asarray(signal, dtype=float) for signal in (single, pair))
+    offsets = np.asarray(offsets_cents, dtype=float)
+    if (any(s.ndim != 1 or not np.isfinite(s).all() for s in (source, target))
+            or offsets.shape != (2,) or not -100 <= offsets[0] < 0 < offsets[1] <= 100
+            or not np.isfinite(shift) or type(first) is not int or type(stop) is not int
+            or not 0 <= first < stop <= len(target) or stop - first < WINDOW):
+        raise ValueError("expected a held mono interval and two opposite pitch offsets")
+    positions = (np.arange(first, stop)[:, None] + shift) * 2 ** (offsets / 1200)
+    if positions.min() < 0 or positions.max() > len(source) - 1:
+        raise ValueError("incomplete source for detuned pair")
+    voices = np.interp(positions, np.arange(len(source)), source)
+    observed = target[first:stop]
+    gains, _, rank, _ = np.linalg.lstsq(voices, observed, rcond=None)
+    fitted = voices @ gains
+    if rank != 2 or min(observed.std(), fitted.std(), *voices.std(axis=0)) < FLOOR:
+        raise ValueError("inaudible or unresolved detuned voices")
+    return dict(gains=gains.tolist(), correlation=float(np.corrcoef(observed, fitted)[0, 1]))
+
+
 def compare_partials(reference, rendered, gate, *, minimum_hz=35):
     """Track the strongest sustained partial in each signal up to Note Off.
 
