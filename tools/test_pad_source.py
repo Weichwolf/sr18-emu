@@ -14,6 +14,24 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_anchor_extension_preserves_the_attack_and_zero_endpoints(self):
+        import numpy as np
+        from pad_source import encode_anchor
+        from sound_rom import PLAYER_RATE
+
+        time = np.arange(RATE // 2) / RATE
+        audio = np.column_stack([0.1 * np.sin(2 * np.pi * hz * time) for hz in (230, 370)])
+        for rate in (4450, 22050, PLAYER_RATE):
+            short = encode_anchor(audio[:RATE // 4], rate, 6)
+            long = encode_anchor(audio, rate, 6)
+            self.assertGreater(len(long), len(short))
+            self.assertGreater(np.max(short), 5000)
+            self.assertEqual(long.shape[1], 1)
+            self.assertFalse(np.any(long[[0, -1]]))
+            np.testing.assert_array_equal(short[:len(short) // 2], long[:len(short) // 2])
+        with self.assertRaisesRegex(ValueError, "would clip"):
+            encode_anchor(audio, 22050, 30)
+
     def test_interpolation_loss_uses_one_bounded_stereo_gain(self):
         import numpy as np
         from pad_source import compensate_envelope
@@ -91,6 +109,13 @@ class PadSourceTest(unittest.TestCase):
             mono = prepare(manifest, digest, 36000, 8000, 0)
             self.assertEqual(mono.shape, (8000, 1))
             self.assertFalse(np.any(mono))
+            anchor = prepare(manifest, digest, 4450, None, 0, anchor_ms=100)
+            self.assertFalse(np.any(anchor))
+            with self.assertRaisesRegex(ValueError, "Note Off"):
+                prepare(manifest, digest, 4450, None, 0, anchor_ms=300)
+            for invalid in (dict(stereo=True), dict(highpass_hz=10), dict(compensate=True)):
+                with self.assertRaisesRegex(ValueError, "anchor fit"):
+                    prepare(manifest, digest, 4450, None, 0, anchor_ms=100, **invalid)
             data[stop:] = 2000000
             changed = save()
             np.testing.assert_array_equal(stereo, prepare(manifest, changed, 36000, 8000, 0, stereo=True))
