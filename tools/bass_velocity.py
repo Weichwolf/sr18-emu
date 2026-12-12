@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Propose discrete bass velocity layers from dry indexed hardware recordings."""
+
+import argparse
+from copy import deepcopy
+import json
+import math
+from pathlib import Path
+import wave
+
+import numpy as np
+
+from capture_audio import file_hash, validate_manifest
+from match_preset_audio import (
+    ALIGNMENT, PHASES, WINDOW, ReferenceAudio, comparison_key, load_attack, matching_blocker,
+)
+from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties, property_message, sound_message
+from sound_rom import LAYER_COUNT
+
+
+def window_errors(references, audio, offsets, expected):
+    """Compare each channel at the same fractional shift in both windows."""
+    starts = np.rint((offsets + ALIGNMENT) * PHASES).astype(int)
+    errors = []
+    for start in (0, WINDOW):
+        source = references.fractional_window(starts, start)
+        observed = audio[ALIGNMENT + start:ALIGNMENT + start + WINDOW].astype(np.float64)
+        observed -= observed.mean(axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            gain = 10 * np.log10(np.sum(observed**2, axis=0) / np.sum(source**2, axis=1))
+        errors.append(np.max(np.abs(gain - expected), axis=1))
+    return np.maximum(*errors)
+
+
+def indexed_events(path):
+    """Retain the dry selection preceding each note in a sample_capture timeline."""
+    controls = []
+    events = {}
+    previous = 0
+    for line in path.read_text(encoding="ascii").splitlines():
+        frame, size, *data = map(int, line.split())
+        if frame < previous or not data or size != len(data):
+            raise ValueError(f"invalid event in {path}")
+        previous = frame
+        if data[0] == 0xF0:
+            controls.append(bytes(data))
+        elif data[0] & 0xF0 == 0xC0:
+            controls.clear()
+        else:
+            events[frame, bytes(data)] = controls[-3:]
+    return events
+
+
+def screen(paths, index, note, anchor, velocities):
+    """Test a shared attack and linear velocity gain over two 60 ms windows."""
+    recordings = {}
+    controls = None
+    for path in paths:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        validate_manifest(path, manifest)
+        if manifest["profile"] != "dry":
+            raise ValueError(f"expected dry indexed takes in {path}")
+        if file_hash(path.parents[1] / "events.txt") != manifest["events_sha256"]:
+            raise ValueError(f"MIDI event hash mismatch in {path}")
+        events = indexed_events(path.parents[1] / "events.txt")
+        for take in manifest["samples"]:
+            velocity = take["velocity"]
+            if (take["layer"] != "bass" or take["requested_multisample_index"] != index
+                    or take["note"] != note or velocity not in (anchor, *velocities)):
+                continue
+            if not take["usable"] or matching_blocker(take):
+                raise ValueError(f"unusable velocity {velocity} in {path}")
+            selection = [sound_message("bass", take["pad"], index),
+                         property_message(dry_pad_properties("bass")), property_message(DRY_EFFECT_PROPERTIES)]
+            channel = take["channel"] - 1
+            on = take["midi_frame"], bytes((0x90 + channel, note, velocity))
+            off = take["note_off_frame"], bytes((0x80 + channel, note, 0))
+            if events.get(on) != selection or events.get(off) != selection:
+                raise ValueError(f"indexed MIDI selection or gate mismatch in {path}")
+            settings = comparison_key(manifest, take)[2]
+            if controls is not None and settings != controls:
+                raise ValueError("pad, effect or preamp settings differ")
+            controls = settings
+            recordings.setdefault(velocity, []).append((take["sha256"], load_attack(path, take)[0]))
+
+    for velocity in (anchor, *velocities):
+        if velocity not in recordings:
+            raise ValueError(f"missing velocity {velocity} for index {index}, note {note}")
+    references = ReferenceAudio([audio for _, audio in recordings[anchor]])
+    results = []
+    for velocity in velocities:
+        expected = 20 * math.log10(velocity / anchor)
+        for digest, audio in recordings[velocity]:
+            offsets, early, late, gain = references.compare(audio, fractional=True)
+            errors = window_errors(references, audio, offsets, expected)
+            for i, (reference, _) in enumerate(recordings[anchor]):
+                error = float(gain[i]) - expected
+                if not (abs(offsets[i]) < ALIGNMENT and early[i] >= 0.995 and late[i] >= 0.995
+                        and errors[i] <= 0.5):
+                    raise ValueError(f"velocity {velocity} failed the shared attack or gain screen")
+                results.append(dict(velocity=velocity, reference_sha256=reference, take_sha256=digest,
+                                    attack_correlation=float(early[i]), second_correlation=float(late[i]),
+                                    gain_db=float(gain[i]), gain_error_db=error,
+                                    max_channel_error_db=float(errors[i])))
+    return results
+
+
+def candidate(plan, index, note, anchor, velocities, paths):
+    if not 0 <= index < len(plan["multisamples"]) or not 0 <= note <= 127:
+        raise ValueError("invalid multisample index or note")
+    if (not velocities or len(set(velocities)) != len(velocities) or anchor in velocities
+            or any(not 1 <= v <= 127 for v in (anchor, *velocities))):
+        raise ValueError("expected distinct velocities in 1–127")
+    voice = plan["multisamples"][index]
+    if voice["kind"] != "bass":
+        raise ValueError("expected a bass multisample")
+    layers = voice["layers"]
+    if len(layers) + len(velocities) > LAYER_COUNT:
+        raise ValueError("insufficient layer slots")
+
+    def selected(velocity):
+        return [layer for layer in layers if layer["keys"][0] <= note <= layer["keys"][1]
+                and layer["velocity"][0] <= velocity <= layer["velocity"][1]]
+
+    sources = selected(anchor)
+    if len(sources) != 1 or not 1 <= sources[0].get("level", 99) <= 99:
+        raise ValueError("expected one playable anchor layer")
+    if any(selected(v) for v in velocities):
+        raise ValueError("a requested note and velocity is already assigned")
+    evidence = screen(paths, index, note, anchor, velocities)
+    output = deepcopy(plan)
+    updated = output["multisamples"][index]["layers"]
+    for v in velocities:
+        updated.append(dict(deepcopy(sources[0]), keys=[note, note], velocity=[v, v]))
+    # Preserve the order of existing overlapping layers.
+    if len(layers) == 1:
+        updated.sort(key=lambda layer: layer["velocity"])
+    return output, evidence
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("plan", type=Path)
+    parser.add_argument("output", type=Path, help="New plan beside the input to retain relative WAV paths")
+    parser.add_argument("--index", type=int, required=True)
+    parser.add_argument("--note", type=int, required=True)
+    parser.add_argument("--anchor", type=int, required=True)
+    parser.add_argument("--velocity", type=int, action="append", required=True)
+    parser.add_argument("--manifest", type=Path, action="append", required=True)
+    args = parser.parse_args()
+    try:
+        if args.output.parent.resolve() != args.plan.parent.resolve():
+            raise ValueError("write the candidate beside the input plan")
+        plan = json.loads(args.plan.read_text(encoding="utf-8"))
+        result, evidence = candidate(plan, args.index, args.note, args.anchor, args.velocity, args.manifest)
+        with args.output.open("x", encoding="utf-8") as stream:
+            json.dump(result, stream, indent=2)
+            stream.write("\n")
+        print(json.dumps(evidence, indent=2, allow_nan=False))
+    except (OSError, KeyError, IndexError, ValueError, TypeError, EOFError, wave.Error) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

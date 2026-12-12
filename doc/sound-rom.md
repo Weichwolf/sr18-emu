@@ -733,6 +733,38 @@ attack for `393` at velocity 48 could not be aligned above the pre-roll level.
 Two fresh repeats matched the new attack above 0.99951. The three sessions at
 44.1 kHz and 512 frames recorded zero xruns and zero dropped MIDI events.
 
+### Testing discrete bass velocities
+
+Use `tools/bass_velocity.py` to propose additional velocity layers at one
+measured MIDI key. Supply dry indexed manifests for the existing anchor
+and the requested velocities. The output plan goes beside the original
+so relative sample paths still resolve. For example, with the local
+recordings for index 600, run the following from the repository root.
+
+```sh
+c=build/local/captures
+python3 tools/bass_velocity.py build/local/bank-plan.json build/local/bass-trial.json \
+  --index 600 --note 60 --anchor 80 --velocity 48 --velocity 112 \
+  --manifest "$c/sr18-indexed-bass-note60-for-kits-00-02/extracted/manifest.json" \
+  --manifest "$c/sr18-dry-bass-note60-extended-v48/extracted/manifest.json" \
+  --manifest "$c/sr18-dry-bass-note60-extended-v112/extracted/manifest.json" \
+  > build/local/bass-trial-evidence.json
+```
+
+The screen checks the MIDI selection and gate, event and WAV hashes, dry
+controls and preamp settings. It aligns each attack to the anchor within
+6 ms at 1/16-frame resolution. Every pair must reach 0.995 stereo
+correlation in both 60 ms windows. In each window, the RMS gain of each
+channel after mean removal must agree with the velocity ratio within
+0.5 dB. The new layers reuse the anchor's PCM and tuning at exactly the
+requested key and velocities. The tool rejects overlaps, ambiguous
+anchors and plans that would exhaust the 16 slots before all additions
+fit. No intermediate velocities are inferred.
+
+Freeze the rebuilt image before comparing independent preset captures.
+The screen cannot establish sustain, release, stock effects or the
+original factory velocity boundaries.
+
 ### Reusing PCM across velocity layers
 
 The Alesis manual describes changes in timbre with playing strength and
