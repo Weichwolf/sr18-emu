@@ -68,3 +68,40 @@ class JackOffsetsTest(unittest.TestCase):
         for field in ("XRuns", "missing audio periods", "dropped MIDI events", "preparation periods"):
             self.log = original.replace(field + ": 0", field + ": 1")
             self.assertFalse(self.score()["offset_probe_passed"], field)
+
+    def test_reference_origin_and_silent_onset(self):
+        import numpy as np
+        from jack_offsets import PERIOD, WRAP, analyze
+
+        self.score()
+        # Capture begins two periods after activation across a wrapping clock.
+        first = WRAP - 8192
+        log = self.log.replace(str(first), str(first - 2 * PERIOD)).replace("23001", "23003")
+        reference = np.pad(self.samples, ((2 * PERIOD, 0), (0, 0)))
+        exact = analyze(self.audio, self.events, log, reference)
+        self.assertTrue(exact["offset_probe_passed"])
+        self.assertEqual(exact["reference"]["live_minus_reference_frames"], [0] * PERIOD)
+        hit = self.notes[5] + 210
+        self.audio["pcm"][hit // PERIOD] = 0
+        self.audio["pcm"][hit // PERIOD + 1, 0, 0] = 0.5
+        comparison = analyze(self.audio, self.events, log, reference)["reference"]
+        self.assertEqual(comparison["silent_onset_offsets"], [5])
+        self.assertEqual(comparison["live_minus_reference_frames"][5], PERIOD - hit % PERIOD)
+        self.assertEqual(comparison["differing_periods"], 2)
+        self.assertEqual(comparison["silent_differences"], 1)
+        self.assertAlmostEqual(comparison["p99_ms"], 210 / 44.1)
+
+    def test_exact_reference_required_even_when_all_onsets_match(self):
+        from jack_offsets import analyze
+
+        self.score()
+        reference = self.samples.copy()
+        reference[0, 0] = -0.0
+        result = analyze(self.audio, self.events, self.log, reference)
+        self.assertFalse(result["offset_probe_passed"])
+        self.assertEqual(result["reference"]["differing_periods"], 1)
+        with self.assertRaisesRegex(ValueError, "reference"):
+            analyze(self.audio, self.events, self.log, reference[:-1])
+        reference[-1, 1] = float("nan")
+        with self.assertRaisesRegex(ValueError, "reference"):
+            analyze(self.audio, self.events, self.log, reference)

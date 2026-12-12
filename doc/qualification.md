@@ -7170,3 +7170,35 @@ were silent on the JACK side. There were no clock discontinuities.
 The smaller backlog restores onset coverage in this run. The latency,
 continuity and bitwise comparison still fail LIVE. This test uses
 software ports only and leaves physical converter timing open.
+
+#### Separating missing attacks from firmware response
+
+For the same session, run the reference with `--profile "$dir/profile"`.
+Then run the following command with NumPy available.
+
+```sh
+python3 tools/jack_offsets.py "$dir" --reference "$dir/profile/reference.f32"
+```
+
+The reference starts at emulator activation, which can precede the
+capture. Compare the exact stereo bits at each captured timestamp and
+apply the same silence and onset tests to both signals. Positive
+`live_minus_reference_frames` means the live onset was later. A null
+entry means one or both onsets could not be measured. Report a silent
+onset loss only when the period containing the reference attack was
+captured, was all zero and differed from the reference. A timestamp
+gap alone is insufficient. A supplied reference with any mismatch
+fails the probe, even when the onsets agree.
+
+At origin 236672 the uninterrupted reference has 64 measurable
+onsets at 202–211 frames including the one-period output buffer.
+Its p99 is 4.7703 ms. Of the 64 live onsets, 57 match exactly.
+All seven late onsets coincide with a silent period at the expected
+attack. The following delays are relative to the reference.
+
+| MIDI offset (frames) | 3 | 19 | 21 | 28 | 36 | 38 | 48 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Additional frames | 428 | 219 | 283 | 22 | 14 | 1293 | 324 |
+
+The worst loss delays detection by 29.32 ms. Retain every offset
+in the live p99. The reference timing alone cannot qualify LIVE.
