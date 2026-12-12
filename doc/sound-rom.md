@@ -1183,6 +1183,89 @@ Of 8,100 targets, 6,010 are mapped, 129 have provisional shared PCM,
 1,797 lack an explicit assignment and 164 lack a matching layer.
 See the [independent comparison](qualification.md#tuned-percussion-pad-8).
 
+### Tuned percussion pad 12
+
+The dry sound and kit gain comparisons point to index 457 for slot
+24 in seven more programs. The untransposed and bypassed attacks
+suggest +1 semitone. Record velocity 80 dry with that tuning and
+again with factory pad controls and master effects bypassed. Repeat
+programs 48, 53 and 77 with a second gate and include velocity 112.
+Keep the same preamp settings. Use the original firmware level table
+and the 0.12 dB gain tolerance.
+
+```sh
+python3 tools/fit_pad_mix.py "$firmware" --consensus \
+  --dry "$dry80" --dry "$dry80_112" \
+  --observed "$bypass80" --observed "$bypass80_112"
+```
+
+The optional consensus groups by profile, program, layer, pad and
+note. For each observed WAV hash, collect all settings compatible
+with any dry reference at the same velocity. Intersect the nonempty
+sets across distinct observed WAVs. A conflict means that matched
+takes have no common setting. Inspect the unmatched hashes separately.
+A single compatible setting estimates the controls only for matched
+takes. It does not establish a sound ID or validate the other velocities.
+
+| Program | Level | Pan | Tune | Matched / observed |
+| ---: | ---: | ---: | ---: | ---: |
+| 48 | 86 | 23 | +1 | 2/3 |
+| 53 | 89 | 29 | +1 | 2/3 |
+| 71 | 71 | 26 | +1 | 1/1 |
+| 72 | 85 | 29 | +1 | 1/1 |
+| 76 | 70 | 28 | +1 | 1/1 |
+| 77 | 88 | 19 | +1 | 1/3 |
+| 94 | 88 | 29 | +1 | 1/1 |
+
+All four unmatched observations missed the 0.995 waveform correlation
+threshold in at least one attack window. Only velocity 112 matched
+for program 77. Assign these seven slots to MD000457 with attack 0,
+decay 99, filter 99 and output, EQ and send 0 for the bypass test.
+Leave programs 08 and 27 at tune 0 and decay 0. The resulting image
+with the previous PCM has SHA-256
+`008fadd7f63445136be7484da875ed59e7eadecd6a8b6a4514bc6f6184b4c2ff`.
+
+The [independent gate tests](qualification.md#percussion-pad-12-with-index-457)
+showed that the existing PCM ended too early. Fit two longer mono records
+with `tools/pad_source.py`. Keep the name D457V080 for the second slot,
+which serves velocities 80 and 112. Its new source is a louder velocity-112
+strike. Remove the previous `source_gain_db` from both records since the
+fit includes the gain. Use the following parameters before aligning the
+zero crossings.
+
+| Record | Source velocity | Rate Hz | Frames | Gain dB |
+| --- | ---: | ---: | ---: | ---: |
+| D457V048 | 48 | 22,050 | 9,261 | 12.70126156657738 |
+| D457V080 | 112 | 21,000 | 38,850 | 5.341612341406989 |
+
+Use the original indexed dry velocity-48 WAV
+`d46bf026863d673ae9da381bb4407786c590010c9a4367a3737625e9b41ed82f`.
+For the upper layer, record three dry strikes with a 3,000 ms gate and
+3,750 ms window on program 00, drum pad 1, MIDI channel 10, note 36.
+Use the first take
+`8c338130f65de11df5945d793014ecaa28e806a79b4cfd64cc9fcc32c1115baf`.
+Also set decay 99 on slot 24 in programs 08 and 27. The aligned result
+has SHA-256
+`18b6064705782dcff8a5b767d8870e9173fda852b7a70fcdd7569e101549172c`.
+The rates above are storage choices for this reconstruction. The
+factory PCM rates remain unknown.
+
+For the low-frequency noise trial add `--highpass-hz 70` only when
+fitting D457V080. The optional filter operates on the held 44.1 kHz
+segment before downmix and resampling. It applies the same real gain
+`f^4 / (f^4 + cutoff^4)` to both channel spectra with at least one
+second of zero padding. The cutoff is the half-amplitude point. The
+default leaves both channels unfiltered. This trial changes only one
+packed sample relative to the unfiltered image and has SHA-256
+`9849f9852291934ace432e6f4dd00a35b116323d6d5abe56d2217ea725dbd646`.
+
+Keep the filtered image for further work. Of the 993 sample records,
+only D457V048 and D457V080 changed relative to the previous bass image.
+The packed endpoints and loop entries are zero. The 32 MiB image has
+2,400 bytes free. The 100-program grid gains 21 mapped targets and
+now has 6,033 mapped, 129 provisional, 1,776 without an explicit
+assignment and 162 without a matching layer.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

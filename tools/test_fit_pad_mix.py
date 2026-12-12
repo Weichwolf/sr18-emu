@@ -8,6 +8,35 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the pad mix fitter")
 class FitPadMixTest(unittest.TestCase):
+    def test_consensus_counts_observations_and_keeps_conflicts_and_misses(self):
+        from fit_pad_mix import pad_consensus
+
+        a = dict(level=86, pan=23, tune=1)
+        b = dict(level=82, pan=29)
+
+        def strike(digest, velocity, *options, profile="preset-bypass"):
+            return dict(profile=profile, program=48, layer="percussion", pad=12, note=72,
+                        velocity=velocity, observed_sha256=digest,
+                        comparisons=[dict(candidates=[option]) for option in options])
+
+        first = strike("first", 80, a, b)
+        second = strike("second", 112, a)
+        missed = strike("missed", 48)
+        stock = strike("stock", 80, b, profile="stock")
+        bypass, other = pad_consensus([first, first, missed, second, stock])
+        self.assertEqual(bypass["matched"], 2)
+        self.assertEqual(bypass["candidates"], [a])
+        self.assertEqual(bypass["unmatched_sha256"], ["missed"])
+        self.assertFalse(bypass["conflict"])
+        self.assertEqual(other["candidates"], [dict(b, tune=0)])
+        conflict, = pad_consensus([second, strike("third", 80, b)])
+        self.assertTrue(conflict["conflict"])
+        self.assertEqual(conflict["candidates"], [])
+        empty, = pad_consensus([missed])
+        self.assertFalse(empty["conflict"])
+        self.assertEqual(empty["matched"], 0)
+        self.assertEqual(empty["candidates"], [])
+
     def test_recovers_level_and_pan_with_or_without_a_muted_channel(self):
         import numpy as np
         from fit_pad_mix import fit_pair, pan_ratios

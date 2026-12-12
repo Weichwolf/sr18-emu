@@ -14,6 +14,23 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_rumble_filter_preserves_phase_and_rejects_invalid_cutoffs(self):
+        import numpy as np
+        from pad_source import remove_rumble
+
+        time = np.arange(RATE) / RATE
+        tones = np.column_stack([np.sin(2 * np.pi * f * time) for f in (20, 70, 2580)])
+        signal = np.column_stack([tones.sum(axis=1), -tones.sum(axis=1)])
+        result = remove_rumble(signal, 70)
+        self.assertEqual(result.shape, signal.shape)
+        np.testing.assert_allclose(result[:, 0], -result[:, 1], atol=1e-12)
+        middle = slice(RATE // 5, -RATE // 5)
+        expected = tones @ np.array([1 / (1 + (70 / f) ** 4) for f in (20, 70, 2580)])
+        np.testing.assert_allclose(result[middle, 0], expected[middle], atol=1e-9)
+        for cutoff in (0, -1, RATE // 2):
+            with self.assertRaisesRegex(ValueError, "frequency"):
+                remove_rumble(signal, cutoff)
+
     def test_stereo_phase_and_held_window(self):
         import numpy as np
         from pad_source import prepare

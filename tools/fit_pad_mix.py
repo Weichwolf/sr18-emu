@@ -159,6 +159,31 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
             "gain_tolerance_db": tolerance, "takes": results}
 
 
+def pad_consensus(takes):
+    """Combine alternative dry matches per observation before comparing repeated strikes."""
+    fields = ("profile", "program", "layer", "pad", "note")
+    groups = defaultdict(dict)
+    for take in takes:
+        key = tuple(take[field] for field in fields)
+        options = groups[key].setdefault(take["observed_sha256"], set())
+        for comparison in take["comparisons"]:
+            for controls in comparison.get("candidates", []):
+                options.add((controls["level"], controls["pan"], controls.get("tune", 0)))
+
+    results = []
+    for key, observations in sorted(groups.items()):
+        matches = [options for options in observations.values() if options]
+        common = set.intersection(*matches) if matches else set()
+        candidates = [dict(level=level, pan=pan, tune=tune) for level, pan, tune in sorted(common)]
+        results.append(dict(zip(fields, key, strict=True)) | {
+            "matched": len(matches),
+            "unmatched_sha256": sorted(h for h, options in observations.items() if not options),
+            "conflict": bool(matches and not common),
+            "candidates": candidates,
+        })
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("firmware", type=Path)
@@ -166,12 +191,16 @@ def main():
     parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
     parser.add_argument("--gain-tolerance-db", type=float, default=0.12)
     parser.add_argument("--fit-tune", action="store_true", help="Fit pad tuning from -12 to +12 semitones")
+    parser.add_argument("--consensus", action="store_true",
+                        help="Report common pad controls across matched observations and list unmatched takes")
     args = parser.parse_args()
     if not math.isfinite(args.gain_tolerance_db) or args.gain_tolerance_db <= 0:
         parser.error("expected a finite positive gain tolerance")
     try:
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
                               fit_tune=args.fit_tune)
+        if args.consensus:
+            result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))
