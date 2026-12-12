@@ -3948,3 +3948,57 @@ loops and existing multisample definitions are unchanged. The grid
 has 6,870 mapped rows, 990 without an explicit assignment, 129 with
 provisional shared PCM and 111 missing a layer. See the
 [independent comparisons](qualification.md#independent-pad-checks-for-programs-2936).
+
+### Checking reference gain and short records in programs 31 and 34
+
+Run `tools/audit_drum_gain.py` with firmware 1.02, the extended
+index 297 diagnostic ROM (`79b3fd46`) and `e5f22d86`. Compare the
+packed kit 00 headers. The drum reference changed from 84 to 98,
+corresponding to 14,630 and 26,624 in the firmware gain table. The
+tool reports layers with identical slot settings, voice modulation
+controls and packed sample records across the two images. It ignores
+directory relocation and excludes bass voices.
+
+The 17 matching drum records are candidates for investigation.
+An unchanged record alone does not establish its calibration history.
+For D297V080 the earlier velocity-to-start experiment used the old
+reference and the independent program 34 comparison measured a
+5.10 dB excess. Set its `source_gain_db` to
+`20 log10(14630 / 26624)`, or −5.200579569706381 dB. Preserve the
+22,255 Hz source, all 34,939 frames and start depth 6.
+
+Refit D141V080 and D361V080 from the original velocity-80 dry sources
+with `pad_source.py --anchor-ms` and 13.464995931538521 dB before
+applying the plan gain. Use mono and aligned zero crossings.
+
+| Record | Rate Hz | Anchor ms | Frames | Plan gain dB |
+| --- | ---: | ---: | ---: | ---: |
+| D141V080 | 19000 | 295 | 5606 | −5.200579569706381 |
+| D361V080 | 32900 | 1340 | 44086 | −5.380579569706381 |
+
+For 361 the first trial at 38,800 Hz retained the first 37,466
+frames of the previous sample. Its first 50 ms exceeded the measured
+level by 0.74–0.76 dB. The final fit uses 0.18 dB attenuation across
+the source to reduce the note error while preserving the envelope.
+The lower rate also fits the extended record without reducing any
+mapped stereo sample to mono.
+
+Set `channels` to 1 for D225V048 and D226V048. Both are absent from
+the current preset grid. The channel correlations before conversion
+were 0.999896 and 0.999968. Averaging saves 9,394 and 8,622 bytes.
+In the intermediate image `d1e1bb0f`, the
+conversion alone produced nearly identical planes.
+The maximum difference from either original plane is seven PCM16
+units and the RMS error is below 1.96 units for both records.
+
+Three direct comparisons of 226 showed a repeatable 0.505 dB excess
+in both the initial stereo image and the intermediate mono image.
+Subtract a further 0.505 dB from the plan gain for D226V048 alone.
+The combined channel and level change gives a maximum difference of
+219 units and an RMS difference of 27.224 units from the stereo image.
+
+The aligned image has SHA-256
+`53bb7fde9aad0f4d2d74d111fcca3f59d27e57f2fa928b3bbe969d742466ce52`
+and 306 bytes free. Only the five named records changed. All looped
+records are byte-identical, all 999 records retain zero endpoints and
+the 8,100 mapping rows are unchanged. Nine rows now use revised PCM.
