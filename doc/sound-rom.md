@@ -511,6 +511,14 @@ move the cut by up to 16 ms. When the channels lack a shared natural crossing
 in that range, a short common taper brings both to zero at the selected seam.
 Edge alignment preserves the rate and the timing between channels.
 
+Set `"match_loop_entry": true` on a looped sample to require the same
+crossing direction on first entry and on each wrap. This enables edge
+alignment for that sample even without the global option. Each channel
+must pass independently at the same frame. The builder rejects a missing
+crossing and checks the signs again after all tapers. A wrap alone can
+look correct even if the first pass touches zero and turns back, as in
+the initial B622N060 cut with values −5, 0, −6.
+
 - Each sample has a `name`, a `wav` path and a `sha256` of the complete WAV.
   Use mono or stereo 16-bit or 24-bit PCM. `frames` gives the first frame and
   the exclusive end frame in the WAV. `loop_frame`, if supplied, is a frame
@@ -1760,6 +1768,33 @@ and each declared loop starts at zero. The final image has 996 entries,
 3,030 bytes free and SHA-256
 `13025254f7895972c45f8b40de523a6c70ac3783bcf5239743d26e6cbb6c2208`.
 All 993 other surviving records are byte-identical to the starting bank.
+
+### Three key 60 bass roots
+
+Start from the [bass 610 pitch correction](qualification.md#bass-610-pitched-playback)
+image `4c4d4f7c7e31c3d52da70d0d6311f5a35134cb09ca93ba0f32dd544b465001d2`.
+Set `channels` to 1 on B587N052, B616N052 and B622N052. Their stereo
+channels correlate above 0.9999 with less than 0.004 dB RMS difference.
+Use `match_loop_entry` on these records and the three new ones below.
+
+Record each dry indexed source at key 60 and velocity 80 with a 9 s
+gate and 4 s tail at 44.1 kHz. Run `bass_source.py` with the indicated
+lead and period in capture frames, rate bounds 37500 and 39800 and
+gain 14.105803030820947 dB. Keep the entire fitted WAV, including the
+1 ms guard. Apply the additional gain via `source_gain_db` before
+packing with `--zero-crossings`. Set root and key to 60, level to 99
+and add individual layers at velocities 48, 80 and 112.
+
+| Program | Sample | Lead | Period | Gain dB | Header Hz | Packed frames | Loop start |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 04 | B616N060 | 33075 | 3708.135147 | +0.354 | 39723 | 32962 | 29622 |
+| 09 | B622N060 | 17640 | 674.297608 | −0.716 | 39438 | 16337 | 15734 |
+| 17 | B587N060 | 24255 | 5057.910888 | +0.716 | 39568 | 26106 | 21568 |
+
+The local 32 MiB image has 999 records, 12,940 bytes free and SHA-256
+`486d1e9570a0c0568305b5fbddb86360770e614135201235883d9a6428fa848d`.
+The rates and levels describe this reconstruction. See the
+[hardware comparisons](qualification.md#three-key-60-bass-roots).
 
 ### Longer source for index 409
 

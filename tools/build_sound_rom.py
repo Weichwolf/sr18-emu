@@ -160,10 +160,14 @@ def wave_record(spec, directory, *, align_pcm=False):
             planes[start:stop:2] = raw[source_low::stride]
             planes[start + 1:stop:2] = raw[source_low + 1::stride]
     loop_index = None if loop is None else loop - first
-    if align_pcm:
+    match_entry = spec.get("match_loop_entry", False)
+    if type(match_entry) is not bool:
+        raise ValueError("match_loop_entry must be boolean")
+    if align_pcm or match_entry:
         from pcm_edges import zero_crossings
 
-        frames, planes, loop_index = zero_crossings(planes, frames, output_channels, output_rate, loop_index)
+        frames, planes, loop_index = zero_crossings(
+            planes, frames, output_channels, output_rate, loop_index, match_entry=match_entry)
     loop_word = NO_LOOP if loop_index is None else loop_index
     # Playback calibration changes the header only, after all PCM and loop edits.
     return SAMPLE.pack(frames, playback_rate, output_channels, 2, loop_word) + planes
