@@ -111,6 +111,31 @@ class FitPadMixTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "short decay"):
                 compare_pads(b"", [], [], 0.12, short_decay=True, **{option: True})
 
+    def test_decay_windows_use_adjacent_audible_audio_after_alignment(self):
+        import numpy as np
+        from fit_pad_mix import compare_pads, decay_loss, fit_short_decay, pan_ratios
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, RATE
+
+        ratios = pan_ratios([i * 310 for i in range(100)], 72, 50)
+        dry = np.random.default_rng(42).normal(0, 0.1, (CLIP_FRAMES, 2))
+        time = np.maximum(0, np.arange(CLIP_FRAMES) - ALIGNMENT)[:, None] / RATE
+        for ms in (20, 30, 40):
+            width = RATE * ms // 1000
+            observed = dry * ratios[72, 23] * 10 ** (-decay_loss(30) * time / 20)
+            observed[ALIGNMENT + 2 * width:] = 0
+
+            def candidates(window):
+                return fit_short_decay(dry, observed, ratios, 0.12, window_ms=window)["candidates"]
+
+            self.assertFalse(candidates(60))
+            self.assertIn((72, 23, 30), [(c["level"], c["pan"], c["decay"]) for c in candidates(ms)])
+            observed[ALIGNMENT + width:, 1] *= -1
+            self.assertFalse(candidates(ms))
+        with self.assertRaisesRegex(ValueError, "window length"):
+            candidates(0)
+        with self.assertRaisesRegex(ValueError, "requires short decay"):
+            compare_pads(b"", [], [], 0.12, decay_window_ms=20)
+
     def test_decay_steps_and_constant_gain_rejection(self):
         import numpy as np
         from fit_pad_mix import DECAY_FRAMES, decay_loss, fit_decay_pair, pan_ratios

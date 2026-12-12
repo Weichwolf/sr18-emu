@@ -23,6 +23,24 @@ class DecayTest(unittest.TestCase):
         for error in (.08, .001):
             self.assertIsNone(select([*scores[:3], scores[3] | dict(rms_error_db=error)]))
 
+    def test_short_fractional_comparison_of_a_fast_strike(self):
+        import numpy as np
+        from compare_pad_decay import FRAMES, compare
+        from match_preset_audio import ALIGNMENT, RATE
+
+        def strike(delay):
+            t = (np.arange(FRAMES) - ALIGNMENT - delay) / RATE
+            envelope = np.exp(-100 * np.maximum(0, t)) * np.clip(2000 * t, 0, 1)
+            mono = envelope * (np.sin(2 * np.pi * 2543 * t) + np.sin(2 * np.pi * 1331 * t))
+            return mono[:, None] * [0.01, 0.005]
+
+        original, shifted = strike(0), strike(0.375)
+        self.assertIsNone(compare(original, shifted)["rms_error_db"])
+        score = compare(original, shifted, short=True)
+        self.assertGreaterEqual(score["bins"], 4)
+        self.assertLess(score["rms_error_db"], 0.01)
+        self.assertGreater(compare(original, shifted * 0.9, short=True)["rms_error_db"], 0.9)
+
     def test_long_stereo_comparison(self):
         import numpy as np
         from capture_audio import file_hash, PRE_ROLL, RATE
@@ -52,6 +70,9 @@ class DecayTest(unittest.TestCase):
                                         frames=PRE_ROLL + RATE, file=wav.name, sha256=file_hash(wav)))
             path.write_text(json.dumps(manifest))
             self.assertEqual(analyze(path)["pads"][0]["decay"], 70)
+            short = analyze(path, short=True)
+            self.assertEqual(short["window_ms"], 10)
+            self.assertIsNone(short["pads"][0]["decay"])
             samples.pop()
             path.write_text(json.dumps(manifest))
             with self.assertRaisesRegex(ValueError, "both velocities"):

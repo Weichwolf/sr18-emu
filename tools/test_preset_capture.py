@@ -34,6 +34,26 @@ class PresetCaptureTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 plan(program, centers)
 
+    def test_percussion_decay_sweep_routes_edits_and_clips_code_range(self):
+        from pad_decay_capture import plan
+        from sample_capture import pad_selection, property_message
+
+        events, meta = plan(85, {12: 2}, layer="percussion", radius=2)
+        takes = meta["takes"]
+        self.assertEqual([t["test_decay"] for t in takes[::2]], [None, 1, 2, 3, 4])
+        self.assertTrue(all(t["layer"] == "percussion" and t["note"] == 80 for t in takes))
+        self.assertEqual(meta["program_change_channels"], [10])
+        messages = {f: bytes(data) for f, _, *data in events}
+        self.assertEqual(len(messages), len(events))
+        for t in takes[2::2]:
+            on = t["midi_frame"]
+            self.assertEqual(messages[on - 3 * RATE // 10], property_message(pad_selection("percussion", 12)))
+            self.assertEqual(messages[on - RATE // 5], property_message({44: t["test_decay"]}))
+            self.assertEqual(messages[on], bytes([0x99, 80, 64]))
+        for options in (dict(layer="bass"), dict(radius=0), dict(radius=98)):
+            with self.assertRaises(ValueError):
+                plan(85, {12: 2}, **options)
+
     def test_envelope_selection_checks_fields_and_includes_shared_pads(self):
         row = dict(program=1, layer="drum", pad=1, note=36, velocity=80,
                    status="shared_pcm", sample_indices=[1])

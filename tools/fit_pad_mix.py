@@ -152,8 +152,11 @@ def decay_loss(code):
     return -20 * math.log10(1 - step / (1 << 31)) * CORE_RATE / (8 * FRAME_CYCLES)
 
 
-def fit_short_decay(dry, observed, ratios, tolerance):
+def fit_short_decay(dry, observed, ratios, tolerance, *, window_ms=60):
     """Fit the envelope before testing waveform similarity on a short, fixed-pitch strike."""
+    if window_ms not in (20, 30, 40, 60):
+        raise ValueError("invalid decay window length")
+    width = RATE * window_ms // 1000
     if min(len(dry), len(observed)) < CLIP_FRAMES:
         raise MissingAttack("short decay fitting needs two full attack windows")
 
@@ -167,17 +170,17 @@ def fit_short_decay(dry, observed, ratios, tolerance):
     reference.prepare_subframes()
     # Apply decay to raw samples. Removing DC before shaping would modulate the offset.
     frames, phases = np.divmod(start, PHASES)
-    expected = np.stack([reference.fractional_samples(np.array([0]), frames, phases, offset)[0]
-                         for offset in (0, WINDOW)]).astype(np.float64)
-    actual = observed[ALIGNMENT:ALIGNMENT + 2 * WINDOW].reshape(2, WINDOW, 2).astype(np.float64)
+    expected = np.stack([reference.fractional_samples(np.array([0]), frames, phases, offset)[0, :width]
+                         for offset in (0, width)]).astype(np.float64)
+    actual = observed[ALIGNMENT:ALIGNMENT + 2 * width].reshape(2, width, 2).astype(np.float64)
     actual -= actual.mean(axis=1, keepdims=True)
     power = np.square(actual).sum(axis=1)
     candidates = []
     result = {"delay_frames": float(shift[0]), "candidates": candidates}
-    if np.any(power < FLOOR**2 * WINDOW):
+    if np.any(power < FLOOR**2 * width):
         return result
 
-    time = np.arange(2 * WINDOW).reshape(2, WINDOW, 1) / RATE
+    time = np.arange(2 * width).reshape(2, width, 1) / RATE
     with np.errstate(divide="ignore"):
         predicted = 20 * np.log10(ratios)
     for code in range(1, 99):
@@ -185,7 +188,7 @@ def fit_short_decay(dry, observed, ratios, tolerance):
         shaped -= shaped.mean(axis=1, keepdims=True)
         source = np.square(shaped).sum(axis=1)
         covariance = (shaped * actual).sum(axis=1)
-        if np.any(source < FLOOR**2 * WINDOW):
+        if np.any(source < FLOOR**2 * width):
             continue
         correlation = covariance / np.sqrt(source * power)
         if not np.all(correlation >= MINIMUM_CORRELATION):
@@ -253,7 +256,9 @@ def recordings(paths, profiles):
 
 def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False, rank_tune=False,
                  layer=None, pads=None, programs=None, velocities=None, dry_targets_only=False,
-                 short_attack=False, short_decay=False):
+                 short_attack=False, short_decay=False, decay_window_ms=None):
+    if decay_window_ms is not None and not short_decay:
+        raise ValueError("decay window requires short decay")
     if short_decay and (fit_tune or fit_decay or rank_tune or short_attack):
         raise ValueError("short decay requires a separate fixed-tuning comparison")
     if short_attack and (fit_tune or fit_decay or rank_tune):
@@ -320,7 +325,11 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                     if manifest["profile"] != "preset-bypass" or controls["43"] or controls["44"]:
                         raise ValueError("decay recovery requires bypass and zero dry attack and decay")
                     if short_decay:
-                        solution.update(fit_short_decay(dry_wave, observed_wave, ratios, tolerance))
+                        width_ms = 60 if decay_window_ms is None else decay_window_ms
+                        solution.update(fit_short_decay(dry_wave, observed_wave, ratios, tolerance,
+                                                        window_ms=width_ms))
+                        if decay_window_ms is not None:
+                            solution["decay_window_ms"] = width_ms
                     else:
                         solution.update(fit_decay_pair(dry_wave, observed_wave, ratios, tolerance, fit_tune=fit_tune))
                 elif fit_tune:
@@ -441,7 +450,9 @@ def main():
     parser.add_argument("--short-attack", action="store_true",
                         help="Fit fixed-tuning pad gain in two 20 ms windows for rapidly fading hits")
     parser.add_argument("--short-decay", action="store_true",
-                        help="Fit active decay in two 60 ms stereo windows at the recorded tuning")
+                        help="Fit active decay at the recorded tuning in two stereo windows (default 60 ms each)")
+    parser.add_argument("--decay-window-ms", type=int, choices=(20, 30, 40, 60),
+                        help="Length of each of the two --short-decay windows after full attack alignment")
     parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
     parser.add_argument("--all-windows", action="store_true",
                         help="Run both gain and both decay fits on bypassed observations at the recorded tuning")
@@ -449,6 +460,8 @@ def main():
                         help="Report common pad controls across matched observations and list unmatched takes")
     parser.add_argument("--kit-levels", type=Path, help="Join bypass consensus with a fit_kit_levels.py report")
     args = parser.parse_args()
+    if args.decay_window_ms is not None and not args.short_decay:
+        parser.error("--decay-window-ms requires --short-decay")
     if args.kit_levels and not args.consensus:
         parser.error("--kit-levels requires --consensus")
     if args.rank_tune and args.consensus:
@@ -461,7 +474,7 @@ def main():
         compare = compare_fixed_windows if args.all_windows else compare_pads
         options = {} if args.all_windows else dict(fit_tune=args.fit_tune, fit_decay=args.fit_decay,
                                                    rank_tune=args.rank_tune, short_attack=args.short_attack,
-                                                   short_decay=args.short_decay)
+                                                   short_decay=args.short_decay, decay_window_ms=args.decay_window_ms)
         result = compare(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
                          layer=args.layer, pads=args.pad, programs=args.program, velocities=args.velocity,
                          dry_targets_only=args.dry_targets_only, **options)
