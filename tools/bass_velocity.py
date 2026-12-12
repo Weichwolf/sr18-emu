@@ -54,6 +54,10 @@ def indexed_events(path):
 
 def indexed_takes(paths, index, notes, velocities):
     """Verify dry controls, MIDI selection and gate for the requested bass keys."""
+    return _indexed_takes(paths, {(index, note, velocity) for note in notes for velocity in velocities})
+
+
+def _indexed_takes(paths, selection_keys):
     controls = None
     for path in paths:
         manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -65,8 +69,8 @@ def indexed_takes(paths, index, notes, velocities):
         events = indexed_events(path.parents[1] / "events.txt")
         for take in manifest["samples"]:
             velocity = take["velocity"]
-            if (take["layer"] != "bass" or take["requested_multisample_index"] != index
-                    or take["note"] not in notes or velocity not in velocities):
+            index = take.get("requested_multisample_index")
+            if take["layer"] != "bass" or (index, take["note"], velocity) not in selection_keys:
                 continue
             if not take["usable"] or matching_blocker(take):
                 raise ValueError(f"unusable velocity {velocity} in {path}")
@@ -85,22 +89,26 @@ def indexed_takes(paths, index, notes, velocities):
             yield path, take
 
 
-def _comparisons(paths, index, note, anchor, velocities):
-    """Test a shared attack and linear velocity gain over two 60 ms windows."""
+def _comparisons(paths, index, note, anchor, velocities, *, source_index=None, level_db=0):
+    """Test a shared attack and the predicted gain over two 60 ms windows."""
+    source = (index if source_index is None else source_index, note, anchor)
+    targets = [(index, note, v) for v in velocities]
     recordings = {}
-    for path, take in indexed_takes(paths, index, [note], (anchor, *velocities)):
-        recordings.setdefault(take["velocity"], []).append((take["sha256"], load_attack(path, take)[0]))
+    for path, take in _indexed_takes(paths, {source, *targets}):
+        key = (take["requested_multisample_index"], note, take["velocity"])
+        recordings.setdefault(key, []).append((take["sha256"], load_attack(path, take)[0]))
 
-    for velocity in (anchor, *velocities):
-        if velocity not in recordings:
-            raise ValueError(f"missing velocity {velocity} for index {index}, note {note}")
-    references = ReferenceAudio([audio for _, audio in recordings[anchor]])
-    for velocity in velocities:
-        expected = 20 * math.log10(velocity / anchor)
-        for digest, audio in recordings[velocity]:
+    for key in (source, *targets):
+        if key not in recordings:
+            raise ValueError(f"missing velocity {key[2]} for index {key[0]}, note {note}")
+    references = ReferenceAudio([audio for _, audio in recordings[source]])
+    for key in targets:
+        velocity = key[2]
+        expected = 20 * math.log10(velocity / anchor) + level_db
+        for digest, audio in recordings[key]:
             offsets, early, late, gain = references.compare(audio, fractional=True)
             errors = window_errors(references, audio, offsets, expected)
-            for i, (reference, _) in enumerate(recordings[anchor]):
+            for i, (reference, _) in enumerate(recordings[source]):
                 error = float(gain[i]) - expected
                 failures = []
                 if not abs(offsets[i]) < ALIGNMENT:
@@ -125,6 +133,32 @@ def screen(paths, index, note, anchor, velocities):
                              + ", ".join(failures))
         results.append(row)
     return results
+
+
+def screen_shared(paths, index, note, velocities, source_index, anchor, source_level, level, firmware):
+    """Check a different indexed bass at a fixed level from the firmware table."""
+    from fit_kit_levels import level_table
+
+    if type(note) is not int or not 0 <= note <= 127:
+        raise ValueError("expected a MIDI note in 0–127")
+    if source_index == index or not all(type(i) is int and 0 <= i < 1500 for i in (source_index, index)):
+        raise ValueError("expected two distinct multisample indices")
+    if not all(type(v) is int and 1 <= v <= 99 for v in (source_level, level)):
+        raise ValueError("expected audible levels in 1–99")
+    velocities = tuple(velocities)
+    if not velocities or not all(type(v) is int and 1 <= v <= 127 for v in (anchor, *velocities)):
+        raise ValueError("expected velocities in 1–127")
+    gains = level_table(firmware)
+    level_db = 20 * math.log10(gains[level] / gains[source_level])
+    rows = []
+    for _, failures, row in _comparisons(paths, index, note, anchor, velocities,
+                                         source_index=source_index, level_db=level_db):
+        if failures:
+            raise ValueError(f"index {index}, note {note}, velocity {row['velocity']} vs index {source_index}: "
+                             + ", ".join(failures))
+        rows.append(dict(row, index=index, note=note, source_index=source_index, anchor=anchor,
+                         source_level=source_level, level=level))
+    return rows
 
 
 def screen_transition(paths, index, note, anchors, boundary):

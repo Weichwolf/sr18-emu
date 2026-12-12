@@ -28,14 +28,14 @@ class BassVelocityTest(unittest.TestCase):
                  "root": 60, "tuning_cents": 7, "level": 91}
         self.plan = {"multisamples": [{"kind": "bass", "layers": [layer]}]}
 
-    def recording(self, velocity, *, factor=None, altered=1, preamp=28, note=60):
+    def recording(self, velocity, *, factor=None, altered=1, preamp=28, note=60, index=0):
         import numpy as np
 
-        folder = self.root / f"{note}-{velocity}"
+        folder = self.root / f"{index}-{note}-{velocity}"
         dest = folder / "extracted"
         dest.mkdir(parents=True, exist_ok=True)
         events = folder / "events.txt"
-        timeline, plan = acquisition([0], "bass", 1, 1, note, 0, [velocity], 500, 250, profile="dry")
+        timeline, plan = acquisition([index], "bass", 1, 1, note, 0, [velocity], 500, 250, profile="dry")
         events.write_text("".join(" ".join(map(str, event)) + "\n" for event in timeline))
         data = self.source * (velocity if factor is None else factor)
         data[3100:, 1] *= altered
@@ -59,6 +59,31 @@ class BassVelocityTest(unittest.TestCase):
         t = np.arange(8000) * (2 ** ((note - 60) / 12)) / RATE
         self.source = np.rint(8000 * np.sin(t[:, None] * 2 * np.pi * [173, 298])).astype(np.int32)
         return self.recording(80, note=note, **kwargs).relative_to(self.root).as_posix()
+
+    def test_shared_bass_screen_uses_both_indices_and_fixed_level_gain(self):
+        from unittest.mock import patch
+        from bass_velocity import screen_shared
+
+        source = self.recording(80, index=633)
+        target = self.recording(80, index=632, factor=40)
+        upper = self.recording(112, index=632, factor=56)
+        paths = [source, target, upper]
+        levels = {99: 30000, 93: 15000}
+        with patch("fit_kit_levels.level_table", return_value=levels):
+            rows = screen_shared(paths, 632, 60, [80, 112], 633, 80, 99, 93, b"")
+            self.assertEqual([row["velocity"] for row in rows], [80, 112])
+            for row in rows:
+                self.assertEqual((row["source_index"], row["index"]), (633, 632))
+                self.assertLess(row["max_channel_error_db"], 0.001)
+            with self.assertRaisesRegex(ValueError, "channel gain error"):
+                screen_shared(paths, 632, 60, [112], 633, 80, 99, 99, b"")
+            with self.assertRaisesRegex(ValueError, "missing velocity 80 for index 633"):
+                screen_shared([target, upper], 632, 60, [112], 633, 80, 99, 93, b"")
+            with self.assertRaisesRegex(ValueError, "settings differ"):
+                screen_shared([source, self.recording(111, index=632, preamp=29)],
+                              632, 60, [111], 633, 80, 99, 93, b"")
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                screen_shared(paths, 632, 60, [112], 632, 80, 99, 93, b"")
 
     def test_discrete_bass_transposition(self):
         from bass_keys import candidate
