@@ -4922,3 +4922,46 @@ The aligned image is
 It leaves 306 bytes free. The three edited records start and end at
 zero on every channel. They affect 93 standard targets and preserve
 all 8,100 routing results.
+
+### Short drum sample names and three overlapping bodies
+
+The compact builder can fit three multisample bodies over the same
+region when `overlap_empty_slots` is enabled. This is a packing choice
+for the reconstruction. The firmware still reads 292 bytes per record.
+Keep the original directory order and share identical bodies. Place
+the eligible bodies first, then pack the rest using the two-body rule
+above, starting in a separate region.
+
+The first four slots may be live. Require zero bytes from slot 4
+through the trailer, plus zeros at offsets 4, 8 and 14 in each live
+slot. Byte 4 is zero for sample names of at most four characters.
+Byte 8 follows the name field and byte 14 is the low byte of tuning.
+
+Advance by 94, 100, 112 and 100 bytes cyclically. Each body is
+halfword aligned. The first byte of every earlier inactive name that
+falls inside a later live layer lands on one of the required zeros.
+
+| Distance to later body | Position within its 18-byte slot | Earlier trailer starts at |
+|---|---|---|
+| 94 or 112 | 14 | 194 or 176 |
+| 100 | 8 | 188 |
+| 194 or 212 | 4 | 94 or 76 |
+
+The earliest trailer therefore falls beyond the 72 live bytes.
+Any three consecutive advances span at least 294 bytes.
+
+For the image following the 368 and 574 refits, rename each drum
+sample and its references to `D` plus three uppercase hexadecimal
+digits. Encode four times the numeric sound ID plus the zero-based
+position of the velocity in (48, 80, 96, 112). This preserves the
+sorted indices. Keep bass names and all multisample names unchanged.
+Remove the mono override from D566V080. Rebuild with aligned PCM.
+
+The 626 distinct bodies now occupy 76,172 bytes, down from 105,926.
+Restoring stereo costs 8,932 bytes, leaving 21,128 bytes free.
+The image SHA-256 is
+`f2d449a50ecead3bb651754ef4abe700e7b25288451fcfd60534a2257f293581`.
+All 635 decoded voices retain their live slots, sample indices and
+controls. Compare the packed headers and PCM by sorted index. The
+996 unaffected records match the preceding image exactly. Sound 566
+matches its stereo record from before the mono override.

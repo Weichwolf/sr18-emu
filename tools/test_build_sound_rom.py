@@ -199,6 +199,36 @@ class BuildSoundRomTest(unittest.TestCase):
                 voice["layers"] = [l for l in voice["layers"] if l["sample_index"] is not None]
             self.assertEqual(before, after)
 
+    def test_short_names_survive_three_overlapping_bodies(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan["samples"][0]["name"] = "D123"
+            layer = dict(plan["multisamples"][1]["layers"][0], sample="D123")
+            voices = [dict(name=f"M{i}", kind="drum", layers=[
+                dict(layer, level=i + j) for j in range(4)]) for i in range(10)]
+            voices.insert(3, dict(voices[0], name="COPY"))
+            voices.insert(5, dict(voices[0], name="FILTER", velocity_to_filter=15))
+            voices.append(dict(voices[0], name="TUNE", layers=[dict(layer, tuning_cents=-1)]))
+            plan.update(programs={}, compact=True, multisamples=voices)
+            plain, _ = build(plan, root)
+            packed, _ = build(dict(plan, overlap_empty_slots=True), root)
+            # A lone short record still benefits from sharing with a long one.
+            mixed = [voices[0], dict(voices[1], layers=[dict(layer, sample="AMONO")])]
+            _, end = build(dict(plan, multisamples=mixed), root)
+            _, used = build(dict(plan, multisamples=mixed, overlap_empty_slots=True), root)
+            self.assertEqual(end - used, 138)
+        decoded = inspect(packed)["multisamples"]
+        offsets = {v["name"]: v["offset"] for v in decoded}
+        self.assertEqual(offsets["COPY"], offsets["M0"])
+        self.assertEqual([offsets[f"M{i+1}"] - offsets[f"M{i}"] for i in range(9)],
+                         [94, 100, 112, 100, 94, 100, 112, 100, 94])
+        for before, after in zip(inspect(plain)["multisamples"], decoded, strict=True):
+            for voice in (before, after):
+                del voice["offset"]
+                voice["layers"] = [l for l in voice["layers"] if l["name"]]
+            self.assertEqual(before, after)
+
     def test_overlap_never_overwrites_a_live_slot_or_control(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

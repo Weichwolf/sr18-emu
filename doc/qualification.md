@@ -6681,3 +6681,19 @@ are unchanged. This brings the bypassed single-strike regression to
 96/100. Programs 23, 76 and 86 still miss the tail criterion and 36
 still misses the second-window spectrum. Full factory qualification
 including other pads, bass and stock processing remains open.
+
+## Short drum references and stereo restoration
+
+Replay the eleven bypassed intermediate-velocity sequences through
+firmware 1.02 with the [short-name image](sound-rom.md#short-drum-sample-names-and-three-overlapping-bodies).
+Verify the capture plans against their acquisition bank and match
+the take hashes, pad identities and indices to the preceding run.
+All 8,100 standard routing results are unchanged. The eleven rendered
+44,100 Hz stereo WAV files match the 368/574 refit bank byte for byte.
+The same 96 of 100 single strikes pass. These sequences do not exercise
+every pad or the stock effects.
+
+Separately replay all 30 standard targets of sound 566. The restored
+render matches the pre-averaging stereo control byte for byte. All
+30 still fail the second-window spectrum test. Maximum octave error
+returns to 17.2217 dB from 20.0865 dB. Keep this failure visible.
