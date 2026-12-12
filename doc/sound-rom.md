@@ -5469,3 +5469,65 @@ There are now 7,097 direct selections, 279 shared pad selections,
 636 without explicit assignment and 88 missing bass layers.
 See the [program comparisons](qualification.md#comparing-the-two-new-sources-in-programs-06-and-23)
 for the remaining timing differences.
+
+### Shared detuning in programs 18, 23 and 28
+
+Use aligned bank `1696aa58`. Repeat the [harmonic measurement](#measuring-doubled-voices-across-harmonics)
+at velocity 80 for dry indices 589 and 596, each against the
+earlier separate recording of 602. Use 12 s gates at keys 43,
+52 and 60. The measured pitch offsets are relative to the single
+voice on each key. The three columns of pairs below are ordered
+as indices 592, 589 and 596.
+
+| Key | Program 28 (cent) | Program 18 (cent) | Program 23 (cent) |
+|---:|---:|---:|---:|
+| 43 | −6.18044, +5.63633 | −8.1091, +8.0131 | −10.0397, +9.9239 |
+| 52 | −6.02706, +6.00616 | −7.9323, +7.8964 | −9.7930, +10.1524 |
+| 60 | −6.03541, +6.01443 | −7.9475, +7.9115 | −9.8620, +10.1156 |
+
+Fit amplitudes separately from pitch. Align 602 to the target
+attack with a fractional offset, then sample the channel mean
+at `(frame + offset) * 2 ** (cents / 1200)` with linear
+interpolation for each measured voice. Solve the two-column
+least-squares system against the target mean over frames
+10,000–209,999 after onset. At keys 43 and 52 the approximate
+coefficients for 589 are 1.000 and 0.659. At key 60 they are
+both within 0.001 of unity. All three keys of 596 give two
+coefficients within 0.001 of unity. The lowest correlation of
+a fitted sum to its dry target is 0.99917.
+
+Use `tools/bass_step.py` function `fit_shared_pairs(rate, tuning, pairs)`
+with the existing single voice and the three measured pairs in
+each row. Round the relative offsets to ±6, ±8 and ±10 cents.
+Search common tuning from −1200 to +1200 cents, preserving the
+exact Q16 step of the single voice. Minimize the largest absolute
+error across all six pitches and all three pair separations.
+The separation controls how quickly each pair beats. Apply the
+same tuning correction to every single voice using the record.
+
+| Key | Record | Old rate (Hz) | New rate (Hz) | Old tuning (cent) | New tuning (cent) | Single step |
+|---:|---|---:|---:|---:|---:|---:|
+| 43 | B602N043 | 35815 | 51091 | −54 | −669 | 52414 |
+| 52 | B602N052 | 32777 | 25894 | +92 | +500 | 52184 |
+| 60 | B619N060 | 41279 | 32578 | +85 | +495 | 65462 |
+
+These rates encode playback speed in the reconstructed records.
+The recording and output rate remains 44,100 Hz. Set the key and
+root to the indicated note. For 589 use velocities 48–112 and
+lower/upper levels 94/84, 95/85 and 95/95 in key order. For 596
+use velocities 48–110 and levels 94/94, 95/95 and 95/95. Preserve
+the separate layers starting at velocity 111 for 596. Remove
+B589N060 and B596N060. Set bass program 18 to decay 59, release
+23 and filter frequency 29. These are measured approximations.
+
+Aligned image
+`0d18833b86ce75cbd2a1ce334eb6a058526fb9c581d1438d18446d18e8cc4569`
+has 995 records and 183,752 bytes free. Compare retained records
+by name against `1696aa58`. Only bytes 4–5 of the three records
+above change. Check zero start, loop and end samples with the
+same crossing direction at loop entry and wrap. All single
+voice root steps are unchanged. Fifteen standard bass selections
+change in programs 18 and 23, including ten previously missing
+layers. Of 8,100 routes, 7,107 are direct, 279 use shared pad PCM,
+636 lack explicit assignments and 78 lack a bass layer across
+16 programs. This counts selections independently of audio quality.

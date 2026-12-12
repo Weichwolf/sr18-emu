@@ -36,9 +36,9 @@ def phase_step(rate, cents):
     return step
 
 
-def root_settings(root):
-    """Enumerate rate and cents pairs preserving a root step within ±100 cents."""
-    for cents in range(-100, 101):
+def root_settings(root, limit=100):
+    """Enumerate rate and cents pairs preserving a root step within the tuning limit."""
+    for cents in range(-limit, limit + 1):
         # In this range each successive base step raises the root step by
         # at least one. Only the first base reaching the desired root can fit.
         factor = pitch_factor(cents)
@@ -102,23 +102,41 @@ def fit_detuned_pair(rate, lower, upper):
     Use the nearest whole cent for each slot, then vary the common tuning
     and stored rate together to compensate for pitch table truncation.
     """
-    if not (math.isfinite(lower) and math.isfinite(upper)
-            and -100 <= lower <= -0.5 and 0.5 <= upper <= 100):
+    return _fit_pairs(rate, 0, [(lower, upper)], 100, False)
+
+
+def fit_shared_pairs(rate, tuning, pairs):
+    """Preserve a single voice while fitting multiple doubles on the same PCM.
+
+    Each pair supplies measured lower and upper cents relative to the
+    single voice. Minimize the worst individual pitch or pair separation
+    error over a one-octave range of common tuning corrections.
+    """
+    if type(tuning) is not int or not -1200 <= tuning <= 1200:
+        raise ValueError("expected a root tuning within one octave")
+    return _fit_pairs(rate, tuning, list(pairs), 1200, True)
+
+
+def _fit_pairs(rate, tuning, pairs, limit, include_separation):
+    if not pairs or not all(-100 <= lower <= -0.5 and 0.5 <= upper <= 100
+                            for lower, upper in pairs):
         raise ValueError("expected opposite detunings of 0.5 to 100 cents")
-    root = phase_step(rate, 0)
-    if not root:
-        raise ValueError("inaudible root step")
-    offsets = (math.ceil(lower - 0.5), math.floor(upper + 0.5))
+    root = phase_step(rate, tuning)
+    targets = [value for pair in pairs for value in pair]
+    offsets = [math.ceil(c - .5) if c < 0 else math.floor(c + .5) for c in targets]
     best = None
-    for hz, cents in [(rate, 0), *root_settings(root)]:
+    for hz, cents in [(rate, tuning), *root_settings(root, limit)]:
         steps = [phase_step(hz, cents + shift) for shift in offsets]
-        if min(steps) <= 0:
+        if not root or min(steps) <= 0:
             continue
         errors = [1200 * math.log2(step / root) - target
-                  for step, target in zip(steps, (lower, upper))]
-        key = (max(map(abs, errors)), abs(cents), abs(hz - rate), hz, cents)
+                  for step, target in zip(steps, targets)]
+        score = max(map(abs, errors))
+        if include_separation:
+            score = max(score, max(abs(b - a) for a, b in zip(errors[::2], errors[1::2])))
+        key = (score, abs(cents - tuning), abs(hz - rate), hz, cents)
         if best is None or key < best[0]:
-            best = (key, steps, errors)
+            best = key, steps, errors
     if best is None:
         raise ValueError("no audible detuned pair")
     (_, _, _, hz, cents), steps, errors = best
