@@ -51,6 +51,13 @@ All other SDRAM spans require a byte comparison at every entry. Restart
 clears saved versions. If a counter wraps, its bank falls back to byte
 comparisons for the rest of the board's lifetime.
 
+During a native transfer, the runner checks the most recent exact
+entry for that slot. A matching address and nonzero bank version let
+it update the active write window and return the image directly.
+A slot collision, a continuation or an unverified span goes through
+the full lookup or byte comparison. The runner checks the stop address
+and peripheral deadline before either path.
+
 Loader writes, memory DMA and CPU stores advance the corresponding
 counter. The mapped write notification range covers the SDRAM prefix
 even while executing L1. For higher SDRAM blocks the range extends to

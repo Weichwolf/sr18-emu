@@ -12,6 +12,7 @@
 #include "timers.hpp"
 #include "uart.hpp"
 
+#include <algorithm>
 #include <array>
 #include <blackfin/memory.hpp>
 #include <cstddef>
@@ -39,7 +40,17 @@ public:
   [[nodiscard]] const std::uint64_t *instruction_bank_version(std::uint32_t address,
                                                               std::size_t size) const noexcept;
 
-  void watch_instructions(std::uint32_t address, std::size_t size) noexcept;
+  void watch_instructions(std::uint32_t address, std::size_t size) noexcept {
+    // CPU data mappings can write SDRAM. The separate L1 instruction banks
+    // are checked on DMA writes regardless of the current instruction window.
+    instruction_window_ =
+        address < sdram_size
+            ? blackfin::MappedWriteRange{.first = address, .end = std::uint64_t{address} + size}
+            : blackfin::MappedWriteRange{};
+    // Blackfin exposes one contiguous range. Writes in the gap between
+    // the prefix and a higher block are filtered by observe_instruction_write.
+    watched_.end = std::max<std::uint64_t>(code_prefix, instruction_window_.end);
+  }
 
   [[nodiscard]] bool deadline_is_current() const noexcept {
     return !peripheral_deadline_dirty_ && !instruction_write_;
@@ -136,6 +147,8 @@ private:
   std::ostream *midi_out_;
   SportOutput sport_output_;
   blackfin::Core *core_{};
+  // The application selects EBIU_SDBCTL.EBSZ = 0, which addresses a 16 MiB window.
+  static constexpr std::size_t sdram_size = std::size_t{16} * 1024 * 1024;
   // Most application code in SDRAM resides in the first 128 KiB. Watch
   // this prefix across transfers, including those into L1.
   static constexpr std::uint32_t code_prefix = 128 * 1024;

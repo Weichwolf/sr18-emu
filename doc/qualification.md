@@ -6068,3 +6068,45 @@ native preparation from the measured renders at the cost of an extra
 firmware run before activation. Both prepared runs exceeded the
 1.451 ms period budget and 5 ms onset threshold. Unseen MIDI paths,
 sustained real-time playback and hardware JACK remain open.
+
+#### Native transfer lookup
+
+A six-second user-cycle profile of the prepared dummy JACK drum probe
+at `60fe4c9` attributed 10.51% of samples to the native lookup callback.
+Compare that revision (A), a separate fallback for all but validated
+exact entries with inline write-window updates (B), and a local variant
+that also stores the window in each cached block (C).
+
+Run the pattern benchmark on CPU 0 with Blackfin `fac045b`, diagnostic
+ROM `0cbf1b9b` and the same 4,825 cached objects. The local harness
+counts host instructions and cycles from the first prepared period
+crossing the boot boundary. It dumps the full timestamped SPORT0 stream
+and stereo float output after timing. In order B A A B C C A C B B C A,
+every run compiled zero blocks and matched all 262,796 words and
+133,509 frames against A. Values below are medians of four runs each.
+
+| Build | Host instructions (G) | Host cycles (G) | Full periods total (ms) | Render p99 (ms) |
+|---|---:|---:|---:|---:|
+| A | 14.899 | 5.713 | 1530.587 | 1.824 |
+| B | 14.623 | 5.499 | 1472.808 | 1.591 |
+| C | 14.513 | 5.557 | 1491.211 | 1.664 |
+
+Keep B. It used 3.8% less total render time than A. C retired fewer
+instructions but used more cycles than B. All three median p99 values
+exceed the 1.451 ms budget.
+
+Repeat the prepared drum probe on dummy JACK at 44.1 kHz and 64 frames
+using the same expanded cache, ROM `04769683` and 120-byte rehearsal
+for both builds. All runs reported the memory lock warning, no live
+preparation, 28 MIDI messages, zero drops and 12/12 detected strikes.
+
+| Run | Render p99 (ms) | Missing periods | XRuns | Onset p99 (ms) |
+|---|---:|---:|---:|---:|
+| A1 | 1.820 | 707 | 15 | 8.2016 |
+| B1 | 1.760 | 352 | 18 | 8.6900 |
+| B2 | 1.679 | 325 | 15 | 5.4683 |
+| A2 | 1.937 | 509 | 11 | 5.4683 |
+
+B missed fewer periods in this probe. Neither the XRun counts nor the
+onset measurements show a consistent improvement. Hardware qualification
+remains open.
