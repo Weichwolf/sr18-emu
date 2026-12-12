@@ -1493,6 +1493,79 @@ All five indexed and 16 preset takes had distinct hashes and complete
 tails at 44.1 kHz and 1,024 frames. No XRuns or MIDI drops were reported.
 JACK returned to 64 frames with four routes and both sensitivities at 28.
 
+### Bass key transposition
+
+The starting grid had 575 missing layers. Collapsing repeated program
+assignments gave 269 distinct index, key and velocity combinations.
+Index 600 accounts for 306 targets across programs 00 and 50–99.
+Its old key-60 source did not explain the lower keys. Use the
+[discrete key procedure](sound-rom.md#testing-discrete-bass-transpositions)
+with a new root at 52. Among the other targets, 78 distinct matches
+cover 81 program positions. Across all 81 source-to-key comparisons
+including three from 52 to 43 at index 600, the lowest indexed attack
+correlation was 0.99593 and the maximum channel error was 0.173 dB.
+
+The first shared-source trial played B632N043 at index 608. The
+4,650 ms preset-14 hold differed by up to 2.829 dB in 50 ms windows.
+Keeping B608N043 for both indices reduced that error to 0.603 dB.
+A 29,075 Hz trial on the new index-600 source left room for a higher
+rate. The 41,307 Hz fit and all measured transpositions produced
+SHA-256 `59690fff24714ef87769131bfb2f19c07ba18ccaf4dbd2239032972f34aa83a2`.
+The ROM retains 998 byte-identical sample records from the five-switch
+image. All 999 records fit with 2,922 bytes after the last record.
+The grid now has 5,905 explicit positions including 694 bass targets,
+188 missing layers and 2,007 positions without explicit assignments.
+
+Freeze this image before capturing the 81 additional program positions
+outside index 600. Use dry presets with a 1,050 ms gate and 2,650 ms
+of release. Check the raw windows, planned MIDI and ROM hash. Replay
+on firmware 1.02 with Blackfin `07cc9dd`. Use the fixed hardware
+origin for audio comparison. All 81 produced audio.
+
+| Metric | Within tolerance | Worst absolute difference |
+| --- | ---: | ---: |
+| Whole-note RMS | 71/81 | 0.754 dB |
+| Dominant octave in both attack windows | 81/81 | 0.739 dB |
+| Pitch at 250–800 ms | 63/81 | 0.556 cent |
+| Held 50 ms windows | 78/81 | 6.634 dB |
+| All audible 50 ms windows | 15/81 | 32.189 dB |
+
+Every decay failure peaked in the first window at Note Off. The three
+held failures were program 40, index 601 on key 60. All ten whole-note
+level failures were on indices 617 and 632. Use this set for calibration
+once those differences have been measured.
+
+Raise B608N043 by 0.36 dB for programs 14 and 15. This reduced the
+worst whole-note error on the ten earlier root-key checks (including
+index 600 controls) from 0.603 to 0.243 dB. Lower B617N060 by 0.72 dB
+for program 05. The resulting bank has SHA-256
+`0b8c40c1a33aab50fd4ede02c782a2659741651f3cf6011d994c0c2c80ca9ff2`.
+Replay the first group of 21, which includes all ten level failures.
+The worst whole-note error fell to 0.321 dB. Only four met the full
+decay criterion, as before.
+
+Test the smallest slot tuning adjustment separately on key 60 at
+velocity 80. Subtract one cent at 608 and 632 and add one cent at
+609, 611, 612 and 621. The measured pitch errors reversed sign and
+increased in magnitude on all six replays, reaching 0.573 cent.
+Discard the adjustment. Keep the original tuning in the calibrated bank.
+
+For independent verification after calibration, capture keys 43, 52
+and 60 in programs 05 and 14 at 48 and 112, and in program 15 at 48
+and 80. Add keys 43 and 52 at 80 in program 68. Use a 1,750 ms gate
+and 2,650 ms of release. Across these 20 takes the largest whole-note
+error was 0.316 dB. Both attack windows stayed within 0.359 dB RMS
+and 0.375 dB dominant octave error. All held windows stayed within
+0.807 dB. Sixteen pitches met the 0.5 cent limit. All four misses
+were key 60 in programs 14 and 15, reaching 0.556 cent. Seven full
+decays passed. The largest error was 22.433 dB at Note Off.
+
+All 126 new indexed and preset takes had distinct hashes, complete
+tails and no clipping. Capture used 44.1 kHz at 1,024 frames with zero
+XRuns and zero dropped MIDI events. JACK reported a memory lock warning.
+The final check confirmed 64 frames, four routes and input sensitivities
+28/28. Live qualification and stock effects remain open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
