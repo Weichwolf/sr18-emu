@@ -5197,3 +5197,30 @@ byte belongs to the left plane of MI, between zero-based frames
 16,767 and 50,003 inclusive. The right plane, all four endpoint
 zeros, the other records and all 8,100 standard selections are
 unchanged. There are still 562 bytes free.
+
+### Shared bass roots for programs 02 and 19
+
+Start from the aligned image `ae298fdc`. Screen index 590 against
+603 with `bass_velocity.screen_shared` at keys 43 and 52 separately.
+Use dry indexed takes at velocities 48, 80 and 112, source velocity
+80, source level 87 and destination level 99. The lowest correlations
+in the two successive attack windows are 0.99906 and 0.99567.
+The largest absolute channel error is 0.224 dB.
+
+For each of `B603N043` and `B603N052`, set `source_gain_db` to
+`20 * log10(g[99] / g[87])` using the firmware level table
+(5.9178258324 dB). Append copies of the six matching layers in
+index 603 to index 590 in source order, keeping level 99. Then
+lower those six layers in 603 to 87 to compensate for the PCM gain.
+Keep both key 60 definitions unchanged. Rebuild with aligned PCM.
+
+The candidate SHA-256 is
+`f0a2f4f45e8e5fb02726b1bf37668e0b516dd3ac03c9621133833214658f4e5c`.
+It still has 562 bytes free. The 8,100 routing probes give 7,086
+direct selections, 279 shared pad selections, 636 without explicit
+assignment and 99 missing bass layers.
+
+Only these two records change among the 997 samples. Both retain
+zero endpoints and a zero loop entry with matching crossing direction.
+The [held-note comparison](qualification.md#bass-programs-02-and-19-at-keys-43-52-and-60)
+rejects the candidate. Keep the preceding image for playback.

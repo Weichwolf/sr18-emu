@@ -7340,3 +7340,50 @@ The second has 1,062 unequal periods, including the attacks at
 offsets 40, 50 and 63. Every unequal period in either capture is
 silent on the JACK side. The second latency result meets the
 numerical limit in isolation. Both sessions fail LIVE.
+
+#### Bass programs 02 and 19 at keys 43, 52 and 60
+
+Test [the shared roots](sound-rom.md#shared-bass-roots-for-programs-02-and-19)
+against fresh hardware takes on MIDI channel 1 with effects bypassed.
+Use velocities 48, 80 and 112, a 2,150 ms gate and a 3,500 ms window.
+Discard the first program 19 pass after one XRun. Both retained
+passes have nine usable notes, no XRuns, no MIDI loss, no clipping
+and complete tails. Capture at 44,100 Hz with 512 frames on
+OCTA-CAPTURE inputs 5 and 6 at gain 28. Restore 64 frames afterward.
+Replay through firmware 1.02 and apply the existing inverted +12 dB
+board calibration. Compare both banks against the same program 02
+take. Values are worst absolute errors across the three velocities.
+
+| Bank | Program | Key | Note RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ae298fdc | 02 | 43 | 0.0078 | 0.0435 | 0.2310 | 0.0124 | 0.0798 |
+| f0a2f4f4 | 02 | 43 | 0.0078 | 0.0445 | 0.2217 | 0.0125 | 0.0794 |
+| ae298fdc | 02 | 52 | 0.0194 | 0.1428 | 0.1290 | 0.0272 | 0.0129 |
+| f0a2f4f4 | 02 | 52 | 0.0194 | 0.1437 | 0.1130 | 0.0274 | 0.0129 |
+| both | 02 | 60 | 0.1109 | 0.1669 | 0.5453 | 0.1686 | 0.1956 |
+
+With decay and release both zero, program 19 starts 11.47–11.57 dB
+too quietly on the left channel across all nine notes, including
+the unchanged key 60. Whole-note errors reach 7.173 dB. Reject
+that envelope even though the dry indexed attacks match.
+
+Change only the bass pad of program 19 to decay 64 and release 27.
+Treat the same take as diagnostic after this adjustment. The revised
+image is `89fb276823176c1b6063eac98bca57471013bdfbab2bd9a5b911a601f2dd88a2`.
+
+| Key | Note RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) |
+|---:|---:|---:|---:|---:|---:|
+| 43 | 0.8411 | 6.2385 | 9.1671 | 0.1605 | 1199.6551 |
+| 52 | 1.4170 | 10.4869 | 11.8970 | 0.2780 | 1199.9851 |
+| 60 | 0.0576 | 0.0870 | 10.3143 | 0.0530 | 0.0213 |
+
+The initial levels recover. The sustained spectra diverge.
+At key 43 and velocity 112 the dominant hardware peak switches
+from 49.09 to 98.05 Hz in the window starting at 800 ms while
+the render stays near 49 Hz. The peak later returns to 49 Hz
+on hardware. The octave difference describes a change of dominant
+partial and does not justify transposing the entire sample.
+
+Reject both candidates. Keep `ae298fdc` and its 105 missing bass
+layers. Compare the full held waveforms of indices 590 and 603
+before choosing new loop regions or allocating separate records.
