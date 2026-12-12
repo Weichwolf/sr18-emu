@@ -142,6 +142,21 @@ class BuildSoundRomTest(unittest.TestCase):
             self.assertEqual(SAMPLE.unpack_from(record), (7, 8000, 1, 2, NO_LOOP))
             self.assertEqual(record[SAMPLE.size:], pack("<7h", 0, *samples[1:-1], 0))
 
+    def test_playback_rate_changes_only_the_stored_rate(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            spec = plan_fixture(root)["samples"][0]
+            original = wave_record(spec, root)
+            calibrated = wave_record(spec | {"playback_rate_hz": 44105}, root)
+            frames, _, channels, width, loop = SAMPLE.unpack_from(original)
+            self.assertEqual(calibrated, SAMPLE.pack(frames, 44105, channels, width, loop)
+                             + original[SAMPLE.size:])
+            for rate in (True, 0, -1, 65536, 44105.0, None):
+                with self.subTest(rate=rate), self.assertRaisesRegex(ValueError, "playback rate"):
+                    wave_record(spec | {"playback_rate_hz": rate}, root)
+            with self.assertRaisesRegex(ValueError, "loop prepared"):
+                wave_record(spec | {"sample_rate_hz": 22050, "playback_rate_hz": 44100}, root)
+
     @unittest.skipUnless(find_spec("numpy"), "NumPy is required for PCM edge alignment")
     def test_stereo_loop_moves_both_endpoints_at_the_same_phase(self):
         import numpy as np
@@ -155,6 +170,9 @@ class BuildSoundRomTest(unittest.TestCase):
             spec = {"frames": [0, len(stereo)], "loop_frame": loop,
                     **wave_fixture(root, "held.wav", 8000, 2, 2, stereo.tobytes())}
             record = wave_record(spec, root, align_pcm=True)
+            calibrated = wave_record(spec | {"playback_rate_hz": 8005}, root, align_pcm=True)
+            self.assertEqual(SAMPLE.unpack_from(calibrated)[1], 8005)
+            self.assertEqual(calibrated[:4] + calibrated[6:], record[:4] + record[6:])
             frames, rate, channels, width, start = SAMPLE.unpack_from(record)
             self.assertEqual((rate, channels, width), (8000, 2, 2))
             self.assertEqual(frames - start, period)

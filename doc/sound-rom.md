@@ -448,7 +448,7 @@ integer period. It looks for a shared stereo cut where the waveform on each
 channel crosses in the direction of its surrounding slope. The search can
 move the cut by up to 16 ms. When the channels lack a shared natural crossing
 in that range, a short common taper brings both to zero at the selected seam.
-The stored rate and the timing between channels are preserved.
+Edge alignment preserves the rate and the timing between channels.
 
 - Each sample has a `name`, a `wav` path and a `sha256` of the complete WAV.
   Use mono or stereo 16-bit or 24-bit PCM. `frames` gives the first frame and
@@ -456,10 +456,15 @@ The stored rate and the timing between channels are preserved.
   index in the same WAV. The writer stores the original rate, puts each
   channel into a contiguous plane and keeps the upper 16 bits of 24-bit PCM.
   Optional `channels: 1` averages both planes of a stereo WAV. Optional
-  `sample_rate_hz` sets the stored rate by band-limited resampling. These
+  `sample_rate_hz` sets the PCM rate by band-limited resampling. These
   conversions require NumPy, and rate conversion also requires `libsamplerate`.
   Supply looped samples as WAVs prepared at the target rate so the loop period
   and seam remain under explicit control.
+  Optional `playback_rate_hz` overrides only the unsigned 16-bit rate field
+  in the final record. Use an integer from 1 to 65,535. By default the player
+  uses the PCM rate. A playback override changes pitch and duration for
+  every layer sharing that record. The frame count, edge search, loop
+  indices and PCM remain unchanged.
   Optional `source_gain_db` applies a measured correction to the selected
   PCM before rounding to 16 bits. The WAV hash still identifies the unmodified
   take. The writer rejects PCM that would clip after applying gain or conversion.
@@ -485,6 +490,21 @@ stereo takes total about 60.7 MiB of 16-bit sample records at 44.1 kHz after
 the provisional lead-in trim. This excludes bass, additional layers and the
 directory. The 32 MiB image therefore requires measured choices for source
 rates, channel counts, shared samples or other aspects of the reconstruction.
+
+To isolate a playback-rate change, compare the rebuilt image with the
+complete baseline ROM. Use the same zero-crossing option in both builds.
+
+```sh
+python3 tools/program_coverage.py --zero-crossings --rate-baseline "$local/baseline.rom" \
+    "$local/candidate.json" > "$local/coverage.json"
+```
+
+The check requires at least one changed rate. It replaces only the
+two-byte rate fields in a copy of the baseline and requires byte equality
+with the candidate. The `playback_changes` report lists the baseline
+hash, changed records and all explicit grid positions using those
+records. Check every listed key, including roots shared with other
+programs. See the [shared bass trial](qualification.md#shared-bass-playback-rates).
 
 ## Local verification
 

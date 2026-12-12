@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 import wave
 
+from build_sound_rom import build
 from capture_audio import RATE, extract, file_hash
 from preset_capture import acquisition
 from program_coverage import program_coverage, verify_capture
@@ -76,6 +77,20 @@ class ProgramCoverageTest(unittest.TestCase):
                  "pads": [{"slot": 1, "multisample_name": "BASS"}]}
             ]
             result = program_coverage(plan, root, [0], [100, 101])
+            baseline, _ = build(plan, root)
+            with self.assertRaisesRegex(ValueError, "no playback rate changes"):
+                program_coverage(plan, root, [0], [100, 101], rate_baseline=baseline)
+            plan["samples"][0]["playback_rate_hz"] = 44097
+            trial = program_coverage(plan, root, [0], [100, 101], rate_baseline=baseline)
+            changes = trial["playback_changes"]
+            self.assertEqual(changes["baseline_sha256"], result["rom_sha256"])
+            self.assertEqual(changes["samples"], [
+                {"index": 1, "name": "ZSTEREO", "before_hz": 44100, "after_hz": 44097}])
+            self.assertEqual([(r["layer"], r["velocity"]) for r in changes["targets"]],
+                             [("percussion", 100), ("bass", 100), ("bass", 101)])
+            plan["multisamples"][1]["layers"][0]["level"] = 90
+            with self.assertRaisesRegex(ValueError, "outside playback rate fields"):
+                program_coverage(plan, root, [0], [100, 101], rate_baseline=baseline)
         self.assertEqual(result["counts"], {
             "mapped": 4, "muted": 2, "missing_layer": 6, "no_explicit_assignment": 42,
         })

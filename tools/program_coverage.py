@@ -15,7 +15,26 @@ from preset_coverage import VELOCITIES, event_evidence, take_problems, targets
 from sound_rom import inspect
 
 
-def program_coverage(plan, directory, programs, velocities, *, align_pcm=False):
+def playback_changes(baseline, image, inventory):
+    """Verify a rate-only trial and identify every affected sample index."""
+    previous = inspect(baseline)
+    patched = bytearray(baseline)
+    changes = []
+    for sample, original in zip(inventory["samples"], previous["samples"], strict=True):
+        rate = sample["sample_rate_hz"]
+        if rate != original["sample_rate_hz"]:
+            offset = original["offset"] + 4
+            patched[offset:offset + 2] = rate.to_bytes(2, "little")
+            changes.append({"index": sample["index"], "name": sample["name"],
+                            "before_hz": original["sample_rate_hz"], "after_hz": rate})
+    if patched != image:
+        raise ValueError("ROM changes outside playback rate fields")
+    if not changes:
+        raise ValueError("no playback rate changes")
+    return {"baseline_sha256": previous["sha256"], "samples": changes}
+
+
+def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, rate_baseline=None):
     image, _ = build(plan, directory, align_pcm=align_pcm)
     inventory = inspect(image)
     assignments = {}
@@ -61,8 +80,14 @@ def program_coverage(plan, directory, programs, velocities, *, align_pcm=False):
                 and part["key_low"] <= key <= part["key_high"]
             ]
             row["status"] = "mapped" if row["sample_indices"] else "missing_layer"
-    return {"rom_sha256": inventory["sha256"], "targets": rows,
-            "counts": Counter(row["status"] for row in rows)}
+    report = {"rom_sha256": inventory["sha256"], "targets": rows,
+              "counts": Counter(row["status"] for row in rows)}
+    if rate_baseline is not None:
+        changes = playback_changes(rate_baseline, image, inventory)
+        affected = {sample["index"] for sample in changes["samples"]}
+        changes["targets"] = [row for row in rows if affected.intersection(row.get("sample_indices", []))]
+        report["playback_changes"] = changes
+    return report
 
 
 def verify_windows(folder, plan, manifest):
@@ -118,12 +143,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path, help="Sound ROM build plan")
     parser.add_argument("--zero-crossings", action="store_true", help="Use the aligned ROM build")
+    parser.add_argument("--rate-baseline", type=Path,
+                        help="Verify that only playback rates differ from this ROM and list affected mappings")
     parser.add_argument("--capture", type=Path, action="append", help="Verify a mapped hardware capture directory")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
         report = program_coverage(plan, args.plan.parent, range(100), VELOCITIES,
-                                  align_pcm=args.zero_crossings)
+                                  align_pcm=args.zero_crossings,
+                                  rate_baseline=args.rate_baseline.read_bytes() if args.rate_baseline else None)
         if args.capture:
             report["captures"] = [verify_capture(folder, report) for folder in args.capture]
     except (OSError, ValueError, TypeError, KeyError, ImportError, EOFError, wave.Error, StructError) as error:

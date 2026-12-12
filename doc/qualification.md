@@ -1566,6 +1566,103 @@ XRuns and zero dropped MIDI events. JACK reported a memory lock warning.
 The final check confirmed 64 frames, four routes and input sensitivities
 28/28. Live qualification and stock effects remain open.
 
+### Shared bass playback rates
+
+The [key transposition trial](#bass-key-transposition) found errors just
+over 0.5 cent at note 60. One cent of slot tuning overshot on all six
+probes. Test smaller steps in the sample header. The firmware uses the
+same record for several keys, so include the original roots and every
+transposed key in the standard grid.
+
+Start with the calibrated image beginning `0b8c40c1`. Set
+[`playback_rate_hz`](sound-rom.md#build-a-local-bank)
+on the following six records. The direction follows the signed key-60
+error. The smaller step at 608 limits the error increase at key 52.
+These are playback corrections for the reconstructed PCM. The capture
+and comparison rate stays at 44,100 Hz.
+
+| Record | Previous Hz | Trial Hz | Programs |
+| --- | ---: | ---: | --- |
+| B608N043 | 25,761 | 25,758 | 14, 15 |
+| B609N052 | 43,427 | 43,432 | 29 |
+| B611N052 | 43,401 | 43,406 | 31 |
+| B612N052 | 43,384 | 43,389 | 32 |
+| B621N052 | 43,439 | 43,444 | 37 |
+| B630N052 | 43,442 | 43,447 | 47 |
+
+Rebuild with zero crossings. Exactly six bytes changed in the 32 MiB
+image, each at offset four of a sample header. All PCM, loop points and
+8,100 coverage rows stayed identical. The trial SHA-256 is
+`ce74f37087478fd4a5698ef875ef8e1c40d2544baa3cea67c9b1b9148416bab9`.
+
+After freezing the image, capture the 50 mapped positions referencing
+those six records in program, key and velocity order. Split them into
+groups of 17, 17 and 16. Play dry presets with a 1,350 ms gate and
+2,650 ms of release. Verify each window against raw stereo PCM and
+each event against the MIDI plan. Compare both banks with the same
+UART timelines on firmware 1.02 and Blackfin `07cc9dd`. Keep hardware
+windows fixed as in the pre-roll trial.
+
+| Check | Original bank | Trial bank |
+| --- | ---: | ---: |
+| Sustained pitch within 0.5 cent | 31/50 | 50/50 |
+| Maximum pitch error in cents | 0.556 | 0.418 |
+| Maximum whole-note RMS error in dB | 0.317 | 0.318 |
+| Maximum held 50 ms error in dB | 0.842 | 0.837 |
+| Median worst audible window in dB | 5.064 | 4.756 |
+| Full decay within 1 dB | 3/50 | 2/50 |
+
+At program 15, key 43, velocities 48 and 80, both banks reached the
+264-frame alignment boundary. Retain the readings but treat waveform
+alignment there as unresolved. All 19 baseline pitch failures were
+on key 60. Every decay failure on either bank peaked at Note Off.
+
+For an independent control, repeat all 18 velocity-80 combinations
+with a 1,750 ms gate and 2,650 ms release on the trial bank. All 18
+pitches were within 0.417 cent and whole-note RMS within 0.317 dB.
+All attack correlations reached 0.9961. The worst held-window error
+was 0.810 dB. Only three full decays met the 1 dB criterion.
+
+Compare each 1,350 ms gate against the corresponding held take with
+`release_audio.measure_paired_release`. Align only the attacks and
+retain the original short gate. Program 15 on note 43 was unresolved
+at the search boundary. Of the other 17 comparisons, four were within
+1 ms at the −6 dB crossing. Median absolute error was 1.406 ms. The
+firmware crossing was 8.050 ms later than hardware at program 14 on
+note 43 and 5.918 ms earlier at program 31 on the same key. A common
+timing shift cannot bring both into tolerance.
+
+The first long recording and three control renders were interrupted.
+The reruns used the original event files. The four completed
+hardware sessions produced 68 distinct takes with no XRuns, MIDI drops,
+clipping or unfinished tails at 44.1 kHz and 1,024 frames. JACK reported
+a memory lock warning. The final check confirmed 64 frames, four routes
+and sensitivities 28/28. Keep live, release and stock-effects checks open.
+
+#### Smaller step for program 47
+
+The 43,447 Hz trial lost one decay pass at key 60, velocity 112,
+where the worst error rose from 0.937 to 1.175 dB. Rebuild B630N052
+with 43,443 and 43,444 Hz while keeping the other five corrections.
+Replay the entire third group for both candidates. Both produced
+byte-identical stereo WAVs. The affected decay passed at 0.966 dB,
+restoring all three original decay passes. All 16 pitch checks in
+that group passed within 0.454 cent. Retain the smaller adjustment,
+43,443 Hz. The resulting bank has SHA-256
+`b56429ab677a9f6a3391b0fe1b9b95225e489dc24e99a4de73693b023a376c06`.
+The first two groups use none of the layers linked to B630N052 and
+were measured on the initial trial image.
+
+Capture all nine positions of program 47 again at a 1,550 ms gate
+and 2,650 ms release. Bind this independent session to the 43,443 Hz
+image. Replay against the original 43,442 Hz bank and the new candidate.
+Pitch passed on six of nine before and nine of nine afterwards. The
+largest absolute error fell from 0.5043 to 0.4544 cent. The same five
+decays passed on both runs. Worst held-window error fell from 0.381
+to 0.359 dB. All nine hardware takes were usable, with zero XRuns and
+zero lost MIDI events. JACK returned to 44.1 kHz and 64 frames with
+four connections and both input sensitivities at 28.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
