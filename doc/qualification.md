@@ -6362,3 +6362,92 @@ All 81 strikes in seven hardware sessions were usable at 44,100 Hz
 and 512 frames with no XRuns or dropped MIDI. Restore 64 frames after
 capture. Intermediate velocities outside the measured set and values
 below 32 remain extrapolations. This test bypasses master effects.
+
+#### Intermediate velocities across all 100 programs
+
+Use firmware 1.02 with Blackfin `fac045b` and the
+[continuous velocity trial](sound-rom.md#continuous-velocity-trial-for-identical-drum-layers).
+Select one different multisample per program by matching eligible pads
+to unique indices. Prefer moderate lengths and high levels to keep
+attacks and tails measurable. Use velocity 64 for even programs and
+96 for odd programs, bypass master effects and record OCTA-CAPTURE
+inputs 5/6 at 44,100 Hz. The resulting 61 drum and 39 percussion
+strikes exercise 100 indices outside their three anchor velocities.
+
+Replay the recorded MIDI schedule through the firmware. Convert SPORT
+to 44,100 Hz, apply the measured polarity inversion and +12 dB gain
+in floating point and align the attacks. Require absolute note RMS
+error at most 0.5 dB, each audible 50 ms stereo window within 1 dB
+including after Note Off, and the dominant octave within 1.5 dB in
+each of two 60 ms attack windows. The audible threshold is −80 dBFS
+in either signal. This measures audio after alignment and does not
+qualify live latency.
+
+Image `13efd34d` passed 80/100 independent strikes. Use these strikes
+as regression cases after correcting levels, decay and PCM length.
+The 8,100 standard program targets still comprise 7,080 direct mappings,
+279 shared PCM mappings, 636 without explicit assignments and 105
+missing bass layers. These numbers describe routing only.
+
+The revised image `f238c711` passed 93/100 on the same recordings.
+All 80 earlier passes held. The largest window differences occur
+where one signal has already ended. A very large dB ratio against
+digital silence does not describe a gain discrepancy on the attack.
+
+| Program | Part | Pad | Index | Velocity | Failing measurement |
+|---:|---|---:|---:|---:|---|
+| 23 | Percussion | 12 | 464 | 96 | Tail at 450 ms |
+| 36 | Percussion | 6 | 550 | 64 | Dominant attack octave 4.533 dB |
+| 61 | Drum | 10 | 368 | 96 | Tail at 1,950 ms and note RMS 0.562 dB |
+| 76 | Drum | 12 | 353 | 64 | Tail at 1,100 ms |
+| 86 | Drum | 11 | 401 | 64 | Tail at 650 ms |
+| 95 | Drum | 1 | 58 | 96 | Tail at 500 ms, 1.239 dB |
+| 97 | Percussion | 10 | 574 | 96 | Tail at 400 ms, 2.360 dB |
+
+For the anchor check, compare the affected target set against the
+union of fresh hardware schedules at velocities 48, 80 and 112.
+Verify each schedule against its acquisition plan and ROM digest.
+Replay it against `f238c711` and require the same program, layer, pad,
+note and velocity. Check raw audio, extracted takes and MIDI hashes
+and require unique reference takes across both comparisons.
+
+For the 13 modified sources other than J0055376, 86/105 passed.
+All note RMS and dominant octave errors stayed within 0.389 and
+0.607 dB respectively. Each failure was in the tail. Index 558 also
+uses D554V080. The table lists each failing program and velocity.
+
+| Index | Passed | Program/velocity outside tolerance |
+|---:|---:|---|
+| 1 | 2/9 | 00/80, 00/112, 02/48, 02/80, 02/112, 24/80, 24/112 |
+| 34 | 6/6 | — |
+| 58 | 1/3 | 95/80, 95/112 |
+| 76 | 3/3 | — |
+| 83 | 5/6 | 24/112 |
+| 104 | 1/3 | 34/80, 34/112 |
+| 114 | 3/3 | — |
+| 201 | 9/9 | — |
+| 465 | 15/15 | — |
+| 472 | 12/15 | 85/112, 89/112, 98/112 |
+| 475 | 15/18 | 39/112, 85/112, 89/112 |
+| 478 | 5/6 | 39/112 |
+| 554 | 6/6 | — |
+| 558 | 3/3 | — |
+
+The separate upper layer D432V112 shares the edited pad decay.
+With 450 ms gates both additional checks failed the tail criterion.
+Program 18 differs by 3.952 dB at 550 ms and program 98 by 1.117 dB
+at 500 ms. Both note RMS errors are below 0.006 dB.
+
+Discard four acquisition attempts with XRuns and repeat two batches
+where a 1,200 ms window cut off one strike each. Use 1,750 and
+2,000 ms windows for the replacement batches. Preserve the 450 ms
+gates. Exclude the superseded batches from all pass counts.
+
+All 205 J0055376 targets across 69 programs passed. Maximum absolute
+errors were 0.0195 dB for note RMS, 0.80931 dB for audible windows
+and 0.02031 dB for the dominant octave. This gives 291/312 for the
+affected anchor targets including the two separate upper layer cases.
+The 412 retained hardware strikes across both comparisons had no
+XRuns or MIDI drops at 512 frames. Verify restoration of JACK at
+44,100 Hz and 64 frames, four connections and preamp settings 28/28.
+Full kit coverage, effects and live qualification remain open.
