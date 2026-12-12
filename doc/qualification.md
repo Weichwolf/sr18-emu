@@ -7586,3 +7586,41 @@ MIDI loss at 512 frames. Restore 64 frames after capture.
 Keep timing open. The largest sustained release crossing offset
 is on program 23 at key 43. This measures the envelope and does
 not establish the timing of the Note Off event.
+
+#### Shared bass voices in programs 18, 23 and 28
+
+Replay the [shared bank candidate](sound-rom.md#shared-detuning-in-programs-18-23-and-28)
+through firmware 1.02 with effects bypassed. Use OCTA-CAPTURE
+inputs 5/6 at gain 28, 44,100 Hz and 512 frames. Restore 64 frames
+after capture. Use keys 43, 52 and 60. The three-velocity groups
+have a 2,150 ms gate. For programs 18 and 23 use those groups
+to select levels and release. At key 43 the initial program 18
+release of 24 misses by 4.0986 dB. Release 23 alone reduces the
+error to 1.0864 dB. Reduce both voice levels by one at key 43
+for each program. Freeze the bank before recording velocities 64
+and 96 with a 1,750 ms gate. Reuse the earlier program 28 takes
+for regression. Check every reference hash against the extracted
+manifest and exclude sample fitting inputs. Report absolute maxima.
+
+| Program | Velocities | Notes | RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) | −6 dB crossing (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 18 | 48, 80, 112 | 9 | 0.2163 | 0.3746 | 0.8611 | 0.2029 | 0.4358 | 5.9839 |
+| 18 | 64, 96 | 6 | 0.2121 | 0.3684 | 1.0485 | 0.2032 | 0.3931 | 18.7822 |
+| 23 | 48, 80, 110 | 9 | 0.2687 | 0.5553 | 0.7942 | 0.2563 | 0.1564 | 6.2858 |
+| 23 | 64, 96 | 6 | 0.2648 | 0.5553 | 0.7701 | 0.2564 | 0.5686 | 3.9261 |
+| 28 | 48, 80, 112 | 9 | 0.2196 | 0.4318 | 0.7440 | 0.2519 | 0.0512 | 10.8852 |
+| 28 | 64, 96 | 6 | 0.2196 | 0.4331 | 0.8127 | 0.2517 | 0.0985 | 8.0313 |
+
+All 45 hardware references have complete tails, zero XRuns and
+zero dropped MIDI events. Keep the candidate provisional. Four
+of the twelve new holdout notes miss an audio limit at key 52.
+Program 18 release errors are 1.0485 and 1.0129 dB. Program 23
+partial errors at frame 52,920 are 0.5686 and 0.5668 cent.
+Timing remains open. Crossing maxima cover 40 measurable pairs.
+Two program 23 and three program 28 pairs lack a crossing.
+
+Replay the nine program 06 control notes against the previous
+bank. The audio limits still pass. The rendered stereo WAVs
+differ in 12,519 channel samples between 34.9286 and 35.6682 s,
+with a peak difference of 54 signed 24-bit units. Digital
+equivalence for this control remains unresolved.

@@ -80,6 +80,29 @@ class BassStepTest(unittest.TestCase):
             self.assertEqual(fit["pair_steps"], steps)
             self.assertLess(max(map(abs, fit["errors_cents"])), 0.05)
 
+    def test_three_doubles_preserve_the_existing_single_voice(self):
+        from bass_step import fit_shared_pairs, phase_step
+
+        targets = [(-6.18044, 5.63633), (-8.1091, 8.0131), (-10.0397, 9.9239)]
+        fit = fit_shared_pairs(35815, -54, targets)
+        self.assertEqual(fit["root_step"], phase_step(35815, -54))
+        self.assertEqual((fit["playback_rate_hz"], fit["tuning_cents"]), (51091, -669))
+        self.assertEqual(phase_step(51091, -669), fit["root_step"])
+        self.assertEqual(fit["pair_cents"], [-675, -663, -677, -661, -679, -659])
+        self.assertEqual(fit["pair_steps"], [52226, 52584, 52170, 52659, 52113, 52716])
+        errors = fit["errors_cents"]
+        self.assertLess(max(map(abs, errors)), .07)
+        for a, b in zip(errors[::2], errors[1::2]):
+            self.assertLess(abs(a - b), .05)
+
+    def test_shared_pairs_reject_missing_or_invalid_targets(self):
+        from bass_step import fit_shared_pairs
+
+        for tuning, targets in ((0, []), (1201, [(-8, 8)]), (1.5, [(-8, 8)]),
+                                (0, [(-8, 8), (-6, 0)]), (0, [(float("nan"), 8)])):
+            with self.assertRaises(ValueError):
+                fit_shared_pairs(35815, tuning, targets)
+
     def test_detuned_pair_requires_resolved_offsets_on_opposite_sides(self):
         from bass_step import fit_detuned_pair
 
