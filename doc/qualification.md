@@ -2691,6 +2691,89 @@ hardware and −86.18 dBFS in replay. The release crossing occurs at
 5.01 ms on hardware and 1.81 ms in replay. Retain the onset alignment
 throughout the note. The release criterion remains open.
 
+### Additional drum and percussion pairs
+
+Start from the 999-record image with three key 60 bass roots.
+The [full-record screen](sound-rom.md#screening-the-remaining-drum-pairs)
+identified five candidate pairs. Test the three substitutions with
+the fewest affected program targets in the chosen direction. Replace
+D312V080 with D285V080, D292V048 with D264V080 and D489V048 with
+D488V048. Leave all velocity ranges and
+levels intact. Two layers refer to D312V080, one to D292V048 and
+one to D489V048.
+
+For each affected program, pad and velocity, record two independent
+hardware strikes with effects bypassed, a 1,800 ms gate and 1,150 ms
+release allowance. All twelve takes completed at 44,100 Hz with inputs
+5/6 at 28, 1,024 frames per period and no XRuns, MIDI loss, clipping,
+missed attacks or unfinished tails. Restore the four connections and
+64-frame period. Replay the identical events in firmware 1.02 with the
+original and trial banks. Apply the measured polarity inversion and
+12 dB gain. Compare both channels in attack-aligned 50 ms windows down
+to −80 dBFS, retaining the final partial window. The table gives the
+largest absolute error across both strikes.
+
+| Program | Layer | Pad | Velocity | Original dB | Shared dB |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 00 | Drum | 9 | 48 | 5.524 | 5.574 |
+| 00 | Drum | 9 | 80 | 93.188 | 90.147 |
+| 22 | Drum | 7 | 48 | 0.173 | 0.160 |
+| 46 | Drum | 7 | 48 | 0.102 | 0.078 |
+| 69 | Drum | 7 | 48 | 3.870 | 0.105 |
+| 59 | Percussion | 9 | 48 | 0.285 | 0.079 |
+
+Keep the substitutions for 292 and 489. Across those eight takes
+the largest whole-note RMS error stays below 0.017 dB and the largest
+dominant octave error below 0.012 dB. Reject the substitution for
+312. At velocity 80 hardware still measures −78.37 dBFS on the right
+in the window starting at 1,550 ms. Both images have already fallen
+below −160 dBFS there. This accounts for the large relative errors.
+
+Repeat the eight retained checks after restoring the separate 312
+record. The SPORT traces and rendered WAV hashes match the trial for
+all four programs. Resolve all 8,100 targets by name. Only the four
+listed uses of 292 and 489 change source. Counts remain 6,273 mapped,
+123 missing layers, 129 provisional shared PCM cases and 1,575 without
+explicit assignments. These two substitutions apply only to the
+reconstructed bank. The factory storage arrangement remains unknown.
+
+For index 312 refit the original dry stereo velocity 80 capture
+`9e4b64f1bfd985470f3dbba321219b517163368e0a66715f44cdb6747fa6c445`
+with `pad_source.py` at 7,400 Hz and 8.264416361832138 dB gain.
+At 11,544 frames per channel the worst window improves to 0.240 dB
+at velocity 48 and 5.651 dB at velocity 80. The latter still fails
+at 1,550 ms. Only 1.56 seconds of held source audio are available
+from the selected onset through the original Note-Off.
+
+Repeat the dry source capture with a 2,800 ms gate. Preserve stereo
+and extend the fit to 13,320 frames. At velocity 80 in the same late
+window, the first strike measures −78.37 dBFS on the right. Replay
+measures −76.70 dBFS with no filtering and −79.80 dBFS with a 33 Hz
+high-pass on the source. Try 23 Hz between these controls. Hold the
+firmware, digital output calibration and scoring filter fixed.
+
+Repeat both velocities twice at a 2,250 ms gate and 1,050 ms release
+allowance. These four references are distinct from the first twelve
+and the dry indexed source. The 23 Hz trial measures −79.40 dBFS for
+the first 1,800 ms strike at velocity 80, with worst errors of 1.033
+and 1.150 dB across the two gates. Use both gates for calibration.
+Try a gentler 14 Hz source correction to preserve more of the decay.
+
+At 14 Hz the worst window is 0.239 dB or less on all eight calibration
+strikes. The largest note RMS and dominant octave errors stay below
+0.113 and 0.013 dB. The final bank retains 996 byte-identical records
+from the original 999. The four other programs produce identical SPORT
+trace and WAV hashes to the trial with shared sources.
+
+Freeze the 14 Hz image and record four new strikes at a 2,050 ms
+gate with a 1,400 ms release allowance. The worst audible window
+measures 0.262 dB or less at velocity 48 and 0.266 dB or less at
+velocity 80. Maximum note RMS and dominant octave errors are below
+0.113 and 0.010 dB. The capture completed with no dropped MIDI,
+XRuns, missed attacks, clipping or incomplete tails. These checks
+cover pad 9 in program 00 at the two velocities using D312V080.
+They leave live timing and other sounds open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

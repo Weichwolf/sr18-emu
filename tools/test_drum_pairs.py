@@ -63,3 +63,29 @@ class DrumPairTest(unittest.TestCase):
         self.assertIsNone(match(source, source * 0))
         # The extra tail differs by less than 0.1 dB in energy.
         self.assertIsNone(match(source, np.ones((1, 1010))))
+
+    def test_delayed_pair_keeps_a_short_quiet_tail_on_one_channel(self):
+        import numpy as np
+        from drum_pairs import match
+
+        first = np.full((2, 2200), 16000.)
+        second = np.pad(first, ((0, 0), (5, 3)))
+        second[1, -3:] = 5
+        for a, b, lag in ((first, second, -5), (second, first, 5)):
+            result = match(a, b)
+            self.assertEqual(result["lag_frames"], lag)
+            window = result["worst_window"]
+            self.assertEqual((window["channel"], window["start_frame"], window["frames"]), (1, 2205, 3))
+            self.assertAlmostEqual(window["levels_dbfs"][int(lag < 0)], 20 * np.log10(5 / 32768))
+            self.assertGreater(window["error_db"], 200)
+
+    def test_leading_overhang_and_silent_floor(self):
+        import numpy as np
+        from drum_pairs import worst_window
+
+        quiet = np.ones((1, 2205))
+        self.assertIsNone(worst_window(quiet, quiet * 3, 0))
+        louder = np.pad(quiet, ((0, 0), (1, 0)), constant_values=1000)
+        window = worst_window(louder, quiet, 1)
+        self.assertEqual(window["start_frame"], 0)
+        self.assertGreater(window["error_db"], 20)
