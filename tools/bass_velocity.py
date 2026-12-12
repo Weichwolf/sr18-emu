@@ -106,11 +106,12 @@ def screen(paths, index, note, anchor, velocities):
     return results
 
 
-def candidate(plan, index, note, anchor, velocities, paths):
-    if not 0 <= index < len(plan["multisamples"]) or not 0 <= note <= 127:
+def _add_layers(plan, index, note, anchor, velocities, paths):
+    if (type(index) is not int or type(note) is not int
+            or not 0 <= index < len(plan["multisamples"]) or not 0 <= note <= 127):
         raise ValueError("invalid multisample index or note")
-    if (not velocities or len(set(velocities)) != len(velocities) or anchor in velocities
-            or any(not 1 <= v <= 127 for v in (anchor, *velocities))):
+    if (not velocities or any(type(v) is not int or not 1 <= v <= 127 for v in (anchor, *velocities))
+            or len(set(velocities)) != len(velocities) or anchor in velocities):
         raise ValueError("expected distinct velocities in 1–127")
     voice = plan["multisamples"][index]
     if voice["kind"] != "bass":
@@ -129,13 +130,40 @@ def candidate(plan, index, note, anchor, velocities, paths):
     if any(selected(v) for v in velocities):
         raise ValueError("a requested note and velocity is already assigned")
     evidence = screen(paths, index, note, anchor, velocities)
-    output = deepcopy(plan)
-    updated = output["multisamples"][index]["layers"]
+    single = len(layers) == 1
     for v in velocities:
-        updated.append(dict(deepcopy(sources[0]), keys=[note, note], velocity=[v, v]))
+        layers.append(dict(deepcopy(sources[0]), keys=[note, note], velocity=[v, v]))
     # Preserve the order of existing overlapping layers.
-    if len(layers) == 1:
-        updated.sort(key=lambda layer: layer["velocity"])
+    if single:
+        layers.sort(key=lambda layer: layer["velocity"])
+    return evidence
+
+
+def candidate(plan, index, note, anchor, velocities, paths):
+    output = deepcopy(plan)
+    evidence = _add_layers(output, index, note, anchor, velocities, paths)
+    return output, evidence
+
+
+def batch_candidate(plan, anchor, requests, directory):
+    """Use one fixed anchor so proposed layers cannot become sources within a batch."""
+    if not isinstance(requests, list) or not requests:
+        raise ValueError("expected a nonempty list of bass velocity requests")
+    output = deepcopy(plan)
+    evidence = []
+    for number, request in enumerate(requests, 1):
+        if (not isinstance(request, dict) or set(request) != {"index", "note", "velocities", "manifests"}
+                or not isinstance(request["velocities"], list)
+                or not isinstance(request["manifests"], list) or not request["manifests"]
+                or not all(isinstance(p, str) and p for p in request["manifests"])):
+            raise ValueError(f"invalid bass velocity request {number}")
+        index, note = request["index"], request["note"]
+        paths = [directory / p for p in request["manifests"]]
+        try:
+            rows = _add_layers(output, index, note, anchor, request["velocities"], paths)
+        except ValueError as error:
+            raise ValueError(f"request {number}, index {index}, note {note}: {error}") from error
+        evidence.extend(dict(row, index=index, note=note, anchor=anchor) for row in rows)
     return output, evidence
 
 
@@ -143,17 +171,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("output", type=Path, help="New plan beside the input to retain relative WAV paths")
-    parser.add_argument("--index", type=int, required=True)
-    parser.add_argument("--note", type=int, required=True)
+    parser.add_argument("--batch", type=Path, help="JSON list of index, note, velocities and manifests")
+    parser.add_argument("--index", type=int)
+    parser.add_argument("--note", type=int)
     parser.add_argument("--anchor", type=int, required=True)
-    parser.add_argument("--velocity", type=int, action="append", required=True)
-    parser.add_argument("--manifest", type=Path, action="append", required=True)
+    parser.add_argument("--velocity", type=int, action="append")
+    parser.add_argument("--manifest", type=Path, action="append")
     args = parser.parse_args()
     try:
         if args.output.parent.resolve() != args.plan.parent.resolve():
             raise ValueError("write the candidate beside the input plan")
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
-        result, evidence = candidate(plan, args.index, args.note, args.anchor, args.velocity, args.manifest)
+        single = (args.index, args.note, args.velocity, args.manifest)
+        if args.batch is not None:
+            if any(value is not None for value in single):
+                raise ValueError("cannot mix --batch and single-key arguments")
+            requests = json.loads(args.batch.read_text(encoding="utf-8"))
+            result, evidence = batch_candidate(plan, args.anchor, requests, args.batch.parent)
+        else:
+            if any(value is None for value in single):
+                raise ValueError("provide --batch or --index, --note, --velocity and --manifest")
+            result, evidence = candidate(plan, args.index, args.note, args.anchor, args.velocity, args.manifest)
         with args.output.open("x", encoding="utf-8") as stream:
             json.dump(result, stream, indent=2)
             stream.write("\n")
