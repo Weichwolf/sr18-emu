@@ -238,6 +238,28 @@ class ProgramCoverageTest(unittest.TestCase):
             sample["loop_frame"] = 3
             self.assertEqual(changes(), [])
 
+    def test_shared_bass_keeps_unmapped_keys_and_checks_whole_record(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            (root / "bass.bin").write_bytes(bytes(504))
+            plan["programs"]["bass"] = [dict(name="B", record="bass.bin",
+                header=dict(pad_count=1, drum_bass_level=99),
+                pads=[dict(slot=1, level=72, multisample_name="BASS")])]
+            plan["multisamples"].append(plan["multisamples"][2] | {"name": "OTHER"})
+            spec = dict(program=0, layer="bass", pad=None, candidates=[3, 2])
+            plan["shared_pcm_pads"] = [spec]
+            report = program_coverage(plan, root, [0], [80])
+            rows = [t for t in report["targets"] if t["layer"] == "bass"]
+            self.assertEqual([t["status"] for t in rows], ["shared_pcm", "missing_layer", "missing_layer"])
+            self.assertEqual(rows[0]["candidate_indices"], [2, 3])
+            for invalid in (spec | {"pad": 1}, spec | {"candidates": [1, 2]}):
+                with self.assertRaisesRegex(ValueError, "shared PCM"):
+                    program_coverage(plan | {"shared_pcm_pads": [invalid]}, root, [0], [80])
+            plan["multisamples"][3]["velocity_to_start"] = 2
+            with self.assertRaisesRegex(ValueError, "different multisample"):
+                program_coverage(plan, root, [0], [80])
+
     def test_shared_pcm_preserves_ambiguity_and_requires_matching_controls(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

@@ -7999,3 +7999,52 @@ zero XRuns and no dropped MIDI events at 44,100 Hz and 512 frames
 on inputs 5/6. No render clips or ends on an unpaired word.
 Verify restoration to 64 frames, four routes and gains 28/28.
 Live operation and factory effects remain unqualified.
+
+### Recheck the unassigned stock recordings
+
+Use `preset_coverage.py build/local/captures --check-unassigned REPORT`
+with the full program coverage report for image `68d73d9c`.
+The stock audit found recordings for all 8,100 standard targets.
+Join the stock receipts to the program grid by program, layer,
+pad, MIDI note and velocity. Re-read each unassigned take with
+the attack detector used for preset matching. Keep absent receipts
+and unresolved attacks separate. A detected attack establishes
+an audible hardware response, leaving sound ID, controls and
+playback accuracy to separate comparisons.
+
+| Layer | Audible unassigned takes | Earliest and latest onset in frames after MIDI |
+|---|---:|---:|
+| Drum | 306 | 1671–3299 |
+| Percussion | 312 | 1671–3651 |
+| Bass | 18 | 1715–1847 |
+
+These are raw capture delays before interface calibration. All
+636 entries have detected attacks, covering 102 drum pads, 104
+percussion pads and six bass keys at three velocities each.
+
+### Independent bass checks on 12 and 13
+
+Use image `8cc71b1a` from [the bass reconstruction](sound-rom.md).
+Compare the effects-bypassed presets on keys 43, 52 and 60.
+Of 18 development takes with a 2,150 ms gate, score all nine
+on 13 and only the three at velocity 80 on 12. The other six
+on 12 remain missing. Repeating the middle layer at both outer
+velocities failed to reproduce their short envelopes.
+
+Freeze the bank before recording nine more notes with a 2,750 ms
+gate. Repeat velocity 80 on 12 and use new velocities 64 and 96
+on 13. The following are maxima across the scored notes.
+
+| Set | Notes | Note RMS dB | Held dB | Release dB | Attack octave dB | Pitch cents | Release crossing ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Development | 12 | 0.3493 | 0.5474 | 0.4722 | 0.3470 | 0.0090 | 0.4399 |
+| Independent | 9 | 0.3500 | 0.5471 | 0.3455 | 0.3472 | 0.0079 | 0.4790 |
+
+Both pitch bands cover 48 development and 45 independent windows.
+The scheduled filtered rise on 12 is up to 5.155 ms earlier.
+Keep timing open. Verify 21 distinct reference hashes, complete
+tails and unclipped renders. Extend the 19 s capture replay by
+4,000 core cycles to finish the final stereo pair. All four
+preset sessions on inputs 5/6 ran at 44,100 Hz and 512 frames
+without XRuns or MIDI loss. Verify restoration of the 64-frame
+period, four routes and gains 28/28. Stock effects remain open.

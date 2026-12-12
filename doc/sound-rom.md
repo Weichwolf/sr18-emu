@@ -6171,3 +6171,38 @@ uses 999 records with 22,652 bytes free. Of 8,100 selections,
 7,185 map directly, 279 share pad PCM and 636 have no explicit
 assignment. The 24 missing layers now map directly. Nine other
 selections change source on key 60 of 20, 21 and 24.
+
+### Bass programs 12 and 13
+
+Start with image `68d73d9c`. Compare fresh recordings of indexed
+sounds 625, 633 and 634 with programs 12 and 13 at keys 43, 52
+and 60, velocities 48, 80 and 112. Use a 2,150 ms gate.
+
+* Program 12 uses the working candidate 625. Copy the three
+  single-key layers of 622 including their tuning, restricting
+  each to velocity 80. The earlier dry comparison favored 625
+  at velocity 112. The low and high velocities have distinct
+  envelopes. For example, on key 43 the 50 ms window at 1 s
+  measures −98.4, −45.5 and −82.3 dBFS respectively. Leave those
+  outer layers unresolved.
+* On 13 the two indexed candidates 633 and 634 match each other
+  with minimum correlations 0.999752 and 0.999935 in consecutive
+  60 ms windows after fractional alignment. The maximum absolute
+  attack gain difference is 0.0158 dB. Both match the bypassed
+  preset above 0.99927 in both windows. Extend the three layers
+  of 633 to velocity 48–112 and copy them to 634. Select 633
+  for playback. Preserve both candidates in `shared_pcm_pads`
+  with layer `bass` and a null pad. Require the complete packed
+  multisamples to agree, including the bass instrument type.
+
+Set pad level 72 and pan 50. Use program level, decay, release
+and filter 99/64/18/29 on 12 and 84/61/25/90 on 13. At key 60
+velocity 80, filter 29 alone matched on 12. On 13 the tested
+codes 50, 60, 70, 80, 90 and 99 all matched. Code 90 gave the
+smallest RMS error among them.
+
+Image `8cc71b1a72bc7db004b3287c18ae3b5faf85890e397995c6c98ddbbada536f9d`
+preserves all 999 packed sample records and leaves 22,944 bytes.
+Only the 18 previously unassigned bass cases change. There are
+7,188 direct and 288 shared selections. Six bass cases lack a
+velocity layer and 618 drum or percussion cases lack assignments.
