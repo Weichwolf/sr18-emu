@@ -34,7 +34,7 @@ For transfers within a CPU slice, the board remembers the last exact block
 start at each of 1,024 indices selected by the low bits of the halfword
 address. Each hint points to a fixed cache slot. The board checks the
 slot's current address on every hit and still validates its instruction
-bytes or L1 version. A collision or a reused slot falls back to the normal
+bytes or bank version. A collision or a reused slot falls back to the normal
 cache lookup. Interior entries use the continuation index. A restart
 discards the hints even when the prepared images survive.
 
@@ -43,14 +43,22 @@ blocks of up to 96 instructions. These follow conditional fallthrough and scan
 toward forward branch targets. SDRAM and L1 entries with
 matching low address bits can stay cached together. Before installing an entry,
 the runner checks the backing bytes for the span reported by
-`NativeImage::prepared_span_size`. An instruction-only L1 bank can reuse the
-comparison while its version stays current. Loader and memory DMA writes
-advance the version, and a restart clears the saved versions. SDRAM uses
-direct byte comparisons at each entry. While the block runs, successful
-mapped stores, traced stores and memory DMA writes that overlap those bytes
-request a yield. Memory DMA writes to either instruction-only bank also
-request a yield. When an
-instruction budget expires inside a valid block, the next call resumes it
+`NativeImage::prepared_span_size`. Two counters allow reuse of a successful
+comparison. One covers both instruction-only L1 banks. The other covers
+the first 128 KiB of SDRAM, where most observed application code resides.
+An SDRAM span must fit entirely within that prefix to use the counter.
+All other SDRAM spans require a byte comparison at every entry. Restart
+clears saved versions. If a counter wraps, its bank falls back to byte
+comparisons for the rest of the board's lifetime.
+
+Loader writes, memory DMA and CPU stores advance the corresponding
+counter. The mapped write notification range covers the SDRAM prefix
+even while executing L1. For higher SDRAM blocks the range extends to
+the end of the active span. The board ignores stores in the intervening
+gap. Writes to the active instruction window and DMA writes to either
+instruction-only bank request a yield. A store to dormant SDRAM code
+only requires revalidation on entry. When an instruction budget expires
+inside a valid block, the next call resumes it
 with the retained CPU and device state.
 
 `Application::run_until` advances to an instruction boundary at or after an

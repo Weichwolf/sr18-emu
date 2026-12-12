@@ -85,6 +85,10 @@ constexpr std::size_t sdram_size = std::size_t{16} * 1024 * 1024;
 constexpr std::size_t l1_bank_size = std::size_t{16} * 1024;
 constexpr std::size_t scratchpad_size = std::size_t{4} * 1024;
 
+constexpr bool in_instruction_ram(std::uint32_t address) noexcept {
+  return address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
+}
+
 enum class FlagWrite : std::uint8_t { assign, clear, set, toggle };
 
 struct FlagRegister {
@@ -194,7 +198,8 @@ std::span<std::byte> Board::memory(AccessRange range, bool loader) {
 }
 
 std::span<std::byte> Board::loader_memory(std::uint32_t address, std::size_t size) {
-  if (instruction_bank_version(address) != nullptr && instruction_bank_version_ != 0) {
+  if (address < code_prefix && sdram_version_ != 0) { ++sdram_version_; }
+  if (in_instruction_ram(address) && instruction_bank_version_ != 0) {
     ++instruction_bank_version_;
   }
   return memory({.address = address, .size = size}, true);
@@ -210,10 +215,10 @@ std::span<const std::byte> Board::instructions(std::uint32_t address) const noex
   return {};
 }
 
-const std::uint64_t *Board::instruction_bank_version(std::uint32_t address) const noexcept {
-  return address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size
-             ? &instruction_bank_version_
-             : nullptr;
+const std::uint64_t *Board::instruction_bank_version(std::uint32_t address,
+                                                     std::size_t size) const noexcept {
+  if (address < code_prefix && size <= code_prefix - address) { return &sdram_version_; }
+  return in_instruction_ram(address) ? &instruction_bank_version_ : nullptr;
 }
 
 void Board::watch_instructions(std::uint32_t address, std::size_t size) noexcept {
@@ -223,6 +228,9 @@ void Board::watch_instructions(std::uint32_t address, std::size_t size) noexcept
       address < sdram_size
           ? blackfin::MappedWriteRange{.first = address, .end = std::uint64_t{address} + size}
           : blackfin::MappedWriteRange{};
+  // Blackfin exposes one contiguous range. Writes in the gap between
+  // the prefix and a higher block are filtered by observe_instruction_write.
+  watched_.end = std::max<std::uint64_t>(code_prefix, instruction_window_.end);
 }
 
 void Board::invalidate_instructions() noexcept {
@@ -233,7 +241,8 @@ void Board::invalidate_instructions() noexcept {
 }
 
 void Board::observe_instruction_write(MemoryWidth width, std::uint32_t address) noexcept {
-  const bool instruction_ram = instruction_bank_version(address) != nullptr;
+  if (address < code_prefix && sdram_version_ != 0) { ++sdram_version_; }
+  const bool instruction_ram = in_instruction_ram(address);
   if (instruction_ram && instruction_bank_version_ != 0) { ++instruction_bank_version_; }
   if (instruction_ram || instruction_window_.overlaps(address, width)) {
     invalidate_instructions();
@@ -659,11 +668,11 @@ blackfin::Io Board::io() noexcept {
                 return static_cast<Board *>(owner)->synchronize(kind);
               },
           .on_mapped_write =
-              [](void *owner, auto, auto) noexcept {
-                static_cast<Board *>(owner)->invalidate_instructions();
+              [](void *owner, auto address, auto width) noexcept {
+                static_cast<Board *>(owner)->observe_instruction_write(width, address);
               },
           .register_reads = trace_ == nullptr ? views : std::array<blackfin::RegisterRead, 3>{},
-          .mapped_write_range = &instruction_window_};
+          .mapped_write_range = &watched_};
 }
 
 void Board::set_core(blackfin::Core &core) noexcept {

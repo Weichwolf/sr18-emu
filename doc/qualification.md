@@ -3785,6 +3785,44 @@ that it could not lock memory. Rows follow execution order.
 The offline reduction in host instructions did not yield a consistent
 improvement in JACK playback. Missing attacks preclude a latency pass.
 
+### Version checks for low SDRAM
+
+Use firmware 1.02 with Blackfin `fe21963`, the same diagnostic pattern,
+the live filter and logical CPU 0. Compare release `a51e92a` against
+[versioned SDRAM](architecture.md) in four pairs. Run the control first
+in odd pairs and the candidate first in even pairs. Measure the prepared
+1,315 steps of 64 frames after startup. Each run loaded 2,952 objects
+and compiled none. All eight runs matched the control's 262,796 timed
+SPORT0 words and 133,509 stereo PCM frames exactly.
+
+The first four columns of results give medians across four runs. The
+last column counts all steps over 1.451 ms across the four runs.
+
+| Entry check | Billion host instructions | Billion cycles | Median ms | p99 ms | Late / 5,260 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Compare bytes | 15.919 | 6.234 | 1.229 | 1.889 | 464 |
+| Check version | 15.548 | 5.973 | 1.185 | 1.980 | 409 |
+
+The counter saves 2.34% of host instructions. Median time fell in every
+pair. The p99 rose in three pairs. The loader tests replace a dormant
+function from L1 and from memory DMA. The CPU test covers both sides of
+the 128 KiB boundary and spans crossing it, using mapped and traced RAM.
+
+Repeat the pattern with the [index 91 bank](sound-rom.md#tuned-drum-pad-2).
+Both versions still reproduce the same trace and PCM. Separately replay
+drum pad 2 in program 61 at velocities 48, 80 and 112 with the 950 ms
+gate. All 1,213,317 timed SPORT0 records and the resulting 616,404-frame
+44,100 Hz WAV match the archived replay from before this change exactly.
+
+Run the isolated normal-clock JACK probe at 44,100 Hz and 64 frames
+with the new code. JACK reported a memory lock warning. All 28 MIDI
+events arrived with no drops. The client preloaded 484 additional
+blocks and needed zero preparation periods. Of 4,895 periods, 1,760
+lacked audio. There were six XRuns and 555 over-budget renders. Render
+p99 was 2,204 µs and the maximum was 2,723 µs. All twelve attacks crossed
+0.0001 within 100 ms. Three arrived within 5 ms. The interpolated p99
+was 28.095 ms with a maximum of 30.340 ms. Live qualification remains open.
+
 ### Live acceptance run
 
 Use a 64-frame JACK period at 44,100 Hz for live qualification.
