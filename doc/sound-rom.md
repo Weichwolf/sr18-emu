@@ -3796,3 +3796,53 @@ The resulting bank has SHA-256
 These two pads account for all six mapping changes from `11a610fb`.
 The grid now has 6,774 mapped targets and 1,086 without an explicit
 assignment. Shared PCM and missing layer counts are unchanged.
+
+#### Recovering seven one-shot tails
+
+Start with `670f35b5`. Store the rounded channel mean of `J0056912` at
+the original 43,403 Hz for all 37,419 frames. Keep the stereo source.
+The two packed channels correlate at 0.9999982. With
+`program_coverage.py --sample-baseline`, inspect
+`sample_changes.mono_reductions` for replacements with matching length,
+rate and loop position. Here the maximum difference from the original
+mean is 0.5 PCM16 counts. Across both channels the peak error is 8
+counts and RMS error is 1.7053 counts (−85.67 dBFS). This frees 74,838
+PCM bytes for the longer tails.
+
+Rebuild the following mono anchors with `pad_source.py --anchor-ms`.
+Use the velocity in the name and the existing dry take except for
+458. Its old 1,600 ms gate is too short. Record 458, 192, 460, 401
+and 338 dry at velocity 80 with a 3,200 ms gate and a 4,550 ms window.
+Use only take 458, SHA-256
+`b29eb5dc53df58e270b3cbe2eac7375ad7ec5fb308cc99e7d94c3c544eb38052`.
+Its aligned attack correlations with the earlier recording are 0.999917
+and 0.999766.
+
+| Anchor | Hz | Anchor ms | Preparation gain dB | Old frames | New frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| D192V080 | 31600 | 1510 | 13.464995931538521 | 40009 | 47716 |
+| D192V112 | 22000 | 2040 | 10.766307587721378 | 42486 | 44880 |
+| D338V080 | 13500 | 950 | 13.464995931538521 | 11666 | 12826 |
+| D343V048 | 22000 | 1090 | 18.165294640658687 | 21276 | 23980 |
+| D350V080 | 22000 | 3170 | 13.590578704725887 | 54254 | 69739 |
+| D458V080 | 16200 | 1900 | 13.544816934832528 | 23751 | 30780 |
+| D460V080 | 5200 | 910 | 13.786954274309991 | 2944 | 4732 |
+
+Keep the plan gain at −5.200579569706381 dB. The intermediate image
+has SHA-256 `36883866ebe082930dccbebc69e22dcc330b1fc23611030de3fb5daeccf3a1a4`.
+For the six reused sources the old packed prefix matches up to the
+last zero to six frames. Retain the original programs and layers for
+the [gate comparisons](qualification.md#one-shot-tails-at-three-gate-lengths).
+
+For the final image raise the plan gain of D192V112 by 0.45 dB.
+Set the J0056912 layers of 442 to level 75 and those of 444 to 89.
+Keep 441 at 75 and D444V112 at 99. Change decay from 0 to 99 on
+percussion pad 7 in programs 06, 12, 14 and 69, percussion pad 11 in
+18, percussion pad 2 in 29 and 85, drum pads 7 and 12 in 51 and drum
+pad 12 in 99. This lets those hits ring after a short MIDI note.
+
+The result has SHA-256
+`4a5040aa62c731e05b254a86b04684a171a247e983bf75f5c9259a635e8192d2`
+and 308 bytes free. All 999 records have zero endpoints on each
+channel. Loop starts are zero and looped records are unchanged.
+All 8,100 mapping rows match the starting image.

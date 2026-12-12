@@ -5477,3 +5477,53 @@ checks. The first 141 were measured on `11a610fb` and the last six on
 `670f35b5`. All 999 sample records match across the images. Only the
 two added assignments differ in the plan. A full factory and live
 qualification remains open.
+
+### One-shot tails at three gate lengths
+
+For the [seven extended anchors and one shared sample](sound-rom.md#recovering-seven-one-shot-tails)
+select the 47 targets from `sample_changes.targets` against `670f35b5`.
+Send the effects-bypassed presets on channel 10 at velocities 48, 80
+and 112 where affected. Record OCTA-CAPTURE 5/6 at 44,100 Hz and gain
+index 28. Use 2,100 ms windows for indices 441, 442, 444, 338, 343 and
+460, 6,250 ms for 350 and 3,200 ms for 192 and 458. Repeat the entire
+18-hit group for 441, 442 and 444 after one incomplete tail on program
+51 drum pad 7 in the first long-gate recording.
+
+Use the 1,200 ms and 250 ms gates to diagnose the bank. Compare
+identical MIDI and reference hashes across images for each gate.
+Replay through firmware 1.02 with Blackfin `25f0b80`. Invert the
+decoded signal and apply +12 dB before detecting attacks. Align to
+1/16 frame and use the [existing limits](#shared-drum-levels-and-fast-decay)
+on both channels. Measure note RMS, audible 50 ms windows and the
+dominant octave in each of the first two 60 ms windows.
+
+The extended image fixes the early cutoff of 350 on program 12 drum
+pad 10. Its worst long-gate window error falls from 127.54 to 0.59 dB.
+The shared anchor still plays about 5.21 dB too loud on 442 and 444.
+Short notes expose early release on those pads and four more using 460.
+After correcting levels and decay, freeze `4a5040aa` for a separate
+650 ms gate test. Include velocity 112 on program 18 percussion pad
+11 because its decay also changed. Use 2,400 ms windows for 441, 442
+and 444 and 2,350 ms for 338, 343 and 460. Retain the longer windows
+for the other three indices.
+
+| Image | Gate ms | Strikes | RMS within 0.5 dB | Windows within 1 dB | Octaves within 1.5 dB | All three |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 670f35b5 | 1200 | 47 | 30 | 6 | 28 | 6 |
+| 36883866 | 1200 | 47 | 30 | 29 | 28 | 28 |
+| 36883866 | 250 | 47 | 30 | 17 | 28 | 16 |
+| 4a5040aa | 1200 | 47 | 47 | 46 | 46 | 46 |
+| 4a5040aa | 250 | 47 | 47 | 46 | 46 | 46 |
+| 4a5040aa | 650 | 48 | 48 | 48 | 48 | 48 |
+
+Keep the two diagnostic failures. Program 08 percussion 8 at velocity
+48 (1,200 ms gate) differs by 2.46 dB in the windows and 2.67 dB in
+the octaves. Program 06 drum 6 at velocity 80 (250 ms gate) differs by
+6.84 and 8.41 dB respectively. Both have unusual detected onset offsets.
+All 48 independent hits pass with maxima of 0.3371, 0.9592 and 1.4720 dB
+for RMS, windows and octaves respectively.
+
+All 142 retained preset strikes have distinct digests, complete tails
+and no clipping. Their twelve capture sessions reported zero XRuns and
+zero dropped MIDI events at 1,024 frames. Restore JACK to 64 frames.
+This tests only the affected subset. Live qualification remains open.
