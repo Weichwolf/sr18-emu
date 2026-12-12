@@ -10,11 +10,25 @@ import unittest
 import wave
 
 from capture_audio import extract, file_hash
-from pad_index_probe import compare, plan, verify_schedule
+from pad_index_probe import attack_candidates, compare, plan, verify_schedule
 from sample_capture import RATE, sound_message, write_plan
 
 
 class PadIndexTest(unittest.TestCase):
+    def test_attack_suggestions_require_every_velocity_and_repeat(self):
+        def take(velocity, index=179, rival=0.8):
+            return dict(program=7, layer="drum", pad=4, velocity=velocity, usable=True, attack_leaders=[
+                dict(index=index, attack_correlation=0.999),
+                dict(index=180, attack_correlation=rival),
+            ])
+
+        rows = [take(v) for v in (48, 80, 112)]
+        self.assertEqual(attack_candidates(rows), {(7, "drum", 4): 179})
+        self.assertEqual(attack_candidates(rows[:-1]), {})
+        for bad in (take(80, 178), take(48, rival=0.995), take(80, rival=float("nan")),
+                    take(48) | {"usable": False}, take(80) | {"attack_leaders": []}):
+            self.assertEqual(attack_candidates([*rows, bad]), {})
+
     @unittest.skipUnless(find_spec("numpy"), "NumPy is required for audio comparisons")
     def test_identical_short_hits_and_replaced_clip(self):
         with TemporaryDirectory() as directory:

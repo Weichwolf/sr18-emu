@@ -14,6 +14,16 @@ from sample_capture import RATE
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the preset matcher")
 class MatchPresetAudioTest(unittest.TestCase):
+    def test_attack_leaders_choose_distinct_indices_and_keep_tail_evidence(self):
+        from match_preset_audio import rank_indices
+
+        rows = [dict(index=7, score=0.81, attack_correlation=1.0),
+                dict(index=7, score=0.997, attack_correlation=0.999),
+                dict(index=9, score=0.998, attack_correlation=0.998),
+                dict(index=8, score=0.82, attack_correlation=0.998)]
+        self.assertEqual(rank_indices(rows, "attack_correlation"), [rows[0], rows[3], rows[2]])
+        self.assertEqual(rank_indices(rows), [rows[2], rows[1], rows[3]])
+
     def test_fractional_windows_preserve_frames_and_channels(self):
         import numpy as np
         from match_preset_audio import ALIGNMENT, CLIP_FRAMES, PHASES, WINDOW, ReferenceAudio
@@ -236,6 +246,11 @@ class MatchPresetAudioTest(unittest.TestCase):
             self.assertEqual(bass["excluded_reference_takes"], [])
             self.assertEqual(bass["takes"][0]["reference_indices_compared"], 0)
             matched = compare_presets(root / "corpus", [preset], 0.995, layer="bass", same_program=True)
+            diagnostic = compare_presets(root / "corpus", [preset], 0.995, layer="bass",
+                                         same_program=True, attack_leaders=True)
+            leaders = diagnostic["takes"][0].pop("attack_leaders")
+            self.assertEqual({row["index"] for row in leaders}, {625, 629})
+            self.assertEqual(diagnostic, matched)
             self.assertEqual(matched["reference_profile"], "preset-indexed")
             self.assertEqual(matched["takes"][0]["reference_indices_compared"], 2)
             self.assertEqual(matched["pads"][0]["consistent_indices"], [625])

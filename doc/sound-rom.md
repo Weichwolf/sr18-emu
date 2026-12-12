@@ -6288,3 +6288,109 @@ frame 512. Image
 `bb5042ccfd013470fd7f4d04ea7feedf4269f85dd6c61c0af2ab3bac988f0455`
 has 18,688 bytes free. The other 997 sample records and the
 assignment counts are unchanged.
+
+### Testing consistent attacks across factory velocities
+
+Start with aligned bank `bb5042cc`. Use the dry attacks to
+prioritize hardware tests of unassigned pads. The optional
+`match_preset_audio.py --attack-leaders` output ranks the two
+best **distinct** indexed sounds by correlation over the first
+60 ms. Keep the strongest attack take for each index, even when
+a different take of that index has the best two-window score.
+The second-window correlation and joint score remain attached
+to each result. The normal candidate list, pad consensus and
+level fitting continue to use both windows.
+
+Pass a dry comparison report to `pad_index_probe.py plan` with
+`--attacks` to schedule a same-kit substitution. Require usable
+takes at velocities 48, 80 and 112. For every take, including
+repetitions, the same index must reach 0.995 while the runner-up
+stays below that threshold. Omit incomplete or conflicting pads.
+Use explicit `--pad` selections for exploratory measurements.
+An attack match alone does not establish a factory mapping.
+
+For the 58-pad trial, 142 existing dry recordings covered all
+three velocities on 40 pads and part of the grid on 18. Compare
+each with the first indexed dry take per sound at that velocity.
+Use indices 1–583, excluding 393 at velocity 48 because no attack
+was detected. The original 142 strikes had minimum leading
+correlation 0.99515 and maximum competing correlation 0.95235.
+Only 45 of those strikes also matched the proposed index as the
+highest two-window result at 0.995 or better.
+
+Record the missing 32 strikes. Of 174 dry observations, 71
+pass the two-window test and 56 of 58 pads have consistent
+attack leaders. Reject percussion pad 11 in programs 38 and 78.
+Both fail at velocity 48 and the proposed indices also fail at
+112. Test all 58 proposed substitutions at 112 with master
+effects bypassed and record each dry pad at its estimated tune.
+Require attack correlation ≥0.995 and absolute gain change
+≤0.05 dB within the same kit. Fit the controls against the
+tuned recording with a 0.12 dB tolerance, including the short
+decay search. Use gate/window pairs of 350/1300, 800/1950 and
+1450/3100 ms for observed tails up to 400, 900 and 3000 ms.
+
+Repeat five substitutions and tuned references at 80 and two
+at 112. Program 40 percussion 11 passes at 80 after missing the
+gain limit at 112. For program 64 drum 4, eight additional
+strikes at 64 and 96 select decay 35 over 36. Filter codes
+25, 30, 35, 40, 45, 50, 60, 75 and 99 do not resolve program
+12 drum 5 or 95 drum 4. Leave all nine pads without a unique
+control fit unassigned.
+
+Apply the following 47 assignments with unchanged sample
+records. Decay defaults to 99 except where shown.
+
+| Program | Layer | Pad | Index | Level | Pan | Tune | Decay |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | percussion | 11 | 422 | 83 | 39 | 0 | 99 |
+| 2 | percussion | 12 | 464 | 83 | 27 | 0 | 99 |
+| 4 | percussion | 1 | 415 | 77 | 38 | 1 | 99 |
+| 6 | drum | 4 | 180 | 58 | 23 | 0 | 99 |
+| 9 | drum | 4 | 172 | 78 | 23 | 0 | 99 |
+| 9 | drum | 6 | 205 | 78 | 24 | 0 | 99 |
+| 14 | drum | 3 | 110 | 86 | 50 | 0 | 99 |
+| 21 | percussion | 12 | 464 | 80 | 83 | 0 | 99 |
+| 25 | drum | 3 | 164 | 92 | 50 | 0 | 99 |
+| 26 | drum | 4 | 187 | 99 | 19 | 0 | 99 |
+| 38 | drum | 4 | 177 | 70 | 23 | 2 | 99 |
+| 39 | drum | 5 | 228 | 98 | 24 | 0 | 99 |
+| 39 | percussion | 11 | 511 | 99 | 39 | 0 | 99 |
+| 40 | drum | 5 | 183 | 60 | 55 | 0 | 99 |
+| 40 | percussion | 7 | 524 | 99 | 50 | 0 | 99 |
+| 40 | percussion | 11 | 466 | 82 | 63 | 0 | 99 |
+| 48 | percussion | 11 | 466 | 99 | 75 | 3 | 99 |
+| 49 | drum | 4 | 187 | 74 | 19 | 0 | 99 |
+| 52 | drum | 4 | 177 | 71 | 28 | 0 | 99 |
+| 52 | percussion | 7 | 454 | 80 | 57 | 0 | 99 |
+| 54 | drum | 4 | 172 | 92 | 23 | 0 | 99 |
+| 59 | percussion | 1 | 415 | 77 | 38 | 1 | 99 |
+| 64 | drum | 4 | 172 | 84 | 23 | 0 | 35 |
+| 67 | drum | 4 | 172 | 88 | 23 | 0 | 99 |
+| 74 | drum | 3 | 164 | 99 | 50 | -5 | 99 |
+| 76 | percussion | 11 | 422 | 77 | 75 | 2 | 99 |
+| 78 | drum | 4 | 173 | 99 | 23 | 0 | 99 |
+| 78 | drum | 5 | 231 | 99 | 24 | 0 | 99 |
+| 81 | drum | 4 | 183 | 80 | 46 | 0 | 99 |
+| 81 | percussion | 11 | 466 | 99 | 39 | 0 | 99 |
+| 82 | percussion | 7 | 524 | 86 | 50 | 0 | 99 |
+| 82 | percussion | 10 | 466 | 99 | 53 | 0 | 99 |
+| 84 | drum | 2 | 509 | 99 | 50 | 0 | 99 |
+| 84 | percussion | 9 | 511 | 99 | 36 | -5 | 99 |
+| 85 | drum | 12 | 524 | 99 | 77 | 0 | 99 |
+| 85 | percussion | 11 | 422 | 92 | 50 | 0 | 99 |
+| 86 | percussion | 11 | 524 | 99 | 76 | -7 | 99 |
+| 86 | percussion | 12 | 524 | 99 | 60 | 5 | 99 |
+| 88 | percussion | 12 | 572 | 99 | 83 | 0 | 99 |
+| 89 | drum | 4 | 173 | 80 | 23 | 0 | 99 |
+| 89 | drum | 5 | 231 | 86 | 24 | 0 | 99 |
+| 90 | percussion | 4 | 572 | 99 | 42 | 3 | 99 |
+| 91 | percussion | 6 | 524 | 99 | 50 | 0 | 99 |
+| 94 | drum | 5 | 210 | 77 | 33 | 2 | 99 |
+| 98 | drum | 5 | 454 | 74 | 24 | 0 | 99 |
+| 99 | drum | 9 | 454 | 67 | 50 | 0 | 99 |
+| 99 | percussion | 6 | 466 | 98 | 64 | 0 | 99 |
+
+Image `571543ab518406dbd8206f1732772969bf7d86a7c8cc583dbb6926de10731851`
+covers 7,437 direct and 288 shared PCM targets. Of 8,100 targets,
+369 still lack an assignment and six lack a velocity layer.
