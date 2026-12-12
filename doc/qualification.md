@@ -1762,6 +1762,52 @@ at 44.1 kHz and 1,024 frames. JACK reported a memory lock warning.
 The final check confirmed 64 frames, four routes and sensitivities
 28/28.
 
+### Low bass comparison at keys 43 and 52
+
+The [two new sources](sound-rom.md#low-bass-repeats-at-keys-43-and-52)
+add 16 assignments to programs 01, 06 and 08. The bank maps 5,929 of
+8,100 positions, including 718 bass positions. Another 164 lack a
+matching layer and 2,007 lack an explicit assignment.
+
+Compare firmware 1.02 against independent dry captures of all 16 new
+positions with a 3,350 ms gate. Repeat the six velocity-80 cases at
+7,750 ms. The two indexed source takes and all 22 comparison takes had
+distinct hashes, complete tails, zero clips, zero XRuns and no MIDI drops.
+The extracted windows matched the raw stereo recordings. Across 20
+hardware pairs at equal key, velocity and gate, the weakest sustain
+correlation was 0.999877 and the largest gain drift was 0.020 dB.
+
+| Firmware comparison | Worst absolute error | Within tolerance |
+| --- | ---: | ---: |
+| Attack RMS | 0.131 dB | 22/22 |
+| Dominant octave | 0.132 dB | 22/22 |
+| Whole-note RMS | 0.127 dB | 22/22 |
+| Held 50 ms windows | 0.661 dB | 22/22 |
+| Sustained pitch | 0.026 cent | 22/22 |
+| Release windows | 12.313 dB | 0/22 |
+
+The long program 01 take on key 52 reached the 264-frame alignment
+limit with attack correlation 0.97735. Keep its measurements in the
+table and exclude it from paired release timing. The other 21 attacks
+exceeded 0.99992 correlation. All three valid key-43 pairs agreed on
+release timing within 1 ms. The two valid key-52 pairs missed by 4.376
+and 3.764 ms. Release level and timing remain unresolved.
+
+JACK ran at 44.1 kHz and 1,024 frames during capture and reported a
+memory lock warning. The final check confirmed 64 frames, four routes
+and preamp settings 28/28.
+
+#### Offline throughput
+
+Run the release executable on logical CPU 2 of an i5-1135G7 with this
+bank, the key-52 short MIDI stream and a populated AOT cache. Stop at
+4,800,000,000 cycles (12 seconds at 400 MHz). Include startup in elapsed
+time and disable file and JACK audio output. Each invocation loaded
+3,112 blocks and compiled zero. Elapsed times were 15.010, 13.391 and
+13.681 seconds. The median throughput was 0.877 times real time.
+This measures the whole firmware run, including startup. Live callback
+deadlines require a separate measurement.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

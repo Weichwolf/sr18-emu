@@ -106,8 +106,8 @@ def encode(audio, rate, count, gain_db):
     return pcm.astype("<i2")
 
 
-def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db):
-    """Select an indexed take by hash. The ROM builder applies the final zero crossings."""
+def indexed_source(manifest_path, digest):
+    """Select a complete dry bass take and its detected onset by WAV hash."""
     manifest = json.loads(manifest_path.read_text())
     validate_manifest(manifest_path, manifest)
     matches = [take for take in manifest["samples"] if take["sha256"] == digest]
@@ -117,6 +117,27 @@ def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db):
     if not take["usable"] or take["layer"] != "bass" or take["requested_multisample_index"] is None:
         raise ValueError("expected a complete indexed bass take")
     _, onset = load_attack(manifest_path, take)
+    return take, onset
+
+
+def read_held(manifest_path, take, first, frames):
+    if first < PRE_ROLL or frames <= 0:
+        raise ValueError("invalid source interval")
+    if first + frames > PRE_ROLL + take["note_off_frame"] - take["midi_frame"]:
+        raise ValueError("source interval would include Note Off")
+    with wave.open(str(manifest_path.parent / take["file"]), "rb") as source:
+        if source.getparams()[:3] != (2, PCM_WIDTH, RATE) or first + frames > source.getnframes():
+            raise ValueError("incomplete stereo source")
+        source.setpos(first)
+        raw = source.readframes(frames)
+        if len(raw) != 2 * PCM_WIDTH * frames:
+            raise ValueError("truncated stereo source")
+        return np.array(stereo_pcm(raw), dtype=float).T / FULL_SCALE
+
+
+def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db):
+    """Fit one source. The ROM builder applies the final zero crossings."""
+    take, onset = indexed_source(manifest_path, digest)
     first = onset - RATE // 1000
     if lead <= 0 or first < PRE_ROLL:
         raise ValueError("invalid source interval")
@@ -129,13 +150,7 @@ def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db):
         raise ValueError("source prefix rounds to zero")
     count = prefix + length
     frames = lead + round(period or 0) + 80
-    if first + frames > PRE_ROLL + take["note_off_frame"] - take["midi_frame"]:
-        raise ValueError("source interval would include Note Off")
-    with wave.open(str(manifest_path.parent / take["file"]), "rb") as source:
-        if source.getparams()[:3] != (2, PCM_WIDTH, RATE) or first + frames > source.getnframes():
-            raise ValueError("incomplete stereo source")
-        source.setpos(first)
-        audio = np.array(stereo_pcm(source.readframes(frames)), dtype=float).T / FULL_SCALE
+    audio = read_held(manifest_path, take, first, frames)
     return encode(audio, rate, count, gain_db), rate, prefix if length else None
 
 

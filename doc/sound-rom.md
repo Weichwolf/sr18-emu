@@ -996,6 +996,43 @@ channel leaves the comparison unresolved. Use the separate
 [firmware comparison](qualification.md#shared-bass-source-at-key-60)
 to assess the actual bank.
 
+### Low bass repeats at keys 43 and 52
+
+Record dry index 602 at velocity 80 with an 8,800 ms gate on each key.
+For each indexed WAV, use its extracted manifest and digest to compare
+the interval from 4.5 through 8.5 seconds after onset with earlier audio.
+
+```sh
+python3 tools/bass_period.py "$manifest" "$digest" --start 198450 --end 374850
+```
+
+The tool averages both channels, subtracts the mean of the entire input
+and computes normalized correlation over equal-length windows. It ranks
+strict local maxima at integer lags, then interpolates each peak with a
+three-point parabola. A strong peak can span multiple cycles.
+
+| Key | Strongest lag (44.1 kHz frames) | Correlation | Chosen period | Lead (frames) | ROM Hz | Packed frames | Loop index |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 43 | 40495.23136569268 | 0.999980 | lag / 5 | 50715 | 34713 | 46135 | 39760 |
+| 52 | 61015.86434750948 | 0.999959 | lag × 9 / 114 | 55125 | 34561 | 46833 | 43058 |
+
+These shorter repeats fit the available space. They are reconstruction
+choices. The original sample rates and loop addresses remain unknown.
+Use the source fitter with 34,500–35,200 Hz and 17.14579291086116 dB.
+The packed loop lengths are 6,375 and 3,775 frames after zero-crossing
+alignment. Both ends of each seam cross zero in the same direction.
+
+For each key use its own root and assign only velocities 48, 80 and 112
+to indices 602 and 606 at levels 95 and 93 respectively. Index 619 uses
+level 95 at velocities 48 and 80. Its velocity-112 attacks differed by
+over 6 dB from the velocity-scaled reference on both keys and remain open.
+
+The new image has 999 records and 4,174 unused bytes. All 997 existing
+sample records match the prior image byte for byte when resolved by name.
+A second build reproduced SHA-256
+`39d77d36f3fbdbbf389832b0f0d7f2708c22940a8964bb86513ecd9e42c3e026`.
+See the [independent comparison](qualification.md#low-bass-comparison-at-keys-43-and-52).
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.
