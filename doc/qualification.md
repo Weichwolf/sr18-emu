@@ -1371,6 +1371,72 @@ on note 60 and 628 on note 43. No cut converted a failed source to a
 pass across all rows. Keep the original bank as the control and leave
 all 34 experimental cuts disabled by default.
 
+### Bass velocity transitions in five programs
+
+Repeat the five unresolved indexed probes with a 1,050 ms gate and
+3,100 ms after Note Off. All 13 takes, including the new 632 reference,
+had complete tails. None of the five unmatched velocities passed the
+shared attack screen against velocity 80. Record a second grid in
+increments of eight with a 450 ms gate, then probe every integer in
+the interval containing the change with a 400 ms gate.
+
+Use `bass_velocity.screen_transition(paths, index, note, anchors, boundary)`
+on the dry indexed manifests. The low and high anchors must lie strictly
+outside the two adjacent probe velocities. Require every probe to match
+every recording of its expected anchor in both 60 ms windows with
+correlation at least 0.995 and linear velocity gain within 0.5 dB on
+both channels. Each comparison to the opposite anchor must fall below
+0.995 in both windows. Reject offsets at the six-millisecond search
+boundary in either direction. This tests the local change between two
+adjacent velocities. It does not assign a continuous velocity range.
+
+| Program | Index | Note | Anchors | Last lower / first upper velocity |
+| --- | ---: | ---: | --- | --- |
+| 07 | 614 | 60 | 48, 80 | 75 / 76 |
+| 10 | 623 | 43 | 80, 112 | 110 / 111 |
+| 15 | 632 | 43 | 104, 112 | 110 / 111 |
+| 23 | 596 | 60 | 80, 112 | 110 / 111 |
+| 25 | 598 | 60 | 80, 112 | 110 / 111 |
+
+At 632 one velocity-80 comparison and the velocity-96 comparison
+reached the alignment limit against 110. Use the separate velocity-104
+probe as the lower anchor and retain both failures. Across 19 matching
+comparisons the minimum correlation exceeded 0.99848 and the maximum channel
+error was 0.020 dB or less. At 614, velocity 72 fell just below the
+second-window threshold against 48. The 75/76 result leaves 72 open.
+
+Record both sides again using dry factory programs and a 950 ms gate.
+Compare each preset with its indexed counterpart at the same velocity.
+All ten had correlations above 0.9984 in both windows. In program 07
+the observed gain exceeded the program level prediction by about
+0.71 dB on both sides. The existing velocity-80 source already carries
+a +0.728 dB correction. The other eight comparisons agreed within
+0.15 dB. The 73 indexed and ten preset recordings at 44.1 kHz and
+1,024 frames had no XRuns, lost MIDI events, clipped or unfinished
+takes. JACK returned to 64 frames, four connections and input
+sensitivities of 28 after each batch.
+
+For a local firmware trial, use only the second grid's velocity-80
+references and the single-step indexed probes. Copy each existing
+velocity-80 layer to one discrete velocity, 76 for program 07 and 110
+for the other four programs. Keep the failed 632 comparison against
+the first batch separate. The individual and batch builders produced
+the same plan. The packed image SHA-256 was
+`3f0a4eaa08e1d7aa8d0fda4b5f6d2a5c7092493116233df316a6bb7673385022`.
+All 997 sample records, PCM, 57 bass loops and program tables were
+unchanged. The 8,100 standard targets still had 5,513 mappings.
+
+Replay the ten preset notes with firmware 1.02 on Blackfin `07cc9dd`.
+The five unassigned velocities produced digital silence in the first
+500 ms. For the five assigned velocities, use the fixed hardware
+windows from the pre-roll comparison. Maximum whole-note RMS error
+was 0.153 dB or less, attack RMS error below 0.158 dB, dominant octave
+error below 0.150 dB and pitch error below 0.409 cent. Program 15
+reached 1.037 dB in the held portion. All five exceeded 1 dB in the
+first 50 ms after Note Off at 950 ms, with errors from 5.946 to
+24.179 dB. The bank still needs separate sources for the other sides
+of these switches.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
