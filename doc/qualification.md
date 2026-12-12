@@ -6979,3 +6979,49 @@ The original passes 11/51 and the short trial passes 0/51.
 Reject the trial. Keep the 99/100 single-strike result and the
 independent spectral failures. Do not add noise to the samples
 to match the analog capture background.
+
+## High velocities on drum 401
+
+Use the [independent decay gains](sound-rom.md#independent-decay-gains-for-drum-401).
+Run the prior linked-gain commands again for mono 353 and stereo
+401 and require both WAV files to match the preceding fits byte for
+byte. Run firmware 1.02 with the revised bank against the archived
+program 86 drum pad 11 captures. Check note 51 at 44,100 Hz with
+effects bypassed. Treat the 250, 450 and 650 ms gates as diagnostic
+after using the earlier results to adjust the left channel.
+
+| Gate (ms) | Velocities | Passes | Maximum audible block error (dB) |
+|---|---|---:|---:|
+| 250 | 48, 80, 112 | 3/3 | 0.3415 |
+| 450 | 56, 72, 96, 120, 127 | 5/5 | 0.8369 |
+| 650 | 60, 88, 104, 124, 126, 127 | 6/6 | 0.8182 |
+
+Block errors are rounded up. At the 650 ms gate, the maximum
+error at velocity 126 falls from 1.1120 to 0.7050 dB and the error
+at 127 falls from 1.5581 to 0.8182 dB. Both maxima now occur
+1,750 ms after onset.
+
+Freeze the revised image before collecting nine strikes at velocities
+52, 68, 84, 100, 116, 122, 125, 126 and 127 with an 850 ms gate and
+4,100 ms windows. Use OCTA-CAPTURE inputs 5/6 at sensitivity 28
+and a 512-frame buffer. Discard the first run after one XRun.
+The repeat has zero XRuns and zero dropped MIDI events. All nine
+attacks and tails are complete and free of clipping. Restore the
+64-frame buffer before offline evaluation.
+
+Verify each raw recording slice, its MIDI events, its program and
+pad assignment and the acquisition image hash. Require distinct
+reference hashes across the four sessions and keep the dry source
+hashes separate. All nine new strikes pass with maximum absolute
+note, audible block and dominant octave differences below 0.121,
+0.804 and 0.168 dB. The 23 diagnostic and independent strikes
+together have raw emulator-minus-hardware offsets from −34.0533
+to −33.0088 ms. The new group alone spans 0.4805 ms. These are
+uncalibrated observations. Neither this span nor the offline audio
+results establish the live latency or relative timing criteria.
+
+Replay all eleven single-strike sequences with the updated image.
+Ten rendered WAVs are byte-identical to the previous run. Only
+the sequence containing program 86 changes. All 100 reference
+hashes and multisample assignments match. The result remains
+99/100 with program 36 outside the second-window octave limit.
