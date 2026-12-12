@@ -79,6 +79,23 @@ def apply_gain_curve(pcm, rate, points):
     return adjusted.astype("<i2")
 
 
+def remove_tail_offset(pcm, rate, start_ms):
+    """Fade in subtraction of a centered local mean on the stored frame grid."""
+    half = max(1, round(rate * .005))
+    ramp = 4 * half
+    first = round(start_ms * rate / 1000)
+    if start_ms < 0 or first + ramp >= len(pcm):
+        raise ValueError("tail correction needs room for the 20 ms fade")
+    kernel = np.ones(2 * half + 1) / (2 * half + 1)
+    padded = np.pad(pcm.astype(float), ((half, half), (0, 0)), mode="reflect")
+    mean = np.column_stack([np.convolve(channel, kernel, "valid") for channel in padded.T])
+    mix = np.clip((np.arange(len(pcm)) - first) / ramp, 0, 1)
+    adjusted = np.rint(pcm - mean * mix[:, None])
+    if np.any((adjusted < -32768) | (adjusted > 32767)):
+        raise ValueError("tail correction would clip")
+    return adjusted.astype("<i2")
+
+
 def encode_anchor(audio, rate, gain_db, *, stereo=False):
     """Reproduce the original anchor fit over a longer capture interval."""
     if not 2 <= rate <= PLAYER_RATE or not math.isfinite(gain_db):
@@ -153,6 +170,7 @@ def main():
     parser.add_argument("--stereo", action="store_true", help="Fit left and right separately")
     parser.add_argument("--highpass-hz", type=int, help="Optional −6 dB frequency for low-frequency noise removal")
     parser.add_argument("--compensate", action="store_true", help="Correct local interpolation loss by up to 2 dB")
+    parser.add_argument("--tail-dc-ms", type=int, help="Start removing local DC drift at this position in ms")
     args = parser.parse_args()
     try:
         pcm = prepare(args.manifest, args.digest, args.rate, args.frames, args.gain_db,
@@ -160,6 +178,8 @@ def main():
                       anchor_ms=args.anchor_ms)
         if args.gain_point:
             pcm = apply_gain_curve(pcm, args.rate, args.gain_point)
+        if args.tail_dc_ms is not None:
+            pcm = remove_tail_offset(pcm, args.rate, args.tail_dc_ms)
         with args.output.open("xb") as stream, wave.open(stream, "wb") as output:
             output.setparams((pcm.shape[1], 2, args.rate, 0, "NONE", "uncompressed"))
             output.writeframes(pcm.tobytes())

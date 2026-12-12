@@ -14,6 +14,24 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_local_tail_correction_preserves_attack_and_channel_timing(self):
+        import numpy as np
+        from pad_source import remove_tail_offset
+
+        pcm = np.tile(np.array([40, -10], dtype="<i2"), (100, 1))
+        pcm[0] = [1200, -900]
+        fixed = remove_tail_offset(pcm, 1000, 50)
+        np.testing.assert_array_equal(fixed[:51], pcm[:51])
+        np.testing.assert_array_equal(fixed[60], [20, -5])
+        self.assertFalse(fixed[70:].any())
+        for start in (-1, 80):
+            with self.assertRaises(ValueError):
+                remove_tail_offset(pcm, 1000, start)
+        pcm[85, 0] = -32768
+        pcm[80:85, 0] = 32767
+        with self.assertRaisesRegex(ValueError, "clip"):
+            remove_tail_offset(pcm, 1000, 50)
+
     def test_gain_curve_interpolates_db_and_preserves_stereo_edges(self):
         import numpy as np
         from pad_source import apply_gain_curve
