@@ -5,6 +5,7 @@
 import argparse
 from collections import Counter
 import json
+import math
 from pathlib import Path
 from struct import error as StructError, iter_unpack
 import wave
@@ -160,6 +161,34 @@ def sample_shortenings(old_image, old_inventory, image, inventory):
     return changes
 
 
+def mono_reductions(old_image, old_inventory, image, inventory):
+    """Measure a packed mono replacement against both original PCM16 channels."""
+    previous = {s["name"]: s for s in old_inventory["samples"]}
+    changes = []
+    for current in inventory["samples"]:
+        old = previous.get(current["name"])
+        if old is None or old["channel_count"] != 2 or current["channel_count"] != 1:
+            continue
+        if any(old[key] != current[key] for key in ("frames_per_channel", "sample_rate_hz", "loop_index")):
+            continue
+
+        def plane(data, offset):
+            return iter_unpack("<h", memoryview(data)[offset:offset + current["bytes_per_channel"]])
+
+        left, right = (plane(old_image, offset) for offset in old["channel_offsets"])
+        mono = plane(image, current["channel_offsets"][0])
+        squared_error = peak = mean_error = 0
+        for (a,), (b,), (m,) in zip(left, right, mono, strict=True):
+            squared_error += (m - a) ** 2 + (m - b) ** 2
+            peak = max(peak, abs(m - a), abs(m - b))
+            mean_error = max(mean_error, abs(2 * m - a - b))
+        frames = current["frames_per_channel"]
+        changes.append(dict(name=current["name"], frames=frames, saved_pcm_bytes=current["bytes_per_channel"],
+                            peak_error_pcm16=peak, rms_error_pcm16=math.sqrt(squared_error / (2 * frames)),
+                            peak_mean_error_pcm16=mean_error / 2))
+    return changes
+
+
 def sample_changes(before, after):
     """Track sample content and selection, ignoring directory renumbering."""
     old_image, old_inventory, old_report = before
@@ -176,7 +205,8 @@ def sample_changes(before, after):
     return {"baseline_sha256": old_report["rom_sha256"], "added": sorted(new.keys() - old.keys()),
             "removed": sorted(old.keys() - new.keys()), "modified": sorted(modified), "targets": affected,
             "extensions": sample_extensions(old_image, old_inventory, image, inventory),
-            "shortenings": sample_shortenings(old_image, old_inventory, image, inventory)}
+            "shortenings": sample_shortenings(old_image, old_inventory, image, inventory),
+            "mono_reductions": mono_reductions(old_image, old_inventory, image, inventory)}
 
 
 def build_coverage(plan, directory, programs, velocities, align_pcm):

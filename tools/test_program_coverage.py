@@ -99,6 +99,34 @@ class ProgramCoverageTest(unittest.TestCase):
             self.assertEqual(result["modified"], ["ZSTEREO"])
             self.assertEqual([row["velocity"] for row in result["targets"]], [100, 101])
 
+    def test_mono_replacement_measures_each_channel_and_the_original_mean(self):
+        from struct import pack
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            sample = plan["samples"][0]
+            stereo = pack("<6h", -6, 5, -8, -2, 3, 3)
+            sample.update(frames=[0, 3], **wave_fixture(root, "before.wav", 44100, 2, 2, stereo))
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps(plan))
+
+            def changes(rate=44100):
+                mono = pack("<4h", 0, -5, 3, 0)
+                sample.update(wave_fixture(root, "after.wav", rate, 1, 2, mono))
+                report = program_coverage(plan, root, [0], [80], sample_baseline=baseline)
+                return report["sample_changes"]["mono_reductions"]
+
+            self.assertEqual(changes(), [dict(name="ZSTEREO", frames=3, saved_pcm_bytes=6,
+                                              peak_error_pcm16=6, rms_error_pcm16=(79 / 6) ** 0.5,
+                                              peak_mean_error_pcm16=0.5)])
+            self.assertEqual(changes(22050), [])
+            del sample["loop_frame"]
+            self.assertEqual(changes(), [])
+            sample["loop_frame"] = 2
+            sample["frames"] = [0, 4]
+            self.assertEqual(changes(), [])
+
     def test_longer_one_shots_compare_both_packed_planes_at_the_original_rate(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
