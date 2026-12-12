@@ -8379,3 +8379,32 @@ at 44.1 kHz and 512 frames. Renders have complete stereo pairs
 and no clipping. JACK issued memory lock and initial scheduling
 warnings. All three restoration checks found 44.1 kHz, 64 frames,
 four routes and input gains 28/28. Live qualification remains open.
+
+### Extended decay on index 358
+
+For program 38 drum pad 11 use velocities 48, 80 and 112,
+effects bypassed. Record three development strikes with
+3,400 ms gates and 4,400 ms windows separately from the six
+dry strikes used for source selection. Run the same MIDI plan
+on firmware 1.02 with each image. Use the fixed inverted 12 dB
+calibration and ±6 ms search. The table gives maximum absolute
+errors in dB for note RMS, audible 50 ms intervals and the
+dominant octave in either of the first two 60 ms windows.
+
+| Image and data | Gate (ms) | Pass | RMS | Interval | Band |
+|---|---:|---:|---:|---:|---:|
+| ee9796b5 development | 3400 | 1/3 | 0.30596 | 118.16726 | 0.24195 |
+| 05fec591 longer sources | 3400 | 0/3 | 0.68219 | 1.04894 | 0.57645 |
+| 43a917bb adjusted attack | 3400 | 3/3 | 0.06920 | 0.38889 | 0.51152 |
+| 43a917bb independent | 1050 | 3/3 | 0.06841 | 0.34977 | 0.51660 |
+| 43a917bb independent | 3400 | 3/3 | 0.06926 | 0.34552 | 0.51950 |
+
+Both independent sets were recorded after fixing the image,
+with windows of 2,500 and 4,450 ms respectively. All 15 WAV
+hashes are distinct. All strikes have complete recorded tails
+without clipping, XRuns or dropped MIDI at 44.1 kHz and 512
+frames. All five firmware renders ended on stereo pairs without
+clipping. JACK reported memory lock and scheduling warnings.
+Both restorations verified 64 frames, four routes and input
+gains 28/28. These comparisons cover the two previous tail
+failures on 358. The separate index 129 failures remain open.
