@@ -22,6 +22,28 @@ class FitPadMixTest(unittest.TestCase):
                 result = fit_pair(dry, dry * ratios[level, pan], ratios, 0.08)
                 self.assertEqual(result["candidates"], [{"level": level, "pan": pan}])
 
+    def test_fixed_dry_tuning_is_reported_and_cannot_be_fitted_again(self):
+        from unittest.mock import patch
+        import numpy as np
+        from fit_pad_mix import KEYS, compare_pads
+        from match_preset_audio import CLIP_FRAMES
+
+        audio = np.random.default_rng(7).normal(0, 0.1, (CLIP_FRAMES, 2))
+        take = dict(program=54, layer="percussion", pad=8, note=68, velocity=80, sha256="hit", usable=True)
+        key = tuple(take[k] for k in KEYS)
+        dry = dict(preamp=[], pad_properties={"percussion": {"40": 72, "41": 50, "42": -4}})
+        observed = dict(preamp=[], profile="preset-bypass")
+        records = [[(key, "dry", dry, take)], [(key, "bypass", observed, take)]]
+        with (patch("fit_pad_mix.recordings", side_effect=records * 2),
+              patch("fit_pad_mix.level_table", return_value=[i * 300 for i in range(100)]),
+              patch("fit_pad_mix.load_attack", return_value=(audio, 0))):
+            result = compare_pads(b"", [], [], 0.08)
+            solution, = result["takes"][0]["comparisons"]
+            self.assertEqual(solution["dry_tune"], -4)
+            self.assertEqual(solution["candidates"], [{"level": 72, "pan": 50, "tune": -4}])
+            with self.assertRaisesRegex(ValueError, "untransposed"):
+                compare_pads(b"", [], [], 0.08, fit_tune=True)
+
     def test_rejects_a_different_decay_at_the_same_alignment(self):
         import numpy as np
         from fit_pad_mix import fit_pair, pan_ratios

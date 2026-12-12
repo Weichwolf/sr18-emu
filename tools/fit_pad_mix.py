@@ -148,6 +148,10 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                     raise ValueError("tuning recovery requires an untransposed dry take")
                 ratios = pan_ratios(gains, controls["40"], controls["41"])
                 solution.update(fitter(dry_wave, observed_wave, ratios, tolerance))
+                if controls["42"]:
+                    solution["dry_tune"] = controls["42"]
+                    for candidate in solution.get("candidates", []):
+                        candidate["tune"] = controls["42"]
             row["comparisons"].append(solution)
         if not row["comparisons"]:
             row["reason"] = "no comparable dry reference"
