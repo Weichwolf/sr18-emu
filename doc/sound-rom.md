@@ -1998,6 +1998,60 @@ The only changed selection by name is pad 11 at velocity 48. The
 covers all 18 affected targets. Coverage remains 6,306 mapped, 1,542
 unassigned, 123 missing layers and 129 provisional shared PCM cases.
 
+### Shared pad sources at indices 529 and 530
+
+Starting with the [index 142 and 524 revision](#program-13-percussion-tails-at-indices-142-and-524),
+rebuild only the two mono sources below. Each firmware index has
+one common PCM record for velocities 48, 80 and 112. Retain the
+existing record names and sample rates. The V080 suffix identifies
+the record. Both new sources use velocity 112, with a gain of
+5.341612341406989 dB, high-pass frequency 14 Hz and no envelope
+compensation in `pad_source.prepare`. Apply zero-crossing alignment
+when building the ROM.
+
+| Record | Rate (Hz) | Previous frames | Revised frames | Revised duration (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| D529V080 | 31,600 | 9,989 | 11,692 | 370 |
+| D530V080 | 27,800 | 12,958 | 16,402 | 590 |
+
+The first aligned image has SHA-256
+`ebfff78889f6b0ffacd2e92cb75d1bcde86dd77f32b32bd979c3bc31108166d8`.
+The [gate comparison](qualification.md#gate-comparison-for-indices-529-and-530)
+led to five subsequent Decay edits from 0 to 99. For index 529 change
+program 40 percussion pad 6, program 41 percussion pad 2 and program
+83 drum pad 12. For index 530 change program 84 drum pad 11 and
+program 86 percussion pad 1. Program 13 percussion pads 7 and 8
+already use 99 and play one octave up. These controls are fitted to
+hardware playback under master bypass.
+
+The resulting aligned image has SHA-256
+`a992d7dc09042dceab4fc44961018de9f44ba600371d7a04b0ada6143689adb5`.
+Exactly five bytes differ from the first image. There are 188 bytes
+free. The 996 records and all program mappings retain their indices.
+Of 8,100 targets, 6,333 are mapped, 129 use provisional shared PCM,
+1,515 lack assignments and 123 lack matching layers.
+
+#### Scheduling the affected targets
+
+Use `--changed-from` with a report produced by `--sample-baseline`.
+It selects playable mapped and provisional shared targets that changed
+sample selection or reference a modified record. Removed layers cannot
+be played. A control edit alone does not select a target. Compare both
+images above with the same earlier plan to obtain the same 21 targets.
+
+```sh
+python3 tools/program_coverage.py "$plan" --zero-crossings \
+  --sample-baseline "$earlier" > "$report"
+python3 tools/preset_capture.py "$session" 13 40 41 \
+  --changed-from "$report" --profile bypass --layer drum --layer percussion \
+  --pad-gate-ms 250 --pad-gate-ms 750 --window-ms 1650
+```
+
+Repeat with a separate output directory for programs 83, 84 and 86.
+The capture plan carries the current ROM digest. Use the same coverage
+command with `--capture` for each recorded directory to check the
+recordings and scheduled events.
+
 ### Program 13 percussion tails at indices 142 and 524
 
 Start from the [percussion assignments](#program-13-percussion-assignments)

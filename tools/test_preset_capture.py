@@ -89,6 +89,31 @@ class PresetCaptureTest(unittest.TestCase):
             self.assertEqual(mapped_targets(path)[1], {(40, "percussion", 7, 67, 80)})
             self.assertEqual(mapped_targets(path, shared=True)[1], {(39, "percussion", 7, 67, 80)})
 
+    def test_changed_selection_includes_shared_and_excludes_removed_and_unchanged(self):
+        row = dict(program=13, layer="percussion", pad=7, note=67, velocity=80,
+                   status="mapped", sample_indices=[5])
+        shared = dict(row, program=40, status="shared_pcm")
+        removed = dict(row, program=41, status="missing_layer", sample_indices=[])
+        affected = [dict(item, before_samples=["a"], after_samples=["a"]) for item in (row, shared)]
+        affected.append(dict(removed, before_samples=["a"], after_samples=[]))
+        changes = dict(baseline_sha256="b" * 64, modified=["a"], targets=affected)
+        report = dict(rom_sha256="c" * 64, targets=[row, shared, removed, dict(row, velocity=112)])
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "comparison.json"
+            path.write_text(json.dumps(report | {"sample_changes": changes}))
+            digest, selected = mapped_targets(path, changed=True)
+            self.assertEqual(digest, report["rom_sha256"])
+            self.assertEqual(selected, {(13, "percussion", 7, 67, 80), (40, "percussion", 7, 67, 80)})
+            with self.assertRaises(ValueError):
+                mapped_targets(path, changed=True, shared=True)
+            for patch in ({"baseline_sha256": "bad"}, {"modified": []}, {"modified": "a"},
+                          {"targets": affected * 2}, {"targets": [dict(affected[0], program=12)]},
+                          {"targets": [dict(affected[0], sample_indices=[6])]},
+                          {"targets": [dict(affected[0], after_samples=[])]}):
+                path.write_text(json.dumps(report | {"sample_changes": changes | patch}))
+                with self.subTest(patch=patch), self.assertRaises(ValueError):
+                    mapped_targets(path, changed=True)
+
     def test_mapped_report_requires_digest_unique_keys_and_samples(self):
         row = dict(program=29, layer="bass", note=43, pad=None, velocity=80,
                    status="mapped", sample_indices=[0])

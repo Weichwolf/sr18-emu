@@ -21,36 +21,72 @@ BASS_NOTES = (43, 52, 60)
 VELOCITIES = (48, 80, 112)
 
 
+def target_key(row):
+    return row["program"], row["layer"], row["pad"], row["note"], row["velocity"]
+
+
 def pending_targets(path):
     report = json.loads(path.read_text(encoding="utf-8"))
     try:
         if not isinstance(report["pending"], list):
             raise TypeError("pending targets must be a list")
-        return {tuple(row[field] for field in ("program", "layer", "pad", "note", "velocity"))
-                for row in report["pending"]}
+        return {target_key(row) for row in report["pending"]}
     except (KeyError, TypeError) as error:
         raise ValueError("expected a factory coverage report with pending capture targets") from error
 
 
-def mapped_targets(path, *, shared=False):
-    """Select either confirmed or provisional playable layers from a program_coverage report."""
+def changed_targets(report, current):
+    """Validate the comparison against the current grid, including removed layers."""
+    changes = report["sample_changes"]
+    if (not re.fullmatch(r"[0-9a-f]{64}", changes["baseline_sha256"])
+            or not isinstance(changes["targets"], list)):
+        raise ValueError("invalid sample comparison")
+    if not isinstance(changes["modified"], list) or not all(
+            isinstance(name, str) for name in changes["modified"]):
+        raise ValueError("expected modified sample names")
+    modified = set(changes["modified"])
+    keys = set()
+    for row in changes["targets"]:
+        key = target_key(row)
+        if key in keys or key not in current or any(row[k] != value for k, value in current[key].items()):
+            raise ValueError("sample change must match a unique current target")
+        before, after = row["before_samples"], row["after_samples"]
+        if (not isinstance(before, list) or not isinstance(after, list)
+                or not all(isinstance(name, str) for name in before + after)
+                or len(after) != len(row.get("sample_indices", []))):
+            raise ValueError("sample change needs matching sample lists")
+        if before == after and not modified.intersection(after):
+            raise ValueError("unchanged sample selection and content")
+        keys.add(key)
+    return keys
+
+
+def mapped_targets(path, *, shared=False, changed=False):
+    """Select playable layers from a program_coverage report."""
+    if shared and changed:
+        raise ValueError("choose shared or changed targets")
     report = json.loads(path.read_text(encoding="utf-8"))
     try:
         digest = report["rom_sha256"]
         if not re.fullmatch(r"[0-9a-f]{64}", digest) or not isinstance(report["targets"], list):
             raise ValueError("invalid program coverage report")
         selected = set()
-        seen = set()
+        current = {}
+        statuses = {"shared_pcm"} if shared else {"mapped"}
+        if changed:
+            statuses.add("shared_pcm")
         for row in report["targets"]:
-            key = tuple(row[field] for field in ("program", "layer", "pad", "note", "velocity"))
-            if key in seen:
+            key = target_key(row)
+            if key in current:
                 raise ValueError("duplicate program coverage target")
-            seen.add(key)
-            if row["status"] == ("shared_pcm" if shared else "mapped"):
+            current[key] = row
+            if row["status"] in statuses:
                 indices = row["sample_indices"]
                 if not isinstance(indices, list) or not indices or any(type(i) is not int or i < 0 for i in indices):
                     raise ValueError("mapped target needs valid sample indices")
                 selected.add(key)
+        if changed:
+            selected.intersection_update(changed_targets(report, current))
         return digest, selected
     except (KeyError, TypeError) as error:
         raise ValueError("expected a program coverage report with ROM hash and targets") from error
@@ -201,6 +237,8 @@ def main():
                            help="Capture only explicitly mapped targets in a program coverage report")
     selection.add_argument("--shared-from", type=Path, metavar="REPORT",
                            help="Capture only provisional shared PCM targets in a program coverage report")
+    selection.add_argument("--changed-from", type=Path, metavar="REPORT",
+                           help="Capture playable targets affected by a sample comparison, including shared PCM")
     parser.add_argument("--drum-channel", type=int, default=10, help="Drum kit selection and note channel")
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
@@ -211,8 +249,9 @@ def main():
     layer_windows_ms = {layer: duration for layer, duration in overrides.items() if duration is not None}
     try:
         pending = pending_targets(args.pending_from) if args.pending_from else None
-        report = args.mapped_from or args.shared_from
-        digest, mapped = mapped_targets(report, shared=bool(args.shared_from)) if report else (None, None)
+        report = args.mapped_from or args.shared_from or args.changed_from
+        digest, mapped = (mapped_targets(report, shared=bool(args.shared_from), changed=bool(args.changed_from))
+                          if report else (None, None))
         events, plan = acquisition(
             args.programs, channels, args.pad or range(1, 13), args.bass_note or BASS_NOTES,
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
