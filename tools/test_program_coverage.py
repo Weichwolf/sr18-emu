@@ -107,6 +107,24 @@ class ProgramCoverageTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing indexed attack"):
             verify_indexed_events(payload(events), plan["takes"] * 2)
 
+    def test_tuned_indexed_reference_requires_matching_sysex_and_neutral_controls(self):
+        args = ([13], {"drum": 10, "percussion": 10}, [1], [], [48, 80, 112],
+                1, 1400, 650, 0, ["percussion"])
+        events, plan = acquisition(*args, dry=True, reference_index=524, dry_tune=-12)
+        payload = "".join(" ".join(map(str, row)) + "\n" for row in events).encode()
+        controls = json.loads(json.dumps(plan["pad_properties"]))
+        self.assertEqual(controls["percussion"]["42"], -12)
+        self.assertEqual(plan["profile"], "preset-indexed")
+        self.assertEqual([t["requested_multisample_index"] for t in plan["takes"]], [524] * 3)
+        verify_indexed_events(payload, plan["takes"], pad_properties=plan["pad_properties"])
+        verify_indexed_events(payload, plan["takes"], pad_properties=controls)
+        with self.assertRaisesRegex(ValueError, "differ from plan"):
+            verify_indexed_events(payload, plan["takes"])
+        for patch in ({"42": 1}, {"42": -13}, {"42": True}, {"44": 99}, {"42": -12.0}):
+            changed = {"percussion": controls["percussion"] | patch}
+            with self.assertRaises(ValueError):
+                verify_indexed_events(payload, plan["takes"], pad_properties=changed)
+
     def test_capture_is_bound_to_playable_target_and_image(self):
         with TemporaryDirectory() as directory:
             folder = Path(directory) / "session"

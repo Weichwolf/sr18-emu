@@ -28,7 +28,7 @@ class PresetCaptureTest(unittest.TestCase):
 
     def test_dry_tuning_rejects_incompatible_profiles_and_layers(self):
         args = ([54], {"drum": 10, "bass": 1}, [8], [52], [80], 1, 1300, 650, 0)
-        for options in ({}, {"bypass_effects": True}, {"dry": True, "reference_index": 409}):
+        for options in ({}, {"bypass_effects": True}):
             with self.assertRaisesRegex(ValueError, "dry tuning"):
                 acquisition(*args, ["drum"], dry_tune=1, **options)
         for layers, tune in [(["bass"], 1), (["drum", "bass"], -1), (["drum"], -13), (["drum"], 13)]:
@@ -37,6 +37,8 @@ class PresetCaptureTest(unittest.TestCase):
 
     def test_temporary_reference_preserves_program_and_changes_only_sound_selection(self):
         args = ([12], {"drum": 10, "bass": 1}, [1], [52, 60], [48, 112], 1, 1800, 750, 0, ["bass"])
+        with self.assertRaisesRegex(ValueError, "dry tuning"):
+            acquisition(*args, dry=True, reference_index=625, dry_tune=1)
         original, dry = acquisition(*args, dry=True)
         events, reference = acquisition(*args, dry=True, reference_index=625)
         self.assertEqual(reference["profile"], "preset-indexed")
