@@ -1183,6 +1183,41 @@ Of 8,100 targets, 6,010 are mapped, 129 have provisional shared PCM,
 1,797 lack an explicit assignment and 164 lack a matching layer.
 See the [independent comparison](qualification.md#tuned-percussion-pad-8).
 
+### Longer source for index 409
+
+The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)
+supports decay 99 for this one-shot. Apply it to the 56 remaining
+untransposed pads with decay 0. Program 20 already uses 99. Verify that
+exactly 56 bytes change from 0 to 99 and that the image SHA-256 is
+`78a8faca13d54ba1a4412e659c8ec0f52e44f33602b9ba4502d63fc9d486f81a`.
+The 27 transposed pads retain their settings.
+
+With the one-second source, 166 of the 171 untransposed velocity cases
+passed the 1 dB tail test at a 250 ms gate. The right channel remained
+audible beyond one second in program 16 at velocities 80 and 112 and
+in programs 49, 50 and 70 at velocity 112. The loudest of these tails
+reached −78.36 dBFS in the 1,050–1,100 ms window in program 16.
+
+Use the higher-level dry recording at velocity 112 for the replacement.
+Keep the 12,000-frame allocation and use a stored rate of 10,800 Hz
+for about 1.111 seconds of audio. This trades some attack bandwidth
+for tail length within the same space. Capture and comparison stay at
+44,100 Hz. The original factory PCM rate for this sample remains unknown.
+
+```sh
+python3 tools/pad_source.py "$manifest" \
+  cbe87b626d9be111de6a2608b36d0c7cbd4d31bf959ab62951580af8348229b2 \
+  "$out/D409V112.wav" --rate 10800 --frames 12000 --gain-db 5.34161234140699
+```
+
+Replace `D409V080` in place with the returned entry. Point all three
+velocity layers of `MD000409` at `D409V112`. With zero-crossing alignment
+the mono record has zero endpoints and no loop. The remaining 991 sample
+records are byte-identical. The image has 136 bytes free and SHA-256
+`ee21e4f20696c2e3a251b03f19f2cc929226bcc2a7e3a83714473e2f483de813`.
+These edits preserve the 6,010 mapped targets and the provisional
+and missing counts.
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.

@@ -7,6 +7,36 @@ from sample_capture import RATE
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the audio comparison")
 class ReleaseAudioTest(unittest.TestCase):
+    def test_pad_windows_keep_both_sides_of_note_off_and_partial_tail(self):
+        import numpy as np
+        from release_audio import pad_window_errors
+
+        width = RATE // 20
+        gate = width + 137
+        end = gate + width + 17
+        hardware = np.zeros((end, 2))
+        hardware[:gate, 0] = 0.1
+        firmware = hardware.copy()
+        firmware[width:gate, 0] *= 0.5
+        firmware[gate:gate + width, 1] = 1e-6
+        hardware[-17:, 1] = 0.01
+        windows = pad_window_errors(hardware, firmware, gate)
+        self.assertEqual([(w["start_frame"], w["end_frame"]) for w in windows],
+                         [(0, width), (width, gate), (gate, gate + width), (gate + width, end)])
+        self.assertEqual(windows[0]["error_db"], [0.0, None])
+        self.assertAlmostEqual(windows[1]["error_db"][0], 6.0206, places=4)
+        self.assertEqual(windows[2]["error_db"], [None, None])
+        self.assertGreater(windows[3]["error_db"][1], 1)
+        self.assertEqual(pad_window_errors(firmware, hardware, gate), windows)
+        for bad_gate in (0, end, 137.5):
+            with self.assertRaisesRegex(ValueError, "Note Off"):
+                pad_window_errors(hardware, firmware, bad_gate)
+        with self.assertRaisesRegex(ValueError, "equal lengths"):
+            pad_window_errors(hardware, firmware[:-1], gate)
+        firmware[-1, 1] = np.nan
+        with self.assertRaisesRegex(ValueError, "finite"):
+            pad_window_errors(hardware, firmware, gate)
+
     def test_preserves_gate_error_after_transport_calibration(self):
         import numpy as np
         from release_audio import compare_release

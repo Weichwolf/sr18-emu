@@ -200,6 +200,26 @@ class PresetCaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no pending"):
             acquisition(*args, pending=set())
 
+    def test_pad_gate_sweep_preserves_repeats_filters_and_bass(self):
+        args = ([1], {"drum": 10, "percussion": 10, "bass": 1}, [8], [52], [48, 112],
+                2, 1700, 650, 0, ["percussion", "bass"])
+        selected = {(1, "percussion", 8, 68, 112), (1, "bass", None, 52, 48)}
+        gates = [450, 150, 950]
+        events, plan = acquisition(*args, mapped=selected, pad_gate_ms=gates)
+        self.assertEqual(plan["programs"], [1])
+        self.assertEqual([take["velocity"] for take in plan["takes"]], [112] * 6 + [48] * 2)
+        self.assertEqual([take["repeat"] for take in plan["takes"]], [1, 2] * 4)
+        for take, gate in zip(plan["takes"], [450, 450, 150, 150, 950, 950, 650, 650], strict=True):
+            off = take["midi_frame"] + gate * RATE // 1000
+            self.assertEqual(take["note_off_frame"], off)
+            self.assertIn((off, 3, 0x80 + take["channel"] - 1, take["note"], 0), events)
+        self.assertEqual(acquisition(*args, pad_gate_ms=[250]), acquisition(*args))
+        with self.assertRaisesRegex(ValueError, "750 ms"):
+            acquisition(*args, pad_gate_ms=[150, 951])
+        for invalid in ([], [450, 450]):
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                acquisition(*args, pad_gate_ms=invalid)
+
     def test_long_pad_gate_changes_only_pad_note_offs(self):
         args = ([45], {"drum": 10, "percussion": 10, "bass": 1}, [6], [52], [80, 112],
                 2, 3350, 650, 0, ["drum", "percussion", "bass"])
