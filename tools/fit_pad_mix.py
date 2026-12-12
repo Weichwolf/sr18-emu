@@ -201,7 +201,7 @@ def recordings(paths, profiles):
 
 
 def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False, rank_tune=False,
-                 layer=None, pads=None, programs=None, velocities=None):
+                 layer=None, pads=None, programs=None, velocities=None, dry_targets_only=False):
     if rank_tune and (fit_tune or fit_decay):
         raise ValueError("rank tunings separately from fitting tune or decay")
 
@@ -215,13 +215,21 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
     fitter = fit_tuned_pair if fit_tune else fit_pair
     frames = DECAY_FRAMES if fit_decay else CLIP_FRAMES
     references = defaultdict(list)
+    targets = set()
     for key, path, m, take in recordings(dry_paths, ("preset-dry", "preset-tuned")):
-        if selected(take) and matching_blocker(take) is None:
-            references[key].append((path, m, take))
-    results = []
-    for key, path, manifest, take in recordings(observed_paths, ("stock", "preset-bypass")):
         if not selected(take):
             continue
+        targets.add(key)
+        if matching_blocker(take) is None:
+            references[key].append((path, m, take))
+    if dry_targets_only and not targets:
+        raise ValueError("no selected dry targets")
+    missing = targets.copy()
+    results = []
+    for key, path, manifest, take in recordings(observed_paths, ("stock", "preset-bypass")):
+        if not selected(take) or (dry_targets_only and key not in targets):
+            continue
+        missing.discard(key)
         row = dict(zip(KEYS, key, strict=True)) | {"profile": manifest["profile"], "observed_sha256": take["sha256"],
                                                   "manifest": str(path), "comparisons": []}
         results.append(row)
@@ -265,6 +273,8 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
             row["comparisons"].append(solution)
         if not row["comparisons"]:
             row["reason"] = "no comparable dry reference"
+    if dry_targets_only and missing:
+        raise ValueError(f"missing observations for {len(missing)} dry targets, including {min(missing)}")
     return {"firmware_sha256": sha256(firmware).hexdigest(), "minimum_correlation": MINIMUM_CORRELATION,
             "gain_tolerance_db": tolerance, "takes": results}
 
@@ -299,6 +309,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("firmware", type=Path)
     parser.add_argument("--dry", type=Path, action="append", required=True, help="Preset-dry or preset-tuned manifest")
+    parser.add_argument("--dry-targets-only", action="store_true",
+                        help="Require observations for every selected dry target and skip unrelated strikes")
     parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
     parser.add_argument("--program", type=int, action="append", choices=range(100), metavar="0..99",
                         help="Restrict observations to this factory program (repeatable)")
@@ -322,7 +334,8 @@ def main():
     try:
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
                               fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad,
-                              programs=args.program, velocities=args.velocity, rank_tune=args.rank_tune)
+                              programs=args.program, velocities=args.velocity, rank_tune=args.rank_tune,
+                              dry_targets_only=args.dry_targets_only)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:

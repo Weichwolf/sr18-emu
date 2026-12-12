@@ -82,6 +82,29 @@ class FitPadMixTest(unittest.TestCase):
         self.assertEqual([row["observed_sha256"] for row in result["takes"]], expected)
         self.assertEqual([call.args[0]["sha256"] for call in blocker.call_args_list], expected * 2)
 
+    def test_sparse_dry_targets_keep_repeats_and_report_missing_observations(self):
+        from unittest.mock import patch
+        from fit_pad_mix import KEYS, compare_pads
+
+        def record(program, pad, digest):
+            take = dict(program=program, layer="drum", pad=pad, note=36 + pad, velocity=80,
+                        sha256=digest, usable=False)
+            return tuple(take[k] for k in KEYS), "path", dict(profile="preset-bypass"), take
+
+        dry = [record(38, 2, "a"), record(39, 7, "b")]
+        observed = [record(38, 2, "first"), record(38, 7, "other"),
+                    record(38, 2, "repeat"), record(39, 7, "last")]
+        with (patch("fit_pad_mix.recordings", side_effect=[dry, observed, dry, observed[:-1], dry]),
+              patch("fit_pad_mix.level_table", return_value=[]),
+              patch("fit_pad_mix.matching_blocker", return_value="unusable")):
+            rows = compare_pads(b"", [], [], 0.12, dry_targets_only=True)["takes"]
+            self.assertEqual([row["observed_sha256"] for row in rows], ["first", "repeat", "last"])
+            self.assertTrue(all(row["reason"] == "unusable" for row in rows))
+            with self.assertRaisesRegex(ValueError, "missing observations.*39"):
+                compare_pads(b"", [], [], 0.12, dry_targets_only=True)
+            with self.assertRaisesRegex(ValueError, "no selected dry"):
+                compare_pads(b"", [], [], 0.12, dry_targets_only=True, velocities=[112])
+
     def test_decay_skips_short_gates_before_loading_audio(self):
         from unittest.mock import patch
         from fit_pad_mix import KEYS, compare_pads

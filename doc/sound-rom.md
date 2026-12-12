@@ -3308,3 +3308,61 @@ The aligned image SHA-256 is
 `c40033b7bafe83c1c05eac1cfaabbbcbaaf100e510b6eaefd206d27b32eb0b2d`.
 It has 2,268 bytes free. Compared with `ab9e0173`, exactly three PCM
 records change, affecting eight targets without changing coverage.
+
+### Tuned drum pads in programs 38 through 99
+
+For each unassigned drum pad 2, 3 or 7 with a unique indexed candidate,
+require both tuning scan correlations to reach 0.96. Record the 20
+selected pads with `preset_capture.py --profile dry --dry-tunes` at
+velocity 80, with a 1,050 ms gate and two-second windows. Compare this
+single sparse manifest to the archived effects-bypassed captures with
+`fit_pad_mix.py --dry-targets-only --consensus`. The option matches the
+complete program, layer, pad, note and velocity tuple. It retains all
+repeats and flags missing observations, including requests with unusable
+dry takes.
+
+Nineteen pads give one level and pan pair within 0.12 dB. For program
+96 drum pad 7, repeat the dry and bypass captures at 48, 80 and 112
+with 2.4-second windows. Only velocity 112 gives a unique gain fit.
+Velocity 48 fails the waveform comparison and velocity 80 gives no
+gain candidate. Treat its controls as provisional. Use attack 0 and
+decay 99 for this replay.
+
+| Program | Drum pad | Index | Level | Pan | Tune |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 38 | 2 | 87 | 99 | 50 | +3 |
+| 39 | 2 | 136 | 99 | 50 | +10 |
+| 39 | 7 | 477 | 77 | 23 | -4 |
+| 46 | 2 | 97 | 99 | 50 | +2 |
+| 56 | 2 | 98 | 95 | 50 | +1 |
+| 62 | 2 | 78 | 98 | 50 | +1 |
+| 65 | 2 | 79 | 92 | 50 | +1 |
+| 66 | 2 | 98 | 95 | 50 | +1 |
+| 69 | 3 | 120 | 78 | 49 | -1 |
+| 72 | 2 | 75 | 99 | 50 | +5 |
+| 85 | 2 | 139 | 99 | 50 | -3 |
+| 86 | 2 | 134 | 99 | 50 | +2 |
+| 87 | 2 | 128 | 99 | 50 | +1 |
+| 90 | 2 | 74 | 99 | 50 | +2 |
+| 92 | 3 | 155 | 99 | 50 | +1 |
+| 94 | 2 | 79 | 90 | 50 | +3 |
+| 95 | 3 | 113 | 99 | 50 | -6 |
+| 96 | 3 | 159 | 99 | 50 | +7 |
+| 96 | 7 | 69 | 57 | 23 | +3 |
+| 99 | 7 | 477 | 70 | 50 | +3 |
+
+The aligned image SHA-256 is
+`43de6d7227af4df57c25ec3dc9e2f43e2795f636473e9961af6e9d24f7664f35`.
+All 999 packed sample records are byte-identical to image `c40033b7`.
+The 20 new assignments affect 60 velocity targets. Of 8,100 targets,
+6,423 have explicit playable mappings, 1,437 lack assignments, 111
+lack a layer and 129 use provisional shared PCM. There are 2,268
+bytes free.
+
+The first replay of program 87 revealed that S128V080 and S128V112
+still used the diagnostic gain. Apply the same −5.200579569706381 dB
+source correction used for the earlier factory assignments to those
+two records. The aligned image SHA-256 becomes
+`b8c3a8440484ed473e6ebdb01297bef17bcb1dd3e4e1bb7d38fea2f5311186ea`.
+The sample comparison identifies only the three velocities of program
+87 drum pad 2 as affected. Coverage and remaining space are unchanged.
