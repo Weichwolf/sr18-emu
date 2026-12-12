@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Measure whether dry bass presets sustain the same waveform at a fixed gain."""
+
+import argparse
+from itertools import combinations
+import json
+from pathlib import Path
+import wave
+
+import numpy as np
+
+from attack_audio import audible_capture
+from capture_audio import FULL_SCALE, PRE_ROLL, RATE, WINDOW, stereo_pcm
+from match_preset_audio import ALIGNMENT, FLOOR, ReferenceAudio, load_attack
+from program_coverage import verify_capture
+
+
+def compare_windows(first, second, gain_db):
+    """Use one attack gain for both channels and all complete 50 ms windows."""
+    count = min(len(first), len(second)) // WINDOW
+    if count < 4 or not np.isfinite(gain_db):
+        raise ValueError("need a measurable attack and at least 200 ms of held audio")
+    channels = []
+    for signal in (first, second):
+        if signal.ndim != 2 or signal.shape[1] != 2:
+            raise ValueError("expected stereo audio")
+        channels.append(signal[:count * WINDOW].reshape(count, WINDOW, 2))
+    a, b = channels
+    power_a = np.mean(a * a, axis=1)
+    power_b = np.mean(b * b, axis=1)
+    if not np.all(np.isfinite([power_a, power_b])) or min(power_a.min(), power_b.min()) < FLOOR**2:
+        raise ValueError("cannot verify sustain through a silent or invalid window")
+    correlation = np.mean(a * b, axis=1) / np.sqrt(power_a * power_b)
+    error = np.abs(10 * np.log10(power_b / power_a) - gain_db)
+    return dict(windows=count, min_correlation=float(correlation.min()),
+                worst_correlation_ms=50 * int(correlation.argmin() // 2),
+                max_gain_error_db=float(error.max()), worst_gain_ms=50 * int(error.argmax() // 2))
+
+
+def compare_takes(path, first, second):
+    if (first["program"] == second["program"] or first["sha256"] == second["sha256"]
+            or any(t["layer"] != "bass" or not t["usable"] for t in (first, second))
+            or any(first[k] != second[k] for k in ("note", "velocity"))):
+        raise ValueError("expected separate bass programs at the same note and velocity")
+    (a, start_a), (b, start_b) = [load_attack(path, take) for take in (first, second)]
+    offsets, early, late, gain = ReferenceAudio([a]).compare(b, fractional=True)
+    offset = float(offsets[0])
+    if not (abs(offset) < ALIGNMENT and early[0] >= .995 and late[0] >= .995):
+        raise ValueError("unresolved attack alignment")
+
+    def held(take, start):
+        # Exclude the last 50 ms before scheduled Note Off on both paths.
+        stop = PRE_ROLL + take["note_off_frame"] - take["midi_frame"] - WINDOW
+        with wave.open(str(path.parent / take["file"]), "rb") as wav:
+            signal = np.asarray(stereo_pcm(wav.readframes(take["frames"])), dtype=float).T / FULL_SCALE
+        if not 0 <= start < stop <= len(signal):
+            raise ValueError("insufficient held audio")
+        samples = audible_capture(signal)
+        positions = np.arange(int(stop - start)) + start
+        return np.column_stack([np.interp(positions, np.arange(len(samples)), ch) for ch in samples.T])
+
+    metrics = compare_windows(held(first, start_a + offset), held(second, start_b), float(gain[0]))
+    return dict(metrics, programs=[first["program"], second["program"]], note=first["note"],
+                velocity=first["velocity"], offset_frames=offset, gain_db=float(gain[0]),
+                sha256=[first["sha256"], second["sha256"]])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("coverage", type=Path, help="program_coverage.py report for the capture ROM")
+    parser.add_argument("capture", type=Path)
+    parser.add_argument("--program", type=int, action="append", required=True)
+    args = parser.parse_args()
+    try:
+        programs = set(args.program)
+        if len(programs) < 2:
+            raise ValueError("select at least two programs")
+        report = json.loads(args.coverage.read_text())
+        receipt = verify_capture(args.capture, report)
+        if receipt["profile"] != "preset-dry":
+            raise ValueError("expected dry preset capture")
+        path = Path(receipt["manifest"])
+        takes = [t for t in json.loads(path.read_text())["samples"]
+                 if t["layer"] == "bass" and t["program"] in programs]
+        rows = [compare_takes(path, a, b) for a, b in combinations(takes, 2)
+                if a["program"] != b["program"] and (a["note"], a["velocity"]) == (b["note"], b["velocity"])]
+        if {p for row in rows for p in row["programs"]} != programs:
+            raise ValueError("each selected program needs a matching bass take")
+        print(json.dumps(rows, indent=2, allow_nan=False))
+    except (ValueError, KeyError, OSError, TypeError, EOFError, wave.Error) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

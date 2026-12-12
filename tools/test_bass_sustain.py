@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Check the fixed attack alignment and gain used for sustained bass comparisons."""
+
+from importlib.util import find_spec
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+import wave
+
+from capture_audio import PRE_ROLL, RATE, WINDOW, file_hash
+
+
+@unittest.skipUnless(find_spec("numpy"), "NumPy is required for sustained bass comparisons")
+class BassSustainTest(unittest.TestCase):
+    def test_late_channel_change_is_not_realigned_or_renormalized(self):
+        import numpy as np
+        from bass_sustain import compare_windows
+
+        first = np.random.default_rng(602).normal(0, .05, (RATE, 2))
+        second = first * 2
+        second[12 * WINDOW:13 * WINDOW, 1] *= -.5
+        result = compare_windows(first, second, 20 * np.log10(2))
+        self.assertEqual(result["windows"], 20)
+        self.assertEqual(result["worst_gain_ms"], 600)
+        self.assertEqual(result["worst_correlation_ms"], 600)
+        self.assertAlmostEqual(result["max_gain_error_db"], 6.020599913)
+        self.assertAlmostEqual(result["min_correlation"], -1)
+
+    def test_requires_continuous_stereo_evidence(self):
+        import numpy as np
+        from bass_sustain import compare_windows
+
+        first = np.full((RATE, 2), .01)
+        for second in (first[:, 0], first[:4 * WINDOW - 1], np.zeros_like(first), first * np.nan):
+            with self.assertRaises(ValueError):
+                compare_windows(first, second, 0)
+
+    def test_attack_offset_and_gate_bound_the_comparison(self):
+        import numpy as np
+        from bass_sustain import compare_takes
+
+        signal = np.random.default_rng(619).integers(-200000, 200000, size=(RATE, 2), dtype=np.int32)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "manifest.json"
+
+            def record(program, delay, gain):
+                target = path.parent / f"{program}.wav"
+                data = np.pad(signal * gain, ((PRE_ROLL + delay, 0), (0, 0)))
+                data[PRE_ROLL + RATE // 2:] *= -1 if program == 6 else 1
+                with wave.open(str(target), "wb") as wav:
+                    wav.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                    wav.writeframes(data.astype("<i4").view(np.uint8).reshape(-1, 4)[:, :3].tobytes())
+                return dict(file=target.name, frames=len(data), sha256=file_hash(target), program=program,
+                            layer="bass", note=60, velocity=80, usable=True,
+                            midi_frame=RATE, note_off_frame=RATE + RATE // 2)
+
+            first, second = record(1, 300, 1), record(6, 401, 2)
+            result = compare_takes(path, first, second)
+            self.assertEqual(result["windows"], 8)
+            self.assertAlmostEqual(result["gain_db"], 6.0206, places=3)
+            self.assertGreater(result["min_correlation"], .99999)
+            self.assertLess(result["max_gain_error_db"], .001)
+            for invalid in (dict(second, velocity=48), first, dict(second, usable=False)):
+                with self.assertRaisesRegex(ValueError, "separate bass"):
+                    compare_takes(path, first, invalid)
