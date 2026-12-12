@@ -104,6 +104,31 @@ def sample_records(image, inventory):
     return records
 
 
+def sample_extensions(old_image, old_inventory, image, inventory):
+    """Measure the exact shared PCM prefix of longer one-shots in the packed images."""
+    previous = {s["name"]: s for s in old_inventory["samples"]}
+    extensions = []
+    for current in inventory["samples"]:
+        name = current["name"]
+        old = previous.get(name)
+        if old is None or old["loop_index"] is not None or current["loop_index"] is not None:
+            continue
+        frames = old["frames_per_channel"]
+        if (frames >= current["frames_per_channel"] or old["sample_rate_hz"] != current["sample_rate_hz"]
+                or old["channel_count"] != current["channel_count"]):
+            continue
+        prefix = frames
+        for left, right in zip(old["channel_offsets"], current["channel_offsets"], strict=True):
+            # Compare bytes so a difference in either PCM16 byte counts against that frame.
+            a = memoryview(old_image)[left:left + 2 * prefix]
+            b = memoryview(image)[right:right + 2 * prefix]
+            if a != b:
+                prefix = next(i // 2 for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y)
+        extensions.append(dict(name=name, before_frames=frames, after_frames=current["frames_per_channel"],
+                               unchanged_prefix_frames=prefix))
+    return extensions
+
+
 def sample_changes(before, after):
     """Track sample content and selection, ignoring directory renumbering."""
     old_image, old_inventory, old_report = before
@@ -118,7 +143,8 @@ def sample_changes(before, after):
         if left != right or modified.intersection(right):
             affected.append(current | {"before_samples": left, "after_samples": right})
     return {"baseline_sha256": old_report["rom_sha256"], "added": sorted(new.keys() - old.keys()),
-            "removed": sorted(old.keys() - new.keys()), "modified": sorted(modified), "targets": affected}
+            "removed": sorted(old.keys() - new.keys()), "modified": sorted(modified), "targets": affected,
+            "extensions": sample_extensions(old_image, old_inventory, image, inventory)}
 
 
 def build_coverage(plan, directory, programs, velocities, align_pcm):
