@@ -3366,3 +3366,56 @@ two records. The aligned image SHA-256 becomes
 `b8c3a8440484ed473e6ebdb01297bef17bcb1dd3e4e1bb7d38fea2f5311186ea`.
 The sample comparison identifies only the three velocities of program
 87 drum pad 2 as affected. Coverage and remaining space are unchanged.
+
+### Stereo extension of short drum anchors
+
+Use `pad_source.py --anchor-ms` with the original velocity 80 indexed
+dry recordings. For indices 97 and 98 add `--stereo`. Both channels
+share one onset and resampling grid. Fit the two interpolation sequences
+separately and align the planar PCM endpoints together. Use 13.464995931538521
+dB before the bank correction, retaining the original additional
+0.38107004010391854 dB on index 74. Keep the bank source gain at
+−5.200579569706381 dB on these six records.
+
+| Index | Channels | Stored Hz | Source interval (ms) | Prior frames | New frames | Old ending replaced (frames) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 74 | 1 | 7950 | 665 | 3715 | 5288 | 4 |
+| 87 | 1 | 11025 | 700 | 4588 | 7718 | 1 |
+| 97 | 2 | 11025 | 760 | 4588 | 8380 | 2 |
+| 98 | 2 | 11500 | 680 | 4211 | 7821 | 2 |
+| 136 | 1 | 9425 | 670 | 2989 | 6315 | 1 |
+| 159 | 1 | 14800 | 415 | 3924 | 6143 | 1 |
+
+The old and extended packed samples match bit for bit up to the last
+few frames shown. All one-shot endpoints and loop entries are zero.
+Every looped record is byte-identical to image `b8c3a844`.
+
+Keep the stereo source for S557V112 and pack its channel average.
+The two channels have correlation 0.99999675 and differ in level by
+0.00292 dB or less. The RMS difference between the packed mono signal
+and the original channels is −88.62 dBFS. This saves 49,544 bytes.
+
+This first extension produces image `be7a02dd`. For the revised bank,
+keep the same source lengths and rates. Use velocity 112 at 10.54219191111337
+dB for indices 87 and 136, which had excessive energy in the quiet ends
+of the velocity 80 recordings. Retain their directory names and layer
+selection. Increase the source gain on D074V080 by 0.13 dB to balance
+the attack and the loss in the 200–250 ms window. Set the source gain
+of both S557 records to −5.200579569706381 dB, removing the previous
+diagnostic calibration. Set decay to 99 on program 49 drum pad 3 and
+program 78 percussion pad 1 so both samples play through Note Off.
+
+The revised aligned image SHA-256 is
+`846ec58cd7c0b29118332144d49567fdcd2964f8a0d5ad58626ac958ac4687dc`.
+Eight records differ from `b8c3a844`, affecting 27 mapped targets in
+nine programs. There are 1,708 bytes free. The remaining 991 records
+are byte-identical. The assignment count stays at 6,423 of 8,100.
+
+Apply a 276-frame raised-cosine fade to the end of D098V080 with
+`tail_fade_frames`. This spans 24 ms on both channels at 11,500 Hz.
+Increase only S557V112 by 0.36 dB to bring its quiet tail within
+tolerance while retaining the note RMS margin. These changes affect
+eight targets and leave all 997 other records unchanged. The resulting
+image SHA-256 is
+`5d6fd6ffb99e467fb6f9cdeea26c6735b53412222cb404bb53571bb050286742`
+with 1,708 bytes free.

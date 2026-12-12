@@ -65,12 +65,12 @@ def compensate_envelope(audio, pcm, rate, gain_db):
     return result.astype("<i2")
 
 
-def encode_anchor(audio, rate, gain_db):
-    """Reproduce the original mono anchor fit over a longer capture interval."""
+def encode_anchor(audio, rate, gain_db, *, stereo=False):
+    """Reproduce the original anchor fit over a longer capture interval."""
     if not 2 <= rate <= PLAYER_RATE or not math.isfinite(gain_db):
         raise ValueError("invalid anchor rate or gain")
-    mono = audio.mean(axis=1, keepdims=True)
-    native = resample(mono, Fraction(PLAYER_RATE, RATE))[:, 0].astype(float)
+    channels = audio if stereo else audio.mean(axis=1, keepdims=True)
+    native = resample(channels, Fraction(PLAYER_RATE, RATE)).astype(float)
     step = rate * Q15 // PLAYER_RATE
     if len(native) < 2 or not step:
         raise ValueError("anchor interval too short")
@@ -79,13 +79,16 @@ def encode_anchor(audio, rate, gain_db):
     else:
         # Include the right interpolation neighbour of the last player frame.
         count = (len(native) - 1) * step // Q15 + 2
-        prior = resample(mono, Fraction(rate, RATE))[:count, 0].astype(float)
-        fitted = fit_source(native, np.pad(prior, (0, count - len(prior))), rate)
+        prior = resample(channels, Fraction(rate, RATE))[:count].astype(float)
+        prior = np.pad(prior, ((0, count - len(prior)), (0, 0)))
+        fitted = np.column_stack([fit_source(signal, seed, rate)
+                                  for signal, seed in zip(native.T, prior.T, strict=True)])
     pcm = np.rint(fitted * Q15 * 10 ** (gain_db / 20))
     if np.any((pcm < -32768) | (pcm > 32767)):
         raise ValueError("anchor PCM would clip")
-    _, planes, _ = zero_crossings(pcm.astype("<i2").tobytes(), len(pcm), 1, rate, None)
-    return np.frombuffer(planes, dtype="<i2").reshape(-1, 1)
+    frames, count = pcm.shape
+    _, planes, _ = zero_crossings(pcm.T.astype("<i2").tobytes(), frames, count, rate, None)
+    return np.frombuffer(planes, dtype="<i2").reshape(count, -1).T
 
 
 def prepare(manifest_path, digest, rate, frames, gain_db, *, stereo=False, highpass_hz=None, compensate=False,
@@ -101,12 +104,12 @@ def prepare(manifest_path, digest, rate, frames, gain_db, *, stereo=False, highp
             or take.get("requested_multisample_index") is None):
         raise ValueError("expected a complete indexed pad take")
     if anchor_ms is not None:
-        if frames is not None or stereo or highpass_hz is not None or compensate or anchor_ms <= 0:
-            raise ValueError("anchor fit requires a positive duration and unfiltered mono input")
+        if frames is not None or highpass_hz is not None or compensate or anchor_ms <= 0:
+            raise ValueError("anchor fit requires a positive duration and unfiltered input")
         _, onset = load_attack(manifest_path, take)
         first = max(PRE_ROLL, onset - RATE // 200)
         audio = read_held(manifest_path, take, first, round(anchor_ms * RATE / 1000))
-        return encode_anchor(audio, rate, gain_db)
+        return encode_anchor(audio, rate, gain_db, stereo=stereo)
     if frames < 2:
         raise ValueError("expected at least two PCM frames")
     _, onset = load_attack(manifest_path, take)
@@ -129,7 +132,7 @@ def main():
     parser.add_argument("--rate", type=int, required=True, help="Stored PCM rate in Hz")
     length = parser.add_mutually_exclusive_group(required=True)
     length.add_argument("--frames", type=int, help="Stored frames per channel before alignment")
-    length.add_argument("--anchor-ms", type=int, help="Refit a mono anchor using this many ms including lead-in")
+    length.add_argument("--anchor-ms", type=int, help="Refit an anchor using this many ms including lead-in")
     parser.add_argument("--gain-db", type=float, required=True)
     parser.add_argument("--stereo", action="store_true", help="Fit left and right separately")
     parser.add_argument("--highpass-hz", type=int, help="Optional −6 dB frequency for low-frequency noise removal")

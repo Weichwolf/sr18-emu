@@ -5044,3 +5044,52 @@ hardware remains audible. For example, D098V080 holds 366 ms before
 transposition. At 500 ms in program 56 velocity 112 the left channel
 measures −78.24 dBFS on hardware and −210.15 dBFS after filtering
 the silent playback. These tails need longer source intervals.
+
+### Paired verification of extended drum anchors
+
+Replay images `b8c3a844` and `be7a02dd` against the same 26 bypass
+strikes for the [six extended anchors and the channel reduction](sound-rom.md#stereo-extension-of-short-drum-anchors).
+Use firmware 1.02, channel 10, 250 ms gates, 2,050 ms windows and
+OCTA-CAPTURE inputs 5 and 6 at gain index 28 and 44,100 Hz. Reject
+the initial 12-strike run with one XRun and recapture it. All retained
+sessions in this comparison used 1,024 frames, with zero XRuns, zero
+dropped MIDI events, complete tails and no clipping. Restore JACK to
+64 frames after each batch.
+
+After polarity and gain correction and attack alignment, measure note
+RMS, the dominant octave in each of two 60 ms attack windows and peak
+error across audible 50 ms windows. The original image passes the 1 dB
+window test on zero of the selected 26 strikes. The first extension
+passes 12. Program 78 already exceeds the level tolerance by about
+5 dB in the original stereo version. With both images, playback in
+programs 49 and 78 falls silent prematurely after Note Off.
+
+After the source and pad adjustments, image `846ec58c` passes the window
+test on 24 of the same 26 strikes. Freeze that image and capture all
+27 affected targets independently, adding velocity 48 on program 78.
+Use 150 ms gates and 1,900 ms windows. All 27 pass note RMS and dominant
+octave limits. Two velocity 112 strikes miss the window limit again.
+Program 66 drum pad 2 is 1.986 dB too loud at 600 ms and program 78
+percussion pad 1 is 1.233 dB too quiet at 350 ms.
+
+After the short fade on index 98 and the 0.36 dB gain adjustment on
+S557V112, verify image `5d6fd6ff` with two fresh strikes on each of
+the eight changed targets using 200 ms gates and 1,700 ms windows.
+Verify the ROM hash, event plan, source separation and distinct WAV
+hashes. Both repetitions pass all three limits. Combine these 16
+strikes with the 19 unaffected targets from the independent 150 ms
+session. The table gives maximum absolute errors in dB across these
+35 strikes covering all 27 targets. This comparison uses bypassed
+master effects and does not establish stock processing or live timing.
+
+| Program | Strikes | Note RMS | Audible window | Dominant octave |
+| --- | ---: | ---: | ---: | ---: |
+| 38 | 3 | 0.171 | 0.410 | 0.028 |
+| 39 | 3 | 0.073 | 0.909 | 0.041 |
+| 46 | 3 | 0.177 | 0.748 | 0.653 |
+| 49 | 3 | 0.138 | 0.141 | 0.256 |
+| 56 | 6 | 0.150 | 0.813 | 1.014 |
+| 66 | 6 | 0.151 | 0.811 | 1.016 |
+| 78 | 5 | 0.355 | 0.892 | 0.376 |
+| 90 | 3 | 0.312 | 0.921 | 0.523 |
+| 96 | 3 | 0.109 | 0.357 | 0.021 |
