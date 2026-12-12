@@ -1326,6 +1326,51 @@ The change in acoustic crossing therefore occurred without shifting
 the firmware's first response to Note Off. Physical DIN arrival times
 remain unmeasured. Keep the cut optional because of the attack regressions.
 
+### Independent checks of all 34 bass cuts
+
+Freeze both bank hashes before recording. Select each source by index
+on bass pad 1 with dry settings and decay 0. Use an 850 ms gate at
+velocity 80 except for index 603 on note 60 (velocity 112). The six
+takes on note 43, ten on note 52 and eighteen on note 60 used 2,050 ms
+windows. Replace the unfinished tail at 633 on note 43 with a separate
+4,150 ms take. All sessions used 44.1 kHz and 1,024 frames with zero
+XRuns and zero reported MIDI drops. Restore the 64-frame period, four
+routes and both input sensitivities at 28 after acquisition.
+
+For rise time, pass each complete normalized stereo recording to
+`attack_audio.audible_capture` once. Call `measure_attack(raw, filtered,
+expected)` with the scheduled hardware frame or the rendered frame
+corresponding to the final UART byte. Use no fractional alignment for
+these measurements. Against MyWS `230d610`, the 20 Hz high-pass differed
+by less than 1.2e-13 full scale in all twelve files. Onset and both
+filtered and raw rise times agreed within 0.000001 ms.
+
+The MyWS search starts 2 ms before Note On. Its first 10 ms RMS window
+can already exceed 10% of peak for a fast response. At 588 on note 60,
+the uncut firmware and hardware rises were 9.69 and 15.30 ms. Starting
+a full RMS window before each detected onset gave 15.43 and 15.32 ms.
+Report this second measurement separately and retain the scheduled
+comparison. Use the fixed hardware windows above for amplitude,
+correlation and pitch.
+
+| Checks passed out of 34 | Original | Trimmed |
+| --- | ---: | ---: |
+| Scheduled 10–90% rise within 5 ms | 14 | 9 |
+| Onset-relative rise within 5 ms | 34 | 32 |
+| Both attack windows within 0.5 dB RMS | 30 | 28 |
+| Both dominant bands within 1.5 dB | 33 | 33 |
+| Both waveform correlations at least 0.995 | 34 | 26 |
+| Whole-note RMS within 0.5 dB | 30 | 30 |
+| Sustained pitch within 0.5 cent | 34 | 34 |
+| Worst audible 50 ms window within 1 dB | 9 | 12 |
+
+Only indices 616 and 633 on note 52 cleared every row after trimming.
+Both already passed before trimming. At 633 on note 43 the worst error
+increased from 0.06 to 6.77 dB. The onset-relative failures were 620
+on note 60 and 628 on note 43. No cut converted a failed source to a
+pass across all rows. Keep the original bank as the control and leave
+all 34 experimental cuts disabled by default.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
