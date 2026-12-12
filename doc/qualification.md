@@ -6856,3 +6856,67 @@ extension byte for byte. This brings the intermediate single-strike
 comparison to 98/100. Program 36 still exceeds the second-window
 octave tolerance and program 86 still has a truncated tail. This
 comparison excludes stock processing and does not qualify live timing.
+
+## Drum 401 and two shared mono records
+
+Use the [401 stereo reconstruction](sound-rom.md#reconstructing-stereo-drum-401).
+Capture note 51 on channel 10 with effects bypassed in program 86
+on drum pad 11. The pad has tune +1 and decay 99. Use velocities
+48, 80 and 112 with a 250 ms gate and 4,500 ms windows. The prior
+13,781-frame record plays for approximately 487 ms at this tuning.
+The right channel on the unit still has audible energy in the
+1,700–1,750 ms block at velocity 112. The three strikes all fail
+the block limit on the previous image.
+
+The initial 52,332-frame trial without the late gain curve passes
+at 48 and 80. At 112 it is 2.346 dB too loud on the right in the
+1,750–1,800 ms block. After the curve all three pass. Preserve
+the first 120 ms and require identical WAVs from the command-line
+join and the separately prepared fit. Repeat the command-line
+check on the earlier mono 353 splice as well.
+
+Use the same 44,100 Hz comparison and thresholds as for 353.
+For the 205 QX targets, replay the archived hardware sequences from
+the 431/432 gain checks, including the two replacement sessions.
+For the 18 QY targets, record the six relevant pad assignments
+with a 250 ms gate and 2,400 ms windows. Check each recording
+against its acquisition bank, hash, MIDI events and raw windows.
+Require each program, layer, pad, note and velocity combination to
+occur exactly once in the affected set. Keep the hardware reference
+hashes separate from all three fitted inputs.
+
+At velocity 127 the right channel of the unit still measures
+−79.718 dBFS from 1,850 to 1,900 ms. Extend the stored record
+from 52,332 to 54,468 frames and rerun with QY at 12,208 Hz.
+The first five extra strikes at velocities 56, 72, 96, 120 and
+127 with a 450 ms gate are now diagnostic. Four pass. The last
+strike still misses the 1 dB limit on the left at 1,100–1,150 ms.
+Hardware measures −81.501 dBFS and the firmware render reaches
+−79.972 dBFS. Keep this block in the score because one signal
+exceeds −80 dBFS. All 18 extra QX and QY strikes at velocities
+64, 104 and 124 pass.
+
+Freeze the 54,468-frame version. Repeat drum 401 at velocities
+60, 88, 104, 124, 126 and 127 with a 650 ms gate. Also record
+percussion pad 2 in program 29 at velocities 72, 100 and 120
+with a 350 ms gate. The OCTA-CAPTURE recordings use inputs 5/6
+at 44,100 Hz with a 512-frame buffer. Both sessions report zero
+XRuns, dropped MIDI events, clips and unfinished tails.
+
+Seven of the nine independent strikes pass. All three percussion
+strikes pass, as do the drum strikes through velocity 124. At 126
+the left channel differs by 1.1120 dB at 1,000 ms. At 127 it
+differs by 1.5581 dB at 1,100 ms, reproducing the earlier miss
+with a different gate. The corresponding right channel differences
+are 0.2093 and 0.1881 dB. The early cutoff has been removed.
+The high-velocity stereo balance near the noise floor remains open.
+
+All 226 affected standard strikes pass. Maximum absolute note,
+block and octave differences are 0.1247, 0.7008 and 0.1650 dB
+rounded up. Replaying all eleven sequences with firmware 1.02
+changes only the three strikes in programs 01, 29 and 86. The
+program 86 block error drops to 0.315 dB. The single-strike
+comparison now passes 99/100. Program 36 percussion pad 6 at
+velocity 64 still differs by 4.5331 dB in the second octave-band
+comparison. This test bypasses effects and covers one strike per
+program. Full kit and live qualification remain pending.

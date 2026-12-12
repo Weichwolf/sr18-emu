@@ -5098,3 +5098,66 @@ payload changes from the combined image. Both planes retain a
 The image SHA-256 is
 `a7ab9b9998691d47c158aa3fcc64e61fdc69fb11fda9847548eab4cd55c38af4`.
 The remaining space is 60,692 bytes.
+
+### Reconstructing stereo drum 401
+
+Start from the extended 92 bank. Keep the original two planes of
+MI at 26,700 Hz and the plan gain of −5.200579569706381 dB. The
+first dry take has a 1,600 ms gate. The second has a 3,000 ms gate.
+Both use velocity 80 on the same indexed drum. Cross-correlation
+of the first 4,000 stored frames independently in each channel puts
+the second recording one frame earlier. Use the same offset in both
+channels. The second take carries low-frequency drift below 20 Hz.
+Remove bins through 45 Hz on that take before mixing.
+
+Use `tools/pad_source.py` to reproduce the input WAV. The variables
+below point to the two dry manifests and the previous 401 input WAV.
+The output path must be new.
+
+```sh
+python3 tools/pad_source.py "$first" \
+  132f822084c39afb4fd4a27954daa0d68a57a9596b86999ab547a8036e08097d \
+  "$output" --rate 26700 --gain-db 13.464995931538521 --stereo \
+  --anchor-ms 1550 --tail-source "$second" \
+  b4c3e7ef5ce358a231f0583fd513112b565426c1a14465930ed95d5afeba147c \
+  --tail-anchor-ms 2900 --splice-frames -1 14284 16154 54468 \
+  --tail-cutoff-hz 45 --gain-point 0 0 --gain-point 900 0 \
+  --gain-point 1400 -0.4 --gain-point 1600 -0.75 \
+  --gain-point 1770 -1.35 --gain-point 1880 -1.9 \
+  --preserve-attack "$previous"
+```
+
+The four splice arguments are the signed offset into the second
+take, the first and exclusive last frame of the raised cosine and
+the exclusive end of the output. The tool checks dry capture hashes,
+instrument index, layer, velocity, note, preamp, pad and effect
+settings. It reads only held audio. Apply gain in floating point
+after joining the fitted anchors and round the result to PCM16.
+The WAV SHA-256 is
+`699cbd82383520c4d4dabe80c986c3e140475de79eda6ab36ee9dabd611dba9e`.
+This interface also reproduces the earlier 353 join using its
+published frame coordinates and a zero gain point at 0 ms.
+
+With the original source files and gains, resample the following
+two mono records at build time. Preserve the channel counts and
+all program, multisample and effect settings. Apply zero crossing
+alignment and compare with the extended 92 plan.
+
+| Record | Stored rate before / after (Hz) | Frames before / after | PCM bytes saved |
+|---|---|---|---:|
+| QX | 43403 / 10851 | 32552 / 8138 | 48828 |
+| QY | 43403 / 12208 | 37419 / 10524 | 53790 |
+| MI | 26700 / 26700 | 13781 / 54468 | −162748 |
+
+The new Q15 increments for QX and QY are 8192 and 9216. Compare
+the common playback interval at the 43,403 Hz player reference
+rate using linear interpolation. The correlations with the previous
+mono records are 0.999962 and 0.999660. Their duration changes are
+under 0.070 ms. This reduces bandwidth and requires separate checks
+on hardware. Both MI planes retain their first 13,778 frames
+exactly. All changed channels begin and end at zero.
+
+The new image SHA-256 is
+`b638bac76f0ac5c6014634571691e48062722b97024e78a0292289998beba59b`.
+There are 562 bytes free. All 8,100 standard selections remain
+unchanged. The three records affect 226 of these targets.
