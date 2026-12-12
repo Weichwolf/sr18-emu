@@ -12,6 +12,38 @@ from capture_audio import PRE_ROLL, RATE, WINDOW, file_hash
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required for sustained bass comparisons")
 class BassSustainTest(unittest.TestCase):
+    def test_detuned_partials_resolve_two_voices_without_counting_sidelobes(self):
+        import numpy as np
+        from bass_sustain import detuned_partials
+
+        t = np.arange(6 * RATE) / RATE
+
+        def tone(cents):
+            phase = 2 * np.pi * 131.1 * 2 ** (cents / 1200) * t
+            return .2 * np.sin(phase) + .1 * np.sin(3 * phase)
+
+        root = tone(0)
+        pair = tone(-8.12) + tone(7.65)
+        rows = detuned_partials(root, pair, 131)
+        self.assertEqual([row["harmonic"] for row in rows], [1, 3])
+        for row in rows:
+            np.testing.assert_allclose(row["offsets_cents"], [-8.12, 7.65], atol=.02)
+        self.assertEqual(detuned_partials(pair, pair, 131), [])
+        self.assertEqual(detuned_partials(root, pair + root, 131), [])
+        for other in (root, tone(7), tone(5) + tone(15), tone(-8) + .01 * tone(8),
+                      np.zeros_like(root)):
+            self.assertEqual(detuned_partials(root, other, 131), [])
+
+    def test_detuned_partials_reject_invalid_windows(self):
+        import numpy as np
+        from bass_sustain import detuned_partials
+
+        mono = np.zeros(RATE)
+        for signal, hz in [(mono[:-1], 52), (mono, float("nan")), (mono, 0),
+                           (np.full(RATE, np.nan), 52), (mono[:, None], 52)]:
+            with self.assertRaises(ValueError):
+                detuned_partials(signal, signal, hz)
+
     def test_sustained_partial_includes_last_window_and_excludes_release(self):
         import numpy as np
         from bass_sustain import compare_partials

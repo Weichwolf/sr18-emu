@@ -7431,3 +7431,69 @@ Use `6ca7da7f` as the next local reconstruction baseline. Replaying
 the nine development notes of program 19 with that image gives
 the same WAV as `355a7cee`, SHA-256
 `983c5f4c9d943e1a86cd36b156fd08bbbf215a9abe0a2cba34964d8729486ed1`.
+
+#### Doubled voices in programs 19 and 28
+
+Use the [harmonic measurements](sound-rom.md#measuring-doubled-voices-across-harmonics)
+to test two simultaneous layers at upper key 60 in program 19 and
+all three keys in program 28. Keep the preceding bypass and board
+calibration. The first image `10a92a2c` retains the old B603N060
+waveform. Fitting two playback steps around that single step gives
+up to 1.443 cents error in program 19 at the first sustained peak
+on a 1,750 ms gate. Use all five velocities 48, 64, 80, 96 and 112
+as development data.
+
+Reconstruct the single voice from the longer dry recording.
+A 21,595 Hz fit with an 825-frame loop reduces the peak error to
+0.948 cent. Jointly fitting the two detuned steps and the single
+step at loop length 1,114 reduces it to 0.593 cent. The first
+550 ms spectral window includes a beat minimum and remains more
+sensitive than later windows. Search integer Q16 steps for a
+slightly narrower pair at −7.940 and +7.865 cents, preserving the
+measured single period. At loop length 934 the maximum drops to
+0.095 cent. The 2,150 ms development gate also passes the spectral
+limit at 0.103 cent. Its release crossing still differs by up to
+7.120 ms on this key.
+
+For program 28 use keys 43, 52 and 60, velocities 48, 80 and 112
+and a 2,150 ms gate. At pad level 72, decay 64 and release 23 the
+largest audible release error is 22.180 dB. At 71, 60 and 28 it
+is 4.457 dB. At 70, 59 and 30 it is 0.979 dB but whole-note RMS
+on key 60 misses by 0.579 dB. Reduce both layers of keys 52 and
+60 from level 95 to 94. Keep 43 at 95 and match the initial loop
+crossing to the wrap in each plane before the independent check.
+
+Freeze `61723e8b` before taking new recordings. Use velocities
+64 and 96 on all three keys at 1,950 ms for program 19 and
+1,750 ms for program 28. In program 02 use key 60 at velocities
+48, 80 and 112 with a 1,950 ms gate. Leave 1,500 ms after Note
+Off. All 15 hardware notes are usable at 44,100 Hz, 512 frames,
+gain 28 on inputs 5 and 6, without XRuns or MIDI loss. Restore
+64 frames and the original routes. Maximum absolute errors follow.
+
+| Program | Key | Note RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) | −6 dB crossing (ms) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 02 | 60 | 0.1358 | 0.1418 | 0.4592 | 0.1409 | 0.0062 | 0.1970 |
+| 19 | 43 | 0.1864 | 0.2703 | 0.1297 | 0.1893 | 0.0542 | 0.5618 |
+| 19 | 52 | 0.1715 | 0.3852 | 0.1767 | 0.1745 | 0.0226 | 0.0495 |
+| 19 | 60 | 0.0575 | 0.2513 | 0.9053 | 0.0560 | 0.0931 | 3.9374 |
+| 28 | 43 | 0.2005 | 0.2189 | 0.8007 | 0.2537 | 0.0561 | 0.3221 |
+| 28 | 52 | 0.0616 | 0.3811 | 0.3924 | 0.2320 | 0.0173 | 8.2223 |
+| 28 | 60 | 0.2196 | 0.4331 | 0.7075 | 0.1180 | 0.0985 | 2.9603 |
+
+The 15 notes meet the measured audio limits. Timing remains open.
+The −6 dB crossing is an envelope diagnostic. It can move with
+the beat phase. It does not establish the MIDI gate time. On the
+2,150 ms development gate for program 28 key 60 neither signal
+has a sustained crossing within the search interval.
+
+For a digital regression check replay programs 01, 06 and 08
+on `6ca7da7f` and `61723e8b`. Use gates of 600 ms in 1,350 ms
+windows on keys 43, 52 and 60 at velocities 48, 80 and 112.
+The 24 sounding notes differ by at most 0.00004 dB in note RMS
+and less than 0.001 dB over audible 50 ms windows. Program 06 at
+velocity 112 remains silent on both banks for all three keys.
+Exclude those from the level comparison. These short controls
+do not exercise every loop. In particular the loop at key 43
+starts after the gate. Use the longer program 28 captures above
+for evidence on the shared sustained waveform.
