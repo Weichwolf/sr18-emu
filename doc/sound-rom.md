@@ -5369,3 +5369,103 @@ Six previously missing selections now play. There are 7,092
 direct selections, 279 shared pad selections, 636 without explicit
 assignment and 93 missing bass layers. Other velocities within
 the fitted ranges are inferred between measured points.
+
+### Joint loop fitting for high-velocity bass voices
+
+Start from aligned ROM `61723e8b`. Record dry indices 619 and 596
+at keys 43, 52 and 60 with velocity 112, a 12 s gate and a 13.75 s
+window. Use 510,000 frames from onset at 44,100 Hz. On index 619
+the transposed key 60 attack agrees with key 43 at 0.99795 and
+0.99775 correlation, with 0.041 dB maximum channel error in the
+two 60 ms windows. Key 52 reaches only 0.96533 and 0.94961.
+Allocate a second sample for it.
+
+Use `bass_period.repeat_peaks` on the channel mean after
+`attack_audio.audible_capture`, with start 335,000 and maximum
+lag 24,000 frames. The strongest lags for 60, 43 and 52 are
+13,142.042258, 16,184.898988 and 5,351.136581 frames.
+`bass_period.stable_repeat` reports stable starts at 57,330,
+152,145 and 209,475. Normalize the first two lags to three
+fundamental cycles each. The measured key interval is −1699.12
+cents. Use −1699 cents for key 43 relative to 60.
+
+`bass_step.fit_shared_loop` takes a root period, the inclusive
+source rate range and a list of relative tuning and frequency
+ratio pairs. For each reachable loop length it keeps the closest
+source step. It then searches tuning corrections within ±100 cents
+at the same root step, minimizing the worst pitch error over all
+the voices. Include the candidate doubled pitches of index 596
+from the sustained harmonic measurements in the fit.
+
+```python
+from bass_step import fit_shared_loop
+
+period = 13142.042258 / 13
+ratio = period / (16184.898988 / 6)
+upper = fit_shared_loop(period, 17500, 19900, [
+    (-1699, ratio),
+    (-1710, ratio * 2 ** (-11.1093 / 1200)),
+    (-1690, ratio * 2 ** (8.9865 / 1200)),
+])
+middle = fit_shared_loop(5351.136581, 10000, 11100, [
+    (-10, 2 ** (-10.0165 / 1200)),
+    (10, 2 ** (9.9603 / 1200)),
+])
+```
+
+Fit each mono source from its own indexed velocity-112 recording
+with `bass_source.prepare`. Set both rate bounds to the resulting
+source rate, gain 11.183242317256187 dB and use the periods above.
+Use the entire fitted WAV with the returned loop and enable
+`match_loop_entry`. Override the playback rate after alignment.
+
+| Record | Lead | Source Hz | Playback Hz | Packed frames | Loop start | Q16 steps in fit order |
+|---|---:|---:|---:|---:|---:|---|
+| V619N060 | 58500 | 19282 | 19184 | 25917 | 25475 | 29114, 10911, 10841, 10968 |
+| V619N052 | 211000 | 10211 | 10108 | 50054 | 48815 | 15418, 15329, 15507 |
+
+Indexed take SHA-256 values for keys 60 and 52 are
+`3500c1e47c3466740c0645bfdb4b9a1f173a06eed60c50bf41f1953acee1d7e0`
+and `f92be536872f9d844a5d9401c15b20ca4a49c97c9d12e22d56e1629b59d3c476`.
+The fitted WAVs in the same order have SHA-256
+`fad186cec8085e991c4f340fc1e0ea42a0365b151471cc68e6b4d55e41c04676`
+and `5a97c29addb703c6dcdeb801284d1063cc74a949b227a80ee65527520f193e3d`.
+
+For index 619 keep the six existing layers at 48 and 80. Append
+three layers at level 98 for velocities 111–127 in key order
+43, 52, 60. Use the key as both
+selection bounds. On keys 43 and 60 reference V619N060 with
+root 60 and tuning +10 and +9 cents respectively. On key 52
+use V619N052 with root 52 and tuning +18 cents. Set the program
+06 bass pad to level 72, decay 59, release 23 and filter 29.
+Intermediate velocities are inferred. The key 43 boundary remains
+provisional in the [hardware comparison](qualification.md#bass-velocity-switch-and-filter-in-program-06).
+
+Set `source_gain_db` for both new samples to
+`20 * log10(g[99] / g[98])` from the firmware level table,
+1.8030024461711425 dB. This compensates for level 98 in 619
+and allows a louder upper voice in 596. In index 596 retain
+all five existing key 60 layers. Append the following two pairs
+in order with the same 111–127 bounds. Use level 93 for the
+lower pitch and 99 for the upper pitch in each pair. These
+codes differ by 3.757 dB. Set program 23 bass pad level 72,
+decay 59, release 24 and filter 29.
+
+| Key | Sample | Root | Lower cents | Upper cents |
+|---:|---|---:|---:|---:|
+| 43 | V619N060 | 60 | −1 | 19 |
+| 52 | V619N052 | 52 | 8 | 28 |
+
+Append V619N060 before V619N052. Rebuild with aligned PCM and
+retain the existing compact layout. The resulting SHA-256 is
+`1696aa58c34d7c0ade1ab741032976b415c5946758b96140f71eb23ec124e5ec`.
+
+Use this as the next local baseline. The two new records bring
+the total to 997 with 14,058 bytes free. All 995 original records
+are byte-identical. Both new planes start and end at zero with
+matching loop entry and wrap directions. Of 8,100 standard
+targets, five change from missing to mapped at velocity 112.
+There are now 7,097 direct selections, 279 shared pad selections,
+636 without explicit assignment and 88 missing bass layers.
+See the [program comparisons](qualification.md#comparing-the-two-new-sources-in-programs-06-and-23)
+for the remaining timing differences.

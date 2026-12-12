@@ -7497,3 +7497,92 @@ Exclude those from the level comparison. These short controls
 do not exercise every loop. In particular the loop at key 43
 starts after the gate. Use the longer program 28 captures above
 for evidence on the shared sustained waveform.
+
+#### Bass velocity switch and filter in program 06
+
+Use the [joint loop fit](sound-rom.md#joint-loop-fitting-for-high-velocity-bass-voices)
+to investigate the three missing velocity-112 strikes at index 619.
+Probe dry bass indices 619 and 596 at keys 43, 52 and 60 and
+velocities 80, 96, 110, 111, 112 and 127. Use a 450 ms gate and
+1,100 ms window. Test the 110/111 switch with
+`bass_velocity.screen_transition` and anchors 80 and 112. At
+index 619 keys 52 and 60 pass, with minimum correlations above
+0.99992. Key 43 matches the expected anchor on each side, but
+the opposite comparisons reach the ±264-frame alignment limit.
+Retain this ambiguity. The alternate 96/127 anchors do not
+resolve it either.
+
+Set up an independent hardware check of bass pad property 46.
+Use program 06 at key 60 and program 23 at key 52. In each sweep
+the first note uses factory controls with effects bypassed. Send
+only the bass pad selection and filter code before each subsequent
+note. Use the following commands with distinct local directories.
+After recording, run the same command with `compare` replacing
+`plan` to verify the event sequence and score the first ten 50 ms
+windows. The MIDI gate is 600 ms on channel 1.
+
+```sh
+python3 tools/pad_filter.py plan "$coarse" 6 1 20 25 30 35 40 45 50 55 60 70 80 90 99 \
+  --layer bass --bass-note 60 --velocity 112 --window-ms 1400
+python3 tools/pad_filter.py plan "$fine" 6 1 27 28 29 30 31 \
+  --layer bass --bass-note 60 --velocity 112 --window-ms 1700
+```
+
+Repeat with program 23 and `--bass-note 52`. On both programs
+the nearest coarse setting is 30. The RMS differences are 0.116
+and 0.068 dB respectively.
+
+Only 29 matches in the fine sweep, with RMS differences of
+0.00173 and 0.00116 dB. The next closest tested setting is 30
+on both. This identifies the effective response at velocity 112.
+The depth of any velocity modulation needs separate evidence.
+
+In program 06, starting with pad level 72, decay 64, release 23
+and filter 99 gives the wrong dominant partial at all three high
+velocity strikes. At key 60 the earliest sustained peak is
+523.97 Hz against 130.79 Hz on hardware. In later windows both
+signals have dominant peaks near 131 Hz. Set decay to 59 and
+filter to 29, retaining level 72 and release 23. Keep the
+original 2,150 ms gate and repeat all nine measurements with
+2,400 ms after Note Off. Exclude the previous set with 1,500 ms
+after Note Off from qualification. Its key 52, velocity 48
+capture exceeded the activity threshold near the end.
+
+#### Comparing the two new sources in programs 06 and 23
+
+At keys 43 and 52 of program 23, the equal-level pairs reproduce
+the attack but miss the dominant partial by more than an octave in
+some sustain windows. A least-squares comparison with two pitch
+shifted versions of the single indexed voice suggests unequal
+amplitudes near 0.8 and 1.2. The firmware level table is nonlinear.
+The initial combination of single level 94 and doubled levels 89
+and 99 gives more than 1 dB whole-note error on both keys. Use
+98 and 93/99 in image `1696aa58`.
+
+Compare against hardware with effects bypassed, OCTA-CAPTURE
+inputs 5/6 at gain 28, 44,100 Hz and 512 frames. Restore 64 frames
+after recording. Use the earlier inverted +12 dB calibration.
+For program 06 compare the nine repeated notes at velocities
+48, 80 and 112. On the same keys use a 1,750 ms gate at 111
+and 127. For program 23 use a 2,150 ms gate at 111, 112 and
+127 for keys 43 and 52, plus 48, 80, 110, 111 and 112 on key
+60 to check existing layers. The separate 1,750 ms captures
+at 116 and 124 test the newly assigned keys of both programs.
+These ten intermediate strikes were recorded after freezing
+the image. Values are worst absolute errors across each group.
+
+| Program | Velocities | Notes | RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) | −6 dB crossing (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 06 | 48, 80, 112 | 9 | 0.1423 | 0.1653 | 0.8735 | 0.1507 | 0.0321 | 6.9567 |
+| 06 | 111, 127 | 6 | 0.1422 | 0.1610 | 0.5281 | 0.1509 | 0.0185 | 5.0932 |
+| 23 | 111, 112, 127 | 6 | 0.1211 | 0.2726 | 0.6017 | 0.1578 | 0.1523 | 1.6130 |
+| 23 | 48, 80, 110, 111, 112 | 5 | 0.0170 | 0.0698 | 0.4127 | 0.0129 | 0.0195 | 4.0960 |
+| 06 | 116, 124 | 6 | 0.1428 | 0.1643 | 0.6231 | 0.1510 | 0.0103 | 5.6917 |
+| 23 | 116, 124 | 4 | 0.1222 | 0.2218 | 0.8195 | 0.1570 | 0.0943 | 13.1812 |
+
+All 36 retained strikes meet the measured audio limits. All
+hardware takes in the table are complete with zero XRuns and no
+MIDI loss at 512 frames. Restore 64 frames after capture.
+Keep timing open. The largest sustained release crossing offset
+is on program 23 at key 43. This measures the envelope and does
+not establish the timing of the Note Off event.

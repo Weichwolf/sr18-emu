@@ -21,8 +21,11 @@ def effective_filter(code, velocity, depth):
     return min(99, code + depth * velocity * velocity // (127 * 127))
 
 
-def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350):
-    if layer not in ("drum", "percussion") or not 1 <= pad <= 12:
+def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350, *, bass_note=None):
+    if layer == "bass":
+        if pad != 1 or type(bass_note) is not int or not 0 <= bass_note <= 127:
+            raise ValueError("select bass pad 1 and specify a MIDI note in 0–127")
+    elif bass_note is not None or layer not in ("drum", "percussion") or not 1 <= pad <= 12:
         raise ValueError("expected a drum or percussion pad")
     if len(codes) < 2 or len(set(codes)) != len(codes):
         raise ValueError("expected at least two distinct filter codes")
@@ -30,8 +33,10 @@ def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350):
         effective_filter(code, 0, 0)
     if not velocities or len(set(velocities)) != len(velocities):
         raise ValueError("expected distinct velocities")
-    original, meta = acquisition([program], {"drum": 10, "percussion": 10}, [pad], [], velocities, 1, window_ms,
-                                 650, 0, [layer], bypass_effects=True, pad_gate_ms=900)
+    channels = {"drum": 10, "percussion": 10, "bass": 1}
+    pads, notes = ([], [bass_note]) if layer == "bass" else ([pad], [])
+    original, meta = acquisition([program], channels, pads, notes, velocities, 1, window_ms,
+                                 600, 0, [layer], bypass_effects=True, pad_gate_ms=900)
     start = meta["takes"][0]["midi_frame"]
     last = meta["takes"][-1]
     end = last["midi_frame"] + last["window_frames"]
@@ -107,12 +112,14 @@ if __name__ == "__main__":
     parser.add_argument("program", type=int)
     parser.add_argument("pad", type=int)
     parser.add_argument("codes", nargs="+", type=int)
-    parser.add_argument("--layer", choices=("drum", "percussion"), default="drum")
+    parser.add_argument("--layer", choices=("drum", "percussion", "bass"), default="drum")
+    parser.add_argument("--bass-note", type=int, help="MIDI key for a bass filter sweep on channel 1")
     parser.add_argument("--velocity", action="append", type=int)
     parser.add_argument("--window-ms", type=int, default=3350)
     args = parser.parse_args()
     try:
-        events, meta = plan(args.program, args.layer, args.pad, args.codes, args.velocity or [48, 80], args.window_ms)
+        events, meta = plan(args.program, args.layer, args.pad, args.codes, args.velocity or [48, 80],
+                            args.window_ms, bass_note=args.bass_note)
         if args.action == "plan":
             write_plan(args.folder, events, meta, 10, 0, meta["program_change_channels"])
         else:

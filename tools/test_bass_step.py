@@ -40,6 +40,32 @@ class BassStepTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fit_step(22251, -9, 46116, value)
 
+    def test_one_loop_fits_the_root_transposition_and_two_detuned_voices(self):
+        from bass_step import fit_shared_loop, phase_step
+
+        period = 13142.042258 / 13
+        ratio = period / (16184.898988 / 6)
+        voices = [(-1699, ratio), (-1710, ratio * 2 ** (-11.1093 / 1200)),
+                  (-1690, ratio * 2 ** (8.9865 / 1200))]
+        fit = fit_shared_loop(period, 17500, 19900, voices)
+        self.assertEqual((fit["source_rate_hz"], fit["loop_frames"]), (19282, 442))
+        self.assertEqual((fit["playback_rate_hz"], fit["tuning_cents"]), (19184, 9))
+        self.assertEqual(fit["steps"], [29114, 10911, 10841, 10968])
+        self.assertEqual(fit["steps"][0], phase_step(fit["source_rate_hz"], 0))
+        self.assertLess(max(map(abs, fit["errors_cents"])), .035)
+        self.assertEqual(len(voices), 3)
+
+    def test_shared_loop_requires_valid_ratios_and_a_playable_source(self):
+        from bass_step import fit_shared_loop
+
+        for voices in ([], [(0, 0)], [(1, float("inf"))], [(-3501, 1)], [(1.5, 1)]):
+            with self.assertRaises(ValueError):
+                fit_shared_loop(500, 10000, 10100, voices)
+        for period, low, high in ((float("nan"), 2, 3), (1, 10, 11), (500, 1000, 999),
+                                  (100, 0, 1), (100, 1000, 65536), (1e100, 2, 100)):
+            with self.assertRaises(ValueError):
+                fit_shared_loop(period, low, high, [(0, 1)])
+
     def test_detuned_pair_preserves_single_voice_and_fits_both_partials(self):
         from bass_step import fit_detuned_pair, phase_step
 
