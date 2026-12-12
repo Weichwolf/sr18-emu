@@ -1813,11 +1813,20 @@ python3 tools/build_sound_rom.py --zero-crossings build/local/cut-plan.json buil
 ```
 
 The tool accepts untrimmed looped PCM16 records used only by bass layers.
-It searches at most the duration of the guard at the source rate. In
+By default it searches at most the duration of the guard at the source rate. In
 either channel, a magnitude above 16 counts (about −66 dBFS) stops the
 search about 0.125 ms before that frame. The last sign change or zero
 shared by all channels selects one cut. Without such a crossing the
 selection stays unchanged.
+
+For a separate trial, `--onset-bin` includes the first detected 44-frame
+bin in the search. The detector timestamps the start of the bin, so
+some of its first frames can still be quiet. Stop at the first frame
+above 16 counts in either channel and require both sides of the crossing
+to be quiet. If the search finds no such loud frame, keep the original
+guard limit. Reject cuts with insufficient pre-loop data by returning
+zero. Compare multiple gate lengths before adopting a cut. See the
+[bass 610 release trials](qualification.md#bass-610-release-and-sustain-drift).
 
 Only the first frame of the WAV selection moves. Its end and absolute
 loop frame remain fixed. The tool checks both packed records with

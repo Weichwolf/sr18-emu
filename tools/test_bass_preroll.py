@@ -40,6 +40,25 @@ class BassPrerollTest(unittest.TestCase):
         self.assertEqual(guard_cut(pcm[:12], 11025), 0)
         self.assertEqual(guard_cut(pcm[:13], 11025), 11)
 
+    def test_onset_bin_requires_two_quiet_frames_across_both_channels(self):
+        import numpy as np
+        from bass_preroll import guard_cut
+
+        pcm = np.full((128, 2), -1, dtype=np.int16)
+        pcm[13] = 0
+        pcm[30:32] = [[-13, -12], [9, 8]]
+        pcm[32:] = 121
+        self.assertEqual(guard_cut(pcm, 22251), 13)
+        self.assertEqual(guard_cut(pcm, 22251, onset_bin=True), 30)
+        pcm[31, 1] = 17
+        self.assertEqual(guard_cut(pcm, 22251, onset_bin=True), 13)
+        pcm[31, 1] = -2
+        self.assertEqual(guard_cut(pcm, 22251, onset_bin=True), 13)
+        pcm[30:] = -1
+        pcm[46:] = 100
+        self.assertEqual(guard_cut(pcm, 22251, onset_bin=True), 13)
+        self.assertEqual(guard_cut(pcm[:40], 22251, onset_bin=True), 0)
+
     def test_rejects_an_amplified_prefix(self):
         import numpy as np
         from bass_preroll import checked_cut

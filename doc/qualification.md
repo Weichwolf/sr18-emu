@@ -2497,6 +2497,70 @@ three releases already exceeded the limit and still do. The worst
 release error changes from 10.368 to 10.354 dB. Leave release and
 stock effects qualification open.
 
+### Bass 610 release and sustain drift
+
+Use the 20 dry bass references above with their original event streams.
+Re-render the archived SPORT traces and verify the trace, WAV and
+hardware take hashes. At velocity 80 use each 8,250 ms note as the
+held control for the 2,250 and 7,350 ms notes of the same program and
+key. Align controls by attack on each path. Keep the earlier attack
+alignment between paths and the scheduled gate fixed.
+
+`release_audio.paired_envelope` measures −3, −6 and −12 dB relative
+to the held control using 89-frame stereo power and 10 ms confirmation.
+The two additional thresholds must lie above the −80 dBFS floor. Report
+the −3 to −12 dB duration only for ordered, confirmed crossings. In the
+table each delta is firmware minus hardware in ms, across programs 30
+and 34. A negative crossing delta means earlier attenuation.
+
+| Key | Gate ms | −6 dB delta | Duration delta |
+| ---: | ---: | ---: | ---: |
+| 43 | 2,250 | −0.635 | −5.896 to −5.873 |
+| 43 | 7,350 | −2.608 | +2.449 to +2.472 |
+| 52 | 2,250 | −0.930 | +4.331 to +4.535 |
+| 52 | 7,350 | −0.930 to −0.884 | −4.785 to −4.694 |
+
+For a sensitivity check, replace the 20 Hz high-pass and Fourier
+fractional shift with linear interpolation of the unfiltered signals
+at the same offsets. The eight −6 dB deltas remain negative (−2.290 to
+−1.338 ms). The duration deltas now span −2.789 to +0.771 ms. These
+crossings depend on waveform and filtering. They cannot establish a
+different firmware envelope rate by themselves.
+
+Measure the final 100 ms ending 25 ms before each gate with
+`release_audio.sustain_lag`. Subtract per-channel means, search ±176
+frames and maximize the weaker channel correlation at one common lag.
+Keep this diagnostic shift out of all acceptance scores. On both
+programs the firmware lag on key 43 grows from 22 to 64 to 68 frames
+as the gate increases from 2,250 to 7,350 to 8,250 ms. At 8,250 ms
+the fixed correlation is 0.706–0.713 and the peak is 0.999. Key 52
+stays at zero lag. The unfiltered check differs by at most one frame.
+
+Trial two shared zero-crossing cuts on B610N052 at 22,251 Hz with
+`bass_preroll.py`. The default guard removes 13 frames. With
+`--onset-bin` the last quiet crossing is between −13 and +9 at frames
+30 and 31. The cut replaces frame 30 with zero. Packed loop starts
+move from 18,844 to 18,831 and 18,814 respectively. Both preserve all
+46,116 loop frames and the retained waveform following the opening zero.
+Build with zero-crossing alignment and replay all 20 cases per image.
+For each case take the maximum absolute dB error over audible 50 ms
+release windows in both channels.
+
+| Frames removed | Mean dB | Worst dB | Above 1 dB on 43 | Above 1 dB on 52 |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.444 | 6.056 | 6/10 | 7/10 |
+| 13 | 2.695 | 8.682 | 10/10 | 6/10 |
+| 30 | 1.412 | 5.000 | 10/10 | 5/10 |
+
+The trial image SHA-256 values in cut order are
+`3eb7549cce65db990f22600d981985bf1c499be37d30ad009ccc59145831dcaf`
+and `daba34889cd3465b2ad783a39913b239668099ef6afd485be5c287ff985491ee`.
+The longer cut brings all four key-52 paired crossings within 0.091 ms
+of hardware. Both cuts still show the same 22, 64 and 68 frame lags on
+key 43. Both lose previously passing long notes. Retain the original
+image and check the transposed playback step against an independent
+key-43 source before changing the guard.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
