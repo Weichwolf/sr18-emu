@@ -54,6 +54,16 @@ class PresetCaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "choose"):
             acquisition(*args, pending=set(), mapped=mapped)
 
+    def test_shared_targets_require_explicit_selection(self):
+        row = dict(program=39, layer="percussion", note=67, pad=7, velocity=80,
+                   status="shared_pcm", sample_indices=[0], candidate_indices=[408, 411])
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "report.json"
+            path.write_text(json.dumps({"rom_sha256": "a" * 64, "targets": [row, dict(
+                row, program=40, status="mapped")]}))
+            self.assertEqual(mapped_targets(path)[1], {(40, "percussion", 7, 67, 80)})
+            self.assertEqual(mapped_targets(path, shared=True)[1], {(39, "percussion", 7, 67, 80)})
+
     def test_mapped_report_requires_digest_unique_keys_and_samples(self):
         row = dict(program=29, layer="bass", note=43, pad=None, velocity=80,
                    status="mapped", sample_indices=[0])
