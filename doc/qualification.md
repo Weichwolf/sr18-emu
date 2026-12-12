@@ -2835,6 +2835,42 @@ and verify 64 frames, 44.1 kHz, the four original routes and sensitivity
 28 on both inputs after each session. These recordings do not qualify
 live performance.
 
+### Program 13 stereo decay comparison
+
+Freeze the [revised stereo bank](sound-rom.md#stereo-decays-for-program-13-pads-7-to-12)
+before acquiring two new effects-bypassed hardware sessions. Use
+program 13, drum pads 7–9 with 3,750 ms windows and pads 10–12 with
+4,600 ms windows. Play velocities 48, 80 and 112 with 250 ms gates,
+at 44.1 kHz on channel 10. All 18 source and 18 comparison WAV hashes
+are distinct. Every take passed the attack, clipping and tail checks.
+The OCTA-CAPTURE used inputs 5 and 6 at sensitivity 28. The completed
+1,024-frame captures had zero XRuns and zero dropped MIDI events.
+JACK reported a memory lock warning. Verify 64 frames, 44.1 kHz, four
+audio routes and both original preamp settings after each session.
+
+Replay identical timed MIDI bytes through firmware 1.02 for both ROMs
+and compare each pair to the same hardware WAV. Use the established
+polarity and 12 dB gain correction, aligned attacks and audible 50 ms
+windows. The table shows maximum absolute decay error in dB, first
+for the previous image and then for the revised image. Large values
+in the previous image reflect the numerical floor after early cutoffs.
+
+| Drum pad | Velocity 48 | Velocity 80 | Velocity 112 |
+| ---: | ---: | ---: | ---: |
+| 7 | 80.683 → 0.156 | 65.050 → 0.113 | 42.195 → 0.205 |
+| 8 | 21.338 → 0.253 | 0.590 → 0.207 | 2.893 → 0.226 |
+| 9 | 116.344 → 0.390 | 80.127 → 0.373 | 3.599 → 0.227 |
+| 10 | 106.679 → 0.560 | 110.941 → 0.544 | 115.964 → 0.516 |
+| 11 | 139.911 → 0.205 | 153.457 → 0.209 | 129.798 → 0.448 |
+| 12 | 140.689 → 0.251 | 129.642 → 0.228 | 126.816 → 0.217 |
+
+One previous tail and all 18 revised tails meet the 1 dB limit. The
+largest note RMS error fell from 0.389 to 0.077 dB. The maximum dominant
+octave error rose from 0.713 to 0.788 dB, within the 1.5 dB threshold.
+Minimum channel correlation across the two 60 ms windows fell from
+0.899 to 0.876. This comparison leaves waveform fidelity, tonal pitch,
+relative onset, live timing and stock effects open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

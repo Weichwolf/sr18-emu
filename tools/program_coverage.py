@@ -13,7 +13,7 @@ from build_sound_rom import build
 from capture_audio import FRAME_WIDTH, PCM_WIDTH, PRE_ROLL, RATE, file_hash, validate_manifest
 from preset_coverage import VELOCITIES, event_evidence, take_problems, targets
 from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties, property_message, sound_message
-from sound_rom import MULTISAMPLE_BYTES, inspect
+from sound_rom import MULTISAMPLE_BYTES, SAMPLE, inspect
 
 
 def shared_pads(plan, assignments, inventory, image):
@@ -67,7 +67,34 @@ def playback_changes(baseline, image, inventory):
     return {"baseline_sha256": previous["sha256"], "samples": changes}
 
 
-def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, rate_baseline=None):
+def sample_records(image, inventory):
+    """Compare the header and channel planes independently of their packed offsets."""
+    records = {}
+    for sample in inventory["samples"]:
+        first = sample["offset"]
+        size = SAMPLE.size + sample["bytes_per_channel"] * sample["channel_count"]
+        records[sample["name"]] = memoryview(image)[first:first + size]
+    return records
+
+
+def sample_changes(before, after):
+    """Track sample content and selection, ignoring directory renumbering."""
+    old_image, old_inventory, old_report = before
+    image, inventory, report = after
+    old = sample_records(old_image, old_inventory)
+    new = sample_records(image, inventory)
+    modified = {name for name in old.keys() & new.keys() if old[name] != new[name]}
+    affected = []
+    for previous, current in zip(old_report["targets"], report["targets"], strict=True):
+        left = [old_inventory["samples"][i]["name"] for i in previous.get("sample_indices", [])]
+        right = [inventory["samples"][i]["name"] for i in current.get("sample_indices", [])]
+        if left != right or modified.intersection(right):
+            affected.append(current | {"before_samples": left, "after_samples": right})
+    return {"baseline_sha256": old_report["rom_sha256"], "added": sorted(new.keys() - old.keys()),
+            "removed": sorted(old.keys() - new.keys()), "modified": sorted(modified), "targets": affected}
+
+
+def build_coverage(plan, directory, programs, velocities, align_pcm):
     image, _ = build(plan, directory, align_pcm=align_pcm)
     inventory = inspect(image)
     assignments = {}
@@ -121,11 +148,23 @@ def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, 
                 row["status"] = "shared_pcm"
     report = {"rom_sha256": inventory["sha256"], "targets": rows,
               "counts": Counter(row["status"] for row in rows)}
+    return image, inventory, report
+
+
+def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, rate_baseline=None,
+                     sample_baseline=None):
+    programs, velocities = tuple(programs), tuple(velocities)
+    current = build_coverage(plan, directory, programs, velocities, align_pcm)
+    image, inventory, report = current
     if rate_baseline is not None:
         changes = playback_changes(rate_baseline, image, inventory)
         affected = {sample["index"] for sample in changes["samples"]}
-        changes["targets"] = [row for row in rows if affected.intersection(row.get("sample_indices", []))]
+        changes["targets"] = [row for row in report["targets"] if affected.intersection(row.get("sample_indices", []))]
         report["playback_changes"] = changes
+    if sample_baseline is not None:
+        original = json.loads(sample_baseline.read_text(encoding="utf-8"))
+        previous = build_coverage(original, sample_baseline.parent, programs, velocities, align_pcm)
+        report["sample_changes"] = sample_changes(previous, current)
     return report
 
 
@@ -220,13 +259,16 @@ def main():
     parser.add_argument("--zero-crossings", action="store_true", help="Use the aligned ROM build")
     parser.add_argument("--rate-baseline", type=Path,
                         help="Verify that only playback rates differ from this ROM and list affected mappings")
+    parser.add_argument("--sample-baseline", type=Path, metavar="PLAN",
+                        help="Compare sample records and selections with an earlier build plan by name")
     parser.add_argument("--capture", type=Path, action="append", help="Verify a mapped hardware capture directory")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
         report = program_coverage(plan, args.plan.parent, range(100), VELOCITIES,
                                   align_pcm=args.zero_crossings,
-                                  rate_baseline=args.rate_baseline.read_bytes() if args.rate_baseline else None)
+                                  rate_baseline=args.rate_baseline.read_bytes() if args.rate_baseline else None,
+                                  sample_baseline=args.sample_baseline)
         if args.capture:
             report["captures"] = [verify_capture(folder, report) for folder in args.capture]
     except (OSError, ValueError, TypeError, KeyError, ImportError, EOFError, wave.Error, StructError) as error:

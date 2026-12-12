@@ -1921,6 +1921,83 @@ SHA-256 `9943d5f488c159bda17c85e5ea96230504cabc8affe38180347040e315f78a18`
 and 174 bytes free. The other 994 sample records and all 8,100 target
 selections are unchanged.
 
+### Stereo decays for program 13 pads 7 to 12
+
+Start from the 997-record image beginning `9943d5f4`. Only program
+13 drum pads 7–12 select indices 333, 334, 335, 399, 402 and 398 on
+the factory grid. Capture all six indices dry on program 00, drum pad
+1, MIDI channel 10, note 36 at velocities 48, 80 and 112. Use 2,700 ms
+gates and 3,600 ms windows for 333–335. Use 4,500 ms gates and 5,400 ms
+windows for 399, 402 and 398. Capture the analog outputs at 44.1 kHz.
+
+Compare the first two 60 ms windows with fractional alignment. At index
+402 the velocity-48 and velocity-112 strikes correlate at 0.9996 in
+both windows. The first window differs by 7.360 dB. The velocity-80
+and velocity-112 strikes correlate above 0.9997 in both windows on
+indices 399, 402 and 398. In contrast the first-window correlations
+between velocities 48 and 112 on 399 and 398 are 0.308 and 0.467.
+
+Keep separate layers and let the player apply the velocity response.
+Remove D402V048 and select D402V080 for all three velocities on index
+402. Use the velocity-112 source to rebuild D402V080 and the upper
+records of 398 and 399. The record suffix remains the previous lookup
+name. Retain separate lower samples for 398 and 399 and all nine
+sources for 333–335. Keep all program controls unchanged.
+
+Fit each stereo pair on one playback grid with a linked gain correction
+and a 14 Hz high-pass for analog rumble. Use gains of 12.70126156657738,
+8.264416361832138 and 5.341612341406989 dB for source velocities 48, 80
+and 112 respectively. The PCM includes this gain. Remove the earlier
+`source_gain_db` from the replaced specs.
+
+```sh
+python3 tools/pad_source.py "$manifest" "$digest" "$out/$name.wav" \
+  --rate "$hz" --frames "$frames" --gain-db "$gain" \
+  --stereo --highpass-hz 14 --compensate
+```
+
+| Record | Source velocity | Stored Hz | Frames per channel | Extracted WAV SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| D333V048 | 48 | 7000 | 15750 | `ffcc3e008a6810194a50bd96bad297e62238ee1ee4f8ed61fbf497e7cececaa2` |
+| D333V080 | 80 | 9800 | 22050 | `9ef48e7c83258df1cc7d76afca555520b806770590f1de8ce608404bf1bf9a7d` |
+| D333V112 | 112 | 9800 | 22050 | `4eff7b94b58ae03efd065d01b03d23875736be82b30c0f33b69e362cb9b68846` |
+| D334V048 | 48 | 7000 | 15750 | `712b8492c6cd9261b5213b5979d260251132a66b1c023c4c3223b048c1d60606` |
+| D334V080 | 80 | 9800 | 22050 | `ecde73287fe7dcf7a8e11a5d0305b5938e1f0437b05b5a4dc4c0d06a92d87fea` |
+| D334V112 | 112 | 9800 | 22050 | `849d16f684b0532217bf5513928e57cda73487509b470c50b5fe77deb6d1c1a3` |
+| D335V048 | 48 | 7000 | 15750 | `9c62c4e72fc2ac5397e392edab72888e64a444baac8eb61b974d41dd8bdd3106` |
+| D335V080 | 80 | 9800 | 22050 | `51c17d50bdde514823284b7ed2c726c9ac36430b30691c7a56a8fbf82238ceb2` |
+| D335V112 | 112 | 9800 | 22050 | `52f05f45b994cdb8a9ffc8f22f750eae064d15d70e967ba563a4d59d5235bcda` |
+| D399V048 | 48 | 18500 | 27380 | `259a628c726d6b4a1ad99720f2efdbf53e37670efda25d59b29e98e6d2ac6492` |
+| D399V080 | 112 | 18500 | 32930 | `32928371e0914c069888a3e6274c6945bd26255450d6a957850c67e1346bc928` |
+| D402V080 | 112 | 16800 | 54600 | `e3a933b916335f31ecbd3a31b6a45aabbd98a4aa33fa7158f0f623d322c2ffa0` |
+| D398V048 | 48 | 15100 | 47565 | `c65e5eb97684f997dbcfdefa159923673ffbf61769685ec1b2dea7382a6a0645` |
+| D398V080 | 112 | 15100 | 57380 | `930492da81e4d3763df818d4968fa8206f5d56d57742c2c03ef508fbbf370146` |
+
+These local storage rates trade bandwidth for duration within the
+32 MiB window. They do not establish the original factory rates. The
+zero-crossing build contains 996 records with 18,882 bytes free.
+Both channels of each replacement start and end at zero. SHA-256 is
+`d32b765f8796af7fba83abcc3f1f9cfd8d335575e779446524a1b8f959faecf7`.
+
+```sh
+python3 tools/program_coverage.py "$new_plan" --zero-crossings \
+  --sample-baseline "$previous_plan" --capture "$toms" --capture "$cymbals"
+```
+
+Both plans are built relative to their respective directories with
+the same alignment setting. The sample comparison matches names and
+checks each header and all channel bytes independently of offsets and
+directory indices. It reports changes to the records or their selection
+on the requested grid. It does not audit control-only changes such as
+pan or envelope settings. The stricter `--rate-baseline` still takes
+a binary image and rejects any change outside playback rate fields.
+
+Fourteen records changed, 982 remain byte-identical and one was removed.
+The only changed selection by name is pad 11 at velocity 48. The
+[paired comparison](qualification.md#program-13-stereo-decay-comparison)
+covers all 18 affected targets. Coverage remains 6,306 mapped, 1,542
+unassigned, 123 missing layers and 129 provisional shared PCM cases.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)
