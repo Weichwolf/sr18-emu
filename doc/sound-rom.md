@@ -761,6 +761,31 @@ requested key and velocities. The tool rejects overlaps, ambiguous
 anchors and plans that would exhaust the 16 slots before all additions
 fit. No intermediate velocities are inferred.
 
+To screen multiple keys together, put the input manifests for each key
+in a JSON list. Paths are relative to the list file. For example, place
+`requests.json` in the capture directory defined above with this content.
+
+```json
+[
+  {"index": 600, "note": 60, "velocities": [48, 112],
+   "manifests": ["sr18-indexed-bass-note60-for-kits-00-02/extracted/manifest.json",
+                 "sr18-dry-bass-note60-extended-v48/extracted/manifest.json",
+                 "sr18-dry-bass-note60-extended-v112/extracted/manifest.json"]}
+]
+```
+
+```sh
+python3 tools/bass_velocity.py build/local/bank-plan.json build/local/bass-batch.json \
+  --anchor 80 --batch "$c/requests.json" > build/local/bass-batch-evidence.json
+```
+
+Use one request per distinct index, key and set of new velocities.
+Programs sharing the same mapping need only one proposal. The anchor
+velocity is fixed across the batch so a new layer cannot serve as a
+source. Each comparison records the index, note, anchor, tested velocity
+and both audio hashes. A rejected request prevents the entire plan from
+being written. Keep the request list and evidence with the local captures.
+
 Freeze the rebuilt image before comparing independent preset captures.
 The screen cannot establish sustain, release, stock effects or the
 original factory velocity boundaries.

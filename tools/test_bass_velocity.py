@@ -5,6 +5,8 @@ from copy import deepcopy
 from importlib.util import find_spec
 import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 import wave
@@ -96,3 +98,47 @@ class BassVelocityTest(unittest.TestCase):
         layers *= 8
         with self.assertRaisesRegex(ValueError, "insufficient"):
             candidate(self.plan, 0, 60, 80, [48], [])
+
+    def test_batch_keeps_original_anchor_and_attributes_each_pair(self):
+        from bass_velocity import batch_candidate
+
+        paths = [str(self.recording(v).relative_to(self.root)) for v in (80, 48, 112)]
+        requests = [dict(index=0, note=60, velocities=[v], manifests=[paths[0], p])
+                    for v, p in zip((48, 112), paths[1:])]
+        before = deepcopy(self.plan)
+        updated, rows = batch_candidate(self.plan, 80, requests, self.root)
+        self.assertEqual([(r["index"], r["note"], r["anchor"], r["velocity"]) for r in rows],
+                         [(0, 60, 80, 48), (0, 60, 80, 112)])
+        self.assertEqual(len(updated["multisamples"][0]["layers"]), 3)
+        self.assertEqual(rows[0]["reference_sha256"], rows[1]["reference_sha256"])
+        with self.assertRaisesRegex(ValueError, "request 3.*already assigned"):
+            batch_candidate(self.plan, 80, requests + requests[:1], self.root)
+        self.assertEqual(self.plan, before)
+
+    def test_batch_rejects_malformed_requests(self):
+        from bass_velocity import batch_candidate
+
+        request = dict(index=0, note=60, velocities=[48], manifests=["manifest.json"])
+        for batch in ([], {}, [dict(request, anchor=48)], [dict(request, velocities=[True])],
+                      [dict(request, index=False)], [dict(request, manifests="manifest.json")]):
+            with self.subTest(batch=batch), self.assertRaises(ValueError):
+                batch_candidate(self.plan, 80, batch, self.root)
+
+    def test_cli_writes_only_after_all_requests_pass(self):
+        source, dest, batch = (self.root / name for name in ("plan.json", "new.json", "batch.json"))
+        source.write_text(json.dumps(self.plan))
+        manifests = [str(self.recording(v).relative_to(self.root)) for v in (80, 48)]
+        request = dict(index=0, note=60, velocities=[48], manifests=manifests)
+        command = [sys.executable, Path(__file__).with_name("bass_velocity.py"), source, dest,
+                   "--anchor", "80", "--batch", batch]
+        batch.write_text(json.dumps([request, dict(request, velocities=[112])]))
+        failed = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("request 2", failed.stderr)
+        self.assertFalse(dest.exists())
+        batch.write_text(json.dumps([request]))
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout)[0]["velocity"], 48)
+        layers = json.loads(dest.read_text())["multisamples"][0]["layers"]
+        self.assertEqual([row["velocity"] for row in layers], [[48, 48], [80, 80]])
+        self.assertEqual(json.loads(source.read_text()), self.plan)

@@ -1209,6 +1209,56 @@ pairs was −1.497 ms and the maximum absolute difference was 1.883 ms.
 This measures elapsed gate time from the aligned attack. No hardware
 transport delay was added to the emulator.
 
+### Bass velocities across 43 more factory programs
+
+Starting with the index 600 trial above, screen the remaining 50 mapped
+program and note combinations at velocity 80 against dry indexed takes
+at 48 and 112. Four requests failed the attack or gain screen at
+(program, note, velocity) triples (07, 60, 48), (10, 43, 112),
+(23, 60, 112) and (25, 60, 112). The indexed take for (15, 43, 112)
+was unusable. Leave those five targets open.
+
+The 95 remaining preset targets required 93 distinct additions across
+42 multisamples. The minimum two-window correlation was 0.99829 or
+better and the largest channel gain error was 0.038 dB. The batch
+produced the same plan as the single-key calls. Rebuilding with
+`--zero-crossings` reproduced SHA-256
+`ab973cd3ef9b752ab3a19bb9cd5133782c66424327eeb5ab86b7c4989eb6bd0f`.
+All 997 sample records, their PCM, the 57 bass loops and program tables
+remained identical. The stock archive still covers all 8,100 targets.
+The trial image maps 5,513, including 302 bass targets. Another 580
+lack layers and 2,007 lack explicit assignments.
+
+After freezing the bank, capture each new target in its dry preset
+with a 1,150 ms gate and 800 ms after Note Off. Program 29, note 43
+at velocity 48 was still above the tail threshold. Replace that take
+and the following velocity 112 take with fresh performances allowing
+3,000 ms after Note Off. The original session remains flagged. Check
+the retained takes individually against the MIDI, image, manifest and
+raw stereo windows. The 95 accepted recordings had distinct hashes
+outside the indexed screen. All four sessions ran at 44.1 kHz and
+1,024 frames without XRuns or MIDI drops. JACK returned to 64 frames,
+the four original connections and sensitivity 28 on both inputs.
+
+Firmware 1.02 on Blackfin `dc26e77` played all 95 targets. Use the same
+attack alignment and calibration as for index 600. Compare whole-note
+RMS over the common aligned interval. Measure decay in 50 ms stereo
+windows against the −80 dBFS floor. Keep Note Off fixed relative to
+the aligned attack. Counts below are dry comparisons.
+
+| Velocity | Takes | Whole RMS ≤ 0.5 dB | Dominant octave ≤ 1.5 dB | Pitch ≤ 0.5 cent | Decay ≤ 1 dB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 48 | 49 | 48 | 49 | 49 | 17 |
+| 112 | 46 | 45 | 46 | 46 | 5 |
+
+Program 05, note 60 exceeded the RMS limit at both velocities, with
+errors of 0.703 and 0.706 dB. The same two takes failed the attack RMS
+check. The largest pitch error from 250 to 800 ms was 0.495 cent.
+Before Note Off, only program 15, note 43 at velocity 48 exceeded 1 dB
+in a 50 ms window. All 73 decay failures peaked in the first 50 ms
+after Note Off, reaching 21.782 dB. Only 21 takes passed all listed
+audio checks together. Stock processing and onset timing remain open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
