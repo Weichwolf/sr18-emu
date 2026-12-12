@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Measure repeat candidates for a dry indexed bass note before Note Off."""
+
+import argparse
+import json
+from pathlib import Path
+import wave
+
+import numpy as np
+
+from bass_source import indexed_source, read_held
+from capture_audio import RATE
+from match_preset_audio import FLOOR
+
+
+def repeat_peaks(audio, start, limit=8):
+    """Compare a fixed late window to earlier windows of exactly the same length."""
+    samples = np.asarray(audio, dtype=np.float64)
+    if (samples.ndim != 1 or not np.isfinite(samples).all() or not 3 <= start < len(samples)
+            or len(samples) - start < RATE // 10 or limit < 1):
+        raise ValueError("expected a finite mono signal and a reference of at least 100 ms")
+    samples = samples - samples.mean()
+    late = samples[start:]
+    width = len(late)
+    minimum = width * FLOOR**2
+    energy = np.dot(late, late)
+    if energy < minimum or late.std() < FLOOR:
+        raise ValueError("inaudible reference")
+    # The first start correlations need no padding beyond the source because
+    # the complete reference fits at every tested position.
+    size = len(samples)
+    product = np.fft.rfft(samples) * np.fft.rfft(late, size).conj()
+    dots = np.fft.irfft(product, size)[:start]
+    prefix = np.r_[0., np.cumsum(samples**2)]
+    power = prefix[width:width + start] - prefix[:start]
+    score = np.full(start, np.nan)
+    np.divide(dots, np.sqrt(np.maximum(power, 0) * energy), where=power >= minimum, out=score)
+    score = score[::-1]  # entry zero is lag one
+    peaks = np.flatnonzero((score[1:-1] > score[:-2]) & (score[1:-1] > score[2:])) + 1
+    rows = []
+    for i in peaks[np.argsort(-score[peaks])[:limit]]:
+        left, center, right = score[i - 1:i + 2]
+        shift = .5 * (left - right) / (left - 2 * center + right)
+        rows.append(dict(lag_frames=int(i + 1), refined_frames=float(i + 1 + shift),
+                         correlation=float(np.clip(center, -1, 1))))
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("digest", help="SHA-256 of the extracted WAV")
+    parser.add_argument("--start", type=int, required=True, help="Reference start in frames from onset")
+    parser.add_argument("--end", type=int, required=True, help="Exclusive reference end in frames from onset")
+    args = parser.parse_args()
+    try:
+        take, onset = indexed_source(args.manifest, args.digest)
+        audio = read_held(args.manifest, take, onset, args.end)
+        peaks = repeat_peaks(audio.mean(axis=1), args.start)
+        if not peaks:
+            raise ValueError("no resolved correlation peak")
+        print(json.dumps(dict(sha256=args.digest, onset=onset, start=args.start, end=args.end,
+                              peaks=peaks), indent=2, allow_nan=False))
+    except (OSError, ValueError, TypeError, KeyError, EOFError, wave.Error) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

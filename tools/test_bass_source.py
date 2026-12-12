@@ -7,6 +7,45 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the sample fitter")
 class BassSourceTest(unittest.TestCase):
+    def test_repeat_matches_scaled_earlier_window_without_wraparound(self):
+        import numpy as np
+        from bass_period import repeat_peaks
+
+        rng = np.random.default_rng(274)
+        for width in (5000, 5001):
+            wave = rng.normal(size=width)
+            wave -= wave.mean()
+            audio = np.zeros(7000 + width)
+            audio[1500:1500 + width] = wave * .25
+            audio[7000:] = wave
+            peak, = repeat_peaks(audio, 7000, limit=1)
+            self.assertEqual(peak["lag_frames"], 5500)
+            self.assertAlmostEqual(peak["correlation"], 1., places=10)
+
+    def test_fractional_repeat_and_unusable_references(self):
+        import numpy as np
+        from bass_period import repeat_peaks
+
+        audio = np.cos(2 * np.pi * np.arange(6400) / 210.25)
+        peak = repeat_peaks(audio, 400)[0]
+        self.assertAlmostEqual(peak["refined_frames"], 210.25, places=3)
+        for start in (0, 2, 3000):
+            with self.assertRaises(ValueError):
+                repeat_peaks(audio, start)
+        audio[400:] = 0
+        with self.assertRaisesRegex(ValueError, "inaudible"):
+            repeat_peaks(audio, 400)
+        audio[400] = np.nan
+        with self.assertRaises(ValueError):
+            repeat_peaks(audio, 400)
+
+    def test_held_interval_rejects_release_before_opening_file(self):
+        from bass_source import PRE_ROLL, read_held
+
+        take = dict(midi_frame=200, note_off_frame=800)
+        with self.assertRaisesRegex(ValueError, "Note Off"):
+            read_held(None, take, PRE_ROLL + 100, 501)
+
     def test_period_uses_truncated_step_and_sport_clock(self):
         from bass_source import loop_rate, playback_ratio
 
