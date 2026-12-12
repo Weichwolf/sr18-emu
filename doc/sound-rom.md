@@ -5610,3 +5610,101 @@ outside. The six new standard routes bring direct selections to
 7,113, shared pad selections to 279, missing layers to 72 and
 cases without explicit assignment to 636. All other standard
 routes retain the same sample names.
+
+### Sustained transposition in bass programs 41 and 48
+
+Start with aligned bank `217cf71a`. Record dry indices 604 and
+631 at keys 43, 52 and 60 with velocity 80, a 7,400 ms gate and
+2,500 ms after Note Off. Use seven seconds from detected onset.
+Compare the new and archived velocity 80 references to the
+archived velocities 48 and 112 using `bass_velocity.screen`.
+All 28 pairs agree in both attack windows, with minimum
+correlation 0.99972 and maximum channel error 0.0198 dB. Use
+one layer per tested key over velocities 48–112.
+
+| Index | Key 43 WAV | Key 52 WAV | Key 60 WAV | Root repeat (frames) | Stable from (frames) |
+|---|---|---|---|---:|---:|
+| 604 | 0ecf1b37 | dc7661bf | bd93902e | 34,351.4255 | 6,615 |
+| 631 | 737f27d3 | 0ff7f01c | e19baa86 | 20,227.19385 | 22,050 |
+
+Use key 60 as the root. Compare the final two seconds against
+earlier windows up to 140,000 frames away. For 604 the peaks
+at 68,702.85105 and 103,054.27567 frames resolve the double and
+triple repeat. Check the shorter repeat with `stable_repeat`.
+Over 121 windows the minimum correlation is 0.99987 with level
+drift below 0.009 dB. For 631 use the strongest peak directly.
+Over 120 windows the minimum correlation is 0.99554 and level
+drift stays below 0.080 dB.
+
+For 604 divide each lower key's repeat by the root repeat.
+For 631 estimate the fundamental over seconds 2–7 with a Hann
+window, a 2²¹ point FFT and parabolic interpolation of the
+magnitude peak. Use the strongest peak near the fundamental
+at each key. Compare the mono means with `compare_transposed`
+and a 120-frame search. Use the lower key as source and the
+first `round(6.8 * 44100 / ratio)` root frames as target.
+
+| Index | Key | Ratio | Offset (frames) | Correlation | Gain (dB) |
+|---|---:|---|---:|---:|---:|
+| 604 | 43 | 91719.66242 / 34351.4255 | −57.8 | 0.99745 | +0.0512 |
+| 604 | 52 | 54525.06786 / 34351.4255 | −24.9 | 0.99966 | +0.0162 |
+| 631 | 43 | 130.814033 / 48.995425 | −65.7 | 0.99444 | +0.1025 |
+| 631 | 52 | 130.814033 / 82.392606 | −24.8 | 0.99885 | +0.0170 |
+
+Call `bass_step.fit_shared_loop` with the measured root period
+and two voices at −1700 and −800 cents, each targeting the
+reciprocal of the corresponding table ratio. Use the source
+rates returned by the search as both bounds in
+`bass_source.prepare`. Use a gain of 14.105803030820946 dB,
+the mono mean of the new stereo root take and the indicated
+lead in capture frames. Apply the fitted rate only to the
+packed header. Preserve root 60, velocity-to-tune 0 and level
+99 across the three keys. Enable `match_loop_entry`.
+
+| Index | Rate search (Hz) | Lead | Source (Hz) | Header (Hz) | Tuning (cent) | Loop frames | Q16 steps at 43, 52, 60 |
+|---|---|---:|---:|---:|---:|---:|---|
+| 604 | 28100–29900 | 7,250 | 29453 | 30427 | −56 | 22,942 | 16656, 28018, 44472 |
+| 631 | 38900–41600 | 22,700 | 39851 | 42222 | −100 | 18,278 | 22537, 37899, 60172 |
+
+Replace only B604N060 and B631N060. Both dry channels of
+the 631 root correlate above 0.9998. Replacing its stereo
+record with a mono fit allows a longer loop for both records
+without displacing any other samples. The worst calculated
+pitch error across the six steps is below 0.0043 cent.
+
+Set bass pad decay/release to 50/20 for program 41 and 59/15
+for program 48. Preserve both pad levels at 72. Use
+`bass_preroll.checked_cut` with `onset_bin=True` after fitting.
+Discard 50 frames on B604N060 and 59 on B631N060, retaining
+the original loop frame in each WAV's coordinates. Both cuts
+are at quiet crossings and preserve every packed sample after
+the first retained frame. Verify the following PCM16 edges
+after packing the image.
+
+| Record | Frames | Loop entry | Entry neighbors | Final three samples |
+|---|---:|---:|---|---|
+| B604N060 | 27,717 | 4,775 | 2, 0, −80 | 105, 59, 0 |
+| B631N060 | 38,577 | 20,299 | −3, 0, 9 | −7, −6, 0 |
+
+Aligned image
+`4cf81c338004ca1a89666d5216587d17fa2a6a19697c1a3f483bdd4bd4271557`
+has 998 records and 6,866 free bytes. All 996 other packed
+sample records are unchanged. Only twelve of the 8,100
+standard selections change, all previously missing bass layers
+at keys 43 and 52. The resulting counts are 7,125 direct,
+279 shared, 636 without explicit assignment and 60 missing.
+
+For index 631 key 43 change the layer level from 99 to 98.
+The only change to the image is byte 33,490,644 (one-based).
+The resulting image has SHA-256
+`a7adabba7bb364a320968dbb5f1fccc36261cc9a97402776997c8b93f361664b`.
+Repeat the edge and routing checks. Both are unchanged.
+
+Reject that level change after the comparison
+against hardware. Restore layer level 99 on key 43. Instead,
+set `source_gain_db` to −0.05 on B631N060 after choosing its
+quiet cut. The resulting bank
+`ed418a51b452370102bed3ec116dd5036b4506448e54214376db4f8137e53e2d`
+preserves the edge values in the table, available space and
+routing counts. The source and playback rates above describe
+the reconstructed bank. The output rate remains 44,100 Hz.
