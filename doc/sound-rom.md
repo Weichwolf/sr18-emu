@@ -6432,3 +6432,31 @@ counts are unchanged. The coverage comparison finds 21 affected
 targets in programs 40, 48, 81, 82 and 99 for 466 and in 78 and
 89 for 231. The 466 layers still cover only velocities 48, 80
 and 112.
+
+### Auditioning a continuous drum source on 466
+
+Start at `27cf969f`. The dry sweep at velocities 1–127 does
+not establish factory split points. Compare two playback models
+under firmware 1.02. In `38531d81`, keep Nj, Nk and Nl and
+extend the ranges to 1–63, 64–95 and 96–127 respectively.
+These cut points are midpoints between anchors. Verify that
+only the range fields in the three slots starting at
+`0x1fec02a` change. In the second trial, use Nl alone at 1–127.
+
+To reproduce the second plan, run
+`tools/drum_velocity.py ORIGINAL TRIAL --audition 466 112`
+with both files in the same directory. This opt-in operation
+requires three fixed-key anchors with identical controls. It
+selects the requested anchor across the full range and removes
+displaced sources only when no voice still references them.
+The default expansion still requires identical source names.
+
+The single-source trial produces
+`87b7a56b6ccc2c1e56a97a8740b5dc713b815b03f11ce601cb4b007e1ec93ab8`.
+It removes Nj and Nk, retains all 997 remaining packed sample
+records byte for byte and leaves 22,812 bytes free. The only
+selection changes in the 8,100-target grid are the 48 and 80
+strikes in each of the five placements of 466. Directory
+renumbering is ignored by resolving each record by name. The
+slot and byte savings are useful for longer decays. The trial
+remains provisional at the softest velocities.

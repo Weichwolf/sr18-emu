@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from drum_velocity import expand, verify
+from drum_velocity import audition, expand, verify, verify_audition
 from program_coverage import VELOCITIES, build_coverage
 from test_build_sound_rom import plan_fixture
 
@@ -36,6 +36,40 @@ class DrumVelocityTest(unittest.TestCase):
         self.assertEqual(result["multisamples"][1:], skip)
         self.assertEqual(result["multisamples"][0]["layers"], [dict(drum["layers"][0], velocity=[1, 127])])
         self.assertEqual(expand(result), (result, []))
+
+    def test_audition_keeps_shared_and_unrelated_records(self):
+        drum = voice()
+        drum["layers"][1]["sample"] = "OTHER"
+        drum["layers"][2]["sample"] = "HARD"
+        plan = dict(multisamples=[drum, voice()],
+                    samples=[dict(name=n) for n in ("AMONO", "OTHER", "HARD", "UNUSED")])
+        original = deepcopy(plan)
+        trial, removed = audition(plan, 0, 112)
+        self.assertEqual(plan, original)
+        self.assertEqual(removed, ["OTHER"])
+        self.assertEqual([s["name"] for s in trial["samples"]], ["AMONO", "HARD", "UNUSED"])
+        self.assertEqual(trial["multisamples"][0]["layers"], [dict(drum["layers"][2], velocity=[1, 127])])
+        for args in [(-1, 48), (2, 48), (0, 64)]:
+            with self.assertRaises(ValueError):
+                audition(plan, *args)
+        drum["layers"][1]["level"] = 80
+        with self.assertRaises(ValueError):
+            audition(plan, 0, 112)
+
+    def test_audition_checks_packed_records(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan.update(programs={})
+            drum = voice()
+            drum["layers"][1]["sample"] = "ZSTEREO"
+            plan["multisamples"].insert(1, drum)
+            trial, removed = audition(plan, 1, 112)
+            before, after = [build_coverage(p, root, [], VELOCITIES, False) for p in (plan, trial)]
+            report = verify_audition(before, after, 1, "AMONO", removed)
+            self.assertEqual(report["changes"]["removed"], [])
+            with self.assertRaisesRegex(ValueError, "sample changes"):
+                verify_audition(before, after, 1, "AMONO", ["ZSTEREO"])
 
     def test_overlap_preserves_active_layers_and_all_unrelated_bytes(self):
         with TemporaryDirectory() as directory:

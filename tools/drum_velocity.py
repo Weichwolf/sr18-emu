@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Build a continuous-velocity trial for drums with identical measured layers."""
+"""Build a continuous-velocity trial for drums from measured anchors."""
 
 import argparse
 from copy import deepcopy
@@ -9,8 +9,46 @@ from pathlib import Path
 from struct import error as StructError
 import wave
 
-from program_coverage import VELOCITIES, build_coverage
+from program_coverage import VELOCITIES, build_coverage, sample_changes
 from sound_rom import LAYER
+
+
+def fixed_anchors(voice):
+    if voice["kind"] != "drum" or voice.get("velocity_to_filter", 0) or voice.get("velocity_to_start", 0):
+        return False
+    layers = voice["layers"]
+    if [layer["velocity"] for layer in layers] != [[v, v] for v in VELOCITIES]:
+        return False
+    first = layers[0]
+    return (first["keys"] == [64, 64] and not first.get("velocity_to_tune", 0)
+            and 1 <= first.get("level", 99) <= 99
+            and all(layer == dict(first, sample=layer["sample"], velocity=layer["velocity"])
+                    for layer in layers))
+
+
+def audition(plan, index, velocity):
+    """Try one explicitly chosen source without deleting records used by other voices."""
+    trial = deepcopy(plan)
+    voices = trial["multisamples"]
+    if not 0 <= index < len(voices) or velocity not in VELOCITIES or not fixed_anchors(voices[index]):
+        raise ValueError("expected a fixed drum with matching controls and an anchor velocity")
+    layers = voices[index]["layers"]
+    selected = layers[VELOCITIES.index(velocity)]
+    voices[index]["layers"] = [dict(selected, velocity=[1, 127])]
+    referenced = {layer["sample"] for voice in voices for layer in voice["layers"]}
+    removed = {layer["sample"] for layer in layers} - referenced
+    trial["samples"] = [row for row in trial["samples"] if row["name"] not in removed]
+    return trial, sorted(removed)
+
+
+def verify_audition(before, after, index, selected, removed):
+    changes = sample_changes(before, after)
+    if changes["added"] or changes["modified"] or changes["removed"] != removed:
+        raise ValueError("unexpected sample changes during audition")
+    if any(t.get("multisample_index") != index or t["after_samples"] != [selected]
+           for t in changes["targets"]):
+        raise ValueError("unexpected factory sample selection during audition")
+    return dict(rom_sha256=after[2]["rom_sha256"], index=index, selected=selected, changes=changes)
 
 
 def expand(plan):
@@ -18,16 +56,9 @@ def expand(plan):
     result = deepcopy(plan)
     changed = []
     for index, voice in enumerate(result["multisamples"]):
-        if voice["kind"] != "drum" or voice.get("velocity_to_filter", 0) or voice.get("velocity_to_start", 0):
+        if not fixed_anchors(voice) or len({layer["sample"] for layer in voice["layers"]}) != 1:
             continue
-        layers = voice["layers"]
-        if [layer["velocity"] for layer in layers] != [[v, v] for v in VELOCITIES]:
-            continue
-        first = layers[0]
-        if first["keys"] != [64, 64] or first.get("velocity_to_tune", 0) or not first.get("level", 99):
-            continue
-        if any(layer != dict(first, velocity=layer["velocity"]) for layer in layers[1:]):
-            continue
+        first = voice["layers"][0]
         voice["layers"] = [dict(first, velocity=[1, 127])]
         changed.append(index)
     return result, changed
@@ -125,15 +156,26 @@ def main():
     parser.add_argument("plan", type=Path)
     parser.add_argument("output", type=Path, help="New local trial plan beside the original")
     parser.add_argument("--dry-root", type=Path, help="Verify MIDI, WAV hashes and settings of indexed dry captures")
+    parser.add_argument("--audition", type=int, nargs=2, metavar=("INDEX", "VELOCITY"),
+                        help="Test one measured drum layer across all velocities, even with distinct sources")
     args = parser.parse_args()
     try:
         if args.plan.parent.resolve() != args.output.parent.resolve():
             raise ValueError("keep both plans in the same directory")
         original = json.loads(args.plan.read_bytes())
-        trial, indices = expand(original)
+        if args.audition:
+            index, velocity = args.audition
+            trial, removed = audition(original, index, velocity)
+            indices = [index]
+        else:
+            trial, indices = expand(original)
         before, after = [build_coverage(spec, args.plan.parent, range(100), VELOCITIES, True)
                          for spec in (original, trial)]
-        report = verify(before, after, indices)
+        if args.audition:
+            selected = trial["multisamples"][index]["layers"][0]["sample"]
+            report = verify_audition(before, after, index, selected, removed)
+        else:
+            report = verify(before, after, indices)
         if args.dry_root:
             report["dry_sha256"] = verify_recordings(args.dry_root, indices)
         with args.output.open("x", encoding="utf-8") as stream:

@@ -8202,3 +8202,56 @@ JACK reported memory lock warnings during setup or restoration.
 The final check found 64 frames, four routes and input gains
 28/28. The measurements leave intermediate velocities on 466,
 stock effects and 64-frame live performance open.
+
+### Continuous-velocity trial for 466
+
+Compare [two playback models](sound-rom.md#auditioning-a-continuous-drum-source-on-466)
+with a 127-strike indexed sweep on drum pad 1. Hold each note
+for 250 ms, with attack and decay codes zero, level 72 and
+effects bypassed. At sensitivity 28, velocities 1–8 and 10
+lack a reliable attack. The detected strikes at 9 and 11–13
+exceed the spectral limit in both models. Report velocities
+14–127 separately below. All columns of errors are maxima in dB.
+
+| Data | Alignment search | Passes | Note RMS | Audible 50 ms interval | Dominant octave |
+|---|---:|---:|---:|---:|---:|
+| Three ranges | ±6 ms | 109/114 | 0.3362 | 0.5963 | 6.4993 |
+| Single source | ±6 ms | 109/114 | 0.3296 | 0.6027 | 2.6386 |
+| Three ranges | ±10 ms | 114/114 | 0.3362 | 0.5963 | 1.3909 |
+| Single source | ±10 ms | 114/114 | 0.3296 | 0.6027 | 1.3535 |
+| Single source, fresh factory placements | either | 45/45 | 0.3228 | 0.5980 | 0.4702 |
+
+The ±6 ms search chooses weak correlation peaks at velocities
+17, 23, 25, 48 and 89. For the diagnostic wider search set the
+alignment margin to 441 frames, retain both 60 ms windows and
+recompute the derived clip and FFT sizes. The minimum first-window
+channel correlation on the single source rises from 0.127 to
+0.979. This is a waveform alignment test only. No timing or
+live latency criterion changes.
+
+Freeze `87b7a56b` and capture programs 40, 48, 81, 82 and 99 at
+32, 48, 63, 64, 80, 95, 96, 112 and 127, with 250 ms gates
+and master effects bypassed. Both alignment searches pass the
+same 45 independent strikes. Separately capture program 81
+percussion pad 11 at velocities 1–16 and two calibration levels
+with sensitivity 40 on both inputs. At 32 and 48 the measured
+gain increases by 5.828 and 5.826 dB respectively. Apply their
+mean to the firmware comparison. The hardware noise floor is
+about −81 dBFS. Velocities 1 and 2 lack a reliable attack,
+3–6 exceed at least one limit, and 7–16 pass with ±10 ms.
+
+At the original sensitivity 28 repeat program 81 four times at
+velocities 1–8, 16 and 32, with 350 ms gates. Seven of the eight
+strikes at 1–2 have no detected attack and the eighth cannot
+be aligned. All four strikes at 3 exceed the spectral limit.
+The remaining 28 pass the audible-window checks. For velocities
+4–6 the full-note mean power falls below the −80 dBFS cutoff
+in both paths, so the returned zero RMS error is uninformative.
+Keep the lowest velocities open for further measurements.
+
+All 230 hardware WAV hashes are distinct. Sessions used
+44.1 kHz and 512 frames with zero XRuns and lost MIDI events.
+No firmware render clipped or ended on an unmatched word.
+JACK printed memory lock warnings during the changes. Verify
+64 frames, four routes and both sensitivity indices at 28 after
+each run.
