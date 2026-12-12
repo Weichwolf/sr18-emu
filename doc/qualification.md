@@ -8298,3 +8298,51 @@ clipping, zero XRuns and zero lost MIDI events at 44.1 kHz with
 512 frames. Firmware renders ended on stereo pairs with no
 clipping. JACK printed memory lock warnings. Both restoration
 checks found 64 frames, four routes and preamps 28/28.
+
+### Hard strikes on 412 and 424 and 39 additional assignments
+
+Start from `6b7feeeb`. Use 325 development strikes for same-kit
+substitutions, mix controls, velocity sweeps and checks of prior
+assignments. Repeat the first dry comparison after an XRun and
+repeat two groups with unfinished tails on programs 12 and 70.
+Use only the replacements. See the velocity table discussion in
+[sound-rom.md](sound-rom.md#separating-indices-412-and-424-at-high-velocities).
+
+With a common low waveform and a separate hard strike from 124
+on index 412, all 56 dry boundary strikes at velocities 113–126
+pass the level, decay and band limits. Maximum absolute errors
+are 0.14957, 0.26568 and 0.17744 dB respectively. These strikes
+helped select the split and are excluded from the holdout.
+
+For local image `28c7b5b4` record 61 factory placements of
+412 or 424 at 48, 80, 112 and 127, plus six placements of 225
+or 254 at 48, 80 and 112. Bypass effects. Compare the unchanged
+firmware render to fresh stereo hardware strikes with the fixed
+12 dB gain and polarity correction. Measure absolute note RMS
+error, worst audible 50 ms interval error and dominant octave
+error over the first two 60 ms windows, all in dB.
+
+| Index | Pass | RMS | Interval | Band |
+|---|---:|---:|---:|---:|
+| 412 | 28/28 | 0.15510 | 0.25780 | 0.16750 |
+| 424 | 216/216 | 0.15951 | 0.33070 | 0.18071 |
+| 225 and 254 | 14/18 | 0.25657 | 2.08945 | 19.02710 |
+| All | 258/262 | 0.25657 | 2.08945 | 19.02710 |
+
+The standard ±6 ms and diagnostic ±10 ms searches give identical
+pass counts and maxima. All four misses concern index 225 on
+drum pad 4. On program 82 at 112 the 100–150 ms left channel
+measures −80.79 dBFS on hardware and −78.70 dBFS in the render.
+On program 88 the right channel dominant band at 60–120 ms
+differs by 19.03, 12.60 and 10.03 dB at 48, 80 and 112.
+Both channels in both paths are below −86 dBFS RMS throughout
+that window when averaged over its 60 ms. The band comparison
+has no level gate. Keep all three failures in the result.
+
+The 262 hardware WAV hashes are unique and disjoint from source
+and development strikes. All have complete tails, no clipping,
+zero XRuns and no lost MIDI at 44.1 kHz and 512 frames. Renders
+have no clipped samples or unpaired final words. JACK warned
+about memory locking and initial scheduling. All four restoration
+checks found 44.1 kHz, 64 frames, four routes and gains 28/28.
+These offline results leave live timing and stock effects open.

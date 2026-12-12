@@ -6502,3 +6502,153 @@ retains 12,122 free bytes. All five packed records begin and end
 at zero. The remaining 992 records are unchanged. The affected
 grid contains 81 strikes on Mf, six on GB, 15 on NQ, four on GI
 and six on Fw. Index 187 at 112 uses GJ and is unaffected.
+
+### Separating indices 412 and 424 at high velocities
+
+Start with `6b7feeeb`. Search 340 usable dry factory strikes on
+120 of 123 unassigned pads against the first dry strike per
+index and velocity. Compare indices 1–583 except the missing
+attack of 393 at 48. Use a 441-frame alignment margin with
+60 ms attack and decay windows. Of 108 pads with all three
+velocities, 16 have the same unique attack leader at 0.995.
+Another 33, all percussion pad 6, have **both** 412 and 424
+above 0.995 at 48, 80 and 112. The lowest correlation of either
+leader is 0.99727. No third candidate exceeds 0.61609.
+
+Record dry indices 412 and 424 twice each at 32, 48, 64, 80,
+96, 112 and 127 on drum pad 1, level 72, centered, tune 0,
+attack 0 and decay 0. Hold for 350 ms with 1050 ms windows.
+Up to 112 the cross-index attack correlations exceed 0.9989
+and absolute gain differences are below 0.011 dB. At 127 the
+correlation drops to 0.9263 and 424 is 0.785 dB quieter.
+
+For each ambiguous pad compare the factory sound with temporary
+412 at 112 and temporary 424 at 127. Use
+`pad_index_probe.py compare PROBE --dry INDEXED` for the latter.
+Check the paired MIDI schedule, indexed sound and control
+messages, preamp settings, raw captures and extracted WAVs.
+Compare both strikes to the dry references at the same velocity.
+Require two or more independent references per index. Every
+repeat of a unique winner must reach 0.995 and every repeat of
+each rival must fall below 0.995. Withhold the identification
+when the replacement does not independently resolve to the
+requested index.
+
+The 33 comparisons at velocity 127 separate into two groups.
+Replacing the factory sound with 424 in programs 11, 45 and 73
+gives correlation 0.92630–0.92633 and a gain change of about
+−0.784 dB. Both dry repeats identify the original as 412.
+The other 30 originals and all 33 replacements identify as 424.
+Those 30 paired strikes stay above 0.99987 correlation with
+less than 0.00076 dB absolute gain change.
+
+Use MQ, the extended version of D412V080, for the common
+waveform. Remove Mj and Mk from the previous 424 layers.
+A trial using only MQ for both indices fails both strikes on
+412 at 127. Prepare a new mono Mj from the first dry strike
+on 412 at 127, WAV SHA-256
+`7fa2cb6da86b9103d3b26e54b7bbe832311188f7c0040ad5e611825fc152b912`.
+Use `pad_source.py` at 24,000 Hz with a 225 ms anchor and
+9.450721252258255 dB gain (the velocity 80 fit gain plus
+20 log10(80/127)). Keep the same −5.200579569706381 dB source
+correction as MQ. The new source has 5,400 frames. The second
+strike at 127 is independent of this fit.
+
+To locate the switch, play two strikes on each index at every
+velocity from 113 through 126 with 250 ms gates and a 650 ms
+window. Compare attacks to both pairs of dry references at
+127. For 412, all 22 strikes from 113 through 123 select the
+common waveform. All six strikes from 124 through 126 select
+the harder waveform. For 424 all 28 select the common waveform.
+Fit 412 with MQ at 1–123 and Mj at 124–127. Fit 424 with MQ at
+1–127. The chosen ranges extrapolate between measured velocities
+below 113. The 127-only distinction in the initial trial was
+insufficient.
+
+Recheck the 28 original assignments of 412 or 424 with a fresh
+bypassed strike at 127. All use centered pan and tune 0. Change
+percussion pad 6 from 424 to 412 on 10, 17 and 74 and from 412
+to 424 on 93. These changes preserve the lower-velocity
+waveform while correcting the hard strike.
+
+For the unassigned pads, use velocity 112 to compare the
+original with the proposed sound, and a tuned dry strike for
+the control fit. Require attack correlation ≥0.995 and absolute
+gain change ≤0.05 dB in the substitution test. Use the fixed
+window fits with 0.12 dB tolerance, retrying short decays.
+On 45 percussion 6 widen the comparison margin to 441 frames
+for the control fit. Ten pads without a unique fit stay open.
+The following 39 assignments add 117 grid targets.
+
+| Program | Layer | Pad | Index | Level | Pan | Tune | Decay |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 04 | percussion | 6 | 424 | 95 | 50 | +0 | 99 |
+| 09 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 10 | drum | 4 | 225 | 89 | 50 | -3 | 99 |
+| 10 | drum | 5 | 254 | 89 | 50 | -3 | 99 |
+| 11 | percussion | 6 | 412 | 99 | 50 | +0 | 99 |
+| 19 | percussion | 6 | 424 | 98 | 50 | +0 | 99 |
+| 20 | percussion | 6 | 424 | 83 | 50 | +0 | 99 |
+| 21 | percussion | 6 | 424 | 83 | 50 | +0 | 99 |
+| 22 | percussion | 6 | 424 | 80 | 50 | +0 | 99 |
+| 24 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 25 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 32 | percussion | 6 | 424 | 94 | 50 | +0 | 99 |
+| 34 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 35 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 43 | percussion | 6 | 424 | 94 | 50 | +0 | 99 |
+| 44 | percussion | 6 | 424 | 96 | 50 | +0 | 99 |
+| 45 | percussion | 6 | 412 | 99 | 50 | +0 | 99 |
+| 52 | percussion | 6 | 424 | 85 | 50 | +0 | 99 |
+| 54 | percussion | 6 | 424 | 98 | 50 | +0 | 99 |
+| 55 | percussion | 6 | 424 | 97 | 50 | +0 | 99 |
+| 56 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 57 | percussion | 6 | 424 | 94 | 50 | +0 | 99 |
+| 59 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 60 | percussion | 6 | 424 | 96 | 50 | +0 | 99 |
+| 61 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 63 | percussion | 6 | 424 | 94 | 50 | +0 | 99 |
+| 64 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 67 | percussion | 6 | 424 | 98 | 50 | +0 | 99 |
+| 69 | percussion | 6 | 424 | 91 | 50 | +0 | 99 |
+| 73 | percussion | 6 | 412 | 80 | 50 | +0 | 99 |
+| 75 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 79 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 80 | percussion | 6 | 424 | 99 | 50 | +0 | 99 |
+| 82 | drum | 4 | 225 | 99 | 46 | +0 | 99 |
+| 87 | drum | 5 | 254 | 80 | 39 | +0 | 99 |
+| 88 | drum | 4 | 225 | 75 | 23 | +0 | 99 |
+| 91 | drum | 5 | 254 | 95 | 55 | +0 | 99 |
+| 96 | percussion | 6 | 424 | 89 | 50 | +0 | 99 |
+| 98 | percussion | 6 | 424 | 98 | 50 | +0 | 99 |
+
+Image `28c7b5b4bdb615689be2896685c041cf51bc220a7f74077e815574551a254058`
+covers 7,554 direct and 288 shared PCM targets, with 252 missing
+assignments and six missing layers. The changes to the sample
+directory are confined to replacing Mj and removing Mk. All
+other packed sample records match the original. The reconstructed
+indices describe observed playback. They do not establish the
+original physical addresses of the factory waveforms.
+
+### Candidates across velocities
+
+A pair of leaders per strike can hide a third matching index.
+Use `match_preset_audio.py --all-attacks` to retain the best
+attack correlation for **every** distinct index. Pass this report
+to `pad_index_probe.py plan OUTPUT --attacks REPORT --intersect`
+to propose substitutions. The default search still requires a
+unique leader on each strike.
+
+The intersection must contain one index that scores at least
+0.995 on every repeat at 48, 80 and 112. For each rival reaching
+that threshold at least once, require a measured score below it
+on another strike. A missing reference cannot eliminate a rival.
+Reject incomplete score lists and unusable observations.
+
+On the remaining 84 pads, repeat the 441-frame dry search above
+with all scores retained. Of 223 usable strikes, 70 are at 48,
+81 at 80 and 72 at 112. Fifteen pads lack at least one velocity.
+Another 26 have a velocity without a passing index and 16 have
+multiple common indices. The remaining 27 are candidates for
+further tests, including ten without a unique control fit in
+the previous round. None change the image or coverage counts.

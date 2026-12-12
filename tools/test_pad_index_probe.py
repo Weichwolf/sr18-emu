@@ -10,11 +10,72 @@ import unittest
 import wave
 
 from capture_audio import extract, file_hash
-from pad_index_probe import attack_candidates, compare, plan, verify_schedule
-from sample_capture import RATE, sound_message, write_plan
+from pad_index_probe import attack_candidates, compare, identify_attack, plan, verify_schedule
+from sample_capture import RATE, acquisition, sound_message, write_plan
 
 
 class PadIndexTest(unittest.TestCase):
+    def test_repeated_dry_votes_reject_ambiguity_and_missing_evidence(self):
+        rows = [(412, "a"), (412, "b"), (424, "c"), (424, "d")]
+        scores = [.995, .999, .92, .93]
+        self.assertEqual(identify_attack(rows, scores)["index"], 412)
+        self.assertIsNone(identify_attack(rows[:-1], scores[:-1])["index"])
+        self.assertIsNone(identify_attack(rows, [.99, .999, .92, .93])["index"])
+        self.assertIsNone(identify_attack(rows, [.995, .999, .995, .93])["index"])
+        with self.assertRaises(ValueError):
+            identify_attack(rows, [.995, .999, float("nan"), .93])
+
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for audio comparisons")
+    def test_identification_requires_the_edited_strike_to_confirm_the_requested_index(self):
+        import numpy as np
+
+        def record(folder, events, meta, indices):
+            write_plan(folder, events, meta, 10, 0, meta.get("program_change_channels", []))
+            frames = meta["seconds"] * RATE
+            (folder / "capture.log").write_text(
+                f"JACK period 512\nWrote {frames} frames, 0 xruns, 0 dropped MIDI events\n")
+            (folder / "preamp.json").write_text(json.dumps([{"sensitivity_index": 28}] * 2))
+            pcm = bytearray(6 * frames)
+            for take, index in zip(meta["takes"], indices, strict=True):
+                start = 6 * (take["midi_frame"] + 800)
+                samples = np.random.default_rng(index).integers(-300000, 300000, 3000)
+                samples[0] += take["repeat"]
+                burst = b"".join(int(sample).to_bytes(3, "little", signed=True) * 2 for sample in samples)
+                pcm[start:start + len(burst)] = burst
+            with wave.open(str(folder / "octa-5-6-raw.wav"), "wb") as raw:
+                raw.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                raw.writeframes(pcm)
+            extract(folder)
+            return folder / "extracted/manifest.json"
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            dry = acquisition([412, 424], "drum", 1, 10, 36, 0, [127], 1050, 250, profile="dry", repeats=2)
+            reference = record(root / "dry", *dry, [412, 412, 424, 424])
+            probe = plan({(11, "percussion", 6): 424}, 127)
+            original, = compare(record(root / "probe", *probe, [412, 424]), reference)
+            self.assertEqual(original["identified_index"], 412)
+            failed, = compare(record(root / "unchanged", *probe, [412, 412]), reference)
+            self.assertIsNone(failed["identified_index"])
+
+    def test_intersection_uses_every_index_and_every_repeat(self):
+        def take(velocity, indices):
+            return dict(program=7, layer="drum", pad=4, velocity=velocity, usable=True,
+                        reference_indices_compared=4, attack_scores=[
+                            dict(index=i, attack_correlation=0.995 if i in indices else 0.9)
+                            for i in (1, 2, 3, 4)])
+
+        rows = [take(48, [1, 2, 3]), take(80, [2, 3]), take(112, [1, 3])]
+        self.assertEqual(attack_candidates(rows, intersect=True), {(7, "drum", 4): 3})
+        self.assertEqual(attack_candidates(rows), {})
+        absent = take(112, [1, 3])
+        del absent["attack_scores"][1]
+        absent["reference_indices_compared"] -= 1
+        for bad in (rows[:-1], rows[:2] + [absent], rows[:2] + [take(112, [2, 3])], rows + [take(48, [1])],
+                    rows + [rows[0] | {"reference_indices_compared": 5}],
+                    rows + [rows[0] | {"usable": False}], rows + [rows[0] | {"attack_scores": []}]):
+            self.assertEqual(attack_candidates(bad, intersect=True), {})
+
     def test_attack_suggestions_require_every_velocity_and_repeat(self):
         def take(velocity, index=179, rival=0.8):
             return dict(program=7, layer="drum", pad=4, velocity=velocity, usable=True, attack_leaders=[
