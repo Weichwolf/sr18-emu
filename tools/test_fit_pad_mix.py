@@ -43,6 +43,24 @@ class FitPadMixTest(unittest.TestCase):
         self.assertEqual([row["observed_sha256"] for row in result["takes"]],
                          [f"drum-{pad}-{v}" for pad in (7, 9) for v in (48, 80, 112)])
 
+    def test_filter_program_and_velocity_before_checking_dry_and_bypass_takes(self):
+        from itertools import product
+        from unittest.mock import patch
+        from fit_pad_mix import KEYS, compare_pads
+
+        records = []
+        for program, velocity in product((0, 1, 99), (1, 80, 127)):
+            take = dict(program=program, layer="drum", pad=8, note=47, velocity=velocity,
+                        sha256=f"{program}-{velocity}", usable=True)
+            records.append((tuple(take[k] for k in KEYS), "path", dict(profile="preset-bypass"), take))
+        with (patch("fit_pad_mix.recordings", side_effect=[records, records]),
+              patch("fit_pad_mix.level_table", return_value=[]),
+              patch("fit_pad_mix.matching_blocker", return_value="excluded") as blocker):
+            result = compare_pads(b"", [], [], 0.12, programs=[0, 99], velocities=[1, 127])
+        expected = ["0-1", "0-127", "99-1", "99-127"]
+        self.assertEqual([row["observed_sha256"] for row in result["takes"]], expected)
+        self.assertEqual([call.args[0]["sha256"] for call in blocker.call_args_list], expected * 2)
+
     def test_decay_skips_short_gates_before_loading_audio(self):
         from unittest.mock import patch
         from fit_pad_mix import KEYS, compare_pads

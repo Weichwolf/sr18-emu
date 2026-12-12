@@ -177,19 +177,23 @@ def recordings(paths, profiles):
 
 
 def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False,
-                 layer=None, pads=None):
+                 layer=None, pads=None, programs=None, velocities=None):
+    def selected(take):
+        return ((layer is None or take["layer"] == layer)
+                and (pads is None or take["pad"] in pads)
+                and (programs is None or take["program"] in programs)
+                and (velocities is None or take["velocity"] in velocities))
+
     gains = level_table(firmware)
     fitter = fit_tuned_pair if fit_tune else fit_pair
     frames = DECAY_FRAMES if fit_decay else CLIP_FRAMES
     references = defaultdict(list)
     for key, path, m, take in recordings(dry_paths, ("preset-dry",)):
-        if matching_blocker(take) is None:
+        if selected(take) and matching_blocker(take) is None:
             references[key].append((path, m, take))
     results = []
     for key, path, manifest, take in recordings(observed_paths, ("stock", "preset-bypass")):
-        if layer is not None and take["layer"] != layer:
-            continue
-        if pads is not None and take["pad"] not in pads:
+        if not selected(take):
             continue
         row = dict(zip(KEYS, key, strict=True)) | {"profile": manifest["profile"], "observed_sha256": take["sha256"],
                                                   "manifest": str(path), "comparisons": []}
@@ -263,6 +267,10 @@ def main():
     parser.add_argument("firmware", type=Path)
     parser.add_argument("--dry", type=Path, action="append", required=True, help="Preset-dry manifest")
     parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
+    parser.add_argument("--program", type=int, action="append", choices=range(100), metavar="0..99",
+                        help="Restrict observations to this factory program (repeatable)")
+    parser.add_argument("--velocity", type=int, action="append", choices=range(1, 128), metavar="1..127",
+                        help="Restrict observations to this MIDI velocity (repeatable)")
     parser.add_argument("--layer", choices=("drum", "percussion"), help="Restrict observations to one layer")
     parser.add_argument("--pad", type=int, choices=range(1, 13), action="append",
                         help="Restrict observations to this pad number (repeatable)")
@@ -276,7 +284,8 @@ def main():
         parser.error("expected a finite positive gain tolerance")
     try:
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
-                              fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad)
+                              fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad,
+                              programs=args.program, velocities=args.velocity)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:

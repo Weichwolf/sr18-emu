@@ -1442,6 +1442,125 @@ assignment, 162 lack a velocity layer and 129 have provisional shared PCM.
 See the [independent replay](qualification.md#six-more-tom-groups) for
 the separate audio checks.
 
+### Mixed factory programs with active decay
+
+Start from the [six-group image](#six-more-tom-groups). Include the
+final level fits for programs 00–09, 10–18 and 19–28 when looking up
+dry indices. The capture manifests can include other programs and
+velocities. Select the required pairs before comparing attacks or
+forming a consensus. Repeat a selector for a union within one field.
+Different fields must all match.
+
+```sh
+python3 tools/fit_pad_mix.py "$firmware" --dry "$dry" --observed "$bypass" \
+  --program 9 --velocity 80 --layer drum --pad 1 --pad 7 --pad 8 --pad 9 \
+  --fit-tune --fit-decay --consensus
+```
+
+The 28 matching observations yield one control solution for each of
+26 pads across 14 factory programs. Program 01 has two observations
+each on pads 7 and 9. The maximum envelope fit residual is below
+0.107 dB. Reuse Attack 0, filter 99, output 0, EQ 0 and send 0.
+Program 05 illustrates why the sound index alone is insufficient.
+Pads 7 and 8 both use index 296 and level 84, with different pitch,
+pan and decay.
+
+| Program | Drum pad | Index | Level | Pan | Tune | Decay |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 | 7 | 273 | 75 | 43 | 0 | 98 |
+| 01 | 8 | 276 | 75 | 67 | 0 | 98 |
+| 01 | 9 | 276 | 75 | 84 | −3 | 98 |
+| 05 | 7 | 296 | 84 | 24 | +4 | 80 |
+| 05 | 8 | 296 | 84 | 50 | 0 | 85 |
+| 05 | 9 | 298 | 76 | 78 | −3 | 90 |
+| 09 | 1 | 2 | 71 | 50 | 0 | 88 |
+| 09 | 7 | 270 | 74 | 23 | 0 | 82 |
+| 09 | 8 | 270 | 74 | 50 | −2 | 82 |
+| 09 | 9 | 277 | 80 | 76 | −3 | 82 |
+| 15 | 5 | 244 | 77 | 33 | 0 | 55 |
+| 21 | 7 | 273 | 71 | 43 | 0 | 98 |
+| 21 | 8 | 276 | 77 | 67 | 0 | 98 |
+| 21 | 9 | 276 | 83 | 84 | −3 | 98 |
+| 40 | 1 | 43 | 99 | 50 | 0 | 85 |
+| 40 | 8 | 63 | 85 | 50 | +2 | 89 |
+| 40 | 9 | 531 | 80 | 50 | 0 | 85 |
+| 44 | 2 | 75 | 88 | 50 | 0 | 85 |
+| 45 | 1 | 15 | 90 | 50 | 0 | 88 |
+| 58 | 11 | 360 | 61 | 61 | 0 | 92 |
+| 63 | 1 | 44 | 97 | 50 | −1 | 77 |
+| 72 | 1 | 470 | 99 | 50 | −3 | 74 |
+| 84 | 7 | 517 | 89 | 53 | −1 | 94 |
+| 96 | 8 | 69 | 59 | 50 | 0 | 81 |
+| 98 | 1 | 32 | 89 | 50 | 0 | 95 |
+| 98 | 3 | 441 | 95 | 50 | 0 | 95 |
+
+The aligned image has SHA-256
+`b537ecd58ac41a3bf5107562121e7125c49ecf9aded74a6971a8420f2074a130`.
+Compared with the preceding image, all 993 sample records match byte
+for byte. Every channel begins and ends at zero and has a zero value
+at any declared loop start. The image still has 6,286 free bytes.
+Of 8,100 targets, 6,234 are mapped, 1,575 have no assignment, 162 lack
+a layer and 129 use provisional shared PCM. Only the 78 new mappings
+change. The [hardware measurements](qualification.md#mixed-factory-programs-with-active-decay)
+evaluate audio quality separately.
+
+#### Corrections from longer windows
+
+In program 40 set pad 8 Decay to 85. The initial estimate of 89
+matches the first 220 ms but the emulator is up to 1.58 dB louder
+at the end. The rise is about 1.1 dB/s across all three velocities.
+The decay model predicts a difference of about 1.1 dB/s between 89
+and 85. Pad 1 loses energy in the window starting at 800 ms, where
+the old 3,632-frame sample at 4,450 Hz ends. Rebuild D043V080 from
+the dry recording below. This intermediate image has 3,150 bytes
+free and SHA-256
+`8232fd1bcf3041fac5fc8286631cb63344340bb1d6577727085e8a479116020a`.
+
+The initial layer levels also leave a consistent excess gain on two
+shared PCM records. Change all three index 470 levels from 99 to 89
+(−5.196 dB) and only the velocity-112 layer of index 441 from 89 to
+75 (−5.093 dB). Preserve the levels of other indices using those
+records. The two channels of J0060240 correlate at 0.999996. Store
+their rounded arithmetic mean at the same 43,403 Hz and 13,590
+frames to recover space for the tails. Keep J0056912 in stereo.
+
+Use the following held dry recordings with the default mono fit in
+`tools/pad_source.py`. Use the same three velocity gains as for
+[indices 272 and 273](#tom-levels-and-decay), remove previous source
+trims and align zero crossings at build time.
+
+| Record | Hz | Frames before alignment | Dry WAV SHA-256 |
+| --- | ---: | ---: | --- |
+| D043V080 | 5,200 | 5,200 | `558612caab52ea3d51ad67c8805d78f7146f8520a2ad86ed96643dec5b4cd712` |
+| D441V080 | 5,200 | 2,080 | `549da5ae4095305bd6007a1e64bf76c1590d143a79ccec76b548ca3e2babfb84` |
+| D069V048 | 11,500 | 13,110 | `bcd4a495642123a7ea66b6fc788dbfbad80703beb46d00cafa643b695fc3db29` |
+| D069V080 | 11,500 | 13,110 | `37dd7b1a8f3f93ad5fbd6fce2db11399ddf0ca74fd16e669b6c6c343ee0fba4a` |
+| D069V112 | 11,500 | 13,110 | `29e212c787e8135309ec187916a141da07258c339f04d64385b5ca5c09c42af6` |
+
+This trial yields SHA-256
+`965052db3f9952b4b33f754ae28680d612cda2223313bec671fc29f677a548a8`.
+It leaves an excess gain of 5.19 dB on index 471, which also plays
+J0060240. The 470/471 dry attacks correlate above 0.9999 and their
+level difference of 1.798 dB agrees with the factory layer difference
+between 99 and 98. Restore those levels and rebuild J0060240 in mono
+from index 470 velocity 80 with 12,800 frames at 32,000 Hz and
+8.264416361832138 dB of gain. The extracted WAV SHA-256 is
+`b1c97990db8a25464f4908789dfbd9fcdb5e97de3b3c105cf3d382549ac3ca73`.
+The longer sample covers the 350 ms window at tune −3 in program 72.
+
+For D069V048 the 11,500 Hz trial increases whole-note error on
+program 96 pad 8 from 0.690 to 0.963 dB. Return to its original
+9,001 frames at 9,825 Hz and reduce the source gain by 0.7 dB to
+−5.900579569706381 dB. Keep the new upper layers. This correction
+depends on the two measured pad settings.
+
+The resulting image has SHA-256
+`0b9b6fa5857a411ef5a49674735bfb2585a489215ef0f057953356c5ab4cd4fe`
+and 13,162 bytes free. The 78 new assignments remain in place. Six
+sample records differ from the initial image. The other 987 match
+byte for byte. All channels retain zero endpoints and every declared
+loop starts at zero.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

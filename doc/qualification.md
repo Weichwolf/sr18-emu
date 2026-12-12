@@ -2296,6 +2296,66 @@ over-budget renders. Render p99 was 1,911 µs and the maximum was
 within 100 ms, six within 5 ms. Logical MIDI-to-audio p99 was 13.036 ms
 and the maximum was 13.061 ms. Live qualification remains open.
 
+### Mixed factory programs with active decay
+
+Use the [26 assignments](sound-rom.md#mixed-factory-programs-with-active-decay)
+with firmware 1.02, Blackfin `955a4cb` and the preceding drum
+comparison settings. Send MIDI on channel 10 at velocities 48, 80 and
+112 with effects bypassed. Capture OCTA-CAPTURE inputs 5/6 at 44,100 Hz,
+gain 28/28 and 1,024 frames. The recorder requested real-time priority
+through the launcher after JACK client scheduling warnings. Verify the
+capture plan, image hash, MIDI events, raw audio and extracted WAVs for
+each accepted session. Keep all recordings local.
+
+Start with a 750 ms gate and 2,800 ms windows. One of the last two
+50 ms bins on program 01 pad 8 velocity 80 exceeded the tail threshold. Replace all nine program 01 takes with a
+3,600 ms window and the same gate. The resulting set contains 78
+distinct references. The first image passes 65. Five misses occur on
+program 40 pads 1 and 8, three on 72 pad 1, three on 96 pad 8 and two
+on 98 pad 3.
+
+Check the [corrections](sound-rom.md#corrections-from-longer-windows)
+on new strikes recorded after freezing each revision. Include two
+already assigned pads using the same PCM to catch regressions.
+
+| Image prefix | Program and drum pads | Gate / window ms | Pass |
+| --- | --- | ---: | ---: |
+| `8232fd1b` | 40 pads 1 and 8 | 1,100 / 2,600 | 6/6 |
+| `965052db` | 72 pad 1, 96 pads 8 and 9, 98 pad 3, 99 pad 6 | 1,100 / 2,600 | 9/15 |
+| `0b9b6fa5` | 72 pad 1, 96 pads 8 and 9, 99 pad 6 | 1,250 / 2,800 | 12/12 |
+
+The middle trial exposed a gain error on program 99 pad 6 and a
+short tail on 72 pad 1. Both use J0060240. The soft strike on each
+program 96 pad also missed. After correction the 21 independent
+checks across all changed pads pass. Peak whole-note error is below
+0.241 dB, peak audible 50 ms error below 0.698 dB, peak attack RMS
+error below 0.481 dB and dominant octave error below 0.810 dB.
+
+Replay all 78 original comparisons with the last image. Match the
+hardware WAV hashes and the original firmware UART schedules. Only
+programs 40, 72, 96 and 98 change rendered WAV hashes. All 78 pass
+the three drum checks. Maximum whole-note RMS error is 0.384 dB or
+less, audible 50 ms error below 0.976 dB and dominant octave error
+below 0.858 dB. The 13 original misses informed the corrections, so
+use the separate strikes above to assess those changes. Across the
+23 sessions the recorder reported zero XRuns and no MIDI drops.
+Of 120 distinct recorded WAVs, 119 passed capture checks. Restore the
+64-frame period and verify the four JACK connections and both gains
+after each batch.
+
+Measure 10–90% rise with `attack_audio` on the full stereo streams,
+using the scheduled hardware frame and final firmware UART byte.
+The emulator responds earlier on all 78 strikes. The scheduled rise
+comparison passes 73 of 78 at 5 ms. Misses occur on program 40 pad 1
+at all three velocities, 96 pad 8 at 80 and 98 pad 3 at 112. The
+largest difference is 6.327 ms on that last case. There the emulator
+onset occurs 1.020 ms after the final byte. The first 10 ms RMS
+window already contains most of the attack. Measured from one full
+window before each detected onset, the two rise times are 7.686 and
+7.679 ms. All 78 onset-relative rise errors are below 1.733 ms.
+Keep the scheduled misses open. This experiment does not qualify
+fixed-offset timing, live performance, stock effects or other velocities.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
