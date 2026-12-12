@@ -1653,6 +1653,59 @@ of that root to 43 fails all three comparisons. Avoid chaining the
 two attack matches. A fresh key-52 recording has a 91,403.969-frame
 repeat with a stable suffix from frame 33,075.
 
+### Sharing four drum records and fitting bass 610
+
+Run `tools/drum_pairs.py` on the 999-entry image above. The screen
+considers only unlooped samples used exclusively by drum multisamples.
+It groups records by stored rate and channel count, linearly interpolates
+each plane to 44,100 Hz and compares full-record energy including any
+unmatched tail. Require at most 0.1 dB difference per channel and
+correlation of at least 0.999 on every channel at one common offset
+within 1 ms. A positive lag means the first signal trails the second.
+This approximate screen identifies nine pairs for audition. Only
+the four substitutions below enter the image.
+
+| Removed | Retained | Absolute lag in frames | Minimum correlation |
+| --- | --- | ---: | ---: |
+| D038V112 | D040V080 | 2 | 0.999938 |
+| D272V080 | D273V080 | 39 | 0.999982 |
+| D381V048 | D300V048 | 9 | 0.999092 |
+| D381V080 | D300V080 | 9 | 0.999261 |
+
+Replace those names in the layers and keep each layer's velocity, level
+and tuning. Preserve all source WAVs. Average the channels on B609N043
+(correlation 0.999984 and 0.0008 dB level difference). Use one freed
+entry for B610N052. Check the previously captured indexed key 52 at
+velocity 80 against the archive. Eight velocity comparisons and six
+direct attack transpositions to key 43 pass. Replace only the key-52
+layers on 610 with the new root at level 99 and add key 43 at velocities
+48, 80 and 112 using that same root. Keep key 60 unchanged.
+
+Use `bass_source.prepare` with 37,485 lead frames, period 91,403.968818,
+rate range 21,000–22,400 and 14.105803030820947 dB gain. This gives
+65,028 mono frames at 22,251 Hz with provisional loop start 18,912.
+With aligned PCM, compact layout and overlapping empty slots, the first
+image has SHA-256
+`bee1a3861135929ac4340324086a8e15bc5d0a866c42b953d8cd4189f2e02044`.
+
+The [hardware comparison](qualification.md#shared-drums-and-bass-610)
+exposed a short tail on D300V080. Refit indexed dry sample 300 at
+velocity 80 with `pad_source.prepare` using 5,200 mono frames at 4,450 Hz
+and 8.264416361832138 dB gain. Source SHA-256 is
+`8227aa7d7447548d751c3e63b2b3d2c81051f534f4fd576ac6de60b09b83c690`.
+The existing PCM trails the new fit by 18 stored frames. Keep the first
+4,432 stored frames, crossfade linearly over 89 frames and continue
+the aligned fit up to 4,900 frames total. Clear the source gain since
+the PCM already contains it.
+
+At B610N052 frame 18,843 replace +5 with −2 between −5 and the aligned
+loop zero. The first traversal and the wrap now both cross upwards at
+18,844. The loop remains 46,116 frames. All channels have zero endpoints
+and each declared loop starts at zero. The final image has 996 entries,
+3,030 bytes free and SHA-256
+`13025254f7895972c45f8b40de523a6c70ac3783bcf5239743d26e6cbb6c2208`.
+All 993 other surviving records are byte-identical to the starting bank.
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

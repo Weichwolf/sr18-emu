@@ -2439,6 +2439,64 @@ and inputs 5 and 6 at preamp setting 28. Every tail completed with
 zero XRuns and no MIDI drops. Restore the 64-frame period and four
 JACK connections after acquisition.
 
+### Shared drums and bass 610
+
+The [repacked image](sound-rom.md#sharing-four-drum-records-and-fitting-bass-610)
+has 996 sample records. Resolve sample indices by name across all
+8,100 factory targets. Six targets gain a layer on key 43 in programs
+30 and 34. Six key-52 targets on those programs use a new root and four
+drum targets change record names. The final counts are 6,264 mapped,
+132 missing layers, 129 shared PCM cases and 1,575 targets without
+explicit assignments. These are routing counts.
+
+Use 44.1 kHz hardware captures with inputs 5 and 6 at preamp setting 28,
+a 1,024-frame period, effects bypassed for drums and dry settings for
+bass. All 43 reference hashes are distinct. Both sessions completed
+without XRuns, MIDI drops, clipping, missing attacks or incomplete tails.
+Restore the four JACK connections and 64-frame period after each session.
+
+Record two hits per changed drum target with a 1,800 ms gate and
+1,150 ms release allowance. Compare the previous and initial images
+against identical references with the existing 12 dB correction and
+polarity inversion. Maximum absolute errors in audible 50 ms windows
+are in dB.
+
+| Program | Drum pad | Velocity | Previous | Initial shared |
+| --- | ---: | ---: | ---: | ---: |
+| 48 | 8 | 80 | 0.103 | 0.135 |
+| 75 | 8 | 48 | 0.189 | 0.201 |
+| 75 | 8 | 80 | 3.287 | 3.271 |
+| 83 | 9 | 112 | 0.065 | 0.062 |
+
+The velocity-80 error on program 75 peaks at 1,050 ms on both images.
+After extending the shared D300V080, record two independent velocity-80
+hits per program with a 2,050 ms gate and 1,150 ms release allowance.
+Check pad 8 on 75 and pad 9 on 46, 68, 69, 71 and 76. Across those
+twelve hits the maximum whole-note RMS error is 0.085 dB and the largest
+window error is 0.278 dB. The worst window on 75 is now 0.180 dB.
+Replaying the original eight drum references with the final image also
+passes. The worst program 75 window at velocity 80 falls from 3.271
+to 0.233 dB against the same hardware takes.
+
+For programs 30 and 34, capture keys 43 and 52 at velocities 48, 80 and
+112 with a 2,250 ms gate and 3,050 ms release allowance. Add velocity-80
+holds of 8,250 and 7,350 ms with 3,300 and 3,200 ms release allowances
+respectively. Replay each original event stream against the final
+image. Across 20 takes the maximum whole-note RMS error is 0.148 dB,
+the maximum dominant octave error in the first two 60 ms windows is
+0.150 dB and the worst held window differs by 0.466 dB. Sustained pitch
+differs by at most 0.335 cent. Thirteen takes exceed the 1 dB limit
+in the first window after Note Off, with a worst error of 6.056 dB.
+For the six shorter key-52 notes, changing the root reduces the largest
+envelope error from 2.748 to 1.497 dB on 30 and from 1.591 to 0.450 dB
+on 34.
+
+Repeat the short three-velocity test on program 29 key 43 to check the
+mono conversion. Maximum held error moves from 0.186 to 0.184 dB. All
+three releases already exceeded the limit and still do. The worst
+release error changes from 10.368 to 10.354 dB. Leave release and
+stock effects qualification open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
