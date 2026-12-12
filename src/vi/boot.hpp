@@ -39,6 +39,15 @@ struct BootResult {
   std::uint64_t cycles{};
 };
 
+struct ExecutionSample {
+  std::uint64_t cycles;
+  std::uint64_t instructions;
+  std::uint32_t pc;
+  std::uint32_t imask;
+  std::uint32_t ilat;
+  std::uint32_t ipend;
+};
+
 struct SportWord {
   std::uint64_t cycle;
   std::uint32_t primary;
@@ -91,6 +100,8 @@ public:
   // Index decoded continuation PCs before starting a live render.
   void index_prepared_entries();
   [[nodiscard]] std::uint64_t cycles() const noexcept;
+  // Non-mutating diagnostic sample between calls to run_until.
+  [[nodiscard]] ExecutionSample execution_sample() const noexcept;
   // Replace the CPU and board state, retaining matching prepared blocks.
   std::expected<void, std::string> restart(std::span<const std::byte> loader,
                                            const BootOptions &options = {});

@@ -7116,3 +7116,57 @@ bit for bit. The last nonzero block starts before Note On number
 20 in both sessions. Missing periods include intervals of expected
 silence and cover the entire emulator session. Differences count
 only the probe's captured interval. The timing results fail LIVE.
+
+### Diagnosing sustained playback
+
+Append `--profile NEW_DIRECTORY` to the offline reference command above
+to save the replay even if captured periods differ. Keep the directory
+under `build/local/`. The first row of `periods.tsv` samples the end of
+boot. Subsequent rows report the end frame, host render nanoseconds,
+cumulative guest cycles and instructions, PC, IMASK, ILAT, IPEND and
+cumulative cache loads and compilations every 64 frames. The raw
+`reference.f32` contains interleaved native float stereo starting at
+the emulator origin, including the initial silent period. Compare
+columns 1 and 3–8 and the entire audio file across core revisions.
+Wall time and cache activity can differ between identical executions.
+
+Replay the revised session above with origin 195840. The first period
+ending with IVG6 latched ends at frame 430208, about 9.76 seconds
+after activation, at guest cycle 4,702,113,385. IMASK is 0xff9f.
+The timer request stays masked and latched for all 16,346 remaining
+observations including that one. The old dispatcher repeatedly tested
+delivery and skipped grouped execution despite the mask.
+
+Compare Blackfin `0250e8e` with the masked interrupt change from
+[issue 234](https://github.com/Weichwolf/blackfin/issues/234).
+All 23,068 observations agree on the six guest fields above.
+The 1,476,288 stereo frames match byte for byte, SHA-256
+`ce4d0baa7212bf16fda5ef9cc5d4506e7b6b442ba6cf6e91bbf939e2a5d1da9d`.
+Both replays therefore still differ from the original live capture
+in the same 14,112 silent periods.
+
+In a separate instrumented replay with warm caches on CPU 1, group
+100 periods per hardware counter sample. Omit the group containing
+the first observed masked timer request and the next group. Median
+retired host instructions per group changed from 1.044 to 1.052
+billion before the transition (67 groups) and from 1.431 to 1.052
+billion afterwards (161 groups). The latter is a 26.5% reduction.
+Other jobs ran during the revised replay, so use a separate live run
+for wall time.
+
+Repeat the isolated dummy JACK sweep with
+[Blackfin PR 235](https://github.com/Weichwolf/blackfin/pull/235)
+and the same firmware, sound image, 44,100 Hz rate, 64-frame period
+and rehearsal. This run preloaded 115 additional blocks. JACK again
+reported a memory locking failure. All 132 events arrived in order
+with no drops, timestamp gaps or schedule errors. The probe detected
+64 of 64 onsets, up from 19. MIDI-to-audio p99 was 21.668 ms. Render
+p99 was 1,688 µs with 535 over-budget renders, zero preparation periods,
+peak backlog 13, 70 XRuns and 1,189 missing periods across the session.
+
+Replay at origin 236672. The first unequal period starts at JACK
+frame 262656. All 978 differences in the 23,000 captured periods
+were silent on the JACK side. There were no clock discontinuities.
+The smaller backlog restores onset coverage in this run. The latency,
+continuity and bitwise comparison still fail LIVE. This test uses
+software ports only and leaves physical converter timing open.

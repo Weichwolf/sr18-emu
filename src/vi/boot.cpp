@@ -332,6 +332,16 @@ void Application::index_prepared_entries() {
   impl_->blocks.index_entries();
 }
 
+ExecutionSample Application::execution_sample() const noexcept {
+  const auto &state = impl_->core.state();
+  return {.cycles = state.progress.cycles,
+          .instructions = state.progress.instructions,
+          .pc = state.registers.pc,
+          .imask = state.events.mask,
+          .ilat = state.events.latched,
+          .ipend = state.events.active};
+}
+
 std::uint64_t Application::cycles() const noexcept {
   return impl_->core.progress().cycles;
 }
