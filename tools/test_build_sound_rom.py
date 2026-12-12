@@ -494,6 +494,35 @@ class BuildSoundRomTest(unittest.TestCase):
                 with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, message):
                     program_record(spec | edit, root)
 
+    def test_bass_overlap_preserves_active_pads_and_full_reads(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            (root / "empty.bin").write_bytes(bytes(504))
+            (root / "authored.bin").write_bytes(bytes(503) + b"X")
+            pad = {"slot": 1, "multisample_name": "BASS", "level": 72}
+            one = {"name": "B", "record": "empty.bin", "header": {"pad_count": 1}, "pads": [pad]}
+            two = dict(one, header={"pad_count": 2}, pads=[pad, dict(pad, slot=2)])
+            # Duplicate directory names are legal. Preserve their order and distinct offsets.
+            plan.update(compact=True, programs={"bass": [
+                one, dict(one, record="authored.bin"), two, one, dict(one, pads=[dict(pad, level=0)])]})
+            plain, end = build(plan, root)
+            packed, used = build(dict(plan, overlap_bass_pads=True), root)
+            self.assertEqual(end - used, 2 * 460)
+            original = inspect(plain)["program_tables"]["bass"]["programs"]
+            actual = inspect(packed)["program_tables"]["bass"]["programs"]
+            start = actual[0]["offset"]
+            self.assertEqual([p["offset"] - start for p in actual], [0, 44, 548, 1052, 1096])
+            self.assertEqual(actual[-1]["offset"] + 504, used)
+            for before, after in zip(original, actual, strict=True):
+                self.assertEqual(after, dict(before, offset=after["offset"]))
+                self.assertEqual(after["directory_word_04"], 504)
+            self.assertEqual(packed[start + 547], ord("X"))
+            for invalid in (dict(plan, compact=False, overlap_bass_pads=True),
+                            dict(plan, overlap_bass_pads=1)):
+                with self.assertRaisesRegex(ValueError, "overlap_bass_pads"):
+                    build(invalid, root)
+
     def test_bass_program_requires_an_active_pad_even_when_muted(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
