@@ -7387,3 +7387,47 @@ partial and does not justify transposing the entire sample.
 Reject both candidates. Keep `ae298fdc` and its 105 missing bass
 layers. Compare the full held waveforms of indices 590 and 603
 before choosing new loop regions or allocating separate records.
+
+#### Two simultaneous layers for program 19
+
+Use [detuned pairs](sound-rom.md#detuned-bass-pairs-for-program-19)
+instead of the louder single layer. Replay the previous 2,150 ms
+gate recordings through firmware 1.02. Treat them as development
+data. Keep the same calibration and the same two 60 ms attack
+windows. Values below are worst absolute errors over both channels
+where applicable and all velocities tested at each key.
+
+| Image | Key | Note RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) |
+|---|---:|---:|---:|---:|---:|---:|
+| ±8 cents, original rates | 43 | 0.1880 | 0.2771 | 0.1796 | 0.1892 | 0.1100 |
+| ±8 cents, original rates | 52 | 0.2129 | 1.7020 | 1.9482 | 0.1912 | 1200.2529 |
+| 355a7cee | 52 | 0.1744 | 0.4107 | 0.3487 | 0.1757 | 0.0409 |
+| 355a7cee | 60 | 0.0560 | 0.0870 | 0.3031 | 0.0530 | 0.0213 |
+| 6ca7da7f, fresh | 43 | 0.1887 | 0.2838 | 0.1383 | 0.1913 | 0.1265 |
+| 6ca7da7f, fresh | 52 | 0.1742 | 0.3897 | 0.5045 | 0.1774 | 0.0475 |
+
+At key 52, the uncorrected upper step of 19372 moves the beat
+minima enough to change the dominant partial. Raising this to
+19378 restores the measured trajectory. Key 43 retains the first
+pair. The complete nine-note program 02 render from `355a7cee`
+has the same WAV SHA-256 as the original `ae298fdc` render,
+`589759d7aefe90227e2e6de1d09b7c1ca1431b53a17d816e7514760f10cfc28d`.
+
+For the fresh check freeze the velocity range image before capture.
+Play keys 43 and 52 at velocities 48, 64, 80, 96 and 112, including
+the two intermediate velocities absent from the fit. Use a 1,750 ms
+gate and 3,200 ms window with effects bypassed. All ten captures
+are usable with no clipping, truncated tails, XRuns or lost MIDI
+events. All ten meet the listed audio limits. Record and restore
+the same JACK and preamp settings as the preceding check.
+
+Timing remains open. The sustained −6 dB release crossing differs
+by 3.913 ms at key 52, velocity 80 in the fresh check. The other
+nine differences are below 0.26 ms. The unchanged key 60 source
+also shows up to 6.812 ms difference on the development take.
+Keep these exceptions visible when qualifying gate timing.
+
+Use `6ca7da7f` as the next local reconstruction baseline. Replaying
+the nine development notes of program 19 with that image gives
+the same WAV as `355a7cee`, SHA-256
+`983c5f4c9d943e1a86cd36b156fd08bbbf215a9abe0a2cba34964d8729486ed1`.

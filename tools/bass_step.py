@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Fit one transposed bass key to a measured repeat while preserving its root step."""
+"""Fit transposed and detuned bass voices while preserving the original root step."""
 
 import argparse
 from copy import deepcopy
@@ -36,6 +36,51 @@ def phase_step(rate, cents):
     return step
 
 
+def root_settings(root):
+    """Enumerate rate and cents pairs preserving a root step within ±100 cents."""
+    for cents in range(-100, 101):
+        # In this range each successive base step raises the root step by
+        # at least one. Only the first base reaching the desired root can fit.
+        factor = pitch_factor(cents)
+        base = ((root << 11) + factor - 1) // factor
+        hz = (base * PLAYER_RATE + BASE - 1) // BASE
+        if not 2 <= hz <= 65535 or phase_step(hz, cents) != root:
+            continue
+        yield hz, cents
+
+
+def fit_detuned_pair(rate, lower, upper):
+    """Minimize worst pitch error for a doubled voice sharing an unshifted root.
+
+    The two measured offsets in cents are relative to the single voice.
+    Use the nearest whole cent for each slot, then vary the common tuning
+    and stored rate together to compensate for pitch table truncation.
+    """
+    if not (math.isfinite(lower) and math.isfinite(upper)
+            and -100 <= lower <= -0.5 and 0.5 <= upper <= 100):
+        raise ValueError("expected opposite detunings of 0.5 to 100 cents")
+    root = phase_step(rate, 0)
+    if not root:
+        raise ValueError("inaudible root step")
+    offsets = (math.ceil(lower - 0.5), math.floor(upper + 0.5))
+    best = None
+    for hz, cents in [(rate, 0), *root_settings(root)]:
+        steps = [phase_step(hz, cents + shift) for shift in offsets]
+        if min(steps) <= 0:
+            continue
+        errors = [1200 * math.log2(step / root) - target
+                  for step, target in zip(steps, (lower, upper))]
+        key = (max(map(abs, errors)), abs(cents), abs(hz - rate), hz, cents)
+        if best is None or key < best[0]:
+            best = (key, steps, errors)
+    if best is None:
+        raise ValueError("no audible detuned pair")
+    (_, _, _, hz, cents), steps, errors = best
+    return dict(playback_rate_hz=hz, tuning_cents=cents, root_step=root,
+                pair_cents=[cents + shift for shift in offsets], pair_steps=steps,
+                errors_cents=errors)
+
+
 def fit_step(rate, interval, loop_frames, period):
     """Search ±100 cents with the target loop period in 44.1 kHz frames."""
     if type(interval) is not int or interval == 0 or not -47 <= interval <= 46:
@@ -48,14 +93,7 @@ def fit_step(rate, interval, loop_frames, period):
     if not math.isfinite(target) or not 1 <= target <= 1 << 18:
         raise ValueError("repeat outside the playback step range")
     best = (abs(original - target), 0, 0, rate, original, 0)
-    for cents in range(-100, 101):
-        # In this range each successive base step raises the root step by
-        # at least one. Only the first base reaching the desired root can fit.
-        factor = pitch_factor(cents)
-        base = ((root << 11) + factor - 1) // factor
-        hz = (base * PLAYER_RATE + BASE - 1) // BASE
-        if not 2 <= hz <= 65535 or phase_step(hz, cents) != root:
-            continue
+    for hz, cents in root_settings(root):
         step = phase_step(hz, cents + 100 * interval)
         best = min(best, (abs(step - target), abs(cents), abs(hz - rate), hz, step, cents))
     _, _, _, fitted_rate, fitted_step, tuning = best

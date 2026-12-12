@@ -40,6 +40,28 @@ class BassStepTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fit_step(22251, -9, 46116, value)
 
+    def test_detuned_pair_preserves_single_voice_and_fits_both_partials(self):
+        from bass_step import fit_detuned_pair, phase_step
+
+        for rate, lower, upper, hz, cents, pair, steps in (
+                (17763, -8.0554, 7.5534, 17763, 0, [-8, 8], [26695, 26937]),
+                (12775, -8.0956, 8.0167, 12790, -2, [-10, 6], [19198, 19378])):
+            fit = fit_detuned_pair(rate, lower, upper)
+            self.assertEqual((fit["playback_rate_hz"], fit["tuning_cents"]), (hz, cents))
+            self.assertEqual(phase_step(rate, 0), phase_step(hz, cents))
+            self.assertEqual(fit["root_step"], phase_step(rate, 0))
+            self.assertEqual(fit["pair_cents"], pair)
+            self.assertEqual(fit["pair_steps"], steps)
+            self.assertLess(max(map(abs, fit["errors_cents"])), 0.05)
+
+    def test_detuned_pair_requires_resolved_offsets_on_opposite_sides(self):
+        from bass_step import fit_detuned_pair
+
+        for lower, upper in ((0, 8), (-8, -2), (8, -8), (-101, 8),
+                             (-8, 0.2), (float("nan"), 8), (-8, float("inf"))):
+            with self.assertRaises(ValueError):
+                fit_detuned_pair(12775, lower, upper)
+
     def test_candidate_retains_packed_waveform_and_checks_all_references(self):
         import numpy as np
         from bass_step import candidate
