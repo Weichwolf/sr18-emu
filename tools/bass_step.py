@@ -95,6 +95,56 @@ def fit_shared_loop(period, minimum, maximum, voices):
                 tuning_cents=tuning, steps=steps, errors_cents=errors)
 
 
+def fit_paired_loop(period, minimum, maximum, detune, pairs):
+    """Fit a new loop for multiple keys with two voices per key.
+
+    Each triple contains the key offset in cents and the measured lower
+    and upper frequency ratios relative to the unshifted loop. Minimize
+    the worst pitch or separation error, including Q16 truncation.
+    """
+    import numpy as np
+
+    if (not math.isfinite(period) or period <= 0 or type(minimum) is not int
+            or type(maximum) is not int or not 2 <= minimum <= maximum <= 65535
+            or type(detune) is not int or not 1 <= detune <= 100):
+        raise ValueError("invalid repeat, source rates or detuning")
+    pairs = list(pairs)
+    if not pairs or any(type(k) is not int or abs(k) > 3500
+                        or not 0 < a < b or not math.isfinite(b) for k, a, b in pairs):
+        raise ValueError("expected transpositions with increasing positive frequency ratios")
+    rates = np.arange(minimum, maximum + 1, dtype=np.int64)
+    scale = period / float(PHASE * RATE_RATIO)
+    lengths = np.rint((rates * BASE // PLAYER_RATE * 2) * scale)
+    valid = (lengths >= 3) & (lengths < 0xFFFFFFFF)
+    if not valid.any():
+        raise ValueError("no representable loop length")
+    rates, lengths = rates[valid], lengths[valid]
+    root = lengths / scale
+    targets = np.array([r for _, a, b in pairs for r in (a, b)])[:, None] * root
+    offsets = [k + d for k, _, _ in pairs for d in (-detune, detune)]
+    best = None
+    for tune in range(-1150, 1151):
+        base = np.rint(root * 2048 / pitch_factor(tune)).astype(np.int64)
+        hz = (base * PLAYER_RATE + BASE - 1) // BASE
+        factors = np.array([pitch_factor(tune + k) for k in offsets], dtype=np.int64)
+        steps = (factors[:, None] * base) >> 11
+        while np.any(steps > 1 << 18):
+            steps = np.where(steps > 1 << 18, steps >> 1, steps)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            errors = 1200 * np.log2(steps / targets)
+            spread = errors[1::2] - errors[::2]
+        scores = np.maximum(np.abs(errors).max(axis=0), np.abs(spread).max(axis=0))
+        scores[(hz < 2) | (hz > 65535) | ~np.isfinite(scores)] = np.inf
+        i = int(np.argmin(scores))
+        if np.isfinite(scores[i]) and (best is None or scores[i] < best[0]):
+            best = scores[i], dict(source_rate_hz=int(rates[i]), loop_frames=int(lengths[i]),
+                                   playback_rate_hz=int(hz[i]), tuning_cents=tune,
+                                   steps=steps[:, i].tolist(), errors_cents=errors[:, i].tolist())
+    if best is None:
+        raise ValueError("no playable paired loop")
+    return best[1]
+
+
 def fit_detuned_pair(rate, lower, upper):
     """Minimize worst pitch error for a doubled voice sharing an unshifted root.
 
@@ -105,32 +155,42 @@ def fit_detuned_pair(rate, lower, upper):
     return _fit_pairs(rate, 0, [(lower, upper)], 100, False)
 
 
-def fit_shared_pairs(rate, tuning, pairs):
+def fit_shared_pairs(rate, tuning, pairs, *, transpositions=None):
     """Preserve a single voice while fitting multiple doubles on the same PCM.
 
     Each pair supplies measured lower and upper cents relative to the
     single voice. Minimize the worst individual pitch or pair separation
-    error over a one-octave range of common tuning corrections.
+    error over a one-octave range of common tuning corrections. Supply
+    one key transposition in cents per pair to preserve the original
+    single-voice phase step on every played key. Returned pair tunings
+    exclude the key transposition applied by the firmware.
     """
     if type(tuning) is not int or not -1200 <= tuning <= 1200:
         raise ValueError("expected a root tuning within one octave")
-    return _fit_pairs(rate, tuning, list(pairs), 1200, True)
+    return _fit_pairs(rate, tuning, list(pairs), 1200, True, transpositions)
 
 
-def _fit_pairs(rate, tuning, pairs, limit, include_separation):
+def _fit_pairs(rate, tuning, pairs, limit, include_separation, transpositions=None):
     if not pairs or not all(-100 <= lower <= -0.5 and 0.5 <= upper <= 100
                             for lower, upper in pairs):
         raise ValueError("expected opposite detunings of 0.5 to 100 cents")
     root = phase_step(rate, tuning)
+    keys = [0] * len(pairs) if transpositions is None else list(transpositions)
+    if len(keys) != len(pairs) or any(type(k) is not int or abs(k) > 3499 for k in keys):
+        raise ValueError("expected one key transposition within ±3499 cents per pair")
+    anchors = {k: phase_step(rate, tuning + k) for k in keys}
+    shifts = [k for k in keys for _ in range(2)]
     targets = [value for pair in pairs for value in pair]
     offsets = [math.ceil(c - .5) if c < 0 else math.floor(c + .5) for c in targets]
     best = None
     for hz, cents in [(rate, tuning), *root_settings(root, limit)]:
-        steps = [phase_step(hz, cents + shift) for shift in offsets]
+        if any(not step or phase_step(hz, cents + k) != step for k, step in anchors.items()):
+            continue
+        steps = [phase_step(hz, cents + k + off) for k, off in zip(shifts, offsets)]
         if not root or min(steps) <= 0:
             continue
-        errors = [1200 * math.log2(step / root) - target
-                  for step, target in zip(steps, targets)]
+        errors = [1200 * math.log2(step / anchors[k]) - target
+                  for step, k, target in zip(steps, shifts, targets)]
         score = max(map(abs, errors))
         if include_separation:
             score = max(score, max(abs(b - a) for a, b in zip(errors[::2], errors[1::2])))

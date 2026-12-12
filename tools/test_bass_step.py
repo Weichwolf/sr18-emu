@@ -11,6 +11,32 @@ from test_build_sound_rom import wave_fixture
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the audio tools")
 class BassStepTest(unittest.TestCase):
+    def test_paired_loop_tracks_both_keys_and_separations(self):
+        from bass_step import fit_paired_loop, phase_step
+        from bass_source import playback_ratio
+
+        period = 40664.356133
+        peaks = [164.087864, 165.59655, 260.475943, 262.91554]
+        a, b, c, d = [hz * period / (44100 * 152) for hz in peaks]
+        fit = fit_paired_loop(period, 33400, 33500, 8, [(0, a, b), (800, c, d)])
+        self.assertEqual(fit["source_rate_hz"], 33438)
+        self.assertEqual(fit["loop_frames"], round(period * playback_ratio(fit["source_rate_hz"])))
+        self.assertEqual(fit["steps"], [50257, 50719, 79779, 80526])
+        self.assertEqual(fit["steps"], [phase_step(fit["playback_rate_hz"], fit["tuning_cents"] + k)
+                                        for k in (-8, 8, 792, 808)])
+        for lower, upper in zip(fit["errors_cents"][::2], fit["errors_cents"][1::2]):
+            self.assertLess(max(abs(lower), abs(upper), abs(upper - lower)), .005)
+
+    def test_paired_loop_rejects_invalid_measurements(self):
+        from bass_step import fit_paired_loop
+
+        for pairs in ([], [(0, 1, 1)], [(0, 1, float("inf"))], [(3600, .9, 1.1)]):
+            with self.assertRaises(ValueError):
+                fit_paired_loop(1000, 30000, 40000, 8, pairs)
+        for period, detune in ((0, 8), (1, 8), (1000, 0), (1000, 1.1)):
+            with self.assertRaises(ValueError):
+                fit_paired_loop(period, 30000, 40000, detune, [(0, .9, 1.1)])
+
     def test_q16_steps_match_firmware_repeats(self):
         from bass_step import phase_step, pitch_factor
 
@@ -105,6 +131,24 @@ class BassStepTest(unittest.TestCase):
         self.assertLess(max(map(abs, errors)), .07)
         for a, b in zip(errors[::2], errors[1::2]):
             self.assertLess(abs(a - b), .05)
+
+    def test_shared_pairs_preserve_both_played_keys(self):
+        from bass_step import fit_shared_pairs, phase_step
+
+        targets = [(-7.9364, 7.9007), (-8.0982, 8.0322)]
+        fit = fit_shared_pairs(42476, 2, targets, transpositions=[0, 800])
+        hz, cents = fit["playback_rate_hz"], fit["tuning_cents"]
+        self.assertEqual((hz, cents), (49673, -269))
+        self.assertEqual(fit["pair_steps"], [63905, 64491, 101443, 102395])
+        for i, shift in enumerate((0, 800)):
+            self.assertEqual(phase_step(hz, cents + shift), phase_step(42476, 2 + shift))
+            for j in range(2 * i, 2 * i + 2):
+                self.assertEqual(phase_step(hz, fit["pair_cents"][j] + shift), fit["pair_steps"][j])
+            a, b = fit["errors_cents"][2 * i:2 * i + 2]
+            self.assertLess(max(abs(a), abs(b), abs(a - b)), .041)
+        for shifts in ([], [0], [0, 800.5], [0, 4800]):
+            with self.assertRaises(ValueError):
+                fit_shared_pairs(42476, 2, targets, transpositions=shifts)
 
     def test_shared_pairs_reject_missing_or_invalid_targets(self):
         from bass_step import fit_shared_pairs

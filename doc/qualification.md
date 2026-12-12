@@ -7921,3 +7921,42 @@ difference reaches 11.894 ms using the full streams in
 `attack_audio.measure_attack` and the final UART byte in the
 render. The onset-relative diagnostic still reaches 5.173 ms
 on 42. Retain both failures for further analysis.
+
+### Preset 09 and the velocity split on 25
+
+Use [image 76238efa](sound-rom.md#three-bass-keys-and-two-detuned-velocity-layers-in-programs-09-and-25).
+Bypass effects. Set attack 0, level 72 and decay 64 on both
+bass pads, release 20 on 09 and 19 on 25. Compare filter
+codes 20, 25, 29, 30, 35, 40, 45, 50, 60, 70, 80, 90 and
+99 to each factory preset at key 60, velocity 80. Use 99
+for the lowest RMS difference on each. On 09 all tested
+codes from 80 upward also fit and on 25 those from 60 fit.
+
+At keys 43, 52 and 60 compare velocities 48, 80 and 112 with
+a 2,150 ms gate. Freeze the bank before capturing velocities
+64 and 96 and the 110/111 boundary on 25 at 2,750 ms. Report
+absolute maxima over both channels and all measured windows.
+
+| Program | Velocities | Notes | RMS dB | Held dB | Release dB | Attack band dB | Pitch cents | Crossing ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 09 | 48, 80, 112 | 9 | 0.3508 | 0.7007 | 0.3776 | 0.3490 | 0.0090 | 1.1150 |
+| 25 | 48, 80, 112 | 9 | 0.0559 | 0.1188 | 0.9281 | 0.0503 | 18.5352 | 0.9589 |
+| 09 | 64, 96 | 6 | 0.3503 | 0.6999 | 0.2602 | 0.3475 | 0.0084 | 0.2520 |
+| 25 | 64, 96 | 6 | 0.0417 | 0.1220 | 0.3680 | 0.0419 | 0.0479 | 1.1234 |
+| 25 | 110, 111 | 6 | 0.0525 | 0.1246 | 0.7408 | 0.0512 | 18.3548 | 1.5152 |
+
+Of 36 strikes, 34 pass the measured audio criteria. Both
+pitch misses occur in the window starting at frame 59,535
+on key 52 of program 25. At velocity 112 the dominant peak
+is 245.9446 Hz in hardware and 248.5919 Hz in firmware.
+At velocity 111 the corresponding values are 245.9578 and
+248.5793 Hz. Retain both failures in both pitch bands.
+Timing remains open. The largest release crossing difference
+is 1.5152 ms and the scheduled filtered rise differs by up
+to 5.342 ms.
+
+Check all 36 distinct references, recording and render hashes,
+MIDI events and plans. All five preset recordings have complete
+tails with no XRuns or MIDI loss. No render clips or ends on an
+unpaired word. Capture at 44,100 Hz and 512 frames on inputs 5/6.
+Verify 64 frames, four routes and both gains at 28 after capture.

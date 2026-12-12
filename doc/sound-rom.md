@@ -6002,3 +6002,118 @@ After resolving sample numbers to names, nine missing selections
 become direct and all others are unchanged. Across programs
 00–99, 7,155 selections are direct, 279 share pad PCM, 636
 have no explicit assignment and 30 lack a bass layer.
+
+### Three bass keys and two detuned velocity layers in programs 09 and 25
+
+Start with image `8b535b7e`. Play keys 43, 52 and 60 on dry
+indices 622 and 598 at velocity 80 and repeat 598 at velocity
+112. Use a 10,800 ms gate and 2,500 ms after Note Off at
+44,100 Hz. Exclude the first key 60 velocity 80 take with
+one XRun and use the clean repeat.
+
+Index 622 needs distinct recordings. Transposing from 52 to
+43 gives only 0.0411 correlation and from 60 to 52 only 0.6601
+over the first 9.8 seconds of each lower key. Use the channel
+mean and measure the fundamental over seconds 2–10. Divide the
+third harmonic by three on key 43. Use seven fundamental cycles
+on 43 and 52 and two on 60. At each key fit one mono source
+at 37,500–39,800 Hz with gain 14.105803030820946 dB. Trim with
+the onset bin included and match the loop entry. Use root equal
+to key, layer level 99 and velocity range 48–112. Across 12
+comparisons with archived strikes at velocities 48 and 112
+the lower attack correlation exceeds 0.99947 and channel level
+errors stay below 0.032 dB.
+
+| Key | WAV | Hz | Lead | Source Hz | Cut | Packed frames | Loop index |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 43 | a7507d4a | 48.994305 | 33075 | 39182 | 38 | 34637 | 29039 |
+| 52 | bd341d02 | 82.402786 | 17640 | 38589 | 0 | 18490 | 15212 |
+| 60 | 709ec6ca | 130.802690 | 17640 | 37541 | 43 | 15387 | 14813 |
+
+For 598, confirm the transition on every key with
+`bass_velocity.screen_transition` against dry velocities 80
+and 112. Velocity 110 selects the lower sound and 111 the
+upper. All six comparisons exceed 0.99982 correlation in
+both attack windows with channel error below 0.0097 dB.
+
+Test a pair of voices drawn from index 623 at velocity 80
+and 624 at velocity 112. For the latter use a velocity 80
+reference and expect the additional velocity gain. Align
+the attack with fractional resolution and compare mono frames
+55,000–302,999 after onset with `bass_sustain.detuned_partials`.
+Use the median lower and upper offsets across resolved
+harmonics. Fit amplitudes over frames 10,000–209,999 by least
+squares using the two interpolated copies. Use the same
+key order for both sets of measurements.
+
+| Key | Lower sound offsets (cent) | Fit correlation | Upper sound offsets (cent) | Fit correlation |
+|---|---|---:|---|---:|
+| 43 | −7.9485, +7.9108 | 0.999016 | −7.9338, +7.8982 | 0.993833 |
+| 52 | −7.9364, +7.9007 | 0.999443 | −7.9404, +7.9051 | 0.998184 |
+| 60 | −8.0982, +8.0322 | 0.999522 | −8.1026, +8.0366 | 0.997715 |
+
+Use `fit_shared_pairs` with the two measured pairs at 52 and
+60 and `transpositions=[0, 800]` to test reusing the existing
+single voices. Require unchanged Q16 steps for each single
+voice on both keys. For V623N052 this gives 49,673 Hz and
+−269 cents. For B624N052 it gives 47,333 Hz and −1,115 cents.
+The upper pair still misses its target separation by 0.2531
+cent at key 52. In firmware, at velocity 112 the worst held
+error there is 1.0075 dB. Keep these two original records
+unchanged and fit independent 598 sources at root 52.
+
+For key 43 only, use the two measured offsets per source
+with `fit_shared_pairs` on B623N043 and B624N043. Retain all
+single-voice steps and PCM bytes. Set the first header to
+42,793 Hz, single tuning +25, pair +17/+33. Set the second
+to 45,239 Hz, single tuning −71, pair −79/−63. Check all
+original layers of 623 and 624 for identical steps. Use two
+layers for each key and velocity interval in 598, both at
+level 99. Use 48–110 for the lower and 111–112 for the upper.
+
+Prepare the separate key 52 recordings using 14.105803030820946
+dB gain, onset-bin trimming and matched loop entries. Both
+records use +192 and +208 cents at keys 52 and 60.
+
+| Layer | WAV | Repeat | Lead | Source Hz | Header Hz | Cut | Packed frames | Loop index |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| B598N052 | 89d283bc | 20338.2171 | 41900 | 30456 | 27138 | 22 | 42806 | 28760 |
+| V598N052 | ccb4feea | 40664.356133 | 35280 | 33438 | 29794 | 44 | 57287 | 26455 |
+
+For the lower pair use the measured frequencies 82.019282,
+82.773884, 130.200126 and 131.418962 Hz against 38 cycles per
+repeat. For the upper pair use second harmonics 164.087864,
+165.596550, 260.475943 and 262.915540 Hz against 152 cycles.
+Search source rates 30,000–42,700 Hz. Round the repeat length
+at the source Q16 step. For common tunings −1150 through +1150
+choose the base step nearest the exact root for that length,
+then the lowest integer header rate producing it. Evaluate
+the four Q16 steps at offsets −8, +8, +792 and +808 cents.
+Minimize the largest absolute individual or separation error.
+The lower steps are 45777, 46198, 72668, 73348 and the upper
+steps are 50257, 50719, 79779, 80526.
+
+To stay within 999 entries, compare the first eight seconds
+of the dry 625 key 52 velocity 80 recording `353def99` against
+622 on the same key. The offset is 25.9 frames at unity rate,
+correlation 0.99947 and gain difference 0.00471 dB. After
+20 Hz high-pass filtering and fractional alignment, the
+first 159 complete 50 ms windows differ by less than 0.020 dB.
+Map the single 625 layer to B622N052, remove B625N052 and
+apply −0.36 dB to the shared source as a compromise between
+the two levels. Use −0.716 dB for B622N043 and B622N060.
+This dry comparison does not qualify a separate 625 firmware
+render.
+
+Reproduce both searches with `bass_step.fit_paired_loop`
+using detune 8 and transpositions 0 and 800. Each frequency
+ratio is the observed peak times the repeat interval divided
+by 44,100 and the corresponding cycle count. The resulting
+image `76238efae1bf395925ad27f4dc5f802933a71496ccb70389d62a54ff8e07d675`
+uses 999 entries with 13,518 bytes left. Remove B598N060 and
+V598N060. Verify the first, loop and last zeros and matching
+wrap direction on the five newly fitted sources. Across
+8,100 targets, 7,161 are direct, 279 share pad PCM, 636 have
+no explicit assignment and 24 lack a bass layer. Six missing
+key 43 selections become direct and six previously direct
+selections on 25 now use paired voices.
