@@ -5709,7 +5709,7 @@ four. The fourth strike missed the second octave check at 1.697 dB
 before conversion and 3.943 dB after. Retain this failure even though
 the second 60 ms window was below the RMS scoring floor.
 
-All 107 takes across eleven sessions were usable, with zero XRuns
+All 107 takes across ten sessions were usable, with zero XRuns
 and zero lost MIDI events at 44.1 kHz and 1,024 frames. Inputs 5 and
 6 used gain index 28. Restore 64 frames after capture. This test
 covers individual sounds and bypassed pads only.
