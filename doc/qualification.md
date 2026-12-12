@@ -7796,3 +7796,43 @@ have complete tails and render without clipping or unpaired
 final words. Hardware capture uses inputs 5/6 at gain 28,
 44,100 Hz and 512 frames with zero XRuns and no MIDI loss.
 Restore the four JACK routes and 64 frames after recording.
+
+### Shared bass roots for programs 39 and 45
+
+Use image `8073cf07` and bypass effects. Set bass level 72,
+attack 0 and filter 99. In the key 60 velocity 80 sweeps,
+99 gives the smallest filter mismatch (0.00177 and 0.00318 dB).
+Several codes fit within tolerance so the original parameter
+is ambiguous. Use decay/release 49/17 for 39 and 64/26 for 45.
+Compare keys 43, 52 and 60 against independent preset takes
+at velocities 48, 80 and 112 with a 2,150 ms gate. Freeze the
+image before recording velocities 64 and 96 at 2,750 ms.
+
+Measure the strongest sustained partial twice in each 550 ms
+window. Keep the standard 35–4,000 Hz band and also evaluate
+20–4,000 Hz to cover the key 43 fundamental near 24.5 Hz.
+The standard band selects an overtone on this key. The table
+reports absolute maxima with both pitch measurements and
+the release crossing difference as a timing diagnostic.
+
+| Program | Velocities | Notes | RMS dB | Held dB | Release dB | Attack band dB | Standard cents | Extended cents | Crossing ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 39 | 48, 80, 112 | 9 | 0.2361 | 0.5870 | 0.7731 | 0.2082 | 0.0311 | 0.3603 | 0.7991 |
+| 45 | 48, 80, 112 | 9 | 0.2780 | 2.4805 | 0.7244 | 0.2908 | 0.0302 | 0.0575 | 8.8003 |
+| 39 | 64, 96 | 6 | 0.2310 | 0.5844 | 0.7590 | 0.1980 | 5.0521 | 0.0493 | 0.8846 |
+| 45 | 64, 96 | 6 | 0.2490 | 2.4963 | 0.6226 | 0.2950 | 0.2605 | 0.0362 | 1.4918 |
+
+Of 30 strikes, 18 meet the measured audio limits. On 39 key
+43 both longer gates miss the standard pitch limit near the
+upper peak pair. At velocity 96 the peak moves from 293.0452
+to 293.9016 Hz. The low fundamental agrees within 0.05 cent
+on these two strikes. Retain the standard failures. On 45
+all ten strikes on keys 43 and 52 miss the first 50 ms level
+limit. Timing remains open with 29 measurable crossing pairs.
+
+Verify 30 distinct reference hashes, capture plans, MIDI
+events, raw WAVs and renders. The four hardware takes at
+44,100 Hz and 512 frames on inputs 5/6 have complete tails,
+zero XRuns and zero dropped events. Firmware renders have
+no clipping or unpaired final words. Restore 64 frames and
+verify four JACK routes and preamp gains of 28 on both inputs.

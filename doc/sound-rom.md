@@ -5817,3 +5817,68 @@ standard selections are newly mapped bass layers on keys
 43 and 52 in the two programs. Of 8,100 selections, 7,137
 are direct, 279 use shared pad PCM, 636 lack an explicit
 assignment and 48 lack a bass layer.
+
+### Bass roots for programs 39 and 45
+
+Start with image `bc725fc4`. Key 52 of index 586 already uses
+B586N060. Test it together with key 60 and the missing key 43.
+Index 620 starts with just key 60. Record the six dry notes at
+velocity 80 with 10,800 ms gates and 2,500 ms after Note Off.
+Use the first ten seconds after onset at 44,100 Hz. Compare
+the new and archived anchors against velocities 48 and 112.
+Across 30 comparisons in `bass_velocity.screen`, the minimum
+attack window correlation is 0.99992 and the maximum channel
+error is 0.0455 dB. The largest discarded side signal in any
+sliding 50 ms window is below −95.97 dBFS. Use the mono mean
+for each key 60 source.
+
+| Index | Key 43 WAV | Key 52 WAV | Key 60 WAV | Root interval (frames) | Stable suffix from (frames) |
+|---|---|---|---|---:|---:|
+| 586 | 6e99f769 | 8bf9cf8f | c1c09b91 | 68457.35426 | 4410 |
+| 620 | dea155fc | 6369f1d0 | a1fefde3 | 20215.93738 / 3 | 44100 |
+
+Compare seconds 8–10 against earlier windows with lags up to
+260,000 frames. The strongest root peak for 586 preserves a
+slow beat. The 166 windows after the transient have a minimum
+correlation of 0.99896 and drift below 0.187 dB. For 620 use
+a third of the strongest lag. Across 176 windows the minimum
+correlation is 0.99993 and drift stays below 0.084 dB.
+
+Measure pitch with an eight-second Hann window starting at
+second two and a 2²¹ point FFT. Interpolate the three magnitude
+bins around each peak with a parabola. For 586 use the sum
+of the two resolved upper peaks to track the center of the
+pair. The low components nearly coincide in the short windows.
+For 620 use the strongest low component. Divide the key 60
+measurement by each lower key measurement to get the ratio.
+
+| Index | Key 43 (Hz) | Key 52 (Hz) | Key 60 (Hz) |
+|---|---|---|---|
+| 586 | 292.353572 + 295.256857 | 491.772146 + 496.610964 | 780.767827 + 788.495290 |
+| 620 | 24.505160 | 41.225793 | 65.443393 |
+
+Fit one shared loop per root with offsets −1700 and −800 cents.
+Use 14.105803 dB source gain and retain the root Q16 step.
+The search uses leads of 5,000 and 44,800 frames and rate
+ranges 17,500–19,700 and 30,600–33,300 Hz respectively.
+
+| Index | Source Hz | Header Hz | Tune | Steps 43 / 52 / 60 | Preroll cut | Packed frames | Loop index |
+|---|---:|---:|---:|---|---:|---:|---:|
+| 586 | 19587 | 19221 | 33 | 11074 / 18627 / 29574 | 13 | 32494 | 2090 |
+| 620 | 30733 | 30808 | −4 | 17376 / 29232 / 46404 | 31 | 35779 | 31083 |
+
+Check the packed PCM for zeros at start, loop entry and end
+and matching crossing directions at the wrap. Transposing
+9.8 seconds of dry audio gives correlations of 0.98017 and
+0.99253 for 586 and 0.99467 and 0.99907 for 620 in key order
+43, 52. In a separate ten-second dry comparison with a 20 Hz
+high-pass, the largest 50 ms differences are 0.753 and
+2.048 dB for 586 and 0.866 and 0.391 dB for 620. The 586
+key 52 difference exceeds 1 dB after six seconds near a
+beat minimum. Keep long holds open for further comparison.
+
+Image `8073cf07` contains 998 records with 7,524 bytes free.
+Only B586N060 and B620N060 change among the packed records.
+Nine missing layers become direct selections across the 100
+programs. Of 8,100 targets, 7,146 are direct, 279 share pad
+PCM, 636 lack an explicit assignment and 39 lack a bass layer.
