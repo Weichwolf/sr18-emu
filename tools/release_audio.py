@@ -71,6 +71,31 @@ def pad_window_errors(reference, rendered, gate):
     return windows
 
 
+def pad_strike_errors(reference, rendered, gate):
+    """Score one aligned stereo strike, including the spectrum of both 60 ms windows."""
+    blocks = pad_window_errors(reference, rendered, gate)
+    width = round(0.060 * RATE)
+    if len(reference) < 2 * width:
+        raise ValueError("expected at least 120 ms of aligned pad audio")
+    centers = np.array([63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000])[:, None]
+    frequencies = np.fft.rfftfreq(width, 1 / RATE)
+    bands = (frequencies >= centers / np.sqrt(2)) & (frequencies < centers * np.sqrt(2))
+    taper = np.hanning(width)[:, None]
+    windows = []
+    for start in (0, width):
+        powers = []
+        for signal in (reference, rendered):
+            spectrum = np.fft.rfft(signal[start:start + width] * taper, axis=0)
+            powers.append(bands @ (np.abs(spectrum) ** 2))
+        # Measure the same band in both signals, separately for left and right.
+        strongest = powers[0].argmax(axis=0), np.arange(2)
+        hardware, firmware = (np.maximum(power[strongest], 1e-30) for power in powers)
+        windows.append({"start_frame": start, "dominant_hz": centers[:, 0][strongest[0]].tolist(),
+                        "error_db": np.abs(10 * np.log10(firmware / hardware)).tolist()})
+    return {"note_db": _stereo_errors(reference, rendered, 0, len(reference)),
+            "blocks": blocks, "octaves": windows}
+
+
 def window_errors(reference, rendered, gate, ranges):
     """Absolute stereo power errors at the original gate, with inaudible channels omitted."""
     if any(signal.ndim != 2 or signal.shape[1] != 2 for signal in (reference, rendered)):

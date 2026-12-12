@@ -6697,3 +6697,75 @@ Separately replay all 30 standard targets of sound 566. The restored
 render matches the pre-averaging stereo control byte for byte. All
 30 still fail the second-window spectrum test. Maximum octave error
 returns to 17.2217 dB from 20.0865 dB. Keep this failure visible.
+
+## Percussion 464 and fractional attack alignment
+
+Test percussion pad 12, MIDI note 80 on channel 10, in programs
+01, 23, 28, 30, 32, 34, 51 and 52. Capture with effects bypassed
+at 44,100 Hz, OCTA-CAPTURE inputs 5/6 at sensitivity 28. Allow
+150 ms after the bypass message and a 1,550 ms observation window.
+Use the [464 builds](sound-rom.md#extending-percussion-464-in-the-short-name-bank)
+and the same acquisition manifest for each comparison.
+
+For the first 24 strikes, use velocities 48, 80 and 112 with
+250 ms gates. Six strikes expose a limitation of the earlier
+alignment method. Refining only the best integer lag can select
+a different cycle. In program 23 at velocity 80 that method selects
+235.0625 frames. Searching the full range selects 25.625 frames.
+The smaller of the two channel correlations in the first 60 ms
+rises from 0.613 to 0.988. The same six shifts change on all three
+images. No per-take corrections are used.
+
+For waveform comparison use `ReferenceAudio.compare(observation,
+exhaustive=True)`. Interpolate the cross-correlation by zero padding
+its spectrum, split the Nyquist bin and normalize each lag by its
+own centered reference power. Search −264 through +264 frames in
+1/16-frame steps. Use only the first 60 ms to select the lag and
+apply it unchanged to both channels and the entire decay. Retain
+the original timestamps for timing qualification.
+
+On the calibrated, aligned stereo arrays use `pad_strike_errors`.
+Check whole-note RMS within 0.5 dB and the worst audible 50 ms
+block within 1 dB, splitting at Note Off and retaining partial
+blocks. For each channel and each of the first two 60 ms Hann
+windows choose the strongest hardware octave from 63 Hz to 16 kHz.
+Check the rendered energy in that same band within 1.5 dB.
+The octave comparison retains quiet windows. The −80 dBFS threshold
+applies to the level comparisons.
+
+| Image | Local fractional search | Full fractional search | Worst note / block / octave error in dB with full search |
+|---|---|---|---|
+| Stereo restoration | 13/24 | 16/24 | 0.3355 / 93.6715 / 0.4903 |
+| Extended 464 | 15/24 | 20/24 | 0.3355 / 93.6715 / 0.4903 |
+| Extended 464 and two decay changes | 18/24 | 24/24 | 0.3355 / 0.8160 / 0.4903 |
+
+Repeat at velocities 64, 96 and 120 with 150 ms gates. The two-edit
+image passes 21/24. Program 52 fails all three cases, with worst
+block errors of 27.547, 58.300 and 58.033 dB. At velocity 96 the left
+channel in the 200–250 ms block measures −79.28 dBFS on hardware
+and −137.58 dBFS in the emulator. Program 52 is the only remaining
+assignment of this pad with decay 0. Treat these takes as diagnostic
+after using them to select the third decay change.
+
+Freeze the three-edit image before the last eight hardware takes.
+Use a new velocity of 88 with 100 ms gates, one strike per kit.
+Verify distinct hashes against the dry source and the two previous
+sets. All three hardware sessions used JACK periods of 512 frames
+with zero XRuns and no MIDI drops. Restore the original connections
+and 64-frame period after each recording. These are offline
+comparisons and leave the live execution gate open.
+
+| Gate | Velocities | Pass | Worst note / block / octave error in dB |
+|---|---|---|---|
+| 250 ms | 48, 80, 112 | 24/24 | 0.3355 / 0.8160 / 0.4903 |
+| 150 ms | 64, 96, 120 | 24/24 | 0.3314 / 0.8004 / 0.4891 |
+| 100 ms | 88 | 8/8 | 0.3210 / 0.6444 / 0.4876 |
+
+Recheck the eleven intermediate-velocity sequences with full
+fractional alignment on both images. The stereo restoration bank
+passes 96/100 and the final image passes 97/100. In program 23
+at velocity 96 the peak window error falls from 68.9322 to 0.7617 dB.
+The other 99 results are unchanged. All eleven final WAVs also
+match the extended PCM build before the decay edits byte for byte.
+Programs 76 and 86 still fail decay and 36 fails the second octave
+window. This check covers one bypassed strike per program.

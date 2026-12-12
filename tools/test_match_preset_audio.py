@@ -88,6 +88,40 @@ class MatchPresetAudioTest(unittest.TestCase):
         np.testing.assert_allclose(decay, [1, -1], atol=1e-6)
         np.testing.assert_allclose(gain, [-6.0206, -6.0206], atol=1e-5)
 
+    def test_full_alignment_includes_both_limits_across_batches(self):
+        import numpy as np
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, ReferenceAudio
+
+        signal = np.random.default_rng(464).normal(size=(CLIP_FRAMES, 2)).astype(np.float32)
+        delays = [-ALIGNMENT, 0, ALIGNMENT] * 6
+        reference = ReferenceAudio([np.roll(signal, delay, axis=0) for delay in delays])
+        shift, attack, decay, gain = reference.compare(signal, exhaustive=True)
+        np.testing.assert_array_equal(shift, delays)
+        np.testing.assert_allclose(attack, 1, atol=1e-6)
+        np.testing.assert_allclose(decay, 1, atol=1e-6)
+        np.testing.assert_allclose(gain, 0, atol=1e-5)
+
+    def test_full_alignment_finds_peak_between_integer_candidates(self):
+        import numpy as np
+        from match_preset_audio import CLIP_FRAMES, ReferenceAudio
+
+        def tones(t):
+            left = np.sin(2 * np.pi * 0.35 * t) * np.exp(-t / 1500)
+            right = 0.4 * np.sin(2 * np.pi * 0.29 * t)
+            return np.column_stack((left, right)).astype(np.float32)
+
+        timeline = np.arange(CLIP_FRAMES)
+        observation = tones(timeline + 0.5)
+        # The best whole-frame correlation occurs on a different cycle.
+        comparison = ReferenceAudio([tones(timeline), tones(timeline + 3)])
+        coarse = comparison.compare(observation)[0]
+        self.assertGreater(abs(coarse[0] - 0.5), 1)
+        shift, attack, decay, gain = comparison.compare(observation, exhaustive=True)
+        np.testing.assert_array_equal(shift, [0.5, -2.5])
+        np.testing.assert_allclose(attack, 1, atol=1e-5)
+        np.testing.assert_allclose(decay, 1, atol=1e-5)
+        np.testing.assert_allclose(gain, 0, atol=1e-3)
+
     def test_fractional_alignment_preserves_both_windows(self):
         import numpy as np
         from match_preset_audio import CLIP_FRAMES, ReferenceAudio
