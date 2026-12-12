@@ -3,6 +3,7 @@
 
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
+#include "host/linux/jack/render_timing.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
 
@@ -106,7 +107,8 @@ struct Runtime {
   int process(jack_nframes_t frames) noexcept;
   void receive_midi(jack_nframes_t frames) noexcept;
   bool receive_audio(std::span<const float> pcm) noexcept;
-  std::expected<void, std::string> render(Application &application, audio::PcmStream &pcm);
+  std::expected<void, std::string>
+  render(Application &application, audio::PcmStream &pcm, std::uint64_t backlog);
 
   jack_client_t *client{};
   jack_port_t *midi_in{};
@@ -125,8 +127,7 @@ struct Runtime {
   RunStats stats;
   // Emulator state, only accessed by the rendering thread.
   std::uint64_t rendered_frames{};
-  std::uint64_t over_budget_periods{};
-  std::uint64_t max_render_us{};
+  RenderTiming timing;
   AudioBlock block{.frame = period_frames};
   std::size_t block_used{};
   std::vector<MidiByte> pending;
@@ -225,7 +226,8 @@ bool Runtime::receive_audio(std::span<const float> pcm) noexcept {
   return true;
 }
 
-std::expected<void, std::string> Runtime::render(Application &application, audio::PcmStream &pcm) {
+std::expected<void, std::string>
+Runtime::render(Application &application, audio::PcmStream &pcm, std::uint64_t backlog) {
   const auto measured_from = std::chrono::steady_clock::now();
   rendered_frames += period_frames;
   const auto deadline = boot_cycles + guest_cycles(rendered_frames);
@@ -253,9 +255,7 @@ std::expected<void, std::string> Runtime::render(Application &application, audio
   }
   if (!pcm.process()) { return std::unexpected(std::string(pcm.error())); }
   const auto elapsed = std::chrono::steady_clock::now() - measured_from;
-  if (elapsed > period_time) { ++over_budget_periods; }
-  const auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count();
-  max_render_us = std::max(max_render_us, static_cast<std::uint64_t>(elapsed_us));
+  timing.record(backlog, elapsed, period_time);
   return {};
 }
 
@@ -348,8 +348,10 @@ run(std::span<const std::byte> loader, BootOptions options, aot::Cache *cache) {
   std::expected<void, std::string> status;
   while (status && interrupted == 0 && !state.shutdown.load(std::memory_order_relaxed) &&
          !state.clock_changed.load(std::memory_order_relaxed)) {
-    if (state.rendered_frames < state.published_frames.load(std::memory_order_acquire)) {
-      status = state.render(*application, *pcm);
+    const auto published = state.published_frames.load(std::memory_order_acquire);
+    if (state.rendered_frames < published) {
+      const auto pending = (published - state.rendered_frames) / period_frames;
+      status = state.render(*application, *pcm, pending - 1);
     } else {
       std::this_thread::sleep_for(idle_poll_interval);
     }
@@ -367,8 +369,7 @@ run(std::span<const std::byte> loader, BootOptions options, aot::Cache *cache) {
     std::ranges::copy(application->flash_contents(), options.flash_image.begin());
   }
   state.stats.xruns = state.xruns.load(std::memory_order_relaxed);
-  state.stats.over_budget_periods = state.over_budget_periods;
-  state.stats.max_render_us = state.max_render_us;
+  state.stats.render = state.timing.summary();
   return state.stats;
 }
 

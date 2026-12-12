@@ -3,6 +3,7 @@
 #include "host/audio/wav.hpp"
 #endif
 #ifdef SR18_HAS_JACK
+#include "host/linux/jack/render_timing.hpp"
 #include "host/linux/jack/runtime.hpp"
 #endif
 
@@ -224,9 +225,21 @@ int execute_live(std::span<const std::byte> loader,
       result->missing_audio_periods,
       result->midi_events,
       result->dropped_midi_events,
-      result->over_budget_periods,
-      result->max_render_us,
+      result->render.over_budget,
+      result->render.max_us,
       result->preparation_periods);
+  const auto &render = result->render;
+  if (render.periods != 0) {
+    const auto *const bound =
+        render.p99_us == sr18::host::jack::RenderTiming::overflow_us ? ">=" : "";
+    std::cerr << std::format(
+        "JACK renders: {}; late starts: {}; max backlog: {} periods; p99 render: {}{} us\n",
+        render.periods,
+        render.late_starts,
+        render.max_backlog,
+        bound,
+        render.p99_us);
+  }
   if (flash_output != nullptr && !save_flash_image(flash_output, options.flash_image)) {
     return EXIT_FAILURE;
   }
