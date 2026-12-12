@@ -175,6 +175,36 @@ class ProgramCoverageTest(unittest.TestCase):
             sample["loop_frame"] = 1
             self.assertEqual(changes(), [])
 
+    def test_equal_length_one_shots_report_first_changed_frame_across_channels(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            sample = plan["samples"][0]
+            del sample["loop_frame"]
+            sample["frames"] = [0, 3]
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps(plan))
+            with wave.open(str(root / "stereo.wav"), "rb") as wav:
+                pcm = bytearray(wav.readframes(3))
+
+            def changes(rate=44100):
+                sample.update(wave_fixture(root, "refit.wav", rate, 2, 3, pcm))
+                report = program_coverage(plan, root, [0], [80], sample_baseline=baseline)
+                changes = report["sample_changes"]
+                self.assertFalse(changes["extensions"] or changes["shortenings"])
+                return changes["one_shot_refits"]
+
+            self.assertEqual(changes(), [])
+            pcm[2 * 6 + 1] ^= 1
+            pcm[6 + 5] ^= 1
+            self.assertEqual(changes(), [dict(name="ZSTEREO", frames=3, unchanged_prefix_frames=1,
+                                              sample_rate_hz=44100)])
+            pcm[1] ^= 1
+            self.assertEqual(changes()[0]["unchanged_prefix_frames"], 0)
+            self.assertEqual(changes(32000), [])
+            sample["loop_frame"] = 1
+            self.assertEqual(changes(), [])
+
     def test_shorter_one_shots_report_stereo_suffix_and_old_peak(self):
         from struct import pack
 
