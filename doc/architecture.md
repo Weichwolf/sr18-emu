@@ -121,6 +121,14 @@ index. A live period first runs with prepared code. On a miss it resumes
 at the same PC with normal on-demand preparation and counts the affected
 period once.
 
+After handling MIDI and stereo output, the JACK callback publishes the
+completed frame count. On Linux it wakes an idle renderer through a private
+futex, following the playback design in blofeld-emu. The renderer arms the
+wait and rechecks the count before sleeping. The callback clears the wait
+word before waking the renderer. A timeout of one period lets the renderer
+check for shutdown even if callbacks stop. Other platforms poll at 50 µs.
+Only the published count advances the render schedule.
+
 The host audio stream pairs consecutive SPORT0 primary words into stereo frames
 and checks their cadence. It retains partial frames and resampler state across
 host blocks and converts the [nominal firmware rate](sound-rom.md#output-sample-clock)

@@ -6520,3 +6520,54 @@ All seven affected strikes pass. Program 95 drum 1 at velocity 96
 is the sole change in outcome, bringing the total to 94/100.
 Programs 23, 36, 61, 76, 86 and 97 retain the failures listed above.
 This comparison covers one strike per program with effects bypassed.
+
+## Linux renderer wake-up under JACK
+
+Compare the 50 µs polling loop at `a46f87b` with a private futex and a
+local busy-wait control. Use Blackfin `6b5edaa`, firmware 1.02, bank
+`d4081faf` and the same warm cache and drum preparation trace. Pin the
+renderer process, dummy JACK server and probe to CPUs 1, 2 and 6.
+Run 4,800 probe periods at 44,100 Hz and 64 frames with a 1,451 µs
+dummy wait. JACK ran without real-time scheduling and reported a memory
+lock failure. This diagnostic does not qualify the OCTA-CAPTURE path.
+
+Record a steady clock marker after MIDI input and at render start and
+finish in preallocated arrays. For idle delay, include only consecutive
+periods where the previous render finished before the new MIDI marker.
+Reverse the order for the second pass. Render p99 includes busy periods.
+
+| Method | Idle median (µs) | Idle p99 (µs) | Render p99 (µs) | Missing periods |
+|---|---:|---:|---:|---:|
+| Poll | 53.11 | 100.33 | 1829.69 | 478 |
+| Wake | 3.56 | 7.44 | 1770.62 | 326 |
+| Spin | 3.04 | 6.80 | 1514.97 | 326 |
+| Spin | 3.03 | 7.60 | 1756.81 | 624 |
+| Wake | 3.44 | 7.23 | 1789.71 | 346 |
+| Poll | 53.14 | 100.21 | 1835.36 | 482 |
+
+The wake saves about 50 µs after idle. Spinning saves less than another
+microsecond at the median and occupies a CPU while idle. In both wake
+runs the render p99 alone exceeds the entire period budget.
+
+Repeat without the timestamp probes. The first two pairs precede a
+declaration cleanup. Measure logical onset at the first stereo peak
+of at least 0.0001 after each Note On.
+
+| Run | XRuns | Missing periods | Over budget | Render p99 (µs) | Detected | Onset p99 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| poll1 | 4 | 229 | 104 | 1566 | 12/12 | 4.7619 |
+| wake1 | 12 | 258 | 138 | 1661 | 12/12 | 4.7619 |
+| wake2 | 1 | 446 | 236 | 1840 | 12/12 | 5.7673 |
+| poll2 | 2 | 277 | 87 | 1566 | 12/12 | 4.7619 |
+| wake5 | 3 | 331 | 149 | 1749 | 12/12 | 5.4707 |
+| poll5 | 2 | 690 | 303 | 2094 | 12/12 | 47.0971 |
+| poll6 | 0 | 397 | 152 | 1806 | 12/12 | 4.7619 |
+| wake6 | 5 | 839 | 279 | 2147 | 11/12 | 4.7596 |
+
+All eight runs accepted 28 messages with zero dropped MIDI events and
+zero preparation periods. In wake6 the strike at frame 367046 had no
+detected onset in 100 ms. Its p99 covers only the eleven detected
+strikes. The maximum backlog reached 72 periods in that run and 33 in
+poll5. Even poll6 with zero XRuns missed 397 audio periods. The wake
+improves idle delay, but these runs show no consistent improvement in
+delivered audio. LIVE remains open.
