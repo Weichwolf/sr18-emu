@@ -26,6 +26,23 @@ class FitPadMixTest(unittest.TestCase):
             result = fit_decay_pair(audio, strike, ratios, 0.12, fit_tune=False)
             self.assertFalse(result["candidates"])
 
+    def test_select_pads_before_pairing_and_keep_all_velocities(self):
+        from unittest.mock import patch
+        from fit_pad_mix import KEYS, compare_pads
+
+        records = []
+        for layer in ("drum", "percussion"):
+            for pad in (7, 8, 9):
+                for velocity in (48, 80, 112):
+                    take = dict(program=43, layer=layer, pad=pad, note=55 - pad, velocity=velocity,
+                                sha256=f"{layer}-{pad}-{velocity}", usable=True)
+                    records.append((tuple(take[k] for k in KEYS), "bypass", dict(profile="preset-bypass"), take))
+        with (patch("fit_pad_mix.recordings", side_effect=[[], records]),
+              patch("fit_pad_mix.level_table", return_value=[])):
+            result = compare_pads(b"", [], [], 0.12, layer="drum", pads=[7, 9])
+        self.assertEqual([row["observed_sha256"] for row in result["takes"]],
+                         [f"drum-{pad}-{v}" for pad in (7, 9) for v in (48, 80, 112)])
+
     def test_decay_skips_short_gates_before_loading_audio(self):
         from unittest.mock import patch
         from fit_pad_mix import KEYS, compare_pads

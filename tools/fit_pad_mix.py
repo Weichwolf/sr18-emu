@@ -176,7 +176,8 @@ def recordings(paths, profiles):
             yield tuple(take[key] for key in KEYS), path, manifest, take
 
 
-def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False):
+def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False,
+                 layer=None, pads=None):
     gains = level_table(firmware)
     fitter = fit_tuned_pair if fit_tune else fit_pair
     frames = DECAY_FRAMES if fit_decay else CLIP_FRAMES
@@ -186,6 +187,10 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
             references[key].append((path, m, take))
     results = []
     for key, path, manifest, take in recordings(observed_paths, ("stock", "preset-bypass")):
+        if layer is not None and take["layer"] != layer:
+            continue
+        if pads is not None and take["pad"] not in pads:
+            continue
         row = dict(zip(KEYS, key, strict=True)) | {"profile": manifest["profile"], "observed_sha256": take["sha256"],
                                                   "manifest": str(path), "comparisons": []}
         results.append(row)
@@ -258,6 +263,9 @@ def main():
     parser.add_argument("firmware", type=Path)
     parser.add_argument("--dry", type=Path, action="append", required=True, help="Preset-dry manifest")
     parser.add_argument("--observed", type=Path, action="append", required=True, help="Stock or effects-bypassed manifest")
+    parser.add_argument("--layer", choices=("drum", "percussion"), help="Restrict observations to one layer")
+    parser.add_argument("--pad", type=int, choices=range(1, 13), action="append",
+                        help="Restrict observations to this pad number (repeatable)")
     parser.add_argument("--gain-tolerance-db", type=float, default=0.12)
     parser.add_argument("--fit-tune", action="store_true", help="Fit pad tuning from -12 to +12 semitones")
     parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
@@ -268,7 +276,7 @@ def main():
         parser.error("expected a finite positive gain tolerance")
     try:
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
-                              fit_tune=args.fit_tune, fit_decay=args.fit_decay)
+                              fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:
