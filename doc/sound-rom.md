@@ -440,6 +440,8 @@ Set the optional top-level boolean `"compact": true` to share identical
 multisample records and maximize use of the space before the directory
 when the bank would otherwise overflow. Omit it to reproduce older images.
 See [compact packing](#compact-packing) for the firmware replay checks.
+For more space, compact plans can also set `"overlap_empty_slots": true`
+to [share unused slots](#overlapping-unused-slots) between drum records.
 
 Use `--zero-crossings` when finishing reconstructed sample cuts. The option
 requires NumPy and applies to the packed PCM16, including any resampling or
@@ -2182,6 +2184,65 @@ Across the two runs all 4,857,190 timestamped SPORT0 words and 2,467,608
 rendered stereo frames at 44.1 kHz match exactly. These short windows
 test the layout change. They do not qualify hardware decay or prove
 that the factory image used the same packing.
+
+### Overlapping unused slots
+
+A first trial put the three layers of the second drum at zero-based
+slots 13–15 and shared the preceding zeros with the previous record.
+It booted to silent SPORT output. With `--stop-at 0x14e7e`, firmware
+1.02 stopped at the slot continuity assertion. The loop at
+`0x14b7a`–`0x14b9a` resolves all 16 sample names. The following loop at
+`0x14bae`–`0x14bc6` checks the first byte of each name. For each nonempty
+name after slot 0, the previous lookup must have succeeded. The copy
+at `0x14c60`–`0x14c70` skips unresolved names. Keep active slots in
+their original positions, starting at slot 0.
+
+With `"compact": true` and `"overlap_empty_slots": true`, the builder
+first checks for an identical complete body. For a new body it can
+advance by 154 bytes instead of 292. The previous body must have
+zero bytes from slot 8 through its trailer. The incoming body must
+have zeros from slot 7 through its trailer. Both are drum records.
+
+- The next record starts at byte 10 of the preceding slot 8. The
+  eight-byte name there stays empty.
+- The name in each preceding slot 9–15 starts at byte 8 of the
+  corresponding incoming slot 0–6. Require this byte to be zero.
+  The firmware's string comparison sees an empty name even if the
+  following bytes contain controls.
+- The preceding trailer occupies incoming offsets 134–137, all zero.
+  A third record starts beyond the end of the first.
+
+Inactive fields can contain bytes of a neighboring record. Edit the
+plan and rebuild before adding layers. The original factory packing
+remains unknown.
+
+Enable this option on the [index 91 bank](#tuned-drum-pad-2) and keep
+zero-crossing alignment. The 627 distinct bodies include 560 steps
+of 154 bytes and 66 of 292 bytes. This recovers 77,280 bytes, leaving
+77,480 bytes free. SHA-256 is
+`430b067c72dc7eaeeab7c5299c5e59f16eed2dc48cb1bf6e7128c6f6cb37afe3`.
+The 993 sample records retain their bytes and addresses. All 635 voices
+retain their resolved layers, slot indices and trailers. All 201 program
+bodies and 8,100 target rows match. Disabling the option restores the
+previous image exactly.
+
+Use firmware 1.02 with Blackfin `fe21963` and SR-18 `3e4a056`. Replay
+two sequences of dry indexed drum strikes on program 00, channel 10,
+pad 1, note 36 at velocities 48, 80 and 112. Use indices 1, 2, 90, 91,
+92 and 93, then 457, 458, 581, 582, 583 and 584. Use a 350 ms gate and
+500 ms window. The two builds match across 3,294,690 timed SPORT0 words
+and 1,673,808 rendered stereo frames. Index 584 is empty. These short
+probes exercise the layout and do not measure full decays.
+
+Use the additional room to refit D091V080. Repeat the
+[index 91 recipe](#tuned-drum-pad-2) with `--rate 22050 --frames 26460`.
+Keep the stereo gain correction and source WAV unchanged. Of the 993
+sample bodies only D091V080 changes. The new bank has 3,880 bytes free
+and SHA-256
+`7e74b0a1cbbfb347ab624eab9f1cb1d4d09cf737ec5ebe0d85231bbedb6eede7`.
+The [paired hardware comparison](qualification.md#higher-storage-rate-for-drum-index-91)
+uses the same 15 independent strikes for both images. The storage rate
+is a reconstruction choice. The factory rate remains unknown.
 
 ### PCM storage before the directory
 
