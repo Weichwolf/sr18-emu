@@ -1923,6 +1923,48 @@ There were zero XRuns, dropped MIDI events, clipped takes or unfinished
 tails. JACK reported a memory lock warning. The final check confirmed
 64 frames, four routes and preamp settings 28/28.
 
+### Tuned percussion pad 8
+
+The [pad 8 reconstruction](sound-rom.md#tuned-percussion-pad-8) uses
+27 dry references with signed tuning. A first playback test with
+an 800 ms source at 14,700 Hz missed the 1 dB tail tolerance on
+7 of the 81 new cases. For example, program 39 at velocity 112
+fell 9.73 dB short on the left in the 750–800 ms window. Fit a full
+second from the same dry source at 12,000 Hz to stay within the
+32 MiB image. Freeze the resulting ROM before recording again.
+
+Replay the four MIDI schedules through firmware 1.02, including the
+master effects bypass. Use a 450 ms gate, 1,300 ms window and velocities
+48, 80 and 112. Apply the existing polarity and 12 dB calibration.
+Compare two 60 ms attack windows, whole-note RMS and 50 ms windows
+above −80 dBFS on either side of the comparison. Alignment removes
+onset delay, so these results leave absolute latency open.
+
+All 81 newly mapped cases passed the level and band checks.
+Maximum errors were 0.311 dB for attack RMS, 0.041 dB for the dominant
+attack octave, 0.304 dB for whole-note RMS and 0.314 dB across audible
+50 ms windows. The maximum after Note Off was 0.257 dB. The minimum
+attack correlation was 0.96512. The largest alignment was 39 frames.
+
+Program 01 supplies a separate check on a previously mapped pad
+using the same sample with decay 0. It passed the attack and whole-note
+level checks. After Note Off at 450 ms the hardware left channel still
+reached −79.84 dBFS at 500 ms for velocity 80 and −78.42 dBFS at
+550 ms for velocity 112. Firmware playback had already fallen below
+−160 dBFS in both windows. Replaying the same MIDI bytes with the
+preceding bank reproduced both early cutoffs. That release remains
+unresolved. The other existing uses of index 409 still need retesting.
+
+The 84 accepted recordings had distinct hashes with no overlap with
+the pilot, source or fitting takes. Rebuilding the image and checking
+the MIDI plans and raw PCM windows confirmed the inputs. One pilot
+session had an XRun and two later sessions had four incomplete tails
+between them. All three sessions were repeated in full. Accepted
+sessions used 44.1 kHz and 1,024 frames, with zero XRuns, MIDI drops,
+clipped takes or incomplete tails. JACK issued a memory lock warning.
+The final check confirmed 64 frames, four routes and preamp settings
+28/28. Stock effects and live timing remain open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

@@ -12,6 +12,29 @@ from preset_capture import acquisition, mapped_targets, pending_targets
 
 
 class PresetCaptureTest(unittest.TestCase):
+    def test_tuned_dry_reference_changes_only_the_tune_field(self):
+        args = ([54], {"drum": 10, "percussion": 10}, [8], [], [80], 1, 1300, 650, 0, ["percussion"])
+        original, dry = acquisition(*args, dry=True)
+        for tune, encoded in [(-4, b"\x7c\x7f\x03"), (1, b"\x01\x00\x00")]:
+            events, plan = acquisition(*args, dry=True, dry_tune=tune)
+            self.assertEqual(plan["pad_properties"]["percussion"][42], tune)
+            self.assertEqual(plan["takes"], dry["takes"])
+            changes = [(a, b) for a, b in zip(original, events, strict=True) if a != b]
+            (before, after), = changes
+            self.assertEqual(before[:2], after[:2])
+            expected = bytes(before[2:]).replace(bytes([2, 42, 0, 0, 0]), bytes([2, 42]) + encoded)
+            self.assertEqual(bytes(after[2:]), expected)
+        self.assertEqual(acquisition(*args, dry=True), (original, dry))
+
+    def test_dry_tuning_rejects_incompatible_profiles_and_layers(self):
+        args = ([54], {"drum": 10, "bass": 1}, [8], [52], [80], 1, 1300, 650, 0)
+        for options in ({}, {"bypass_effects": True}, {"dry": True, "reference_index": 409}):
+            with self.assertRaisesRegex(ValueError, "dry tuning"):
+                acquisition(*args, ["drum"], dry_tune=1, **options)
+        for layers, tune in [(["bass"], 1), (["drum", "bass"], -1), (["drum"], -13), (["drum"], 13)]:
+            with self.assertRaisesRegex(ValueError, "dry tuning"):
+                acquisition(*args, layers, dry=True, dry_tune=tune)
+
     def test_temporary_reference_preserves_program_and_changes_only_sound_selection(self):
         args = ([12], {"drum": 10, "bass": 1}, [1], [52, 60], [48, 112], 1, 1800, 750, 0, ["bass"])
         original, dry = acquisition(*args, dry=True)

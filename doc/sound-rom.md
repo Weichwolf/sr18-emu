@@ -1133,6 +1133,56 @@ The 8,100 targets include 5,929 mapped, 129 provisional, 1,878 without
 an explicit assignment and 164 missing layers. See the
 [comparison with hardware](qualification.md#five-additional-pad-pairs).
 
+### Tuned percussion pad 8
+
+The untuned dry attacks of percussion pad 8 in 27 programs had a peak
+near 923 Hz. With master effects bypassed the peak moved to 978 Hz
+in program 39 and 733 Hz in the other 26. The pitch ratios suggested
++1 and −4 semitones. Directly measuring those settings on the SR-18
+avoids the interpolation error of stretching an attack after capture.
+
+For example, prepare a reference for program 54 with
+
+```sh
+python3 tools/preset_capture.py build/local/captures/tuned-54 54 \
+  --layer percussion --pad 8 --velocity 80 --profile dry --dry-tune -4 \
+  --pad-gate-ms 450 --window-ms 1300
+```
+
+This sends signed property 42 with the dry pad controls and retains
+the factory sound selection. The default remains zero. Use
+`fit_pad_mix.py` with the resulting dry manifest and the effects-bypassed
+take at the same velocity. The report records the supplied `dry_tune`
+and carries it into matching candidates. The independent `--fit-tune`
+search requires a zero-tuned reference.
+
+For each program, both 60 ms windows at velocity 80 agreed on one
+level and pan pair within 0.12 dB. The lowest channel correlation was
+0.99604. Use multisample 409, the single compatible indexed reference
+in the original dry comparison, for slot 20. Set attack 0, decay 99,
+filter 99, main outputs, send 0 and mix EQ 0 for the playback test.
+
+| Tune in semitones | Program / level / pan |
+| ---: | --- |
+| +1 | 39/60/21 |
+| -4 | 43/71/65, 44/60/21, 54/64/66, 55/62/59, 56/65/63, 57/64/60 |
+| -4 | 58/60/58, 59/59/61, 60/63/54, 61/65/62, 63/59/61, 64/65/57 |
+| -4 | 65/68/21, 66/58/61, 67/60/60, 68/63/57, 69/63/63, 79/66/62 |
+| -4 | 80/66/59, 81/52/58, 84/56/21, 87/68/61, 89/75/21, 92/65/59 |
+| -4 | 95/68/60, 96/56/63 |
+
+Rebuild mono `D409V080` with `pad_source.py` from indexed dry take
+`52527fff3c66c190c2f71307869da1adf6081fc0776d0b73806647abcc1171db`
+using 8.264416361832138 dB gain. The replacement stores 12,000 frames
+at 12,000 Hz in place of 3,984 at 5,200 Hz. These are reconstruction
+settings. Capture and playback comparisons use 44,100 Hz. The aligned
+record has zero endpoints and no loop. All 991 other packed samples
+are byte-identical. The resulting image has 136 bytes free and SHA-256
+`25b1af635fb9829c3cd60feb60a68f1ff4bfe8407a29c7289f4b019912c541cd`.
+Of 8,100 targets, 6,010 are mapped, 129 have provisional shared PCM,
+1,797 lack an explicit assignment and 164 lack a matching layer.
+See the [independent comparison](qualification.md#tuned-percussion-pad-8).
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.

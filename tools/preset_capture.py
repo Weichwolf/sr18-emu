@@ -58,7 +58,7 @@ def mapped_targets(path, *, shared=False):
 
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
                 bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False, pending=None,
-                layer_windows_ms=None, mapped=None, reference_index=None, pad_gate_ms=250):
+                layer_windows_ms=None, mapped=None, reference_index=None, pad_gate_ms=250, dry_tune=0):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -94,6 +94,11 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
     takes = []
     disable_effects = dry or bypass_effects
     pad_properties = {layer: dry_pad_properties(layer) for layer in layers} if dry else {}
+    if dry_tune:
+        if not dry or reference_index is not None or "bass" in layers or not -12 <= dry_tune <= 12:
+            raise ValueError("dry tuning requires factory drum or percussion pads and -12 to +12 semitones")
+        for controls in pad_properties.values():
+            controls[42] = dry_tune
     other_channels = [channels[layer] for layer in layers if layer != "drum"]
 
     def emit(ms, data):
@@ -172,6 +177,8 @@ def main():
     parser.add_argument("output", type=Path, help="New local capture directory")
     parser.add_argument("programs", type=int, nargs="+", help="Bank-zero MIDI program numbers")
     parser.add_argument("--layer", choices=(*PAD_NOTES, "bass"), action="append")
+    parser.add_argument("--dry-tune", type=int, default=0,
+                        help="Transpose dry factory drum and percussion pads by -12 to +12 semitones")
     parser.add_argument("--reference-index", type=int,
                         help="Substitute this sound in the temporary program for a dry reference")
     parser.add_argument("--pad", type=int, action="append", help="Limit the selected drum and percussion pads")
@@ -210,7 +217,7 @@ def main():
             args.velocity or VELOCITIES, args.repeats, args.window_ms, args.bass_gate_ms,
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
             bypass_effects=args.profile == "bypass", pending=pending, layer_windows_ms=layer_windows_ms,
-            mapped=mapped, reference_index=args.reference_index, pad_gate_ms=args.pad_gate_ms,
+            mapped=mapped, reference_index=args.reference_index, pad_gate_ms=args.pad_gate_ms, dry_tune=args.dry_tune,
         )
         if digest:
             plan["rom_sha256"] = digest
