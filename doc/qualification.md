@@ -6920,3 +6920,62 @@ comparison now passes 99/100. Program 36 percussion pad 6 at
 velocity 64 still differs by 4.5331 dB in the second octave-band
 comparison. This test bypasses effects and covers one strike per
 program. Full kit and live qualification remain pending.
+
+## Percussion 550 after the attack
+
+Measure program 36 percussion pad 6 (note 75, channel 10) with
+effects bypassed. Re-score the original 12-strike sequence with
+`pad_strike_errors`. The dominant frequencies, octave differences,
+note and block scores are unchanged for all twelve. In the second
+60 ms window at velocity 64 the hardware and rendered levels are
+
+| Channel | Hardware RMS (dBFS) | Firmware RMS (dBFS) | Hardware 16 kHz band (dBFS) | Firmware 16 kHz band (dBFS) |
+|---|---:|---:|---:|---:|
+| Left | −96.142 | −98.070 | −99.809 | −104.342 |
+| Right | −96.344 | −98.599 | −99.810 | −104.309 |
+
+The RMS measurement uses the untapered window. For absolute band
+power, sum squared FFT magnitudes in the selected hardware band
+and divide by the FFT length times the sum of squared Hann weights.
+Double paired bins only. Keep the original relative score including
+its unweighted Nyquist bin for compatibility with prior reports.
+The absolute levels help distinguish a spectral mismatch in the
+attack from a difference in background noise.
+
+Record velocities 48, 64, 80, 96, 112 and 127 twice, first with
+250 ms gates and then 450 ms gates. Use 1,550 ms windows. On the
+extended 401 image the first-window octave errors stay below
+0.004 dB. In the second window the hardware 16 kHz band spans
+−100.391 to −99.532 dBFS across both channels. The corresponding
+firmware band rises from about −106.85 to −98.36 dBFS with velocity.
+Only four of these twelve strikes pass both windows.
+
+Capture all 51 standard selections of record Po across 17 programs
+at velocities 48, 80 and 112 with a 250 ms gate and 1,350 ms
+windows. Check each raw slice, hash and MIDI event against its
+plan and require the exact set of 51 targets. The five sessions
+including both velocity sweeps have 63 distinct usable recordings,
+no clips, no unfinished tails, zero XRuns and no dropped MIDI events
+at 44,100 Hz and 512 frames. Restore the 64-frame setting afterward.
+
+As a control, measure two consecutive 60 ms windows at each of
+500, 700 and 900 ms relative to onset in every recording.
+All 378 idle windows select 16 kHz in both channels. The idle band
+spans −100.743 to −99.323 dBFS, encompassing the full range of
+−100.637 to −99.417 dBFS observed at 60–120 ms on the standard
+strikes. The recorded background is sufficient to explain that
+band. These measurements cannot isolate the SR-18 output noise
+from noise introduced by the recording chain.
+
+Test a separate build by changing only the Po source selection
+from [0, 4537) to [0, 1800) at 40,103 Hz and aligning the endpoints
+to zero. Each channel retains the first 1,796 frames exactly.
+With either image, all 51 standard strikes have absolute note,
+audible block and first-window octave errors under 0.365, 0.365
+and 0.368 dB respectively. In the second window the original
+firmware render spans −116.156 to −92.408 dBFS in the measured
+band. The shortened sample leaves that band below −173 dBFS.
+The original passes 11/51 and the short trial passes 0/51.
+Reject the trial. Keep the 99/100 single-strike result and the
+independent spectral failures. Do not add noise to the samples
+to match the analog capture background.

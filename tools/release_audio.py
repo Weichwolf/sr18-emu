@@ -81,17 +81,31 @@ def pad_strike_errors(reference, rendered, gate):
     frequencies = np.fft.rfftfreq(width, 1 / RATE)
     bands = (frequencies >= centers / np.sqrt(2)) & (frequencies < centers * np.sqrt(2))
     taper = np.hanning(width)[:, None]
+    # Parseval for the one-sided FFT, corrected for the Hann window's power.
+    # DC is outside every band. The top band includes the unpaired Nyquist bin.
+    scale = 2 / (width * np.sum(taper ** 2))
     windows = []
     for start in (0, width):
         powers = []
+        nyquist_power = []
         for signal in (reference, rendered):
             spectrum = np.fft.rfft(signal[start:start + width] * taper, axis=0)
-            powers.append(bands @ (np.abs(spectrum) ** 2))
+            bins = np.abs(spectrum) ** 2
+            powers.append(bands @ bins)
+            nyquist_power.append(bins[-1])
         # Measure the same band in both signals, separately for left and right.
         strongest = powers[0].argmax(axis=0), np.arange(2)
         hardware, firmware = (np.maximum(power[strongest], 1e-30) for power in powers)
-        windows.append({"start_frame": start, "dominant_hz": centers[:, 0][strongest[0]].tolist(),
-                        "error_db": np.abs(10 * np.log10(firmware / hardware)).tolist()})
+        window = {"start_frame": start, "dominant_hz": centers[:, 0][strongest[0]].tolist(),
+                  "error_db": np.abs(10 * np.log10(firmware / hardware)).tolist()}
+        for label, signal, power, nyquist in zip(
+                ("hardware", "firmware"), (reference, rendered), powers, nyquist_power, strict=True):
+            samples = signal[start:start + width]
+            band_power = power[strongest] - 0.5 * bands[strongest[0], -1] * nyquist
+            window[label + "_band_dbfs"] = (10 * np.log10(np.maximum(band_power * scale, 1e-30))).tolist()
+            rms_power = np.mean(np.square(samples, dtype=np.float64), axis=0)
+            window[label + "_rms_dbfs"] = (10 * np.log10(np.maximum(rms_power, 1e-30))).tolist()
+        windows.append(window)
     return {"note_db": _stereo_errors(reference, rendered, 0, len(reference)),
             "blocks": blocks, "octaves": windows}
 
