@@ -4246,3 +4246,149 @@ grows from 35,182 to 50,821 frames per channel. The aligned ROM
 `4afc9ff5cbf25b659572638ae861472e2069423518c993aa79fbd135c0a807e6`
 has 71,216 bytes free. Its coverage report lists 6,978 mapped cases,
 144 shared PCM cases, 867 unassigned cases and 111 missing layers.
+
+### Paired controls for the remaining single-index pads in programs 37–99
+
+From the aligned `4afc9ff5` bank, select the 29 unassigned drum and
+percussion pads with one gain-compatible index in the archived search.
+Record note velocity 112 twice, first with the preset mix and then
+with dry controls at the estimated tuning. Disable master effects in
+both sessions. Use a 1,300 ms gate and 2,550 ms window. Repeat the
+observation for program 63 with 5,100 ms to retain its tail. Repeat
+ten pairs at velocity 80 with an 850 ms gate and 1,700 ms window.
+
+For fast decays the second 60 ms window can fall below the analysis
+floor. Keep the full attack for alignment and compare adjacent shorter
+intervals on the same stereo grid. Run each duration separately.
+
+```sh
+for ms in 20 30 40
+do
+  python3 tools/fit_pad_mix.py "$firmware" --dry "$dry" --observed "$bypass" \
+    --short-decay --decay-window-ms "$ms" --consensus --kit-levels "$levels" \
+    > "$local/decay-$ms.json"
+done
+```
+
+Combine the takes with the four standard fits from `--all-windows`
+before applying `pad_consensus`. Keep alternative fits for the same
+observed WAV together. Intersect the results across distinct strikes.
+Sixteen pads have unique controls and no unmatched observations.
+
+For drum pad 4 in programs 59 and 61, the shorter comparisons recover
+level and pan but leave six decay candidates per pad. On hardware,
+reload each program, bypass master effects and strike once unedited.
+Then select the same pad and change only property 44 before each
+strike, from 47 through 53. Use velocity 112 and a 550 ms gate.
+Align each override to the unedited take. Compare channel RMS in four
+20 ms windows, retaining reference levels above −70 dBFS. Decay 50
+has RMS errors of 0.0061 and 0.0052 dB respectively. The next closest
+values have errors of at least 0.0579 dB.
+
+For percussion pad 12, sweep 65–73 at velocity 112 with a 1,250 ms
+gate. Compare the first sixteen 20 ms windows. Program 93 gives
+0.0018 dB at 70 and at least 0.0976 dB for other codes. Program 85
+has poor attack correlation at 69 and 72 on the initial pass. Reload
+the program and test 68, 69, 70, 69, 68, 70. Both strikes at 69
+give at most 0.005 dB error and both adjacent settings exceed 0.10 dB.
+
+Program 64 drum pad 11 has only 376 in the archived gain search.
+On repeating the same-program index comparison, both 371 and 376
+pass at velocities 80 and 112. At velocity 48, both attacks exceed
+0.998 but the decay scores fall to 0.956 and 0.977. Mark this pad as
+shared PCM with both possibilities, using the existing shared layers
+and 376 for playback. The original ID remains unresolved.
+
+Build the following intermediate ROM with attack 0, filter frequency
+99, main output, mix EQ 0 and effect send 0. The slots are in panel
+order within each layer. Preserve all packed PCM from `4afc9ff5`.
+
+| Program | Layer | Pad | Index | Level | Pan | Tune | Decay |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 38 | percussion | 8 | 539 | 88 | 21 | 5 | 99 |
+| 43 | drum | 6 | 207 | 39 | 24 | 0 | 99 |
+| 46 | drum | 6 | 207 | 47 | 40 | 0 | 99 |
+| 51 | percussion | 12 | 464 | 79 | 46 | 0 | 99 |
+| 52 | drum | 12 | 364 | 44 | 72 | 0 | 99 |
+| 59 | drum | 4 | 172 | 80 | 23 | 0 | 50 |
+| 61 | drum | 4 | 172 | 71 | 23 | 0 | 50 |
+| 63 | drum | 12 | 379 | 82 | 60 | 0 | 99 |
+| 64 | drum | 11 | 376 | 89 | 61 | 0 | 99 |
+| 64 | percussion | 11 | 422 | 99 | 39 | 0 | 99 |
+| 79 | drum | 4 | 220 | 72 | 23 | 0 | 30 |
+| 79 | percussion | 11 | 422 | 78 | 69 | 0 | 99 |
+| 81 | drum | 3 | 130 | 94 | 47 | 0 | 99 |
+| 82 | drum | 8 | 539 | 74 | 60 | 1 | 99 |
+| 85 | percussion | 12 | 465 | 99 | 50 | 0 | 69 |
+| 89 | drum | 10 | 368 | 73 | 29 | -2 | 99 |
+| 92 | percussion | 11 | 422 | 84 | 39 | 0 | 99 |
+| 93 | percussion | 12 | 499 | 80 | 50 | 1 | 70 |
+| 98 | drum | 11 | 462 | 92 | 61 | 1 | 99 |
+| 98 | percussion | 11 | 422 | 83 | 76 | 0 | 99 |
+
+The aligned intermediate ROM has SHA-256
+`c67124bf5569e3feb1768275b43613da4ffad414eb62878592e50cf216cd0211`.
+
+Confirm the two short drum decays and two percussion decays at velocities
+64 and 96. Include both pads with unresolved decay in program 58. Use
+the following plans with separate local output directories.
+
+```sh
+python3 tools/pad_decay_capture.py "$local/c58" 58 --pad 10 95 --pad 12 94 --radius 2
+python3 tools/pad_decay_capture.py "$local/c59" 59 --pad 4 50
+python3 tools/pad_decay_capture.py "$local/c61" 61 --pad 4 50
+python3 tools/pad_decay_capture.py "$local/c85" 85 --layer percussion --pad 12 69
+python3 tools/pad_decay_capture.py "$local/c93" 93 --layer percussion --pad 12 70
+```
+
+Run `compare_pad_decay.py` on the extracted manifests. For programs
+59 and 61 the default 50 ms windows yield only two audible channel
+measurements per velocity. Use `--short` to compare ten 10 ms windows
+starting at the attack. Interpolate the unedited reference at the
+measured sixteenth-frame offset. Keep the original −65 dBFS floor,
+four-measurement minimum and both velocity checks.
+
+| Program | Pad | Decay | RMS error at 64 (dB) | RMS error at 96 (dB) |
+|---:|---:|---:|---:|---:|
+| 58 | 10 | 95 | 0.0022 | 0.0021 |
+| 58 | 12 | 95 | 0.0024 | 0.0072 |
+| 59 | 4 | 50 | 0.0054 | 0.0057 |
+| 61 | 4 | 50 | 0.0083 | 0.0076 |
+| 85 | 12 | 69 | 0.0034 | 0.0086 |
+| 93 | 12 | 70 | 0.0135 | 0.0029 |
+
+### Extended tails for indices 172 and 379
+
+Start from `c67124bf`. Restore the later stereo frames from the dry
+captures below with `pad_source.py --stereo`. Use the specified
+`--rate`, `--anchor-ms` and `--gain-db` values. Both intervals end
+before note-off. Apply zero-crossing alignment at build time.
+
+| Record | Rate (Hz) | Anchor (ms) | Fit gain (dB) | Frames per channel | Plan gain (dB) |
+|---|---:|---:|---:|---:|---:|
+| D172V080 | 40103 | 375 | 13.464995543880836 | 15040 | −4.820579569706381 |
+| D379V080 | 16200 | 3550 | 13.513633575162132 | 57509 | −5.200579569706381 |
+
+The dry WAV hashes in table order are
+`38e4da2eb2e06ccccc9d0be7986d9470e2d68d8ec32d51ee3dce81b6eeedf23f`
+and `da230d7ea29976c547d9cc430f40d9098c5c3054d398ecd5525ec10a27def734`.
+For D220V080 retain the existing source and set plan gain to
+−4.740579569706381 dB.
+
+For 379 the velocity 48 and 80 dry takes have attack and decay
+correlations of 0.99990 and 0.99977 with an attack gain difference
+of −4.426 dB. After alignment and gain adjustment, the first 1,500 ms
+differ by at most 0.365 dB per channel in 50 ms windows. Use the
+longer velocity 80 source in all three layers. Omit D379V048 from
+the packed ROM, retaining its local capture. Set decay 99 on all
+eleven drum pads using 379. The aligned image has SHA-256
+`6a112f94da0f7ddcce27cc6dff093883728e6f34882b946e108bfd911091be39`.
+
+Finally add program 58 drum pads 10 and 12 with decay 95, tuning 0
+and the other common controls above. Use index 347, level 85, pan 29
+for pad 10 and index 354, level 77, pan 60 for pad 12. This changes
+only that program in the plan. The resulting aligned ROM has SHA-256
+`047696836617dc4cf5e6a25677bf77b0d90aecfd8628568cd3716f9977a8623d`
+and 30,232 bytes free. Across 8,100 cases there are 7,041 mapped,
+147 shared PCM, 801 without an explicit assignment and 111 missing
+velocity layers. All 66 newly assigned cases were previously unassigned.

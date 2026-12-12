@@ -11,21 +11,30 @@ import wave
 import numpy as np
 
 from capture_audio import RATE, file_hash, validate_manifest
-from match_preset_audio import ALIGNMENT, CLIP_FRAMES, ReferenceAudio, load_attack
+from match_preset_audio import ALIGNMENT, CLIP_FRAMES, PHASES, WINDOW, ReferenceAudio, load_attack
 from pad_decay_capture import VELOCITIES
 
 WIDTH = RATE // 20
 FRAMES = 10 * WIDTH + 2 * ALIGNMENT
 
 
-def compare(factory, edited):
-    shift, attack, *_ = ReferenceAudio([factory[:CLIP_FRAMES]]).compare(edited[:CLIP_FRAMES], fractional=True)
+def compare(factory, edited, *, short=False):
+    reference_audio = ReferenceAudio([factory[:CLIP_FRAMES]])
+    shift, attack, *_ = reference_audio.compare(edited[:CLIP_FRAMES], fractional=True)
+    width = RATE // 100 if short else WIDTH
 
     def levels(signal, start):
-        blocks = signal[start:start + WIDTH * 10].reshape(10, WIDTH, 2)
+        blocks = signal[start:start + width * 10].reshape(10, width, 2)
         return np.std(blocks, axis=1, dtype=np.float64)
 
-    reference = levels(factory, ALIGNMENT + round(float(shift[0])))
+    if short:
+        # Rounding the alignment to a frame biases the first 10 ms of a fast attack.
+        start = np.rint((shift + ALIGNMENT) * PHASES).astype(int)
+        aligned = np.concatenate([reference_audio.fractional_window(start, offset)[0]
+                                  for offset in (0, WINDOW)])
+        reference = levels(aligned, 0)
+    else:
+        reference = levels(factory, ALIGNMENT + round(float(shift[0])))
     test = levels(edited, ALIGNMENT)
     active = reference >= 10 ** (-65 / 20)
     count = int(active.sum())
@@ -50,7 +59,7 @@ def select(scores):
     return next(iter(winners)) if len(winners) == 1 else None
 
 
-def analyze(path):
+def analyze(path, *, short=False):
     manifest = json.loads(path.read_bytes())
     validate_manifest(path, manifest)
     if manifest["profile"] != "preset-decay-test" or manifest["effect_properties"] != {"1": 0, "20": 0, "26": 0}:
@@ -73,16 +82,22 @@ def analyze(path):
         codes = set(clips[VELOCITIES[0]])
         if None not in codes or len(codes) < 3 or codes != set(clips[VELOCITIES[1]]):
             raise ValueError("both velocities need a factory strike and the same two or more edits")
-        scores = [dict(velocity=v, decay=c, **compare(clips[v][None], clips[v][c]))
+        scores = [dict(velocity=v, decay=c, **compare(clips[v][None], clips[v][c], short=short))
                   for v in VELOCITIES for c in sorted(codes - {None})]
         pads.append(dict(program=program, layer=layer, pad=pad, note=note, scores=scores, decay=select(scores)))
-    return dict(manifest_sha256=file_hash(path), pads=pads)
+    result = dict(manifest_sha256=file_hash(path), pads=pads)
+    if short:
+        result["window_ms"] = 10
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--short", action="store_true",
+                        help="Use ten 10 ms windows with fractional alignment for rapidly fading strikes")
+    args = parser.parse_args()
     try:
-        print(json.dumps(analyze(parser.parse_args().manifest), indent=2, allow_nan=False))
+        print(json.dumps(analyze(args.manifest, short=args.short), indent=2, allow_nan=False))
     except (ValueError, KeyError, OSError, wave.Error) as error:
         parser.exit(1, f"{error}\n")

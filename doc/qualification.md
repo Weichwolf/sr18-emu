@@ -5916,3 +5916,109 @@ Both 44.1 kHz hardware sessions had complete tails, no clipping,
 no XRuns and no lost MIDI at 1,024 frames. Restore JACK to 64 frames
 after capture. The checks leave absolute timing, effects, live
 execution and the original choice between 371 and 376 open.
+
+#### Paired controls and late tails in 22 factory pads
+
+See [paired controls](sound-rom.md#paired-controls-for-the-remaining-single-index-pads-in-programs-3799)
+and [extended sources](sound-rom.md#extended-tails-for-indices-172-and-379)
+for the acquisition settings and local image recipes. Use the original
+1.02 firmware, master effects bypassed, velocities 48, 80 and 112,
+stereo board calibration and fractional onset alignment throughout.
+
+On `c67124bf`, 33 of 60 strikes across 20 new pads met the note RMS,
+audible window and dominant octave thresholds together. The 650 ms
+gate exposed early cutoffs on program 63 drum pad 12. At velocity
+112 the hardware was still audible 3,050 ms after onset. Programs
+59 and 61 on drum pad 4 and program 79 on drum pad 4 were consistently
+too quiet.
+
+As a first trial raise D172V080 and D220V080 by 0.50 and 0.72 dB
+respectively. Check every pad using either source with a fresh
+850 ms gate. All nine strikes on the three new pads passed, but
+program 16 pad 5, program 79 pad 5 and program 90 pad 4 exceeded
+the 0.5 dB RMS limit at every velocity. Seven strikes on the older
+pads using 172 also had audible window errors over 1 dB. Discard
+this trial and use the smaller 0.38 and 0.46 dB increases with the
+extended sources.
+
+Replay the original 60 schedules on the later `04769683` image
+and add six fresh program 58 strikes at a 750 ms gate. Of these
+66 newly assigned cases, 50 meet all three audio limits. The largest
+remaining program-level offset is about +4.8 dB on program 85
+percussion pad 12, even though the independent decay tests agree on
+code 69. Keep this discrepancy open. The following failures give
+maximum absolute errors over the listed velocities.
+
+| Program | Layer | Pad | Velocities | Note RMS (dB) | Window (dB) | Dominant octave (dB) |
+|---:|---|---:|---|---:|---:|---:|
+| 51 | percussion | 12 | 48, 112 | 0.302 | 1.953 | 1.503 |
+| 58 | drum | 10 | 112 | 0.811 | 1.019 | 0.122 |
+| 64 | percussion | 11 | 112 | 0.172 | 3.378 | 0.413 |
+| 79 | percussion | 11 | 48 | 0.219 | 7.654 | 9.109 |
+| 81 | drum | 3 | 48, 80 | 2.009 | 4.959 | 3.571 |
+| 82 | drum | 8 | 48 | 0.027 | 15.881 | 4.720 |
+| 85 | percussion | 12 | 48, 80, 112 | 4.819 | 5.393 | 5.082 |
+| 89 | drum | 10 | 48, 80, 112 | 0.551 | 1.110 | 0.085 |
+| 98 | drum | 11 | 48, 80 | 0.169 | 18.887 | 0.156 |
+
+Check every selection of 172, 220 and 379 on `6a112f94` with a new
+750 ms gate, including all previously assigned pads. The subsequent
+`04769683` plan changes only program 58, which uses none of these
+three indices. Of 27 strikes using 172 or 220, 26 pass. Of 33 using
+379, 32 pass. Two older pads still miss the window limit at velocity
+112. On program 55 drum pad 4, the emulator is 2.664 dB louder at
+250 ms. On program 39 drum pad 12, hardware is still at −78.947 dBFS
+on the right at 3,600 ms, beyond the extended sample. The difference
+there is 53.952 dB. Keep both cases open.
+
+Against the previous `4afc9ff5` bank, the sample and assignment
+comparison identifies 114 affected cases after accounting for
+directory renumbering. The 126 distinct reference WAVs above include
+12 overlapping cases at the two gate lengths. Count those once at
+750 ms for the following totals. Check each session against its own
+capture plan, ROM digest, raw recording and MIDI file.
+
+| Cases | Tested | Note RMS | Audible windows | Dominant octave | All three |
+|---|---:|---:|---:|---:|---:|
+| Newly assigned | 66 | 58 | 50 | 59 | 50 |
+| Previously assigned | 48 | 48 | 46 | 48 | 46 |
+| Total | 114 | 106 | 96 | 107 | 96 |
+
+All seven reference sessions had complete tails and no clipping,
+XRuns or dropped MIDI events at 44.1 kHz with a 1,024-frame capture
+period. Restore 64 frames after acquisition. These measurements cover
+bypassed audio only. Timing and stock processing remain open.
+
+#### Timing with the 22 additional pads
+
+Rebuild both the benchmark and emulator with Blackfin `fac045b`.
+Use `04769683` plus the diagnostic pattern for the offline test on
+CPU 0. The diagnostic ROM has SHA-256
+`8faf104f685dda548b6233dae6ed60f783701251b450d3adb00ce24b2411e647`.
+Each on-demand and prepared pair matched all 262,796 SPORT0 words
+and 133,509 PCM frames. The first invocation compiled 75 blocks
+during the on-demand pass. The next two loaded 4,685 cached blocks
+and compiled none.
+
+| Run | Real-time factor | Median block (ms) | p99 (ms) | Simulated misses |
+|---:|---:|---:|---:|---:|
+| 1 | 1.201 | 1.176 | 1.646 | 66 |
+| 2 | 1.242 | 1.140 | 1.680 | 48 |
+| 3 | 1.192 | 1.156 | 1.865 | 193 |
+
+Use the unmodified bank for a separate JACK dummy server at 44.1 kHz
+and 64 frames. Pin the emulator to CPU 1, server to CPU 2 and probe
+to CPU 6. Reuse the local cache between runs. All 28 MIDI events
+arrived in each run. Measure the first stereo sample reaching 0.0001
+within 100 ms after each strike on the JACK frame timeline.
+
+| Run | XRuns | Missing periods | Preparation periods | Detected | Onset p99 (ms) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 18 | 4705 | 2 | 0/12 | unavailable |
+| 2 | 14 | 529 | 0 | 12/12 | 8.2331 |
+| 3 | 19 | 392 | 0 | 12/12 | 74.5528 |
+
+The first recording contained only silence and the maximum render
+took 2.433 s. Both subsequent runs missed the 5 ms threshold.
+These dummy-server measurements do not establish hardware JACK
+latency or live PCM equivalence.
