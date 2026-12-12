@@ -23,6 +23,27 @@ class PadFilterTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "velocity controls"):
             multisample_record(dict(spec, velocity_to_filter=100), {})
 
+    def test_bass_sweep_selects_a_single_key_and_restores_both_program_channels(self):
+        from pad_filter import plan
+        from sample_capture import pad_selection, property_message, RATE
+
+        events, meta = plan(6, "bass", 1, [28, 29, 30], [112], 1400, bass_note=60)
+        self.assertEqual(len(meta["takes"]), 4)
+        data = {f: bytes(payload) for f, _, *payload in events}
+        for take in meta["takes"]:
+            start = take["midi_frame"]
+            self.assertEqual(data[start], bytes([0x90, 60, 112]))
+            self.assertEqual(data[start + 3 * RATE // 5], bytes([0x80, 60, 0]))
+            if take["step"]:
+                self.assertEqual(data[start - 3 * RATE // 10], property_message(pad_selection("bass", 1)))
+                self.assertEqual(data[start - RATE // 5], property_message(take["edit"]))
+        for channel in (0, 9):
+            changes = [msg[1] for msg in data.values() if msg[0] == 0xC0 + channel]
+            self.assertEqual(changes[-1], 0)
+        for layer, pad, note in (("drum", 1, 60), ("bass", 2, 60), ("bass", 1, None), ("bass", 1, 128)):
+            with self.assertRaises(ValueError):
+                plan(6, layer, pad, [28, 29], bass_note=note)
+
     def test_filter_sweep_and_factory_reload(self):
         from pad_filter import plan
         from sample_capture import pad_selection, property_message, RATE

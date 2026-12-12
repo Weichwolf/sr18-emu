@@ -49,6 +49,52 @@ def root_settings(root):
         yield hz, cents
 
 
+def fit_shared_loop(period, minimum, maximum, voices):
+    """Fit one PCM loop to a root plus transposed or doubled voices.
+
+    Period is in 44.1 kHz frames. Each additional voice gives the integer
+    tuning relative to the root and the measured frequency ratio. For
+    each possible loop length retain the closest source step, then search
+    equivalent playback rates to minimize the worst absolute cents error.
+    """
+    if (not math.isfinite(period) or period <= 0 or type(minimum) is not int
+            or type(maximum) is not int or not 2 <= minimum <= maximum <= 65535):
+        raise ValueError("invalid repeat period or source rate bounds")
+    voices = list(voices)
+    if not voices or any(type(c) is not int or not -3500 <= c <= 3500
+                         or not math.isfinite(r) or r <= 0 for c, r in voices):
+        raise ValueError("expected relative tunings and positive frequency ratios")
+    voices.insert(0, (0, 1.0))
+    frames_per_step = period / float(PHASE * RATE_RATIO)
+    if not 0 < frames_per_step <= 0xFFFFFFFF:
+        raise ValueError("unrepresentable loop period")
+    sources = {}
+    for rate in range(minimum, maximum + 1):
+        root = phase_step(rate, 0)
+        length = round(root * frames_per_step)
+        if 3 <= length < 0xFFFFFFFF:
+            candidate = (abs(root * frames_per_step - length), rate, root)
+            if length not in sources or candidate < sources[length]:
+                sources[length] = candidate
+
+    best = None
+    for length, (_, rate, root) in sources.items():
+        for hz, tuning in root_settings(root):
+            steps = [phase_step(hz, tuning + c) for c, _ in voices]
+            if min(steps) <= 0:
+                continue
+            errors = [1200 * (math.log2(step * frames_per_step / length) - math.log2(ratio))
+                      for step, (_, ratio) in zip(steps, voices)]
+            key = (max(map(abs, errors)), abs(tuning), rate, length, hz, tuning)
+            if best is None or key < best[0]:
+                best = key, steps, errors
+    if best is None:
+        raise ValueError("no playable loop in the source rate range")
+    (_, _, rate, length, hz, tuning), steps, errors = best
+    return dict(source_rate_hz=rate, loop_frames=length, playback_rate_hz=hz,
+                tuning_cents=tuning, steps=steps, errors_cents=errors)
+
+
 def fit_detuned_pair(rate, lower, upper):
     """Minimize worst pitch error for a doubled voice sharing an unshifted root.
 
