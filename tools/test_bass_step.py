@@ -55,6 +55,17 @@ class BassStepTest(unittest.TestCase):
         self.assertLess(max(map(abs, fit["errors_cents"])), .035)
         self.assertEqual(len(voices), 3)
 
+    def test_shared_loop_reaches_lower_tuning_limit_across_three_keys(self):
+        from bass_step import fit_shared_loop, phase_step
+
+        # Program 48, measured fundamentals on keys 43, 52 and 60.
+        voices = [(-1700, 48.995425 / 130.814033), (-800, 82.392606 / 130.814033)]
+        fit = fit_shared_loop(20227.19385, 38900, 41600, voices)
+        self.assertEqual((fit["source_rate_hz"], fit["loop_frames"]), (39851, 18278))
+        self.assertEqual((fit["playback_rate_hz"], fit["tuning_cents"]), (42222, -100))
+        self.assertEqual(fit["steps"], [phase_step(39851, 0), 22537, 37899])
+        self.assertLess(max(map(abs, fit["errors_cents"])), .004)
+
     def test_shared_loop_requires_valid_ratios_and_a_playable_source(self):
         from bass_step import fit_shared_loop
 

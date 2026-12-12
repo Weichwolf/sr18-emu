@@ -7659,3 +7659,74 @@ All takes are usable with complete tails, no XRuns and no MIDI
 loss at 512 frames. Restore 64 frames and verify all four JACK
 routes and both preamps. Live performance at 64 frames remains
 a separate test.
+
+#### Programs 41 and 48 with shared bass roots
+
+Replay firmware 1.02 using the [transposed bass bank](sound-rom.md#sustained-transposition-in-bass-programs-41-and-48).
+Measure keys 43, 52 and 60 at velocities 48, 80 and 112 with a
+2,150 ms gate and 2,300 ms after Note Off. Use the bypassed
+factory programs and compare against the separate dry takes.
+With decay 59 and release 18 on both pads (image `91412bb8`),
+program 41 reaches 1.7128 dB held error and 7.6195 dB release
+error. Program 48 reaches 0.9308 dB and 7.0949 dB respectively.
+
+Sweep program 41 key 52 at velocity 80 with a 2,150 ms gate
+and 2,800 ms spacing in the emulator. Send pad property codes
+44 and 45 with paired values (56, 11) through (68, 23). At
+release 20, the first three 50 ms release windows measure
+−50.51, −61.86 and −73.08 dBFS. The corresponding hardware
+levels are −50.0, −61.6 and −72.7 dBFS. Fit the held and
+release portions separately. On image `8a440ce6` use decay
+50 and release 20 for program 41 and decay 59 and release
+15 for program 48. The maximum release errors decrease to
+1.3226 and 2.0325 dB.
+
+Run `pad_filter.py` on hardware at key 60 velocity 80 with
+a 1,650 ms window, testing 20, 25, 29, 30, 35, 40, 45, 50,
+60, 70, 80, 90 and 99. Program 41 matches the four tested
+codes from 70 up. Program 48 also matches 60. Retain 99 on
+both pads. A unique factory filter code remains unresolved.
+
+Trim the quiet pre-roll at the two shared roots. Replay the
+same 18 notes on image `4cf81c33`. Program 41 reaches 0.7589 dB
+held error, 0.2644 dB release error and 0.2231 ms maximum
+absolute difference in the sustained −6 dB crossing. Program 48
+reaches 0.9160 dB release error and 0.3552 ms crossing difference.
+All three key 43 attacks exceed 1 dB in the first 50 ms, with a
+maximum of 1.0092 dB. Reduce the layer level by one on that key
+only. Keep both original hardware reference sets.
+
+Level 98 attenuates the first 60 ms by approximately 1.80 dB
+relative to level 99. At key 43 program 48 this gives a maximum
+1.5242 dB note RMS error and 2.3324 dB release error. Reject
+image `a7adabba`. Restore 99 and lower B631N060 by 0.05 dB
+before PCM16 rounding in the ROM builder. Freeze `ed418a51`.
+Replay the original notes and record independent velocities
+64 and 96 with a 2,750 ms gate and 2,300 ms release window.
+Use OCTA-CAPTURE inputs 5/6 at gain 28, 44,100 Hz and 512 frames.
+Compare maximum absolute errors over each group.
+
+| Program | Velocities | Notes | RMS (dB) | Held (dB) | Release (dB) | Attack band (dB) | Partial (cent) | −6 dB crossing (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 41 | 48, 80, 112 | 9 | 0.2360 | 0.7589 | 0.2644 | 0.0675 | 0.0368 | 0.2231 |
+| 48 | 48, 80, 112 | 9 | 0.2319 | 0.9594 | 0.9683 | 0.1419 | 0.1019 | 0.3556 |
+| 41 | 64, 96 | 6 | 0.2167 | 0.7574 | 0.3092 | 0.0670 | 0.0548 | 0.6262 |
+| 48 | 64, 96 | 6 | 0.2296 | 0.9593 | 0.3646 | 0.1422 | 0.1343 | 0.5470 |
+
+All 30 strikes meet the measured audio limits. Check 132
+sustained partial windows. The largest absolute difference
+in the sustained −6 dB release crossing is 0.6262 ms. This
+is an envelope measurement. The full onset, gate and live
+tests remain open. The program 41 nine-note WAV is unchanged
+from `4cf81c33`.
+
+The two initial 37 s offline renders stop after one silent
+SPORT word of the last stereo pair. Extend the stop cycle
+from 14,800,000,000 to 14,800,004,000. Both runs now end on
+a complete pair at cycle 14,800,003,172 with zero clipping.
+The calibrated comparison JSONs remain byte-identical.
+Verify the capture, event, plan and WAV hashes, including
+30 distinct factory references separate from the indexed
+sources. All four factory takes are complete with no XRuns
+or MIDI loss. Restore 64 frames, the four JACK routes and
+the original preamp settings.
