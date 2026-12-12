@@ -1164,6 +1164,51 @@ of 4.681 and 1.150 dB. The 44.1 kHz recording sessions used 1,024 frames
 and logged zero xruns and zero dropped MIDI events. JACK returned to
 64 frames with the original routes and preamp indices 28 on inputs 5/6.
 
+### Bass index 600 at additional velocities
+
+Start from the 98-program bass image with SHA-256 beginning `77eb36ec`.
+The [discrete velocity screen](sound-rom.md#testing-discrete-bass-velocities)
+compared dry indexed takes of note 60 at velocities 48 and 112 with 80.
+In both 60 ms windows the minimum stereo correlation was 0.999438.
+The maximum per-channel departure from linear velocity gain was 0.017 dB.
+Two additional slots in multisample 600 reuse the original loop at
+these exact velocities. All 997 PCM records, 57 bass loops and program
+records stayed unchanged. The trial image SHA-256 is
+`b00a8b74cd4e9704eeb96224cf313237ffea310afc29f35bebd2a61bfa0b50e4`.
+
+The stock archive audit found all 8,100 targets across 100 programs.
+The trial image maps 5,418 of those targets, including 207 bass targets.
+Another 675 lack a matching layer and 2,007 lack an explicit assignment.
+These are structural counts. Stock settings and effects still need their
+own comparison.
+
+After freezing the image, capture both new velocities once per program
+with the factory bass assignment and dry controls. Use a 950 ms gate
+for program 00 and 50–65, 1,050 ms for 66–82 and 1,250 ms for 83–99.
+All 102 new takes passed the MIDI, image hash, raw audio window, attack,
+clipping and tail checks. The three sessions at 44.1 kHz and 1,024 frames
+reported zero XRuns and dropped MIDI events. The recorder verified
+callback priority 15 after JACK denied priority 65. JACK returned to
+64 frames with the original connections and both inputs at sensitivity 28.
+
+Firmware 1.02 on Blackfin `5c23521` played all 102 targets. After aligning
+the attacks, the largest errors across the two 60 ms windows were 0.016 dB
+RMS and 0.019 dB in the dominant octave. The minimum channel correlation
+was 0.99980. The dominant partial from 250 to 800 ms agreed within 0.025
+cent in all takes. The 1 dB decay limit held for 25/51 takes at velocity
+48 and 11/51 at 112. All 66 failures peaked in the 50 ms window starting
+at Note Off. The worst difference was 34.152 dB.
+
+For each shorter gate, pair the notes in program order with the same
+velocity in the 1,250 ms group. The dry settings, index, note and program
+gain are common to all 51 programs. Use `release_audio.measure_paired_release`
+on each path separately. The −6 dB crossing agreed within 1 ms for
+1/34 comparisons at 950 ms and 3/34 at 1,050 ms. In all 64 other pairs
+the firmware crossed earlier. The median signed difference over all 68
+pairs was −1.497 ms and the maximum absolute difference was 1.883 ms.
+This measures elapsed gate time from the aligned attack. No hardware
+transport delay was added to the emulator.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
