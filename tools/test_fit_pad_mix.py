@@ -8,6 +8,27 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the pad mix fitter")
 class FitPadMixTest(unittest.TestCase):
+    def test_retake_tuning_ignores_gain_and_inactive_channels(self):
+        import numpy as np
+        from fit_pad_mix import rank_tunes
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, RATE
+
+        time = (np.arange(CLIP_FRAMES) - ALIGNMENT) / RATE
+
+        def strike(t):
+            return np.column_stack([np.sin(2 * np.pi * (230 * t + 1800 * t**2)),
+                                    np.cos(2 * np.pi * 370 * t)]) * 0.1
+
+        for tune in (-12, -7, 0, 3, 12):
+            with self.subTest(tune=tune):
+                observed = strike(time * 2 ** (tune / 12)) * [0.35, 0]
+                best, other = rank_tunes(strike(time), observed)
+                self.assertEqual(best["tune"], tune)
+                self.assertGreater(best["attack_correlation"], 0.999)
+                self.assertGreater(best["second_correlation"], 0.999)
+                self.assertGreater(best["attack_correlation"], other["attack_correlation"])
+        self.assertEqual(rank_tunes(strike(time), strike(time) * 0), [])
+
     def test_decay_steps_and_constant_gain_rejection(self):
         import numpy as np
         from fit_pad_mix import DECAY_FRAMES, decay_loss, fit_decay_pair, pan_ratios
@@ -158,7 +179,7 @@ class FitPadMixTest(unittest.TestCase):
         dry = dict(preamp=[], pad_properties={"percussion": {"40": 72, "41": 50, "42": -4}})
         observed = dict(preamp=[], profile="preset-bypass")
         records = [[(key, "dry", dry, take)], [(key, "bypass", observed, take)]]
-        with (patch("fit_pad_mix.recordings", side_effect=records * 2),
+        with (patch("fit_pad_mix.recordings", side_effect=records * 4),
               patch("fit_pad_mix.level_table", return_value=[i * 300 for i in range(100)]),
               patch("fit_pad_mix.load_attack", return_value=(audio, 0))):
             result = compare_pads(b"", [], [], 0.08)
@@ -167,6 +188,15 @@ class FitPadMixTest(unittest.TestCase):
             self.assertEqual(solution["candidates"], [{"level": 72, "pan": 50, "tune": -4}])
             with self.assertRaisesRegex(ValueError, "untransposed"):
                 compare_pads(b"", [], [], 0.08, fit_tune=True)
+            with self.assertRaisesRegex(ValueError, "untransposed"):
+                compare_pads(b"", [], [], 0.08, rank_tune=True)
+            dry["pad_properties"]["percussion"]["42"] = 0
+            result = compare_pads(b"", [], [], 0.08, rank_tune=True)
+            solution, = result["takes"][0]["comparisons"]
+            self.assertEqual(solution["retake_tunings"][0]["tune"], 0)
+            self.assertNotIn("candidates", solution)
+            with self.assertRaisesRegex(ValueError, "separately"):
+                compare_pads(b"", [], [], 0.08, rank_tune=True, fit_decay=True)
 
     def test_rejects_a_different_decay_at_the_same_alignment(self):
         import numpy as np
