@@ -265,7 +265,7 @@ Drum and percussion use key 64. Bass uses the played note. Template links
 can produce audio even when a factory assignment is missing. Verify the
 mapped targets separately against independent hardware recordings.
 
-Use `--mapped-from` to capture only the playable combinations of program,
+Use `--mapped-from` to capture explicitly mapped combinations of program,
 layer, pad, note and velocity. The plan and extracted manifest carry the
 image digest. For example, generate a dry bass holdout, record and extract
 it using the capture procedure, then rerun the image audit with the
@@ -285,6 +285,23 @@ MIDI program selection and note events, capture plan, recording hashes,
 take quality and byte equality of each clip with its raw stereo window.
 An accepted session establishes recording provenance. Compare its audio
 with the firmware separately.
+
+Use `--shared-from` instead of `--mapped-from` to isolate provisional
+assignments. `--pad-gate-ms` sets the time to Note Off for drum and
+percussion pads, defaulting to 250 ms. It leaves bass timing unchanged.
+Keep at least 750 ms after Note Off in each selected layer's window.
+
+```sh
+python3 tools/preset_capture.py build/local/captures/shared-203 45 62 63 70 73 \
+    --shared-from build/local/factory-program-coverage.json \
+    --profile bypass --layer drum --pad 6 --pad-gate-ms 450 --window-ms 3500
+```
+
+For `preset-indexed` sessions the audit also checks the SysEx commands
+for effects bypass, pad and sound selection and dry controls before
+the attack. Subsequent strikes can reuse a selection until the next
+program change. These checks establish what the event list requested.
+An independent hardware comparison is still needed to identify sounds.
 
 To record just the pending targets in a batch, pass the audit report to
 `--pending-from`. Select the same programs and velocities as the batch.
@@ -1857,6 +1874,54 @@ Both rounds recorded at 44.1 kHz and 1,024 frames with zero XRuns,
 dropped MIDI events, clipped takes or unfinished tails. JACK reported
 a memory lock warning. Both restoration checks found 64 frames, four
 routes and input 5/6 preamp settings 28/28.
+
+### Five additional pad pairs
+
+Freeze the [992-record bank](sound-rom.md#five-further-pairs-of-pad-sounds)
+before comparison. Use MIDI channel 10 and velocities 48, 80 and 112.
+For each pair, select both indices separately on the same temporary
+pad, with dry settings and two strikes per velocity. In a separate
+pass leave the preset pad controls intact, bypass the master effects
+and use a 450 ms gate. Retain the same window length in both passes.
+The table gives the dry reference location and gate. Compare each
+pair of hardware recordings at the same velocity and repeat after
+fractional onset alignment. Report the lowest full-clip channel
+correlation and the largest audible 50 ms level difference.
+
+| Indices | Program and pad | Gate ms | Window ms | Minimum correlation | Maximum dB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 149, 150 | 84 drum 9 | 500 | 1,400 | 0.99906 | 0.051 |
+| 203, 204 | 45 drum 6 | 2,600 | 3,500 | 0.99929 | 0.063 |
+| 216, 218 | 74 drum 6 | 1,350 | 2,250 | 0.99957 | 0.116 |
+| 404, 406 | 47 drum 11 | 2,850 | 3,750 | 0.99916 | 0.172 |
+| 437, 439 | 45 percussion 12 | 650 | 1,550 | 0.99547 | 0.103 |
+
+Replay the MIDI byte stream through firmware 1.02 with Blackfin
+`2d42bd4`. Use the same SPORT calibration, fractional alignment and
+audible windows as for indices 408 and 411. Compare the dry takes and
+the 21 preset pads separately.
+
+| Maximum absolute error | 60 dry indexed | 63 bypassed preset |
+| --- | ---: | ---: |
+| Attack RMS | 0.175 dB | 0.174 dB |
+| Dominant attack octave | 0.061 dB | 0.062 dB |
+| Whole note RMS | 0.157 dB | 0.157 dB |
+| Audible 50 ms windows | 0.351 dB | 0.757 dB |
+
+No alignment reached the 264-frame limit. Minimum attack correlations
+were 0.98473 for indexed playback and 0.98491 for preset playback.
+The dry hits had already faded below threshold by Note Off. The largest
+post-gate preset difference was 0.720 dB. All comparisons passed these
+level and band checks. The measurements leave the original factory
+index, untested velocities, stock effects and absolute latency open.
+
+The 123 WAVs had distinct hashes with no overlap with the six fitted
+sources. Regenerating all 16 plans reproduced their MIDI events,
+including sound selection. The ROM audit checked the raw windows and
+the rebuilt image digest. The takes used 44.1 kHz and 1,024 frames.
+There were zero XRuns, dropped MIDI events, clipped takes or unfinished
+tails. JACK reported a memory lock warning. The final check confirmed
+64 frames, four routes and preamp settings 28/28.
 
 ### Factory pad measurements for programs 29–99
 

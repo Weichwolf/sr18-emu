@@ -177,6 +177,23 @@ class PresetCaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no pending"):
             acquisition(*args, pending=set())
 
+    def test_long_pad_gate_changes_only_pad_note_offs(self):
+        args = ([45], {"drum": 10, "percussion": 10, "bass": 1}, [6], [52], [80, 112],
+                2, 3350, 650, 0, ["drum", "percussion", "bass"])
+        original, old = acquisition(*args, bypass_effects=True)
+        events, plan = acquisition(*args, bypass_effects=True, pad_gate_ms=2600)
+        self.assertEqual([e for e in original if e[2] != 0x89], [e for e in events if e[2] != 0x89])
+        for before, take in zip(old["takes"], plan["takes"], strict=True):
+            gate = 650 if take["layer"] == "bass" else 2600
+            self.assertEqual(take["note_off_frame"] - take["midi_frame"], RATE * gate // 1000)
+            self.assertEqual(before | {"note_off_frame": take["note_off_frame"]}, take)
+            self.assertIn((take["note_off_frame"], 3, 0x80 + take["channel"] - 1, take["note"], 0), events)
+        for invalid in (0, -1, 2601):
+            with self.assertRaisesRegex(ValueError, "750 ms"):
+                acquisition(*args, pad_gate_ms=invalid)
+        with self.assertRaisesRegex(ValueError, "750 ms"):
+            acquisition(*args, layer_windows_ms={"percussion": 3349}, pad_gate_ms=2600)
+
     def test_layer_windows_preserve_tails_and_schedule_the_next_note(self):
         args = ([15], {"drum": 10, "percussion": 10, "bass": 1}, [1], [52], [80],
                 1, 2550, 650, 0, ["drum", "percussion", "bass"])

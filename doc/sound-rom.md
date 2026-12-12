@@ -1074,6 +1074,65 @@ cases separately with `preset_capture.py --shared-from REPORT`.
 `--mapped-from` continues to select only mapped cases.
 See the [hardware comparison](qualification.md#percussion-pad-7-at-indices-408-and-411).
 
+### Five further pairs of pad sounds
+
+Start with the 998-record bank above. Keep both multisample numbers of
+each pair and the existing single-velocity layers at 48, 80 and 112.
+Replace their twelve D records with the six one-shots below. Use the
+lower index as a provisional representative in `shared_pcm_pads`.
+The separate velocity-112 take for 437 and 439 matters. On index 437
+the dry velocity-80 and velocity-112 attack correlations were only
+0.776 and 0.818 across the two windows.
+
+Use `tools/pad_source.py` on the indexed dry WAVs. It starts 44 capture
+frames before the detected onset and reads only the held interval.
+It fits the SR-18 linear interpolation model, sharing one onset across
+stereo channels. The default averages left and right before fitting.
+For S203V080 pass `--stereo` to preserve both channels. Use 36,000 Hz
+for these fitted sources and gain 8.264416361832138 dB for velocity
+80 or 5.341612341406989 dB for velocity 112. The storage rate fits
+the available ROM space. Capture and output remain at 44,100 Hz.
+
+| PCM | Indices | Frames per channel | Extracted WAV SHA-256 |
+| --- | --- | ---: | --- |
+| S149V080 | 149, 150 | 11,160 | `68043d91593e2deeeac5ea57a51b30a2569898599de434d1a1a3999525e6cf1a` |
+| S203V080 | 203, 204 | 90,000 | `b6ca015fefb6a3cc445c2f1c6ff7362b7a1bc1797459e1f0e829d40b87039113` |
+| S216V080 | 216, 218 | 44,280 | `4485437845a0c2b68fec97b8234677518a4255e509a2bf900bdb7d23a29aa528` |
+| S404V080 | 404, 406 | 97,920 | `ae2dd0e4c306518e0e8482e61355919239923634fb5584508883eaebc2c6b30b` |
+| S437V080 | 437, 439 | 20,880 | `4dd8d706e7476e46ec65ba02d3da4cfece0dc0e4f7c3e77b11adce42e16ff540` |
+| S437V112 | 437, 439 | 20,880 | `f48600a170776951dd70c7c26e42b6c559fefdfaadd0c76bf507aaa674a1d341` |
+
+For example, use the full S203V080 digest in the second argument.
+The tool prints a sample entry for the local build plan.
+
+```sh
+python3 tools/pad_source.py "$manifest" "$digest" build/local/S203V080.wav \
+    --rate 36000 --frames 90000 --gain-db 8.264416361832138 --stereo
+```
+
+Use pad Attack 0, Decay 99, filter frequency 99, output 0, EQ 0 and
+effect send 0. The rows below give the fitted level, pan and tune for
+each program. Drum and percussion pad numbers start at one.
+
+| Pair | Layer | Pad | Program / level / pan / tune |
+| --- | --- | ---: | --- |
+| 149, 150 | Drum | 9 | 84/80/50/0 |
+| 203, 204 | Drum | 6 | 45/44/45/0, 62/39/33/0, 63/48/24/0, 70/54/33/0, 73/40/50/0 |
+| 216, 218 | Drum | 6 | 74/81/50/0, 85/88/24/0 |
+| 404, 406 | Drum | 11 | 47/80/59/0, 80/75/61/0 |
+| 437, 439 | Percussion | 5 | 99/93/50/0 |
+| 437, 439 | Percussion | 6 | 47/92/50/0, 48/97/50/0, 53/99/50/0, 71/75/50/0, 72/90/50/−2, 76/89/50/0, 77/97/50/−2 |
+| 437, 439 | Percussion | 12 | 45/99/68/0, 73/80/67/0, 74/99/63/0 |
+
+Build with zero-crossing alignment. All six packed samples retain
+the listed lengths and zero endpoints with no loop. All 986 retained
+records match by name and bytes, including the original loop data.
+The 992-record image has 16,168 unused bytes and SHA-256
+`5d66ad1efe0d68ee09fa9ba62dba0ffd470e3d8c0c2fdf230fdede45d35ff1c8`.
+The 8,100 targets include 5,929 mapped, 129 provisional, 1,878 without
+an explicit assignment and 164 missing layers. See the
+[comparison with hardware](qualification.md#five-additional-pad-pairs).
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.
