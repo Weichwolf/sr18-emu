@@ -8,6 +8,35 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the pad mix fitter")
 class FitPadMixTest(unittest.TestCase):
+    def test_assignment_candidates_require_unique_sound_and_complete_bypass_consensus(self):
+        from fit_pad_mix import assignment_candidates
+
+        key = dict(program=32, layer="drum", pad=7)
+        controls = dict(level=74, pan=25, tune=-2, decay=68)
+        row = dict(key, profile="preset-bypass", note=48, candidates=[controls], matched=2,
+                   unmatched_sha256=[], conflict=False)
+        levels = dict(firmware_sha256="abc", assignments=[
+            dict(key, layer="bass", gain_compatible_indices=[612]),
+            dict(key, layer="percussion", gain_compatible_indices=[412]),
+            dict(key, gain_compatible_indices=[213])])
+        report = dict(firmware_sha256="abc", consensus=[row, dict(row, profile="stock")])
+        self.assertEqual(assignment_candidates(report, levels), [dict(key, note=48, index=213, controls=controls)])
+        for update in (dict(candidates=[]), dict(candidates=[controls, dict(controls, decay=69)]),
+                       dict(unmatched_sha256=["missing"]), dict(matched=0), dict(conflict=True), dict(profile="stock")):
+            self.assertEqual(assignment_candidates(dict(report, consensus=[row | update]), levels), [])
+        for indices in ([], [213, 214]):
+            ambiguous = dict(levels, assignments=[dict(key, gain_compatible_indices=indices)])
+            self.assertEqual(assignment_candidates(report, ambiguous), [])
+        with self.assertRaisesRegex(ValueError, "different firmware"):
+            assignment_candidates(report, dict(levels, firmware_sha256="other"))
+        with self.assertRaisesRegex(ValueError, "multiple bypass notes"):
+            assignment_candidates(dict(report, consensus=[row, dict(row, note=49)]), levels)
+        for assignments, reason in ((levels["assignments"][:-1], "missing kit"),
+                                    (levels["assignments"] * 2, "duplicate kit"),
+                                    ([dict(key, gain_compatible_indices=[True])], "invalid sound")):
+            with self.assertRaisesRegex(ValueError, reason):
+                assignment_candidates(report, dict(levels, assignments=assignments))
+
     def test_retake_tuning_ignores_gain_and_inactive_channels(self):
         import numpy as np
         from fit_pad_mix import rank_tunes

@@ -382,6 +382,44 @@ def pad_consensus(takes):
     return results
 
 
+def assignment_candidates(report, levels):
+    """Join unique sound and control fits without treating partial evidence as consensus."""
+    if levels["firmware_sha256"] != report["firmware_sha256"]:
+        raise ValueError("kit levels and pad controls use different firmware")
+
+    def key(row):
+        return row["program"], row["layer"], row["pad"]
+
+    indices = {}
+    for row in levels["assignments"]:
+        if row["layer"] == "bass":
+            continue
+        target = key(row)
+        if target in indices:
+            raise ValueError(f"duplicate kit assignment for {target}")
+        choices = row["gain_compatible_indices"]
+        if not isinstance(choices, list) or any(type(i) is not int or not 0 <= i < 1500 for i in choices):
+            raise ValueError(f"invalid sound indices for {target}")
+        indices[target] = choices
+
+    candidates = []
+    seen = set()
+    for row in report["consensus"]:
+        if row["profile"] != "preset-bypass":
+            continue
+        target = key(row)
+        if target in seen:
+            raise ValueError(f"multiple bypass notes for {target}")
+        seen.add(target)
+        if target not in indices:
+            raise ValueError(f"missing kit assignment for {target}")
+        if (len(indices[target]) == 1 and len(row["candidates"]) == 1 and row["matched"]
+                and not row["unmatched_sha256"] and not row["conflict"]):
+            candidates.append({"program": row["program"], "layer": row["layer"], "pad": row["pad"],
+                               "note": row["note"], "index": indices[target][0], "controls": row["candidates"][0]})
+    return candidates
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("firmware", type=Path)
@@ -409,7 +447,10 @@ def main():
                         help="Run both gain and both decay fits on bypassed observations at the recorded tuning")
     parser.add_argument("--consensus", action="store_true",
                         help="Report common pad controls across matched observations and list unmatched takes")
+    parser.add_argument("--kit-levels", type=Path, help="Join bypass consensus with a fit_kit_levels.py report")
     args = parser.parse_args()
+    if args.kit_levels and not args.consensus:
+        parser.error("--kit-levels requires --consensus")
     if args.rank_tune and args.consensus:
         parser.error("retake suggestions cannot be used for control consensus")
     if args.all_windows and any((args.rank_tune, args.fit_tune, args.fit_decay, args.short_attack, args.short_decay)):
@@ -426,6 +467,10 @@ def main():
                          dry_targets_only=args.dry_targets_only, **options)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
+        if args.kit_levels:
+            evidence = args.kit_levels.read_bytes()
+            result["assignment_candidates"] = assignment_candidates(result, json.loads(evidence))
+            result["kit_levels_sha256"] = sha256(evidence).hexdigest()
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

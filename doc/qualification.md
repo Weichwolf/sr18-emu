@@ -5603,3 +5603,58 @@ attacks on the JACK frame timeline. A missing attack fails the run.
 All runs received all 28 MIDI events and needed zero preparation periods.
 JACK reported a memory lock warning. Even the third run missed audio
 periods and had XRuns. None passes live qualification.
+
+### Independent pad checks for programs 29–36
+
+Use firmware 1.02 and Blackfin `6a3d4c1`. Record the SR-18 at 44.1 kHz
+on OCTA-CAPTURE inputs 5 and 6, both at gain index 28. Keep the
+60 tuned identification takes and 118 decay test strikes separate
+from the verification audio. Replay the same effects-bypassed MIDI
+events through the firmware, with velocities 48, 80 and 112 and a
+250 ms gate. Invert the emulator polarity and apply the fixed +12 dB
+calibration before onset detection. Align to 1/16 of a frame.
+
+Count an error above 0.5 dB over the note as R, above 1 dB in any
+audible 50 ms window as W, and above 1.5 dB in a dominant octave
+in either of the first two 60 ms windows as B. A dash means all
+three checks passed. The tables list only pads with failures.
+
+The 17 constant-gain assignments in `49a1818f` passed 43 of 51
+independent strikes. Twelve pads passed at all three velocities.
+Note level passed 50 times, window level 46 and octave level 46.
+
+| Program | Layer and pad | Index | 48 | 80 | 112 |
+| --- | --- | ---: | --- | --- | --- |
+| 31 | drum 2 | 141 | – | – | W |
+| 31 | drum 11 | 361 | – | W | RW |
+| 32 | percussion 12 | 464 | – | – | WB |
+| 33 | drum 4 | 175 | B | B | B |
+| 34 | percussion 12 | 464 | – | – | WB |
+
+At velocity 112 the emulator ran out of sound around 1,200 ms on
+program 31 drum pad 11 while the measured hardware tail was still
+audible by the test threshold. The 132.02 dB difference measures a
+near-silent emulator window against this faint tail. Program 33
+drum pad 4 reached 14.09 dB octave error. Both occurrences of index
+464 narrowly exceeded the octave limit at velocity 112.
+
+For program 34 drum pad 8, the first 60 ms of the emulator signal
+exceed the measured hardware level by 5.09 to 5.12 dB across both
+channels and all three velocities. Attack correlations exceed 0.998.
+Index 297 uses the extended velocity-127 record and a velocity-to-start
+depth of 6. Preserve the earlier dry calibration and investigate the
+gain difference separately from the decay comparison.
+
+The 15 decay assignments in `e5f22d86` passed 42 of 45 independent
+strikes. Fourteen pads passed at all three velocities.
+
+| Program | Layer and pad | Index | 48 | 80 | 112 |
+| --- | --- | ---: | --- | --- | --- |
+| 34 | drum 8 | 297 | RWB | RWB | RWB |
+
+Across both images 85 of 96 strikes and 26 of 32 pads passed these
+three checks. All 16 recording sessions at 1,024 frames reported
+zero XRuns and zero dropped MIDI events. All 274 takes had usable
+attacks and complete hardware tails. Restore 64 frames after capture.
+These comparisons leave stock effects, other velocities, all-kit
+qualification and live execution open.

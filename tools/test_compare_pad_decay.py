@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Verify paired measurements and conservative decay selection."""
+
+from importlib.util import find_spec
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+import wave
+
+
+@unittest.skipUnless(find_spec("numpy"), "NumPy is required for decay matching")
+class DecayTest(unittest.TestCase):
+    def test_both_velocities_must_resolve_the_same_code(self):
+        from compare_pad_decay import select
+
+        scores = [dict(velocity=v, decay=c, attack=.995, rms_error_db=error)
+                  for v in (64, 96) for c, error in [(70, .02), (71, .12)]]
+        self.assertEqual(select(scores), 70)
+        self.assertIsNone(select(scores[:2]))
+        for update in (dict(attack=.994), dict(rms_error_db=.03), dict(rms_error_db=None)):
+            self.assertIsNone(select([scores[0] | update, *scores[1:]]))
+        for error in (.08, .001):
+            self.assertIsNone(select([*scores[:3], scores[3] | dict(rms_error_db=error)]))
+
+    def test_long_stereo_comparison(self):
+        import numpy as np
+        from capture_audio import file_hash, PRE_ROLL, RATE
+        from compare_pad_decay import analyze
+
+        rng = np.random.default_rng(12)
+        samples = []
+        manifest = dict(sample_rate_hz=RATE, octa_inputs=[5, 6], channels=2, pcm_bits=24, xruns=0,
+                        dropped_midi_events=0, profile="preset-decay-test", samples=samples,
+                        effect_properties={"1": 0, "20": 0, "26": 0})
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "manifest.json"
+            for velocity in (64, 96):
+                source = rng.normal(0, 100000, (RATE, 2))
+                for code in (None, 70, 71):
+                    signal = source.copy()
+                    if code == 71:
+                        signal[RATE // 3:] *= .8
+                    signal += rng.normal(0, 1, signal.shape)
+                    raw = signal.astype("<i4").view("u1").reshape(-1, 4)[:, :3].tobytes()
+                    wav = path.parent / f"{velocity}-{code}.wav"
+                    with wave.open(str(wav), "wb") as stream:
+                        stream.setparams((2, 3, RATE, 0, "NONE", "not compressed"))
+                        stream.writeframes(bytes(6 * PRE_ROLL) + raw)
+                    samples.append(dict(program=3, layer="drum", pad=2, note=38, velocity=velocity,
+                                        test_decay=code, usable=True, midi_frame=0, note_off_frame=RATE,
+                                        frames=PRE_ROLL + RATE, file=wav.name, sha256=file_hash(wav)))
+            path.write_text(json.dumps(manifest))
+            self.assertEqual(analyze(path)["pads"][0]["decay"], 70)
+            samples.pop()
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "both velocities"):
+                analyze(path)

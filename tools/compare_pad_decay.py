@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Compare a factory pad with temporary decay edits on the same hardware."""
+
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import wave
+
+import numpy as np
+
+from capture_audio import RATE, file_hash, validate_manifest
+from match_preset_audio import ALIGNMENT, CLIP_FRAMES, ReferenceAudio, load_attack
+from pad_decay_capture import VELOCITIES
+
+WIDTH = RATE // 20
+FRAMES = 10 * WIDTH + 2 * ALIGNMENT
+
+
+def compare(factory, edited):
+    shift, attack, *_ = ReferenceAudio([factory[:CLIP_FRAMES]]).compare(edited[:CLIP_FRAMES], fractional=True)
+
+    def levels(signal, start):
+        blocks = signal[start:start + WIDTH * 10].reshape(10, WIDTH, 2)
+        return np.std(blocks, axis=1, dtype=np.float64)
+
+    reference = levels(factory, ALIGNMENT + round(float(shift[0])))
+    test = levels(edited, ALIGNMENT)
+    active = reference >= 10 ** (-65 / 20)
+    count = int(active.sum())
+    error = None
+    if count >= 4 and np.all(test[active] > 0):
+        delta = 20 * np.log10(test[active] / reference[active])
+        error = float(np.sqrt(np.mean(delta ** 2)))
+    return dict(attack=float(attack[0]), bins=count, rms_error_db=error)
+
+
+def select(scores):
+    winners = set()
+    for velocity in VELOCITIES:
+        rows = [row for row in scores if row["velocity"] == velocity]
+        if len(rows) < 2 or any(row["rms_error_db"] is None for row in rows):
+            return None
+        best, second = sorted(rows, key=lambda row: row["rms_error_db"])[:2]
+        if (best["attack"] < .995 or best["rms_error_db"] >= .03
+                or 4 * best["rms_error_db"] >= second["rms_error_db"]):
+            return None
+        winners.add(best["decay"])
+    return next(iter(winners)) if len(winners) == 1 else None
+
+
+def analyze(path):
+    manifest = json.loads(path.read_bytes())
+    validate_manifest(path, manifest)
+    if manifest["profile"] != "preset-decay-test" or manifest["effect_properties"] != {"1": 0, "20": 0, "26": 0}:
+        raise ValueError("expected effects-bypassed decay tests")
+    groups = defaultdict(lambda: defaultdict(dict))
+    seen = set()
+    for take in manifest["samples"]:
+        key = tuple(take[field] for field in ("program", "layer", "pad", "note"))
+        velocity, code = take["velocity"], take["test_decay"]
+        if code is not None and (type(code) is not int or not 0 <= code <= 99):
+            raise ValueError("invalid decay")
+        if (not take["usable"] or take["sha256"] in seen or velocity not in VELOCITIES
+                or take["note_off_frame"] - take["midi_frame"] < FRAMES or code in groups[key][velocity]):
+            raise ValueError(f"invalid or repeated decay take for {key}")
+        seen.add(take["sha256"])
+        groups[key][velocity][code], _ = load_attack(path, take, clip_frames=FRAMES)
+
+    pads = []
+    for (program, layer, pad, note), clips in sorted(groups.items()):
+        codes = set(clips[VELOCITIES[0]])
+        if None not in codes or len(codes) < 3 or codes != set(clips[VELOCITIES[1]]):
+            raise ValueError("both velocities need a factory strike and the same two or more edits")
+        scores = [dict(velocity=v, decay=c, **compare(clips[v][None], clips[v][c]))
+                  for v in VELOCITIES for c in sorted(codes - {None})]
+        pads.append(dict(program=program, layer=layer, pad=pad, note=note, scores=scores, decay=select(scores)))
+    return dict(manifest_sha256=file_hash(path), pads=pads)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    try:
+        print(json.dumps(analyze(parser.parse_args().manifest), indent=2, allow_nan=False))
+    except (ValueError, KeyError, OSError, wave.Error) as error:
+        parser.exit(1, f"{error}\n")
