@@ -2871,6 +2871,46 @@ Minimum channel correlation across the two 60 ms windows fell from
 0.899 to 0.876. This comparison leaves waveform fidelity, tonal pitch,
 relative onset, live timing and stock effects open.
 
+### Program 13 percussion tail recheck
+
+Compare the [candidate sources](sound-rom.md#program-13-percussion-tails-at-indices-142-and-524)
+with the previous assignments below. Use three separate hardware
+sessions with program 13, percussion pads 1 and 10, channel 10,
+master bypass, velocities 48, 80 and 112, two repeats, 250 ms gates
+and 2,000 ms windows. All 36 WAV hashes were distinct. All attacks
+were present with complete tails and no clipping. The OCTA-CAPTURE
+recorded inputs 5 and 6 at sensitivity 28/28, 44.1 kHz and 1,024
+frames with no XRuns or dropped MIDI events. JACK warned about
+memory locking. After each session verify the original 64 frames,
+four connections, rate and sensitivity.
+
+Use the first two sessions for development. Fitting index 142 with
+a 20 Hz high-pass removed the excess energy at 1,000 ms but attenuated
+the bass near 850 ms. Peak decay error reached 1.652 dB. At 9 Hz the
+worst error was 1.680 dB at 900 ms. Keep the previous waveform and
+taper only its end, with the small gain change described above.
+
+Freeze the image before the third session. Replay identical timed
+MIDI through firmware 1.02 for both images. Compare each pair with
+the same new hardware take using the same alignment, polarity, 12 dB
+correction, 50 ms decay windows and two 60 ms spectral windows as
+below. The table gives the worst absolute errors in dB across both
+repeats and all three velocities.
+
+| Pad | Image | Note RMS | Decay | First octave comparison | Second octave comparison | Passed |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Previous | 0.192 | 0.725 | 0.041 | 35.514 | 0/6 |
+| 1 | Revised | 0.167 | 0.121 | 0.025 | 8.691 | 0/6 |
+| 10 | Previous | 0.113 | 17.092 | 0.011 | 0.007 | 4/6 |
+| 10 | Revised | 0.313 | 0.681 | 0.211 | 0.202 | 6/6 |
+
+Pad 10 now passes these three checks. For pad 1 the residual is
+largest in the quiet right channel. On the first velocity-80 repeat
+the dominant 16 kHz octave in the second window measured approximately
+−99.8 dBFS on hardware and −108.2 dBFS in the emulator using a
+Hann window with power normalization. Keep all six spectral failures.
+The independent holdout does not cover stock effects or live timing.
+
 ### Program 13 percussion comparison
 
 Use 39 hardware takes to identify the [nine percussion assignments](sound-rom.md#program-13-percussion-assignments).
