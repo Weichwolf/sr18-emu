@@ -15,18 +15,55 @@ from sample_capture import write_plan
 from test_build_sound_rom import plan_fixture
 
 
+def kit_fixture(root):
+    plan = plan_fixture(root)
+    kit = bytearray(504)
+    kit[0:2] = bytes([95, 86])
+    kit[21] = 24
+    for offset in range(24, len(kit), 20):
+        kit[offset:offset + 3] = b"TWO"
+        kit[offset + 9] = 99
+    (root / "kit.bin").write_bytes(kit)
+    return plan
+
+
 class ProgramCoverageTest(unittest.TestCase):
+    def test_repacked_samples_follow_names_and_include_both_channel_planes(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = kit_fixture(root)
+            plan["programs"]["drum_percussion"][0]["pads"] = [{"slot": 1, "multisample_name": "TWO"}]
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps(plan))
+
+            def changes():
+                report = program_coverage(plan, root, iter([0]), iter([100, 101]), sample_baseline=baseline)
+                return report["sample_changes"]
+
+            # Removing the first directory entry also moves ZSTEREO from index 1 to 0.
+            plan["samples"].pop(1)
+            plan["multisamples"][1]["layers"][1]["sample"] = "ZSTEREO"
+            result = changes()
+            self.assertEqual(result["removed"], ["AMONO"])
+            self.assertEqual(result["modified"], [])
+            target, = result["targets"]
+            self.assertEqual((target["velocity"], target["before_samples"], target["after_samples"]),
+                             (101, ["AMONO"], ["ZSTEREO"]))
+
+            # Change only the right channel of the last frame in the new plan.
+            payload = bytearray((root / "stereo.wav").read_bytes())
+            payload[-1] ^= 1
+            altered = root / "altered.wav"
+            altered.write_bytes(payload)
+            plan["samples"][0].update(wav=altered.name, sha256=file_hash(altered))
+            result = changes()
+            self.assertEqual(result["modified"], ["ZSTEREO"])
+            self.assertEqual([row["velocity"] for row in result["targets"]], [100, 101])
+
     def test_shared_pcm_preserves_ambiguity_and_requires_matching_controls(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            plan = plan_fixture(root)
-            kit = bytearray(504)
-            kit[0:2] = bytes([95, 86])
-            kit[21] = 24
-            for offset in range(24, len(kit), 20):
-                kit[offset:offset + 3] = b"TWO"
-                kit[offset + 9] = 99
-            (root / "kit.bin").write_bytes(kit)
+            plan = kit_fixture(root)
             plan["programs"]["drum_percussion"][0]["pads"] = [
                 {"slot": 19, "multisample_name": "TWO"}]
             plan["multisamples"][0] = plan["multisamples"][1] | {"name": "OTHER"}
@@ -112,14 +149,7 @@ class ProgramCoverageTest(unittest.TestCase):
     def test_explicit_slots_and_layer_ranges(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            plan = plan_fixture(root)
-            kit = bytearray(504)
-            kit[0:2] = bytes([95, 86])
-            kit[21] = 24
-            for offset in range(24, len(kit), 20):
-                kit[offset:offset + 3] = b"TWO"
-                kit[offset + 9] = 99
-            (root / "kit.bin").write_bytes(kit)
+            plan = kit_fixture(root)
             plan["programs"]["drum_percussion"][0]["pads"] = [
                 {"slot": 1, "level": 84},
                 {"slot": 2, "multisample_name": "GAP"},
