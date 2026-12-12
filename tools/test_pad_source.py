@@ -14,6 +14,29 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_tail_refit_checks_both_attack_windows_in_every_channel(self):
+        import numpy as np
+        from pad_source import verify_attack
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "reference.wav"
+            pcm = np.arange(300, dtype="<i2").reshape(-1, 2)
+            with wave.open(str(path), "wb") as source:
+                source.setparams((2, 2, 1000, 0, "NONE", "uncompressed"))
+                source.writeframes(pcm.tobytes())
+            pcm[120:] = 0
+            verify_attack(pcm, 1000, path)
+            for frame, channel in ((0, 0), (119, 1)):
+                changed = pcm.copy()
+                changed[frame, channel] += 1
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    verify_attack(changed, 1000, path)
+            for candidate, rate in ((pcm[:, :1], 1000), (pcm, 2000)):
+                with self.assertRaisesRegex(ValueError, "format"):
+                    verify_attack(candidate, rate, path)
+            with self.assertRaisesRegex(ValueError, "need 120 ms"):
+                verify_attack(pcm[:119], 1000, path)
+
     def test_local_tail_correction_preserves_attack_and_channel_timing(self):
         import numpy as np
         from pad_source import remove_tail_offset

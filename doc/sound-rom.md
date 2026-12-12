@@ -4810,3 +4810,75 @@ The aligned image
 has 818 bytes free. The 14 modified PCM records affect 310 anchor
 targets. The decay edits also affect velocity 112 on programs 18 and
 98. See [qualification](qualification.md) for the hardware comparison.
+
+### Drum tail and Note Off reconstruction
+
+Start from `f238c711`. When rebuilding an indexed anchor, pass the
+previous fitted WAV to `tools/pad_source.py --preserve-attack`.
+After all corrections and before creating the output file, this
+compares both 60 ms attack windows byte for byte at the storage rate.
+The check includes both channels for stereo samples. A trial with the
+velocity 80 gain applied to D432V112 changed 910 PCM values in the
+attack and increased the rendered level by 2.93 dB. Use the gain
+derived from the measured velocity 112 transfer instead.
+
+Fit the following anchors from the dry take with the indicated SHA-256
+prefix. Use `--anchor-ms` and `--rate` as listed. Pass `--stereo` for
+1 and 83. Use `--gain-db 13.464995931538521` at velocity 80 and
+`--gain-db 10.54219191111337` at 112. Keep the existing plan gain
+of −5.200579569706381 dB and use the full prepared file.
+
+| Index | Velocity | Dry SHA-256 prefix | Duration ms | Rate Hz |
+|---:|---:|---|---:|---:|
+| 1 | 80 | be0249964607e266 | 1110 | 4450 |
+| 58 | 80 | 0c135641f3bd0d7a | 685 | 4450 |
+| 83 | 80 | 23d2827e0f84482e | 490 | 12500 |
+| 104 | 80 | 2c00ada171cb0699 | 1220 | 22000 |
+| 432 | 112 | 10d92e19578f3bb3 | 660 | 7600 |
+| 472 | 80 | e8405bd80152e99b | 500 | 9825 |
+| 475 | 80 | 8f099d7743f3b040 | 400 | 4450 |
+| 478 | 80 | bd72446eed45734c | 530 | 30000 |
+
+Supply the following linked `--gain-point` pairs in ms and dB.
+These are empirical corrections to the reconstructed decay envelope.
+They do not identify the original ROM coefficients.
+
+| Index | Points |
+|---:|---|
+| 1 | (0, 0), (792, 0), (810, −1.1), (846, −1.1), (865, −2), (889, −2), (907, −0.2) |
+| 58 | (0, 0), (490, 0), (510, −0.8), (545, −0.8), (565, 0) |
+| 83 | (0, 0), (365, 0), (400, −0.35), (438, −0.35), (455, 0.2) |
+| 104 | (0, 0), (1035, 0), (1060, −1.45), (1150, −1.3) |
+
+Set the channel count of D131V080 and D152V080 to one. Retain their
+source files. The standard deviations of the original packed channels
+relative to their mean are −88.2 and −88.9 dBFS respectively. This
+reclaims 19,092 bytes. The first trial used 510 ms on index 472 and
+the original pad decays. Its SHA-256 is
+`dfcf8efac1f961679de5236db0cb7c534bf95d7ebcb9305eed97870f84f09ded`.
+
+Apply decay 99 to the following pads. Each previously had decay 0 and
+stopped early when tested with a 100 ms MIDI gate. The hardware still
+had audible energy at least 150 ms after Note Off. The change models
+this response without claiming the original parameter value.
+
+| Program | Drum pads | Percussion pads |
+|---:|---|---|
+| 00, 02 | 1 | — |
+| 24 | 1, 2 | — |
+| 29 | — | 4 |
+| 34 | 3 | — |
+| 39 | 8 | 12 |
+| 51 | 11 | — |
+| 85 | — | 4, 5 |
+| 89 | — | 3, 4 |
+| 95 | 1 | — |
+| 98 | 8, 12 | — |
+| 99 | 10, 11 | — |
+
+Verify these 18 byte edits independently before shortening 472 to
+500 ms. The final aligned image is
+`d4081faf873686add46ba0c946d76845afce0f3c7ff36047310efbec1dd3a0a8`
+with 2,386 bytes free. All ten modified sample records have zero first
+and last frames on every channel. Relative to `f238c711` they affect
+74 standard targets without changing any of the 8,100 mappings.
