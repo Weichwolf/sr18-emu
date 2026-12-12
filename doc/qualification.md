@@ -1663,6 +1663,60 @@ to 0.359 dB. All nine hardware takes were usable, with zero XRuns and
 zero lost MIDI events. JACK returned to 44.1 kHz and 64 frames with
 four connections and both input sensitivities at 28.
 
+### Bass velocities from different anchors
+
+Use the bank beginning `b56429ab` and the
+[discrete velocity screen](sound-rom.md#testing-discrete-bass-velocities).
+For each request use the archived dry indexed takes at MIDI key 60,
+including repeats. In program 31 the existing key-60 layer uses a
+key-52 root. Copy its original root and playback settings.
+
+| Program | Index | Anchor | Added velocities |
+| --- | ---: | ---: | --- |
+| 01 | 602 | 112 | 48, 80 |
+| 02 | 603 | 112 | 48, 80 |
+| 06 | 619 | 48 | 80 |
+| 08 | 606 | 112 | 48, 80 |
+| 31 | 611 | 80 | 48 |
+
+All eleven indexed comparisons reached 0.99932 correlation in both
+60 ms windows with at most 0.018 dB channel gain error. At index 619,
+velocity 112 gave correlations of 0.762 and 0.814 against 48 with
+6.424 dB channel gain error. Leave that slot open.
+
+The batch and individual requests produced identical plans and
+evidence. Rebuild with zero crossings. The resulting SHA-256 is
+`8bbec9e7d317bb871276aabb1dcda0189ebf9c509763f4bc20eadff007091952`.
+All 999 sample records retained identical headers, offsets and PCM.
+Exactly eight grid positions changed from missing layers to explicit
+mappings. The grid now has 5,913 mappings including 702 bass positions,
+180 missing layers and 2,007 positions without explicit assignments.
+
+Freeze the image and play all eight added velocities and five anchors
+as dry preset notes. Use gates of 1,150 and 1,850 ms with identical Note
+On schedules and 4,500 ms capture windows. Replay the same events under
+firmware 1.02 with Blackfin `07cc9dd`.
+
+All 26 fresh takes produced firmware audio. Maximum whole-note RMS
+error was 0.170 dB and sustained pitch error was at most 0.313 cent.
+Across both attack windows the minimum channel correlation reached
+0.99729. The largest RMS and dominant octave errors were 0.209 and
+0.184 dB respectively. All held 50 ms windows stayed within 0.553 dB.
+
+Nine of 26 full decays met the 1 dB limit, including eight of the
+16 newly assigned notes across both gates. Every failure peaked at
+Note Off. Program 06 at velocity 80 had the largest error of 10.160 dB
+at the longer gate. Compare the short and long controls separately
+for each path using `release_audio.measure_paired_release`. Four of
+13 paired crossings agreed within 1 ms. The median absolute error was
+2.404 ms and the maximum was 3.379 ms.
+
+The hardware recordings had distinct hashes from the indexed inputs.
+All 26 matched the planned MIDI and raw windows, with complete tails,
+no clipping, zero XRuns and no dropped MIDI events at 44.1 kHz and
+1,024 frames. JACK reported a memory lock warning. The final check
+confirmed 64 frames, four routes and both sensitivities at 28.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

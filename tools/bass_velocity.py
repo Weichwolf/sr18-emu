@@ -147,7 +147,7 @@ def screen_transition(paths, index, note, anchors, boundary):
     return evidence
 
 
-def _add_layers(plan, index, note, anchor, velocities, paths):
+def _add_layers(plan, output, index, note, anchor, velocities, paths):
     if (type(index) is not int or type(note) is not int
             or not 0 <= index < len(plan["multisamples"]) or not 0 <= note <= 127):
         raise ValueError("invalid multisample index or note")
@@ -157,18 +157,18 @@ def _add_layers(plan, index, note, anchor, velocities, paths):
     voice = plan["multisamples"][index]
     if voice["kind"] != "bass":
         raise ValueError("expected a bass multisample")
-    layers = voice["layers"]
+    layers = output["multisamples"][index]["layers"]
     if len(layers) + len(velocities) > LAYER_COUNT:
         raise ValueError("insufficient layer slots")
 
-    def selected(velocity):
-        return [layer for layer in layers if layer["keys"][0] <= note <= layer["keys"][1]
+    def selected(candidates, velocity):
+        return [layer for layer in candidates if layer["keys"][0] <= note <= layer["keys"][1]
                 and layer["velocity"][0] <= velocity <= layer["velocity"][1]]
 
-    sources = selected(anchor)
+    sources = selected(voice["layers"], anchor)
     if len(sources) != 1 or not 1 <= sources[0].get("level", 99) <= 99:
         raise ValueError("expected one playable anchor layer")
-    if any(selected(v) for v in velocities):
+    if any(selected(layers, v) for v in velocities):
         raise ValueError("a requested note and velocity is already assigned")
     evidence = screen(paths, index, note, anchor, velocities)
     single = len(layers) == 1
@@ -182,29 +182,33 @@ def _add_layers(plan, index, note, anchor, velocities, paths):
 
 def candidate(plan, index, note, anchor, velocities, paths):
     output = deepcopy(plan)
-    evidence = _add_layers(output, index, note, anchor, velocities, paths)
+    evidence = _add_layers(plan, output, index, note, anchor, velocities, paths)
     return output, evidence
 
 
 def batch_candidate(plan, anchor, requests, directory):
-    """Use one fixed anchor so proposed layers cannot become sources within a batch."""
+    """Resolve anchors against the input plan and check overlaps against the growing output."""
     if not isinstance(requests, list) or not requests:
         raise ValueError("expected a nonempty list of bass velocity requests")
     output = deepcopy(plan)
     evidence = []
+    fields = {"index", "note", "velocities", "manifests"}
+    if anchor is None:
+        fields.add("anchor")
     for number, request in enumerate(requests, 1):
-        if (not isinstance(request, dict) or set(request) != {"index", "note", "velocities", "manifests"}
+        if (not isinstance(request, dict) or set(request) != fields
                 or not isinstance(request["velocities"], list)
                 or not isinstance(request["manifests"], list) or not request["manifests"]
                 or not all(isinstance(p, str) and p for p in request["manifests"])):
             raise ValueError(f"invalid bass velocity request {number}")
         index, note = request["index"], request["note"]
+        source = request["anchor"] if anchor is None else anchor
         paths = [directory / p for p in request["manifests"]]
         try:
-            rows = _add_layers(output, index, note, anchor, request["velocities"], paths)
+            rows = _add_layers(plan, output, index, note, source, request["velocities"], paths)
         except ValueError as error:
             raise ValueError(f"request {number}, index {index}, note {note}: {error}") from error
-        evidence.extend(dict(row, index=index, note=note, anchor=anchor) for row in rows)
+        evidence.extend(dict(row, index=index, note=note, anchor=source) for row in rows)
     return output, evidence
 
 
@@ -215,7 +219,7 @@ def main():
     parser.add_argument("--batch", type=Path, help="JSON list of index, note, velocities and manifests")
     parser.add_argument("--index", type=int)
     parser.add_argument("--note", type=int)
-    parser.add_argument("--anchor", type=int, required=True)
+    parser.add_argument("--anchor", type=int, help="Source velocity. Omit for per-request anchors in a batch")
     parser.add_argument("--velocity", type=int, action="append")
     parser.add_argument("--manifest", type=Path, action="append")
     args = parser.parse_args()
@@ -230,8 +234,8 @@ def main():
             requests = json.loads(args.batch.read_text(encoding="utf-8"))
             result, evidence = batch_candidate(plan, args.anchor, requests, args.batch.parent)
         else:
-            if any(value is None for value in single):
-                raise ValueError("provide --batch or --index, --note, --velocity and --manifest")
+            if args.anchor is None or any(value is None for value in single):
+                raise ValueError("provide --batch or --index, --note, --anchor, --velocity and --manifest")
             result, evidence = candidate(plan, args.index, args.note, args.anchor, args.velocity, args.manifest)
         with args.output.open("x", encoding="utf-8") as stream:
             json.dump(result, stream, indent=2)

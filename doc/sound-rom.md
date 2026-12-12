@@ -800,11 +800,18 @@ python3 tools/bass_velocity.py build/local/bank-plan.json build/local/bass-batch
 ```
 
 Use one request per distinct index, key and set of new velocities.
-Programs sharing the same mapping need only one proposal. The anchor
-velocity is fixed across the batch so a new layer cannot serve as a
-source. Each comparison records the index, note, anchor, tested velocity
-and both audio hashes. A rejected request prevents the entire plan from
-being written. Keep the request list and evidence with the local captures.
+Programs sharing the same mapping need only one proposal. To use
+different anchors in the same batch, omit `--anchor` and specify an
+integer `anchor` in every request. For example, index 602 uses velocity
+112 to test 48 and 80, while index 619 uses 48 to test 80. See the
+[hardware comparison](qualification.md#bass-velocities-from-different-anchors).
+
+The tool resolves every anchor against the original plan. It checks
+overlap and the 16-slot limit against the accumulated output. A proposed
+layer can neither supply an anchor nor be overwritten during the batch.
+Each comparison records the index, note, anchor, tested velocity and both
+audio hashes. A rejected request prevents the entire plan from being
+written. Keep the request list and evidence with the local captures.
 
 Freeze the rebuilt image before comparing independent preset captures.
 The screen cannot establish sustain, release, stock effects or the
