@@ -14,12 +14,14 @@ from capture_audio import RATE
 from match_preset_audio import FLOOR
 
 
-def repeat_peaks(audio, start, limit=8):
+def repeat_peaks(audio, start, limit=8, *, max_lag=None):
     """Compare a fixed late window to earlier windows of exactly the same length."""
     samples = np.asarray(audio, dtype=np.float64)
     if (samples.ndim != 1 or not np.isfinite(samples).all() or not 3 <= start < len(samples)
             or len(samples) - start < RATE // 10 or limit < 1):
         raise ValueError("expected a finite mono signal and a reference of at least 100 ms")
+    if max_lag is not None and (type(max_lag) is not int or not 2 <= max_lag < start):
+        raise ValueError("maximum lag must be an integer from 2 to start - 1")
     samples = samples - samples.mean()
     late = samples[start:]
     width = len(late)
@@ -38,6 +40,9 @@ def repeat_peaks(audio, start, limit=8):
     np.divide(dots, np.sqrt(np.maximum(power, 0) * energy), where=power >= minimum, out=score)
     score = score[::-1]  # entry zero is lag one
     peaks = np.flatnonzero((score[1:-1] > score[:-2]) & (score[1:-1] > score[2:])) + 1
+    # Keep both neighbours for interpolation, even at the inclusive bound.
+    if max_lag is not None:
+        peaks = peaks[peaks < max_lag]
     rows = []
     for i in peaks[np.argsort(-score[peaks])[:limit]]:
         left, center, right = score[i - 1:i + 2]
@@ -53,15 +58,16 @@ def main():
     parser.add_argument("digest", help="SHA-256 of the extracted WAV")
     parser.add_argument("--start", type=int, required=True, help="Reference start in frames from onset")
     parser.add_argument("--end", type=int, required=True, help="Exclusive reference end in frames from onset")
+    parser.add_argument("--max-lag", type=int, help="Largest integer peak lag in frames before refinement")
     args = parser.parse_args()
     try:
         take, onset = indexed_source(args.manifest, args.digest)
         audio = read_held(args.manifest, take, onset, args.end)
-        peaks = repeat_peaks(audio.mean(axis=1), args.start)
+        peaks = repeat_peaks(audio.mean(axis=1), args.start, max_lag=args.max_lag)
         if not peaks:
             raise ValueError("no resolved correlation peak")
         print(json.dumps(dict(sha256=args.digest, onset=onset, start=args.start, end=args.end,
-                              peaks=peaks), indent=2, allow_nan=False))
+                              max_lag=args.max_lag, peaks=peaks), indent=2, allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, EOFError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
 

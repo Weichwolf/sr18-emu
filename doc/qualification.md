@@ -2356,6 +2356,41 @@ window before each detected onset, the two rise times are 7.686 and
 Keep the scheduled misses open. This experiment does not qualify
 fixed-offset timing, live performance, stock effects or other velocities.
 
+### Bass roots for programs 33, 35 and 36
+
+The [four new roots](sound-rom.md#bass-roots-for-programs-33-35-and-36)
+change exactly 12 targets from missing to mapped after resolving sample
+indices to record names. The 100-program grid now contains 6,246 mapped
+targets, 150 missing layers, 129 shared PCM cases and 1,575 targets
+without explicit assignment. Coverage counts describe routing only.
+
+Record independent dry factory notes through inputs 5 and 6 at 44,100 Hz
+with preamps at 28. Use 2,350 ms gates at velocities 48, 80 and 112,
+then 8,050 ms at 80. Leave 3,150 and 3,400 ms respectively for release.
+All 16 hardware takes have complete tails and distinct hashes outside
+the fit set. Recording at 1,024 frames had zero XRuns and zero dropped
+MIDI events. Restore the four JACK connections and 64-frame period.
+
+Replay the same events through firmware 1.02. Apply the fixed 12 dB
+gain and polarity inversion and align attacks for waveform comparison.
+Minimum channel correlation over the first two 60 ms windows was
+0.99993. Maximum absolute errors across all takes were 0.151 dB in
+whole-note RMS, 0.147 dB in dominant octave, 0.444 dB in held 50 ms
+windows and 0.028 cent in sustained pitch (rounded up).
+
+| Program | Key | Worst 50 ms error at 2,350 ms gate (dB) | At 8,050 ms gate (dB) |
+| --- | --- | --- | --- |
+| 33 | 60 | 0.97 | 5.34 |
+| 35 | 60 | 10.61 | 1.31 |
+| 36 | 43 | 9.58 | 0.20 |
+| 36 | 60 | 0.91 | 13.19 |
+
+Only seven takes meet the 1 dB envelope limit. All nine failures peak
+in the first 50 ms after Note Off. For program 36 key 43 the firmware
+release crossing leads hardware by 12.08–12.33 ms with the shorter
+gate and 0.71 ms with the longer gate. A single fixed delay cannot
+explain the spread. Leave release timing and stock processing open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
