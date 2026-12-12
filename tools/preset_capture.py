@@ -61,10 +61,35 @@ def changed_targets(report, current):
     return keys
 
 
-def mapped_targets(path, *, shared=False, changed=False):
+def envelope_pads(report):
+    """Select the program and pad independently of the played bass key."""
+    changes = report["envelope_changes"]
+    if (not re.fullmatch(r"[0-9a-f]{64}", changes["baseline_sha256"])
+            or changes["baseline_sha256"] == report["rom_sha256"]
+            or not isinstance(changes["pads"], list) or not changes["pads"]):
+        raise ValueError("invalid envelope comparison")
+    pads = set()
+    for row in changes["pads"]:
+        program, layer, pad = row["program"], row["layer"], row["pad"]
+        key = program, layer, pad
+        if (type(program) is not int or not 0 <= program < 200 or key in pads
+                or not ((layer == "bass" and pad is None)
+                        or (layer in PAD_NOTES and type(pad) is int and 1 <= pad <= 12))):
+            raise ValueError("invalid envelope pad")
+        fields = row["fields"]
+        if (not isinstance(fields, dict) or not fields or fields.keys() - {"attack", "decay", "release"}
+                or any(not isinstance(pair, list) or len(pair) != 2 or pair[0] == pair[1]
+                       or any(type(v) is not int or not 0 <= v <= 99 for v in pair)
+                       for pair in fields.values())):
+            raise ValueError("invalid envelope field change")
+        pads.add(key)
+    return pads
+
+
+def mapped_targets(path, *, shared=False, changed=False, envelopes=False):
     """Select playable layers from a program_coverage report."""
-    if shared and changed:
-        raise ValueError("choose shared or changed targets")
+    if sum((shared, changed, envelopes)) > 1:
+        raise ValueError("choose shared, changed or envelope targets")
     report = json.loads(path.read_text(encoding="utf-8"))
     try:
         digest = report["rom_sha256"]
@@ -73,7 +98,7 @@ def mapped_targets(path, *, shared=False, changed=False):
         selected = set()
         current = {}
         statuses = {"shared_pcm"} if shared else {"mapped"}
-        if changed:
+        if changed or envelopes:
             statuses.add("shared_pcm")
         for row in report["targets"]:
             key = target_key(row)
@@ -87,6 +112,9 @@ def mapped_targets(path, *, shared=False, changed=False):
                 selected.add(key)
         if changed:
             selected.intersection_update(changed_targets(report, current))
+        if envelopes:
+            pads = envelope_pads(report)
+            selected = {key for key in selected if key[:3] in pads}
         return digest, selected
     except (KeyError, TypeError) as error:
         raise ValueError("expected a program coverage report with ROM hash and targets") from error
@@ -239,6 +267,8 @@ def main():
                            help="Capture only provisional shared PCM targets in a program coverage report")
     selection.add_argument("--changed-from", type=Path, metavar="REPORT",
                            help="Capture playable targets affected by a sample comparison, including shared PCM")
+    selection.add_argument("--envelopes-from", type=Path, metavar="REPORT",
+                           help="Capture playable pads with envelope changes using stock or bypass settings")
     parser.add_argument("--drum-channel", type=int, default=10, help="Drum kit selection and note channel")
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
@@ -249,8 +279,11 @@ def main():
     layer_windows_ms = {layer: duration for layer, duration in overrides.items() if duration is not None}
     try:
         pending = pending_targets(args.pending_from) if args.pending_from else None
-        report = args.mapped_from or args.shared_from or args.changed_from
-        digest, mapped = (mapped_targets(report, shared=bool(args.shared_from), changed=bool(args.changed_from))
+        if args.envelopes_from and args.profile == "dry":
+            raise ValueError("dry capture overwrites the selected envelope controls")
+        report = args.mapped_from or args.shared_from or args.changed_from or args.envelopes_from
+        digest, mapped = (mapped_targets(report, shared=bool(args.shared_from), changed=bool(args.changed_from),
+                                         envelopes=bool(args.envelopes_from))
                           if report else (None, None))
         events, plan = acquisition(
             args.programs, channels, args.pad or range(1, 13), args.bass_note or BASS_NOTES,

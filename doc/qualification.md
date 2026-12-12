@@ -2745,6 +2745,71 @@ partial measurements per note. Four releases exceed 1 dB in the first
 measures −69.29 dBFS on hardware and −100.70 dBFS in replay. Zero
 release error includes windows below the floor on both paths.
 
+### Factory bass envelopes in programs 02 and 03
+
+Start with the [note 52 bank](sound-rom.md#bass-roots-603-and-615-at-note-52).
+Reload program 02 before each of five hardware strikes on channel 1, key
+52, velocity 80. Bypass the master effects, select bass pad 1 and set
+just one property per strike. The first 50 ms measure about −32.6 dBFS
+with level 72, minimum release or filter 99. With decay 0 the same interval
+measures −44.3 dBFS. Setting level 99, decay 0, release 0 and filter 99
+together gives −44.2 dBFS. The level difference disappears on sustained
+notes. A fixed gain correction would spoil the sustain.
+
+Replay the same key and velocity through firmware 1.02 with Blackfin
+`7a3be24`. Compare the first 25 stereo power windows of 50 ms each with
+the 3,400 ms hardware reference. Keep level 72 and filter 99. Among
+decay codes 60–67 the smallest RMS difference in dB is 0.097 at 64
+for program 02. Compare attenuation in the first 150 ms after Note Off
+with release codes 17–19 and 22–25. Select the following pad controls
+and verify both programs with the original 3,400 ms event stream.
+
+| Program | Attack | Decay | Release | Note RMS max dB | Held max dB | Release max dB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 02 | 0 | 64 | 23 | 0.0043 | 0.1558 | 0.2223 |
+| 03 | 0 | 64 | 18 | 0.0050 | 0.0901 | 0.4545 |
+
+Only four bytes change. The new SHA-256 is
+`7ebbdb9410ee66ec577d3610849b318e35b51472b485ad91cf962e5ebf1cd84f`.
+All 8,100 target rows remain unchanged. To verify the edit and select
+the affected playable notes, set `BASE` to the preceding ROM, `PLAN` to
+the revised plan and `OUT` to a local working directory.
+
+```sh
+python3 tools/program_coverage.py "$PLAN" --zero-crossings \
+    --envelope-baseline "$BASE" > "$OUT/envelopes.json"
+python3 tools/preset_capture.py "$OUT/hold" 2 3 --layer bass \
+    --envelopes-from "$OUT/envelopes.json" --profile bypass \
+    --bass-gate-ms 1900 --window-ms 3300
+```
+
+The envelope comparison permits only attack, decay and release changes
+on active drum and percussion pads and the first bass pad. The capture
+selector includes playable shared layers. Dry mode would overwrite
+the controls, so use stock or bypass. The generated plan, event timeline
+and restore MIDI match the independent hardware session byte for byte.
+
+Record all twelve combinations of programs 02 and 03, keys 52 and 60,
+and velocities 48, 80 and 112 after freezing the ROM. Keep the master
+effects bypassed. The control probe and holdout used OCTA-CAPTURE 5/6,
+gain 28/28 and 44,100 Hz at 1,024 frames with zero XRuns, MIDI losses,
+clipped takes or unfinished tails. Restore JACK to 64 frames. Measure
+each note using the [same alignment and windows](#bass-note-52-in-programs-02-and-03).
+The table shows maximum absolute errors across velocities.
+
+| Program | Key | Note RMS dB | Held dB | Release dB | Attack octave dB | Partial cents | −6 dB crossing ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 02 | 52 | 0.0086 | 0.1487 | 0.1863 | 0.0179 | 0.0096 | 0.016 |
+| 02 | 60 | 0.1157 | 0.1598 | 0.3816 | 0.1603 | 0.1929 | 0.211 |
+| 03 | 52 | 0.0092 | 0.0812 | 0.4431 | 0.0347 | 0.0090 | 2.855 |
+| 03 | 60 | 0.3645 | 0.3700 | 0.6710 | 0.3739 | 0.0171 | 0.598 |
+
+All twelve meet the measured audio thresholds. The release crossing in
+program 03 at key 52 is early by 2.84–2.86 ms. The original longer
+key 52 trials also cross early by up to 5.57 ms. Gate timing and
+effects-enabled qualification remain open. Key 43 still lacks a layer
+in both programs.
+
 ### Additional drum and percussion pairs
 
 Start from the 999-record image with three key 60 bass roots.

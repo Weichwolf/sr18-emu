@@ -12,6 +12,25 @@ from preset_capture import acquisition, mapped_targets, pending_targets
 
 
 class PresetCaptureTest(unittest.TestCase):
+    def test_envelope_selection_checks_fields_and_includes_shared_pads(self):
+        row = dict(program=1, layer="drum", pad=1, note=36, velocity=80,
+                   status="shared_pcm", sample_indices=[1])
+        edit = dict(program=1, layer="drum", pad=1, fields={"release": [0, 23]})
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+
+            def select(pads):
+                changes = dict(baseline_sha256="a" * 64, pads=pads)
+                path.write_text(json.dumps(dict(rom_sha256="b" * 64, targets=[row], envelope_changes=changes)))
+                return mapped_targets(path, envelopes=True)[1]
+
+            self.assertEqual(select([edit]), {(1, "drum", 1, 36, 80)})
+            for invalid in ([], [edit, edit], [dict(edit, pad=None)], [dict(edit, layer="bass")],
+                            [dict(edit, fields={"pan": [0, 5]})], [dict(edit, fields={"attack": [0, 0]})],
+                            [dict(edit, fields={"release": [0, 100]})]):
+                with self.assertRaises(ValueError):
+                    select(invalid)
+
     def test_tuned_dry_reference_changes_only_the_tune_field(self):
         args = ([54], {"drum": 10, "percussion": 10}, [8], [], [80], 1, 1300, 650, 0, ["percussion"])
         original, dry = acquisition(*args, dry=True)

@@ -9,11 +9,11 @@ from pathlib import Path
 from struct import error as StructError
 import wave
 
-from build_sound_rom import build
+from build_sound_rom import PROGRAM_PAD_FIELDS, build
 from capture_audio import FRAME_WIDTH, PCM_WIDTH, PRE_ROLL, RATE, file_hash, validate_manifest
 from preset_coverage import VELOCITIES, event_evidence, take_problems, targets
 from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties, property_message, sound_message
-from sound_rom import MULTISAMPLE_BYTES, SAMPLE, inspect
+from sound_rom import MULTISAMPLE_BYTES, PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, SAMPLE, inspect
 
 
 def shared_pads(plan, assignments, inventory, image):
@@ -65,6 +65,33 @@ def playback_changes(baseline, image, inventory):
     if not changes:
         raise ValueError("no playback rate changes")
     return {"baseline_sha256": previous["sha256"], "samples": changes}
+
+
+def envelope_changes(baseline, image, inventory):
+    """Verify only active pad envelopes changed, including packed bass programs."""
+    previous = inspect(baseline)
+    patched = bytearray(baseline)
+    changes = []
+    for group in ("drum_percussion", "bass"):
+        for program in inventory["program_tables"][group]["programs"]:
+            # Only slot zero is addressed by the bass note map.
+            pads = program["pads"]
+            for slot, pad in enumerate(pads[:1] if group == "bass" else pads):
+                start = program["offset"] + PROGRAM_HEADER_BYTES + slot * PROGRAM_PAD_BYTES
+                fields = {}
+                for key in ("attack", "decay", "release"):
+                    offset = start + PROGRAM_PAD_FIELDS[key][0]
+                    if baseline[offset] != image[offset]:
+                        fields[key] = [baseline[offset], image[offset]]
+                        patched[offset] = image[offset]
+                if fields:
+                    changes.append(dict(program=program["index"], layer=pad["layer"],
+                                        pad=None if group == "bass" else pad["pad"], fields=fields))
+    if patched != image:
+        raise ValueError("ROM changes outside active pad envelope fields")
+    if not changes:
+        raise ValueError("no envelope changes")
+    return {"baseline_sha256": previous["sha256"], "pads": changes}
 
 
 def sample_records(image, inventory):
@@ -152,10 +179,12 @@ def build_coverage(plan, directory, programs, velocities, align_pcm):
 
 
 def program_coverage(plan, directory, programs, velocities, *, align_pcm=False, rate_baseline=None,
-                     sample_baseline=None):
+                     sample_baseline=None, envelope_baseline=None):
     programs, velocities = tuple(programs), tuple(velocities)
     current = build_coverage(plan, directory, programs, velocities, align_pcm)
     image, inventory, report = current
+    if envelope_baseline is not None:
+        report["envelope_changes"] = envelope_changes(envelope_baseline, image, inventory)
     if rate_baseline is not None:
         changes = playback_changes(rate_baseline, image, inventory)
         affected = {sample["index"] for sample in changes["samples"]}
@@ -270,6 +299,8 @@ def main():
     parser.add_argument("--zero-crossings", action="store_true", help="Use the aligned ROM build")
     parser.add_argument("--rate-baseline", type=Path,
                         help="Verify that only playback rates differ from this ROM and list affected mappings")
+    parser.add_argument("--envelope-baseline", type=Path, metavar="ROM",
+                        help="Verify that only active pad attack, decay or release bytes changed")
     parser.add_argument("--sample-baseline", type=Path, metavar="PLAN",
                         help="Compare sample records and selections with an earlier build plan by name")
     parser.add_argument("--capture", type=Path, action="append", help="Verify a mapped hardware capture directory")
@@ -279,7 +310,9 @@ def main():
         report = program_coverage(plan, args.plan.parent, range(100), VELOCITIES,
                                   align_pcm=args.zero_crossings,
                                   rate_baseline=args.rate_baseline.read_bytes() if args.rate_baseline else None,
-                                  sample_baseline=args.sample_baseline)
+                                  sample_baseline=args.sample_baseline,
+                                  envelope_baseline=args.envelope_baseline.read_bytes()
+                                  if args.envelope_baseline else None)
         if args.capture:
             report["captures"] = [verify_capture(folder, report) for folder in args.capture]
     except (OSError, ValueError, TypeError, KeyError, ImportError, EOFError, wave.Error, StructError) as error:
