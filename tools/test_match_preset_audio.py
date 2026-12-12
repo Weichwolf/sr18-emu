@@ -247,7 +247,9 @@ class MatchPresetAudioTest(unittest.TestCase):
             self.assertEqual(bass["takes"][0]["reference_indices_compared"], 0)
             matched = compare_presets(root / "corpus", [preset], 0.995, layer="bass", same_program=True)
             diagnostic = compare_presets(root / "corpus", [preset], 0.995, layer="bass",
-                                         same_program=True, attack_leaders=True)
+                                         same_program=True, attack_leaders=True, all_attacks=True)
+            scores = diagnostic["takes"][0].pop("attack_scores")
+            self.assertEqual({row["index"] for row in scores}, {625, 629})
             leaders = diagnostic["takes"][0].pop("attack_leaders")
             self.assertEqual({row["index"] for row in leaders}, {625, 629})
             self.assertEqual(diagnostic, matched)

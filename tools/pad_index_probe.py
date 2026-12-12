@@ -13,8 +13,8 @@ from preset_capture import PAD_NOTES, VELOCITIES, acquisition
 from sample_capture import RATE, sound_message
 
 
-def attack_candidates(takes, minimum=0.995):
-    """Suggest substitutions only when the same index wins at all standard velocities."""
+def attack_candidates(takes, minimum=0.995, *, intersect=False):
+    """Suggest a single substitution compatible with every standard velocity and repeat."""
     if not 0 < minimum <= 1:
         raise ValueError("invalid attack correlation threshold")
     groups = defaultdict(list)
@@ -26,8 +26,19 @@ def attack_candidates(takes, minimum=0.995):
     for key, rows in groups.items():
         if {row["velocity"] for row in rows} != set(VELOCITIES):
             continue
-        indices = set()
+        matches = []
+        rejected = set()
         for row in rows:
+            if intersect:
+                scores = row.get("attack_scores", [])
+                distinct = {r["index"] for r in scores}
+                if (not row["usable"] or len(distinct) < 2 or len(distinct) != len(scores)
+                        or len(scores) != row.get("reference_indices_compared")
+                        or any(not -1 <= r["attack_correlation"] <= 1 for r in scores)):
+                    break
+                matches.append({r["index"] for r in scores if r["attack_correlation"] >= minimum})
+                rejected.update(distinct - matches[-1])
+                continue
             leaders = row.get("attack_leaders", [])
             if not row["usable"] or len(leaders) != 2:
                 break
@@ -35,8 +46,12 @@ def attack_candidates(takes, minimum=0.995):
             if (first["index"] == second["index"]
                     or not -1 <= second["attack_correlation"] < minimum <= first["attack_correlation"] <= 1):
                 break
-            indices.add(first["index"])
+            matches.append({first["index"]})
         else:
+            indices = set.intersection(*matches)
+            # An absent reference cannot rule out a rival seen at another velocity.
+            if intersect and set.union(*matches) - rejected != indices:
+                continue
             if len(indices) == 1:
                 candidates[key] = indices.pop()
     return candidates
@@ -98,19 +113,17 @@ def verify_schedule(samples, events):
             raise ValueError("pad test strike does not match its MIDI events")
 
 
-def verified_probe(path):
-    """Validate the capture, the paired edits and the origin of every extracted strike."""
+def verified_capture(path, profile):
+    """Validate the capture and the origin of every extracted strike."""
     manifest = json.loads(path.read_text())
     validate_manifest(path, manifest)
     folder = path.parents[1]
-    if manifest["profile"] != "preset-index-test":
-        raise ValueError("expected a factory pad index test")
+    if manifest["profile"] != profile:
+        raise ValueError(f"expected a {profile} capture")
     for name, field in (("events.txt", "events"), ("capture-plan.json", "plan"), ("octa-5-6-raw.wav", "capture")):
         if file_hash(folder / name) != manifest[field + "_sha256"]:
             raise ValueError(f"changed capture evidence in {name}")
-    events = [tuple(map(int, line.split())) for line in (folder / "events.txt").read_text().splitlines()]
     rows = manifest["samples"]
-    verify_schedule(rows, events)
     with wave.open(str(folder / "octa-5-6-raw.wav"), "rb") as raw:
         for row in rows:
             if not row["usable"] or file_hash(path.parent / row["file"]) != row["sha256"]:
@@ -123,11 +136,69 @@ def verified_probe(path):
     return manifest
 
 
-def compare(path):
+def verified_probe(path):
+    manifest = verified_capture(path, "preset-index-test")
+    schedule = path.parents[1] / "events.txt"
+    verify_schedule(manifest["samples"], [tuple(map(int, line.split())) for line in schedule.read_text().splitlines()])
+    return manifest
+
+
+def indexed_attacks(path, velocity, preamp):
+    """Collect repeated dry strikes at the exact velocity of a substitution test."""
+    from bass_velocity import indexed_events
+    from match_preset_audio import ReferenceAudio, load_attack, matching_blocker
+    from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties, property_message
+
+    manifest = verified_capture(path, "dry")
+    if manifest["preamp"] != preamp:
+        raise ValueError("expected dry references with the same preamps")
+    schedule = path.parents[1] / "events.txt"
+    events = indexed_events(schedule)
+    rows, audio = [], []
+    for take in manifest["samples"]:
+        if take["velocity"] != velocity:
+            continue
+        if take["layer"] != "drum" or matching_blocker(take) or not take["usable"]:
+            raise ValueError("expected usable dry drum strikes")
+        index = take["requested_multisample_index"]
+        controls = [sound_message("drum", take["pad"], index), property_message(dry_pad_properties("drum")),
+                    property_message(DRY_EFFECT_PROPERTIES)]
+        channel, note = take["channel"] - 1, take["note"]
+        on = take["midi_frame"], bytes((0x90 + channel, note, velocity))
+        off = take["note_off_frame"], bytes((0x80 + channel, note, 0))
+        if events.get(on) != controls or events.get(off) != controls:
+            raise ValueError("wrong index or controls in dry schedule")
+        rows.append((index, take["sha256"]))
+        audio.append(load_attack(path, take)[0])
+    if len({index for index, _ in rows}) < 2 or len({digest for _, digest in rows}) != len(rows):
+        raise ValueError("expected distinct dry recordings of at least two indices")
+    return rows, ReferenceAudio(audio)
+
+
+def identify_attack(rows, correlations, minimum=0.995):
+    """Require every repeat of one index to pass and every rival to fall below threshold."""
+    if not 0 < minimum <= 1:
+        raise ValueError("invalid attack correlation threshold")
+    groups = defaultdict(list)
+    for (index, digest), score in zip(rows, correlations, strict=True):
+        if not -1 <= score <= 1:
+            raise ValueError("invalid attack correlation")
+        groups[index].append(dict(sha256=digest, correlation=float(score)))
+    leaders = [i for i, hits in groups.items() if any(h["correlation"] >= minimum for h in hits)]
+    winner = None
+    if len(leaders) == 1 and len(groups) >= 2 and all(len(hits) >= 2 for hits in groups.values()):
+        if all(hit["correlation"] >= minimum for hit in groups[leaders[0]]):
+            winner = leaders[0]
+    return dict(index=winner, references=dict(groups))
+
+
+def compare(path, dry=None):
     """Measure paired attacks and report inaudible second windows explicitly."""
     from match_preset_audio import ReferenceAudio, load_attack
 
-    rows = verified_probe(path)["samples"]
+    manifest = verified_probe(path)
+    rows = manifest["samples"]
+    pools = {}
     results = []
     for original, edited in zip(rows[::2], rows[1::2], strict=True):
         source, _ = load_attack(path, original)
@@ -138,6 +209,17 @@ def compare(path):
                             original_sha256=original["sha256"], edited_sha256=edited["sha256"],
                             shift_frames=float(shift[0]), attack=float(early[0]), gain_db=float(gain[0]),
                             second=None if math.isnan(late[0]) else float(late[0])))
+        if dry is not None:
+            velocity = original["velocity"]
+            if velocity not in pools:
+                pools[velocity] = indexed_attacks(dry, velocity, manifest["preamp"])
+            references, pool = pools[velocity]
+            for label, clip in (("factory", source), ("replacement", other)):
+                scores = pool.compare(clip, fractional=True)[1]
+                results[-1][label] = identify_attack(references, scores)
+            result = results[-1]
+            result["identified_index"] = (result["factory"]["index"]
+                                          if result["replacement"]["index"] == result["index"] else None)
     return results
 
 
@@ -151,22 +233,27 @@ def main():
     inputs = create.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--pad", action="append", nargs=4, metavar=("PROGRAM", "LAYER", "PAD", "INDEX"))
     inputs.add_argument("--attacks", type=Path, help="Dry factory report from match_preset_audio.py --attack-leaders")
+    create.add_argument("--intersect", action="store_true",
+                        help="Require a unique index across all velocities in an --all-attacks report")
     create.add_argument("--velocity", type=int, default=112)
     create.add_argument("--gate-ms", type=int, default=350)
     create.add_argument("--window-ms", type=int, default=1200)
     check = commands.add_parser("compare")
     check.add_argument("manifest", type=Path)
+    check.add_argument("--dry", type=Path, help="Compare both strikes against repeated indexed dry recordings")
     args = parser.parse_args()
     try:
         if args.command == "compare":
-            print(json.dumps(compare(args.manifest), indent=2, allow_nan=False))
+            print(json.dumps(compare(args.manifest, args.dry), indent=2, allow_nan=False))
         else:
             if args.attacks:
                 report = json.loads(args.attacks.read_text())
                 if report["reference_profile"] != "dry":
                     parser.error("expected an indexed dry corpus comparison")
-                choices = attack_candidates(report["takes"])
+                choices = attack_candidates(report["takes"], intersect=args.intersect)
             else:
+                if args.intersect:
+                    parser.error("--intersect requires --attacks")
                 choices = {(int(p), layer, int(pad)): int(index) for p, layer, pad, index in args.pad}
                 if len(choices) != len(args.pad):
                     parser.error("duplicate factory pad")

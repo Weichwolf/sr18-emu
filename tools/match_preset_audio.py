@@ -362,7 +362,7 @@ def repeat_correlations(factory, indexed, minimum):
 
 
 def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False, require_indices=(),
-                    attack_leaders=False):
+                    attack_leaders=False, all_attacks=False):
     required = set(require_indices)
     if required and not same_program:
         raise ValueError("required indices need same-program references")
@@ -421,6 +421,11 @@ def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False, r
                         factory[take["sha256"]] = audio
                     scores = recording_scores(reference_audio, available, audio, onset, origins)
                     ranked = rank_indices(scores)
+                    if all_attacks:
+                        result["attack_scores"] = [
+                            {"index": row["index"], "attack_correlation": row["attack_correlation"]}
+                            for row in rank_indices(scores, "attack_correlation")
+                        ]
                     if attack_leaders:
                         result["attack_leaders"] = rank_indices(scores, "attack_correlation")[:2]
                     result["reference_indices_compared"] = len(ranked)
@@ -460,6 +465,8 @@ def main():
     parser.add_argument("corpus", type=Path, help="Parent directory of dry index capture sessions")
     parser.add_argument("presets", type=Path, nargs="+", help="Preset-dry manifest files")
     parser.add_argument("--minimum-correlation", type=float, default=0.995)
+    parser.add_argument("--all-attacks", action="store_true",
+                        help="Keep every distinct attack score for cross-velocity substitution tests")
     parser.add_argument("--attack-leaders", action="store_true",
                         help="Also report the two best distinct attack matches for follow-up hardware tests")
     parser.add_argument("--layer", choices=("drum", "percussion", "bass"),
@@ -474,7 +481,7 @@ def main():
     try:
         result = compare_presets(args.corpus, args.presets, args.minimum_correlation,
                                  layer=args.layer, same_program=args.same_program, require_indices=args.require_index,
-                                 attack_leaders=args.attack_leaders)
+                                 attack_leaders=args.attack_leaders, all_attacks=args.all_attacks)
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))
