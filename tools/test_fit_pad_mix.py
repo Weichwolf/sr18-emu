@@ -204,6 +204,35 @@ class FitPadMixTest(unittest.TestCase):
                                  [71, 24, tune, 95])
                 self.assertLess(candidate["rms_residual_db"], 0.03)
 
+    def test_fixed_windows_count_one_observation_and_keep_short_gate_evidence(self):
+        from unittest.mock import patch
+        import numpy as np
+        from fit_pad_mix import KEYS, compare_fixed_windows, pad_consensus
+        from match_preset_audio import CLIP_FRAMES, RATE
+
+        audio = np.random.default_rng(12).normal(0, 0.1, (CLIP_FRAMES, 2))
+        take = dict(program=3, layer="drum", pad=4, note=38, velocity=80, sha256="hit", usable=True,
+                    midi_frame=0, note_off_frame=RATE * 15 // 100)
+        key = tuple(take[k] for k in KEYS)
+        dry = dict(preamp=[], pad_properties={"drum": {"40": 72, "41": 50, "42": 0, "43": 0, "44": 0}})
+        observed = dict(preamp=[], profile="preset-bypass")
+        records = [[(key, "dry", dry, take)], [(key, "bypass", observed, take)]]
+        with (patch("fit_pad_mix.recordings", side_effect=records * 5),
+              patch("fit_pad_mix.level_table", return_value=[i * 300 for i in range(100)]),
+              patch("fit_pad_mix.load_attack", return_value=(audio, 0))):
+            result = compare_fixed_windows(b"", [], [], 0.08, dry_targets_only=True)
+            observed["profile"] = "stock"
+            with self.assertRaisesRegex(ValueError, "effects-bypassed"):
+                compare_fixed_windows(b"", [], [], 0.08)
+
+        fits = {row["method"]: row["comparisons"][0] for row in result["takes"]}
+        self.assertEqual(set(fits), {"gain_60ms", "gain_20ms", "decay_120ms", "decay_220ms"})
+        self.assertIn("Note Off", fits["decay_220ms"]["reason"])
+        self.assertEqual(fits["gain_60ms"]["candidates"], fits["gain_20ms"]["candidates"])
+        pad, = pad_consensus(result["takes"])
+        self.assertEqual(pad["matched"], 1)
+        self.assertEqual(pad["candidates"], [dict(level=72, pan=50, tune=0)])
+
     def test_consensus_counts_observations_and_keeps_conflicts_and_misses(self):
         from fit_pad_mix import pad_consensus
 
