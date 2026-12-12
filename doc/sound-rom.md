@@ -5224,3 +5224,65 @@ Only these two records change among the 997 samples. Both retain
 zero endpoints and a zero loop entry with matching crossing direction.
 The [held-note comparison](qualification.md#bass-programs-02-and-19-at-keys-43-52-and-60)
 rejects the candidate. Keep the preceding image for playback.
+
+### Detuned bass pairs for program 19
+
+The [single-layer trial](#shared-bass-roots-for-programs-02-and-19)
+missed two simultaneous pitches. Record dry bass indices 590 and
+603 separately at keys 43 and 52, velocity 80, with a 12 s gate
+and 13.75 s window. Use 510,000 frames from onset at 44,100 Hz.
+Remove DC, average the channels, discard the first 70,000 frames,
+apply a Hann window and zero-pad to 2²¹ points. For each of the
+first five harmonics search ±0.7% around the expected frequency.
+Interpolate log magnitude around the strongest local peak in 603
+and the two strongest in 590. Divide each frequency by the harmonic
+number. Compare the corresponding peaks in cents against 603.
+
+| Key | Single (Hz) | Lower (Hz) | Upper (Hz) | Lower (cent) | Upper (cent) |
+|---:|---:|---:|---:|---:|---:|
+| 43 | 49.03256 | 48.80496 | 49.24695 | −8.0554 | +7.5534 |
+| 52 | 82.41264 | 82.02818 | 82.79513 | −8.0956 | +8.0167 |
+
+Frequencies are means over five harmonics. The cents estimates use
+the upper harmonics to reduce sensitivity to the FFT bin spacing.
+The two lines explain why a single source at twice the amplitude
+matches the attack and loses the later beating.
+
+Start again at `ae298fdc`. Use `bass_step.fit_detuned_pair` with
+the original playback rate and the two offsets above. The helper
+rounds the offsets to whole cents and searches a common tuning
+correction within ±100 cents. It minimizes the larger absolute
+pitch error while retaining the single voice's exact Q16 step.
+
+| Record | Rate before → after (Hz) | Single tuning | Single step | Pair tuning | Pair steps |
+|---|---:|---:|---:|---:|---:|
+| B603N043 | 17763 → 17763 | 0 | 26820 | −8, +8 | 26695, 26937 |
+| B603N052 | 12775 → 12790 | −2 | 19288 | −10, +6 | 19198, 19378 |
+
+Apply the rate override to the record and single tuning to all
+its layers in index 603. For each original layer of 603 at keys
+43 and 52 in source order, append two copies to the three existing
+layers of 590. Set their tuning to the pair values in ascending
+order. Each pair plays the same record twice at level 99. Keep
+the exact velocity selections 48, 80 and 112. Set bass program
+19 pad 1 to decay 64 and release 23. These are fitted parameters.
+
+With aligned PCM the resulting SHA-256 is
+`355a7cee6946e904184680dcd01c3e2d63d0261f297e6ccbf3d9c8257f5c90d6`.
+
+For the velocity range image retain only the velocity-80 pair at
+each of the two new keys in 590 and change each of these four
+slots to inclusive velocities 48–112. Leave key 60 untouched.
+This leaves seven active slots in 590. The SHA-256 is
+`6ca7da7fb3a9e945861389f30ea6c0b59443b7eb99c2bc774d65941d6d2160f6`.
+Across both images all 997 sample payloads and loop points remain
+byte-identical to `ae298fdc`. Only the rate field in B603N052
+changes among sample records. Both images have 562 bytes free.
+
+Exactly six of 8,100 standard targets change. Each selects the
+same sample index twice, 23 at key 43 and 24 at key 52. Preserve
+both entries when auditing playback. There are 7,086 direct
+selections, 279 shared pad selections, 636 without explicit
+assignment and 99 missing bass layers. The [hardware check](qualification.md#two-simultaneous-layers-for-program-19)
+samples five velocities in the new range. Intermediate velocities
+are inferred and velocities outside that range remain unassigned.
