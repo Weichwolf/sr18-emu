@@ -6394,3 +6394,41 @@ records. Decay defaults to 99 except where shown.
 Image `571543ab518406dbd8206f1732772969bf7d86a7c8cc583dbb6926de10731851`
 covers 7,437 direct and 288 shared PCM targets. Of 8,100 targets,
 369 still lack an assignment and six lack a velocity layer.
+
+### Recovering the tails of 466 and 231
+
+Start at `571543ab`. Restore the four mono sources below with the
+[procedure for 179 and 425](#extending-the-tails-of-179-and-425),
+using a 220 ms anchor, the same preparation gain and overlap
+normalization. In each case offset zero wins among offsets 0–49
+with correlation above 0.99999. Keep the 106–113 ms crossfade,
+but extend the fit to 180 ms. These are the source WAV hashes.
+
+| Record | Index | Stored Hz | SHA-256 | Fit scale (dB) |
+|---|---:|---:|---|---:|
+| Nj | 466 | 31600 | `d8ef4e85d26a04d1c2c1e524ad647309873430d317fa4cb2d06c6c0109c14f6c` | 3.7970287137310086 |
+| Nk | 466 | 22050 | `ca412503d796075bfd5fae2987fda108279ea0a542554d3af740fdd703021c5a` | −0.6410850242193568 |
+| Nl | 466 | 31600 | `a8a05cdeb835528d1061e53f981bb574917be2b94badb3558df649029e313044` | −3.562605063496384 |
+| HD | 231 | 31600 | `642a8bb64a1a75b36a14ef42ecf2b03cbb4fde4543d7f06d0f6d558b8c91414a` | −0.6412428486291142 |
+
+The first trial `2fe7d6f2` overestimates the final audible
+interval in five strikes. In the second trial use
+`pad_source.apply_gain_curve` before rounding to PCM16. Leave
+the gain at 0 dB through 145 ms, interpolate in dB to the value
+below at 150 ms and hold it to the end. Retain the existing ROM
+gain. After aligned packing all four records start and end at
+zero. First differences use zero-based frame numbers.
+
+| Record | Original frames | New frames | First difference | Final adjustment (dB) |
+|---|---:|---:|---:|---:|
+| Nj | 3606 | 5688 | 3469 | 0 |
+| Nk | 2561 | 3969 | 2444 | 0 |
+| Nl | 3637 | 5688 | 3493 | −2.55 |
+| HD | 3606 | 5688 | 3518 | −1.35 |
+
+Image `27cf969f21032745e39e5ff2103cee69085aa5b53e29833d4f5fea0c99ed24b7`
+has 3,442 bytes free. All other 995 records and the assignment
+counts are unchanged. The coverage comparison finds 21 affected
+targets in programs 40, 48, 81, 82 and 99 for 466 and in 78 and
+89 for 231. The 466 layers still cover only velocities 48, 80
+and 112.
