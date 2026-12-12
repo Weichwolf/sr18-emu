@@ -1311,6 +1311,100 @@ covers the 15 newly mapped cases. The 8,100 targets now include 6,048
 mapped, 129 provisional shared PCM, 1,761 without assignments and 162
 missing a layer.
 
+### Tom levels and decay
+
+Firmware 1.02 initializes a voice with Attack 0 and Decay 1–98 at
+`0x1b6f0`–`0x1b72c` and `0x1b87e`–`0x1b88a`. The routine at
+`0xffa12354` uses an integer divisor of `max(1, floor(code² / 2))`.
+The envelope update at `0xffa0b5be` moves the current value toward
+zero by a fraction of the remaining amplitude. Estimate the slope
+before rounding using one update per eight native stereo frames.
+The update interval is inferred from the hardware slopes and tested
+by replay. Codes 0 and 99 use separate paths.
+
+```text
+step = floor((65000 × 32768) / divisor)
+loss_dB_per_second = −20 × log10(1 − step / 2³¹) × (400000000 / 9216) / 8
+```
+
+Compare a dry kit strike at level 72, pan 50, tune 0, Attack 0 and
+Decay 0 to a strike with factory controls and master effects bypassed.
+Use equal preamp settings, a 250 ms gate and velocity 80.
+
+```sh
+python3 tools/fit_pad_mix.py "$firmware" --dry "$dry" --observed "$bypass" \
+  --fit-tune --fit-decay --consensus
+```
+
+Check waveform correlation in both 60 ms windows at each tuning. Fit
+the stereo gain change over 22 consecutive 10 ms bins using the
+observed time scale. Require both channels above the analysis floor.
+Use the intercepts to estimate level and pan. Take the nearest decay
+slope within 0.2 dB/s of the channel mean. Require the gain errors
+at onset and the RMS residual across bins to fit the 0.12 dB tolerance.
+Neighboring codes can be closer than the slope tolerance. Treat the
+code as an estimate and check the complete tail independently.
+
+| Code | Predicted loss dB/s | Measured loss dB/s |
+| ---: | ---: | ---: |
+| 82 | 13.904 | 13.899–13.910 |
+| 84 | 13.250 | 13.208 |
+| 95 | 10.360 | 10.267–10.395 |
+| 98 | 9.734 | 9.730–9.830 |
+
+The dry gain comparisons give one compatible sound index per slot.
+The largest RMS fit residual is 0.032 dB. Start from the
+[higher-rate index 91 image](#overlapping-unused-slots). Each cell
+lists index, level, pan, tune and decay in order. Use Attack 0,
+filter 99, output 0, EQ 0 and effect send 0.
+
+| Program | Drum 7 | Drum 8 | Drum 9 |
+| ---: | --- | --- | --- |
+| 44 | 273, 74, 23, 0, 82 | 276, 71, 50, 0, 82 | 276, 73, 76, −3, 84 |
+| 54 | 270, 77, 23, 0, 98 | 270, 77, 50, −2, 98 | 277, 76, 76, −3, 98 |
+| 58 | 273, 75, 23, 0, 95 | 276, 75, 50, 0, 95 | 276, 75, 76, −3, 95 |
+| 60 | 273, 70, 23, 0, 95 | 276, 70, 50, 0, 95 | 276, 70, 76, −1, 95 |
+| 62 | 270, 71, 24, 0, 95 | 277, 71, 50, 0, 95 | 282, 71, 78, 0, 95 |
+| 64 | 270, 86, 23, 0, 98 | 270, 86, 50, −2, 98 | 277, 92, 76, −3, 98 |
+
+The aligned image has SHA-256
+`6254621cbd5431d90fa339415cac4497d5ebe741df07def543078c6f96996514`.
+Exactly 54 target rows gain assignments. The 8,100 cases include 6,102
+mapped, 129 provisional shared PCM, 1,707 without assignments and 162
+missing a layer.
+
+The [hardware comparison](qualification.md#drum-pads-7-to-9-with-active-decay)
+found an excess gain on the shared velocity-48 recording J0034992.
+The older record had no source trim. As a diagnostic set the layer
+level to 89 instead of 99 at velocity 48 on indices 272 and 273. The
+firmware gain table gives −5.196 dB. Only two bytes change. SHA-256 is
+`7103be98945d96fc603cc46e39b78ded34334e5eb65b4ee341861189ed3fc74b`.
+
+For the longer version start again at layer level 99. Use
+`tools/pad_source.py` with `--rate 18000 --frames 19800` on each
+indexed dry WAV below. Use the default mono fit. The two channels
+of the previous shared stereo record correlated at 0.999997.
+The first two 60 ms windows of the velocity-48 dry attacks on 272
+and 273 correlated at 1.000000 and 0.999999 after alignment. Keep
+their shared name and use the strike from 273. Retain distinct
+upper records. The two velocity-112 attacks differ by 4.71 dB and
+their second windows correlate at only 0.7284.
+
+| Record | Gain dB | Extracted WAV SHA-256 |
+| --- | ---: | --- |
+| J0034992 | 12.70126156657738 | `7a97fb127997269414f350490ade9b884ffc9377a0b9cc3d73b961fa3b33d015` |
+| D272V080 | 8.264416361832138 | `267a1b80ae3f03538449796a98a192f2599c4e751382cd74437825734a96481e` |
+| D272V112 | 5.341612341406989 | `8db0b4a8f390e81dc2056ce827d5f4acc8db32f0c90512ae7fa309dc288d979d` |
+| D273V080 | 8.264416361832138 | `8102c08a16305b688e9ba947852b175973ce4e4797b93161e47e3342d71b3223` |
+| D273V112 | 5.341612341406989 | `dbd65d3d3f755f4752f23362927e4d4f1761a9e9bd4e3e0a63882fecddf21d43` |
+
+Remove the old source gains and align the zero crossings. The new
+image has 6,286 bytes free and SHA-256
+`22fa0a00813deceba497b6596170a8d7365d4b9263449c35d22bf48b39aac4e1`.
+The other 988 sample records are byte-identical. All endpoints and
+declared loop starts have zero values on every channel.
+
+
 ### Longer source for index 409
 
 The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)

@@ -51,7 +51,7 @@ def comparison_key(manifest, take):
     return key, take["velocity"], controls
 
 
-def load_attack(path, take):
+def load_attack(path, take, *, clip_frames=CLIP_FRAMES):
     wav_path = path.parent / take["file"]
     if file_hash(wav_path) != take["sha256"]:
         raise ValueError(f"recording hash changed for {wav_path}")
@@ -64,7 +64,7 @@ def load_attack(path, take):
         raw = wav.readframes(frames)
     if len(raw) != frames * 2 * PCM_WIDTH:
         raise ValueError(f"incomplete recording in {wav_path}")
-    if frames < PRE_ROLL + CLIP_FRAMES:
+    if frames < PRE_ROLL + clip_frames:
         raise MissingAttack("recording ends inside the comparison window")
     samples = np.asarray(stereo_pcm(raw), dtype=np.float32).T / FULL_SCALE
     bin_width = RATE // 1000
@@ -78,9 +78,9 @@ def load_attack(path, take):
     if not len(crossings):
         raise MissingAttack("no attack above the pre-roll level")
     onset = (first_bin + int(crossings[0])) * bin_width
-    if onset + CLIP_FRAMES - ALIGNMENT > len(samples):
+    if onset + clip_frames - ALIGNMENT > len(samples):
         raise MissingAttack("recording ends inside the comparison window")
-    return samples[onset - ALIGNMENT : onset - ALIGNMENT + CLIP_FRAMES], onset
+    return samples[onset - ALIGNMENT : onset - ALIGNMENT + clip_frames], onset
 
 
 class ReferenceAudio:
