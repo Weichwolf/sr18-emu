@@ -77,7 +77,7 @@ struct CachedBlock {
     source = code.first(prepared->prepared_span_size({.variant = 0, .address = pc}));
     std::ranges::copy(source, bytes.begin());
     address = pc;
-    bank_version = board.instruction_bank_version(pc);
+    bank_version = board.instruction_bank_version(pc, source.size());
     verified_version = bank_version != nullptr ? *bank_version : 0;
     image = std::move(*prepared);
     return {};
@@ -138,7 +138,7 @@ public:
         if (size == 0) { continue; }
         const auto code = board.instructions(block.address);
         block.source = code.size() >= size ? code.first(size) : std::span<const std::byte>{};
-        block.bank_version = board.instruction_bank_version(block.address);
+        block.bank_version = board.instruction_bank_version(block.address, size);
         block.verified_version = 0;
       }
     }
@@ -344,7 +344,7 @@ BootResult Application::run_until(std::optional<std::uint64_t> cycle, CodePrepar
 std::optional<BootResult> Application::Impl::install_block(CodePreparation preparation) {
   const auto pc = core.state().registers.pc;
   const auto current = core.progress().cycles;
-  // SDRAM can hold both code and data. Check the prepared instructions on each entry.
+  // Check for writes since this block was last verified.
   auto *block = blocks.find_entry(pc);
   if (block == nullptr || !block->matches()) {
     const auto code = board.instructions(pc);

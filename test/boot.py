@@ -378,6 +378,25 @@ class ApplicationBootTest(unittest.TestCase):
             "R 2 ffc00930 40",
         ])
 
+    def test_l1_store_changes_dormant_sdram_function(self):
+        # From L1, call a function that sets R0 to 1. Rewrite its immediate
+        # to 2 while L1 is active and branch past an illegal opcode only if
+        # the second call sees the replacement. Exercise both sides of the
+        # watched prefix and a block whose second instruction lies outside.
+        for address in (0x200, 0x1fffc, 0x1fffe, 0x20000):
+            target = bytes.fromhex("00 00 08 60 10 00")  # NOP; R0 = 1; RTS
+            store = address + 2
+            entry = struct.pack("<8H", 0xe10a, address & 0xffff, 0xe14a, address >> 16,
+                                0xe108, store & 0xffff, 0xe148, store >> 16)
+            entry += bytes.fromhex("81 e1 10 60 62 00 40 8a 62 00 10 0c 03 18 ff ff ff ff 00 00")
+            image = block(address, target) + block(ENTRY, entry, 0x8000)
+            checkpoint = f"{ENTRY + len(entry) - 2:#010x}"
+            for trace in ((), ("--trace",)):
+                with self.subTest(address=address, trace=bool(trace)):
+                    proc = self.launch(image, "--stop-at", checkpoint, *trace)
+                    self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+                    self.assertEqual(proc.stdout.splitlines()[-1], f"Reached {checkpoint}")
+
     def test_reentering_changed_sdram_code_uses_current_bytes(self):
         image = block(0x200, CACHE_CODE) + block(ENTRY, CACHE_ENTRY, 0x8000)
         proc = self.launch(image, "--stop-at", "0x226", "--trace")
@@ -559,19 +578,23 @@ class ApplicationBootTest(unittest.TestCase):
                           if line.startswith(("R 2 2", "Reached "))]
         self.assertEqual(reads_and_stop, ["R 2 2100 beef", f"Reached {checkpoint}"])
 
-    def test_memory_dma_invalidates_an_already_executed_l1_entry(self):
-        callee = 0xFFA09000
+    def test_memory_dma_invalidates_an_already_executed_entry(self):
         source = struct.pack("<IHH", 0x2200, 0x0005, 1)
-        destination = struct.pack("<IHH", callee, 0x0007, 1)
-        loader = (block(0x1000, source) + block(0x1100, destination)
-                  + block(0x2200, bytes.fromhex("10 60"))  # R0 = 2
-                  + block(callee, bytes.fromhex("08 60 10 00"))
-                  + loader_fixture(CACHED_L1_DMA_CODE))
         stop = f"{ENTRY + len(CACHED_L1_DMA_CODE) - 2:#010x}"
-        result = self.launch(loader, "--stop-at", stop, "--trace")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        writes = [line for line in result.stdout.splitlines() if line.startswith("W 2 230")]
-        self.assertEqual(writes, ["W 2 2300 1", "W 2 2302 2"])
+        for callee in (0xffa09000, 0x9000):
+            with self.subTest(callee=callee):
+                # Relocate the high half of P5 to call the same code in L1 or SDRAM.
+                code = CACHED_L1_DMA_CODE.replace(bytes.fromhex("4d e1 a0 ff"),
+                                                  struct.pack("<HH", 0xe14d, callee >> 16))
+                destination = struct.pack("<IHH", callee, 0x0007, 1)
+                loader = (block(0x1000, source) + block(0x1100, destination)
+                          + block(0x2200, bytes.fromhex("10 60"))  # R0 = 2
+                          + block(callee, bytes.fromhex("08 60 10 00"))
+                          + loader_fixture(code))
+                result = self.launch(loader, "--stop-at", stop, "--trace")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                writes = [line for line in result.stdout.splitlines() if line.startswith("W 2 230")]
+                self.assertEqual(writes, ["W 2 2300 1", "W 2 2302 2"])
 
     def test_exact_diagnostic_pc(self):
         proc = self.launch(loader_fixture(CODE))
