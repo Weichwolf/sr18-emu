@@ -138,8 +138,9 @@ class ReferenceAudio:
                 )
 
     def fractional_samples(self, rows, frames, phases, additional_frames):
-        positions = frames[:, None] + additional_frames + np.arange(WINDOW)
-        return self.subframes[rows[:, None], phases[:, None], positions]
+        # Select a contiguous stereo window per source instead of gathering each frame.
+        windows = np.lib.stride_tricks.sliding_window_view(self.subframes, WINDOW, axis=2)
+        return windows[rows, phases, frames + additional_frames].swapaxes(-1, -2)
 
     def fractional_window(self, starts, additional_frames=0):
         frames, phases = np.divmod(starts, PHASES)
