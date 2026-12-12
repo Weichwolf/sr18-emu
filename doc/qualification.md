@@ -5881,3 +5881,38 @@ The ten accepted sessions contained 156 usable strikes, no missing
 attacks, clipping, unfinished tails, XRuns or dropped MIDI events.
 Discard a separate 12-strike attempt with one XRun and repeat it
 in full. Use 1,024 frames for acquisition and restore 64 afterwards.
+
+#### Drum note 51 with indices 371 and 376
+
+Use firmware 1.02 in bypass mode and the board calibration above.
+The five new pad assignments share PCM and retain both possible IDs.
+Include the six previously assigned velocity cases in programs 15 and
+59 when checking the revised sample. See the [bank recipe](sound-rom.md#drum-pad-11-in-programs-53-55-57-67-and-73).
+
+During fitting with a 650 ms gate, repeat the entire 15-strike
+session after two unfinished tails. Retain the initial results for
+diagnosis. The window at 1,450 ms was 1.043 dB too loud in program
+67 on the first run and 1.040 dB too loud in program 55 on the repeat,
+both at velocity 112. Apply a linked gain ramp over the late tail.
+
+In programs 15 and 59, both the previous ROM and the longer source
+with decay 0 cut off after note-off. All six strikes failed the
+window test. Changing only decay to 99 on the extended bank reduced
+the maximum window error to 0.498 dB on those same recordings.
+
+Freeze ROM `4afc9ff5` before recording a fresh 850 ms gate with
+2,600 ms windows at velocities 48, 80 and 112. Verify both manifests
+against the ROM, planned MIDI and raw recordings. Replay each schedule
+through the firmware. All 21 strikes passed the three amplitude and
+band checks after fractional onset alignment. The table gives maximum
+absolute differences in dB.
+
+| Programs | Strikes | Note RMS | Audible 50 ms window | Dominant octave |
+|---|---:|---:|---:|---:|
+| 53, 55, 57, 67, 73 | 15 | 0.282 | 0.501 | 0.117 |
+| 15, 59 | 6 | 0.263 | 0.502 | 0.110 |
+
+Both 44.1 kHz hardware sessions had complete tails, no clipping,
+no XRuns and no lost MIDI at 1,024 frames. Restore JACK to 64 frames
+after capture. The checks leave absolute timing, effects, live
+execution and the original choice between 371 and 376 open.

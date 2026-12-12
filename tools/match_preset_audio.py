@@ -320,12 +320,15 @@ def repeat_correlations(factory, indexed, minimum):
     return windows
 
 
-def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False):
+def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False, require_indices=()):
+    required = set(require_indices)
+    if required and not same_program:
+        raise ValueError("required indices need same-program references")
     groups = defaultdict(list)
     for key, path, take in observations(paths, same_program=same_program):
         if layer is None or take["layer"] == layer:
             groups[key].append((path, take))
-    if layer is not None and not groups:
+    if (required or layer is not None) and not groups:
         raise ValueError(f"no preset probes for layer {layer}")
     indexed = references(corpus, groups, same_program=same_program)
     results = []
@@ -378,6 +381,12 @@ def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False):
                     result["reference_indices_compared"] = len(ranked)
                     result["best_candidate"] = ranked[0]
                     result["candidates"] = [candidate for candidate in ranked if candidate["score"] >= minimum]
+                    if required:
+                        result["required_comparisons"] = [row for row in ranked if row["index"] in required]
+            if required:
+                missing = required - {row["index"] for row in result.get("required_comparisons", [])}
+                if missing:
+                    raise ValueError(f"missing comparison for indices {sorted(missing)} on {path}: {take['file']}")
             results.append(result)
             by_pad[program, layer, pad].append(result)
         if len(factory) >= 4:
@@ -410,12 +419,14 @@ def main():
                         help="Compare only this layer across mixed preset sessions")
     parser.add_argument("--same-program", action="store_true",
                         help="Use only indexed references captured in the same temporary program and slot")
+    parser.add_argument("--require-index", action="append", type=int, default=[],
+                        help="Require this same-program comparison on every strike and report even a rejected score")
     args = parser.parse_args()
     if not args.corpus.is_dir() or not 0 < args.minimum_correlation <= 1:
         parser.error("expected a corpus directory and a minimum correlation in (0, 1]")
     try:
         result = compare_presets(args.corpus, args.presets, args.minimum_correlation,
-                                 layer=args.layer, same_program=args.same_program)
+                                 layer=args.layer, same_program=args.same_program, require_indices=args.require_index)
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

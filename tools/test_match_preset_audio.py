@@ -192,6 +192,8 @@ class MatchPresetAudioTest(unittest.TestCase):
                 (attack, fields | {"requested_multisample_index": 626, "program": 7, "kit": 7}),
                 (attack, fields | {"requested_multisample_index": 627, "channel": 2}),
                 (attack, fields | {"requested_multisample_index": 628, "note": 60}),
+                (another, fields | {"requested_multisample_index": 629}),
+                (attack, fields | {"requested_multisample_index": 630, **short_gate}),
             ])
             report = compare_presets(root / "corpus", [preset], 0.995)
             bass = compare_presets(root / "corpus", [preset], 0.995, layer="bass")
@@ -201,8 +203,20 @@ class MatchPresetAudioTest(unittest.TestCase):
             self.assertEqual(bass["takes"][0]["reference_indices_compared"], 0)
             matched = compare_presets(root / "corpus", [preset], 0.995, layer="bass", same_program=True)
             self.assertEqual(matched["reference_profile"], "preset-indexed")
-            self.assertEqual(matched["takes"][0]["reference_indices_compared"], 1)
+            self.assertEqual(matched["takes"][0]["reference_indices_compared"], 2)
             self.assertEqual(matched["pads"][0]["consistent_indices"], [625])
+            paired = compare_presets(root / "corpus", [preset], 0.995, layer="bass", same_program=True,
+                                     require_indices=[625, 629])
+            self.assertEqual(paired["pads"], matched["pads"])
+            scores = paired["takes"][0]["required_comparisons"]
+            self.assertEqual([row["index"] for row in scores], [625, 629])
+            self.assertLess(scores[1]["score"], 0.995)
+            for missing in (626, 627, 628, 630):
+                with self.assertRaisesRegex(ValueError, "missing comparison"):
+                    compare_presets(root / "corpus", [preset], 0.995, layer="bass", same_program=True,
+                                    require_indices=[625, missing])
+            with self.assertRaisesRegex(ValueError, "same-program"):
+                compare_presets(root / "corpus", [preset], 0.995, require_indices=[625])
             with self.assertRaisesRegex(ValueError, "no preset probes"):
                 compare_presets(root / "corpus", [preset], 0.995, layer="percussion")
             self.assertEqual(report["pads"][0]["consistent_indices"], [8])
