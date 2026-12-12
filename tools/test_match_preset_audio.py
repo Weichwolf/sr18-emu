@@ -14,6 +14,21 @@ from sample_capture import RATE
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the preset matcher")
 class MatchPresetAudioTest(unittest.TestCase):
+    def test_fractional_windows_preserve_frames_and_channels(self):
+        import numpy as np
+        from match_preset_audio import ALIGNMENT, CLIP_FRAMES, PHASES, WINDOW, ReferenceAudio
+
+        reference = ReferenceAudio(np.zeros((3, CLIP_FRAMES, 2), dtype=np.float32))
+        shape = (3, PHASES, CLIP_FRAMES, 2)
+        reference.subframes = np.arange(np.prod(shape), dtype=np.float32).reshape(shape)
+        rows = np.array([2, 0, 2, 1])
+        frames = np.array([0, ALIGNMENT, 2 * ALIGNMENT, 1])
+        phases = np.array([0, PHASES - 1, 3, 6])
+        for offset in (0, WINDOW):
+            expected = np.stack([reference.subframes[r, p, f + offset:f + offset + WINDOW]
+                                 for r, f, p in zip(rows, frames, phases, strict=True)])
+            np.testing.assert_array_equal(reference.fractional_samples(rows, frames, phases, offset), expected)
+
     def test_calibration_precedes_absolute_onset_floor(self):
         import numpy as np
         from capture_audio import file_hash, PRE_ROLL

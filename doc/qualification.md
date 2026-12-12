@@ -5713,3 +5713,94 @@ All 107 takes across ten sessions were usable, with zero XRuns
 and zero lost MIDI events at 44.1 kHz and 1,024 frames. Inputs 5 and
 6 used gain index 28. Restore 64 frames after capture. This test
 covers individual sounds and bypassed pads only.
+
+### Independent pad checks for programs 37–99
+
+Use the 36 new assignments in `fce9326e`, firmware 1.02 and Blackfin
+`b8a6bc2`. Keep the 50 tuned strikes separate from verification. Record
+one new bypassed strike per pad at velocities 48, 80 and 112 with a
+250 ms gate. Group pads by previous decay time for recording windows
+of 1,650 to 5,800 ms. Replay the same MIDI on the firmware. Use the
+fixed polarity inversion and +12 dB calibration before onset detection
+and align to 1/16 frame.
+
+R denotes a note RMS error above 0.5 dB, W an error above 1 dB in
+an audible 50 ms window and B a dominant octave error above 1.5 dB
+in either of the first two 60 ms windows. A dash marks a pass.
+
+Of 108 strikes, 102 passed the note check, 79 the window check and
+99 the octave check. All three passed for 45 of 75 drum strikes and
+28 of 33 percussion strikes. Eighteen pads passed at every velocity.
+These are the failures before the index 126 correction.
+
+| Program | Layer and pad | Index | 48 | 80 | 112 |
+| --- | --- | ---: | --- | --- | --- |
+| 39 | drum 4 | 175 | B | – | – |
+| 48 | drum 6 | 202 | – | – | R |
+| 48 | percussion 10 | 480 | W | – | – |
+| 51 | drum 8 | 550 | B | B | – |
+| 53 | percussion 11 | 478 | – | – | W |
+| 68 | drum 6 | 192 | – | W | W |
+| 69 | drum 10 | 343 | – | – | W |
+| 69 | drum 12 | 355 | W | W | W |
+| 74 | drum 11 | 388 | W | W | W |
+| 74 | drum 12 | 356 | W | W | W |
+| 80 | drum 2 | 126 | RWB | RWB | RWB |
+| 82 | drum 12 | 567 | W | W | – |
+| 82 | percussion 6 | 550 | B | B | – |
+| 83 | percussion 11 | 422 | – | – | W |
+| 84 | drum 10 | 400 | W | W | W |
+| 86 | drum 9 | 539 | WB | – | – |
+| 89 | drum 11 | 389 | W | W | W |
+| 95 | drum 12 | 405 | – | RW | RW |
+
+At 1,900 ms in program 69 drum pad 12 at velocity 112 the measured
+right channel was still at −78.01 dBFS. The emulator was silent.
+The 221.99 dB window difference reflects the −300 dBFS calculation
+floor. Other early endings include indices 192, 356, 388 and 400.
+
+On program 80 drum pad 2 compare both images against three more
+independent strikes with the same gate. Entries give the maximum
+note, window and octave errors in dB, in that order.
+
+| Velocity | Before (`fce9326e`) | After (`84225a1c`) |
+| --- | ---: | ---: |
+| 48 | 5.274 / 5.303 / 5.213 | 0.073 / 0.577 / 0.718 |
+| 80 | 5.136 / 5.155 / 5.212 | 0.067 / 0.594 / 0.688 |
+| 112 | 5.126 / 6.217 / 5.183 | 0.078 / 0.387 / 0.589 |
+
+All three new strikes failed before the change and passed afterwards.
+In total the 161 hardware strikes across 11 sessions had complete
+tails, no clipping, no XRuns and no dropped MIDI events at 44.1 kHz
+and 1,024 frames on OCTA-CAPTURE inputs 5 and 6 at gain index 28.
+Restore the original routes and 64 frames after recording.
+
+### Timing with the revised program 80 image
+
+Repeat the [prepared pattern test](#prepared-throughput-and-accumulated-delay)
+on CPU 0 with firmware 1.02, Blackfin `b8a6bc2` and the corrected
+image plus the diagnostic pattern. The diagnostic SHA-256 is
+`2d81679a2b164b6d693b78d22ebab13eec5e375e774295eeb125daad78b878da`.
+The first run compiled 144 objects on demand. The other two loaded
+3,289 without compilation. All three matched 262,796 SPORT0 words
+and 133,509 frames between passes.
+
+| Prepared run | Realtime factor | Median ms | p99 ms | Over 64 frames | Simulated misses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.191 | 1.152 | 1.979 | 113 | 234 |
+| 2 | 1.207 | 1.124 | 2.136 | 110 | 222 |
+| 3 | 1.264 | 1.119 | 1.585 | 20 | 32 |
+
+Repeat the isolated dummy JACK test with `84225a1c` at 44.1 kHz
+and 64 frames. Run the non-realtime server on CPU 2, emulator on
+CPU 1 and probe on CPU 6. Pause the archive search during timing.
+Each run received all 28 MIDI events and detected 12 of 12 strikes.
+Both reported a memory lock warning and zero preparation periods.
+
+| Run | XRuns | Missing periods | Render p99 ms | MIDI to audio p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 13 | 1382 | 2.226 | 37.514 |
+| 2 | 8 | 1240 | 2.040 | 45.449 |
+
+Both runs failed the live criteria. The latency here uses the JACK
+frame timeline, which includes gaps from missing audio periods.

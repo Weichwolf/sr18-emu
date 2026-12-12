@@ -4002,3 +4002,102 @@ The aligned image has SHA-256
 and 306 bytes free. Only the five named records changed. All looped
 records are byte-identical, all 999 records retain zero endpoints and
 the 8,100 mapping rows are unchanged. Nine rows now use revised PCM.
+
+### Adding 36 pads in programs 37–99
+
+Start with the aligned image from #364. Of 205 unassigned drum and
+percussion slots in this range, 189 had enough signal to rank tuning
+using archived dry and bypassed strikes at velocity 80. Keep 176 with
+attack correlation above 0.75. Filter to the 50 with a unique index
+under the archived kit gain constraints.
+
+Recompute the 12 contributing kit level reports from firmware 1.02
+and their original match reports. Check the source hashes. Repeat the
+sound search on the 54 archived dry strikes for these pads against
+the current indexed recordings at a minimum correlation of 0.995.
+With the same gain tables and 0.10 dB tolerance all 50 indices agree.
+
+Record each pad dry again at its estimated tuning with a 1,050 ms gate.
+Fit level and pan over 60 and 20 ms and test decay over 220 and 120 ms
+against the bypassed presets. Ten pads have no solution and four have
+multiple solutions. Excluding two additional short observations of
+drum pad 10 in programs 69 and 95 leaves the same 36 assignments.
+Both programs have complete longer recordings.
+
+Use the selected kit assignments and firmware hash as the levels file.
+Run `fit_pad_mix.py` with `--dry-targets-only --all-windows --consensus`
+and `--kit-levels`. Keep a copy of the input plan in the output directory
+so its relative paths still resolve.
+
+```sh
+python3 tools/assign_factory_pads.py base.json fits.json levels.json rom-plan.json
+```
+
+The tool checks the levels digest and reconstructs the consensus and
+assignment list. It packs both plans with aligned PCM and requires
+exactly three newly mapped velocities per edit across the 100 programs.
+It rejects existing slots and changes to packed sample records.
+
+Here 25 drum and 11 percussion slots use 29 indices across 22 programs.
+Method lists matching window lengths in milliseconds. A gain fit alone
+leaves the bypass plan at decay 99. Only program 59 drum pad 5 has
+a measured decay in this group.
+
+| Program | Layer and pad | Index | Level | Pan | Tune | Decay | Method |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 39 | drum 4 | 175 | 91 | 23 | +0 | 99 | 20 |
+| 47 | percussion 11 | 421 | 62 | 67 | +2 | 99 | 60, 20 |
+| 48 | drum 6 | 202 | 35 | 33 | +1 | 99 | 60, 20 |
+| 48 | percussion 10 | 480 | 99 | 50 | +1 | 99 | 60, 20 |
+| 51 | drum 8 | 550 | 79 | 50 | +0 | 99 | 60, 20 |
+| 53 | percussion 11 | 478 | 94 | 50 | +2 | 99 | 60, 20 |
+| 59 | drum 5 | 205 | 80 | 24 | +0 | 35 | 120 decay |
+| 68 | drum 6 | 192 | 89 | 24 | -1 | 99 | 60, 20 |
+| 68 | drum 11 | 375 | 68 | 61 | +1 | 99 | 60, 20 |
+| 69 | drum 10 | 343 | 74 | 29 | -1 | 99 | 60, 20 |
+| 69 | drum 11 | 375 | 68 | 61 | +1 | 99 | 60, 20 |
+| 69 | drum 12 | 355 | 77 | 60 | +4 | 99 | 60, 20 |
+| 74 | drum 11 | 388 | 84 | 50 | +1 | 99 | 60, 20 |
+| 74 | drum 12 | 356 | 89 | 50 | +1 | 99 | 60, 20 |
+| 77 | percussion 11 | 422 | 90 | 69 | +2 | 99 | 60, 20 |
+| 80 | drum 2 | 126 | 95 | 50 | +3 | 99 | 60, 20 |
+| 80 | drum 4 | 227 | 62 | 46 | +1 | 99 | 20 |
+| 82 | drum 12 | 567 | 83 | 38 | +1 | 99 | 60, 20 |
+| 82 | percussion 6 | 550 | 80 | 50 | +0 | 99 | 60, 20 |
+| 82 | percussion 8 | 526 | 53 | 21 | -4 | 99 | 60, 20 |
+| 83 | percussion 11 | 422 | 94 | 39 | +0 | 99 | 60, 20 |
+| 84 | drum 10 | 400 | 99 | 29 | -1 | 99 | 60, 20 |
+| 86 | drum 9 | 539 | 74 | 83 | +3 | 99 | 60, 20 |
+| 86 | percussion 2 | 529 | 76 | 23 | -4 | 99 | 60, 20 |
+| 88 | drum 12 | 530 | 99 | 60 | -4 | 99 | 60, 20 |
+| 89 | drum 11 | 389 | 85 | 61 | +1 | 99 | 20 |
+| 91 | drum 2 | 122 | 90 | 50 | +8 | 99 | 60, 20 |
+| 91 | percussion 8 | 529 | 61 | 21 | -4 | 99 | 60, 20 |
+| 91 | percussion 10 | 539 | 90 | 70 | +2 | 99 | 60, 20 |
+| 92 | drum 2 | 125 | 86 | 50 | +2 | 99 | 60, 20 |
+| 92 | drum 12 | 539 | 98 | 60 | -2 | 99 | 60, 20 |
+| 94 | percussion 10 | 480 | 89 | 50 | +2 | 99 | 60, 20 |
+| 95 | drum 5 | 255 | 69 | 34 | -3 | 99 | 60, 20 |
+| 95 | drum 10 | 350 | 84 | 29 | -5 | 99 | 60, 20 |
+| 95 | drum 12 | 405 | 63 | 59 | +3 | 99 | 60, 20 |
+| 96 | drum 10 | 259 | 45 | 29 | -2 | 99 | 60, 20 |
+
+The aligned ROM has SHA-256
+`fce9326ef155bc152cabea3f723e41342fde50e7fae5e4935654edd4c95aea81`
+with 306 bytes free. All 999 sample records are unchanged.
+The grid now has 6,978 mapped rows, 882 without explicit assignments,
+111 missing velocity layers and 129 with shared PCM.
+
+#### Correcting the two sources for index 126
+
+Program 80 drum pad 2 exceeded the hardware attack by 5.14–5.27 dB
+on both channels across all three velocities. This is consistent with
+the earlier reference gain discrepancy for index 297. Apply the same
+`source_gain_db` of −5.200579569706381 dB to S126V080 and S126V112.
+The first record serves velocities 48 and 80 and the second serves 112.
+No other slot in the current grid selects these two records.
+
+The updated image has SHA-256
+`84225a1c345c04d79fc7160f6693fab7b1146eab03652abe5cbd0fa436e937fa`.
+Only those two packed samples changed. All 8,100 mapping rows and
+the 306 bytes of remaining space are unchanged.
