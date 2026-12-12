@@ -6117,3 +6117,57 @@ wrap direction on the five newly fitted sources. Across
 no explicit assignment and 24 lack a bass layer. Six missing
 key 43 selections become direct and six previously direct
 selections on 25 now use paired voices.
+
+### Bass sources for programs 20, 21, 24 and 27
+
+Start from the image for 09 and 25. Record indices 593, 594,
+597 and 599 on keys 43, 52 and 60 at velocity 80 with a
+10.8 s gate. Keep ten seconds from onset. Compare the attack
+and second window to velocities 48 and 112 before using one
+velocity layer. Across the twelve sources the minimum correlation
+is 0.99923 and the maximum channel error is 0.026 dB. The loudest
+discarded stereo side measures −98.72 dBFS over 50 ms.
+
+Test single sources 615, 616, 622 and 633 respectively. Use the
+median offsets of resolved partials after frame 55,000. Keep the
+fractional attack alignment fixed and estimate both voice gains
+by least squares from frame 10,000 up to frame 210,000 or the end
+of the usable interval. Inspect the signs and correlation before
+sharing PCM. For each shared record, verify that only the stored
+rate changes and that compensating the old layer tuning preserves
+the integer phase increment on every previously assigned key.
+
+Ten fits reach correlations of 0.99509 to 0.99993. On 593 the
+upper voice has about 0.658 of the lower voice gain on 43 and 52,
+with equal gains on 60. The pairs on 594 and 599 have equal gains.
+On 597 the lower voice has about 0.532 of the upper voice gain.
+Reject the fit on 597 key 52 (negative coefficient, correlation
+0.828) and 599 key 60 (alignment at the search boundary, 0.707).
+Use the recorded mix directly for both exceptions.
+
+Check the proposed periods against separate 20 s holds. For 597
+key 52, the 58,069.37321 frame period at 44.1 kHz passes the
+stability test only from 16 s onward. The longer 289,812.407703
+frame candidate passes from 1 s. For 599 key 60 the strongest
+late peak at 208,904.469451 frames agrees with the fitted
+208,904.47397 frame period but fails the stability check.
+Both early loop entries remain provisional.
+
+For the two direct sources, use the following packed values.
+Frame indices are zero-based after cutting.
+
+| Index | Key | Lead at 44.1 kHz | Stored Hz | Cut | Frames | Loop |
+|---|---:|---:|---:|---:|---:|---:|
+| 597 | 52 | 130000 | 18864 | 21 | 80407 | 55569 |
+| 599 | 60 | 22050 | 14686 | 20 | 76817 | 7252 |
+
+Copy 622 on 43 and 60 separately for 597 without the −0.716 dB
+source correction used by 622. Check the first, last and loop
+zeros and the direction through the wrap on both copies and
+both direct sources. The eight retuned records preserve all 22
+existing phase steps. The resulting image
+`68d73d9c1af7a80d1fd3a05ec39bc58f8d300ec25d38abdf52ab999728e14dcc`
+uses 999 records with 22,652 bytes free. Of 8,100 selections,
+7,185 map directly, 279 share pad PCM and 636 have no explicit
+assignment. The 24 missing layers now map directly. Nine other
+selections change source on key 60 of 20, 21 and 24.

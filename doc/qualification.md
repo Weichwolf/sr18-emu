@@ -7960,3 +7960,42 @@ MIDI events and plans. All five preset recordings have complete
 tails with no XRuns or MIDI loss. No render clips or ends on an
 unpaired word. Capture at 44,100 Hz and 512 frames on inputs 5/6.
 Verify 64 frames, four routes and both gains at 28 after capture.
+
+### Bass programs 20, 21, 24 and 27
+
+Compare keys 43, 52 and 60 with effects bypassed. Use velocities
+48, 80 and 112 with a 2,150 ms gate to fit the programs. Keep
+level 72. The final decay, release and filter values are
+59/18/29, 63/19/90, 64/19/29 and 61/22/99 respectively.
+The filter sweep uniquely selects 29 on 20 and 24. On 21 and
+27 several high settings fit, so the selected values are
+estimates. Freeze the 999-record image described in
+[sound-rom.md](sound-rom.md) before capturing velocities 64
+and 96 with a 2,750 ms gate.
+
+Of 36 development notes, 32 meet the note, held, release,
+dominant attack octave and pitch limits together. Program 21
+key 52 at velocity 48 exceeds the 1 dB release limit at
+1.00523 dB. Key 60 misses the pitch limit at all three
+velocities. At velocity 80 the strongest partial at frame
+35,280 differs by 17.6831 cents. The same three windows fail
+in both pitch bands out of 144 windows per band. Six of 33
+measurable release crossings differ by more than 1 ms, with
+a maximum of 5.264 ms. Report timing separately.
+
+On the 24 independent notes, all pass the four level tests.
+Maximum absolute errors are 0.4454 dB for note RMS, 0.7342 dB
+held, 0.9202 dB in release and 0.4706 dB for the dominant
+attack octave. The same pitch discrepancy on 21 key 60 persists
+at both new velocities, up to 17.6057 cents. This leaves 22
+notes within the combined sound limits and 118 of 120 windows
+within the pitch limit in each band. Two of 22 measurable release
+crossings miss by over 1 ms, up to 4.897 ms on 27. The scheduled
+filtered rise can be 6.808 ms earlier across the two sets.
+
+Check all 60 distinct reference hashes against the plans, events,
+raw recordings and firmware renders. All tails are complete, with
+zero XRuns and no dropped MIDI events at 44,100 Hz and 512 frames
+on inputs 5/6. No render clips or ends on an unpaired word.
+Verify restoration to 64 frames, four routes and gains 28/28.
+Live operation and factory effects remain unqualified.

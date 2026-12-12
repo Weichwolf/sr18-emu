@@ -11,6 +11,36 @@ from test_build_sound_rom import wave_fixture
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the audio tools")
 class BassStepTest(unittest.TestCase):
+    def test_retuned_record_checks_all_voices_and_interior_keys(self):
+        from bass_step import verify_retuned_source
+        from sound_rom import SAMPLE
+
+        def record(rate, loop=1):
+            return SAMPLE.pack(4, rate, 1, 2, loop) + bytes(8)
+
+        def voices(tune):
+            return [dict(kind="bass", layers=[dict(sample="A", root=52, keys=[key, key],
+                                                  tuning_cents=tune, level=99)])
+                    for key in (52, 60)]
+
+        old, new = voices(2), voices(-269)
+        before, after = record(42476), record(49673)
+        self.assertEqual(verify_retuned_source(before, after, old, new, "A"), 2)
+        for bad in (after[:-1] + b"x", record(49673, 2), record(49674)):
+            with self.assertRaises(ValueError):
+                verify_retuned_source(before, bad, old, new, "A")
+        with self.assertRaises(ValueError):
+            verify_retuned_source(before, after, old, new[:1], "A")
+        for change in (dict(level=98), dict(tuning_cents=-268), dict(sample="B")):
+            altered = deepcopy(new)
+            altered[1]["layers"][0].update(change)
+            with self.assertRaises(ValueError):
+                verify_retuned_source(before, after, old, altered, "A")
+        for group in (old, new):
+            group[0]["layers"][0]["keys"] = [52, 60]
+        with self.assertRaisesRegex(ValueError, "key 53"):
+            verify_retuned_source(before, after, old, new, "A")
+
     def test_paired_loop_tracks_both_keys_and_separations(self):
         from bass_step import fit_paired_loop, phase_step
         from bass_source import playback_ratio

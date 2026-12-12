@@ -12,6 +12,26 @@ from capture_audio import PRE_ROLL, RATE, WINDOW, file_hash
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required for sustained bass comparisons")
 class BassSustainTest(unittest.TestCase):
+    def test_detuned_mix_uses_fractional_alignment_before_transposing(self):
+        import numpy as np
+        from bass_sustain import fit_detuned_mix
+
+        frames = np.arange(RATE)
+        source = np.sin(.07 * frames)
+        offsets = [-8.09, 8.05]
+        pair = sum(gain * np.interp((frames - 4.75) * 2 ** (pitch / 1200), frames, source)
+                   for pitch, gain in zip(offsets, [.53, 1.0]))
+        pair[:500] = 0
+        fit = fit_detuned_mix(source, pair, offsets, -4.75, first=500, stop=40000)
+        np.testing.assert_allclose(fit["gains"], [.53, 1.0], atol=1e-10)
+        self.assertAlmostEqual(fit["correlation"], 1.0)
+        for bad, bounds in ((offsets, (0, 40000)), (offsets, (500, RATE)),
+                            ([8, 9], (500, 40000)), (offsets, (500, 510))):
+            with self.assertRaises(ValueError):
+                fit_detuned_mix(source, pair, bad, -4.75, first=bounds[0], stop=bounds[1])
+        with self.assertRaises(ValueError):
+            fit_detuned_mix(source * 0, pair, offsets, -4.75, first=500, stop=40000)
+
     def test_detuned_partials_resolve_two_voices_without_counting_sidelobes(self):
         import numpy as np
         from bass_sustain import detuned_partials
