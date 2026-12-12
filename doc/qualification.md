@@ -2079,6 +2079,50 @@ MIDI drops, clipped samples or unfinished tails. JACK reported a
 memory lock warning. The final check confirmed 64 frames, four routes
 and preamp settings 28/28.
 
+### Matched bass release controls for program 15
+
+Use `release_audio.compare_gate_controls` with the hardware and firmware
+short takes, then their respective held controls in the same order. Keep
+the [attack alignment](#bass-capture-pre-roll) fixed across the gate.
+Each short take is compared to the sustain on its own path. A negative
+delta means the firmware reaches −6 dB earlier relative to its attack.
+An unresolved crossing on either side leaves the delta unavailable.
+
+On the preceding image, ten velocity-112 comparisons against 8,050 ms
+controls reached that threshold 0.59–1.91 ms early. Test a source edit
+without moving MIDI events. Cut 18 frames at 43,411 Hz from B633N052
+and 43 at 43,893 Hz from B633N060 with `bass_preroll.py`. Both cuts
+preserve the packed loop and all retained PCM after the opening zero.
+The trial image SHA-256 is
+`63ee603401b44fc79fa0f632b0c0bfea421caa7bf18fb68e9e891ce6b47af5fe`.
+It has 55,742 bytes free and the standard grid still has 6,012 mapped
+targets and 129 provisional ones.
+
+Freeze both images before recording twelve new dry takes at 44.1 kHz.
+Play keys 52 and 60 twice at velocity 112 for 1,850 ms and once each
+at velocities 111 and 112 for 3,250 and 4,850 ms. Use the latter four
+as controls. Replay the same byte streams and cycle deadlines on both
+images. Verify raw windows, MIDI and the trial digest with velocity 111
+enabled. All takes were usable at 1,024 frames with no XRuns or MIDI
+loss. JACK warned about memory locking. Verify 64 frames, four routes
+and preamps 28/28 after capture.
+
+| Metric | Previous image | Shorter lead |
+| --- | ---: | ---: |
+| Median absolute crossing delta, eight pairs | 1.497 ms | 0.782 ms |
+| Pairs within 1 ms | 3/8 | 5/8 |
+| Worst absolute crossing delta | 5.805 ms | 4.535 ms |
+| Maximum held window error, twelve notes | 0.534 dB | 0.409 dB |
+| Maximum release window error, twelve notes | 25.313 dB | 15.793 dB |
+
+The two hardware repeats on key 60 crossed at +4.490 and −0.295 ms
+relative to the nominal gate after attack alignment. Keep both in the
+results. The shorter lead improved all eight short-note release maxima.
+On key 52 at 4,850 ms the errors increased from 6.905 to 15.793 dB at
+111 and from 3.930 to 10.090 dB at 112. Keep the preceding bank.
+Both versions stayed within 0.257 dB for attack RMS and 0.006 cent
+for sustained pitch. This comparison does not measure live latency.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

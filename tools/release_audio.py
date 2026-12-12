@@ -160,18 +160,23 @@ def measure_paired_release(short, held, gate, held_gate):
     return report
 
 
-def compare_gate_repeats(first, second, held, gate, held_gate):
-    """Compare two attack-aligned short takes against a shared longer control.
+def compare_gate_controls(first, second, first_held, second_held, gate, held_gate):
+    """Compare attack-aligned short takes against their respective longer controls.
 
-    Use the same calibrated gain and attack origin for all three arrays.
-    Both short takes keep their original positions throughout the measurement.
+    Both paths use the same gate lengths. Only the controls may move.
+    Negative crossing deltas mean the second path attenuates earlier.
     """
     crossings = [measure_paired_release(signal, held, gate, held_gate)
-                 for signal in (first, second)]
+                 for signal, held in ((first, first_held), (second, second_held))]
     a, b = (item["crossing_ms"] for item in crossings)
     windows = window_errors(first, second, gate, ((-50, -10), (0, 50), (50, 100)))
     return {"takes": crossings, "crossing_delta_ms": None if a is None or b is None else b - a,
             "windows": windows}
+
+
+def compare_gate_repeats(first, second, held, gate, held_gate):
+    """Compare two attack-aligned short takes against a shared longer control."""
+    return compare_gate_controls(first, second, held, held, gate, held_gate)
 
 
 def first_sport_difference(short_trace, held_trace, gate_cycle):
