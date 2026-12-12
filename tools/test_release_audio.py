@@ -25,10 +25,31 @@ class ReleaseAudioTest(unittest.TestCase):
         self.assertEqual(second["dominant_hz"], [4000, 500])
         self.assertAlmostEqual(second["error_db"][0], 6.0206, places=4)
         self.assertEqual(second["error_db"][1], 0)
+        level = 10 * np.log10(0.1 ** 2 / 2)
+        np.testing.assert_allclose(first["hardware_band_dbfs"], level, atol=1e-6)
+        np.testing.assert_allclose(second["firmware_band_dbfs"], [level - 20 * np.log10(2), level], atol=1e-6)
+        np.testing.assert_allclose(second["firmware_rms_dbfs"], [level + 10 * np.log10(1.25), level])
         self.assertAlmostEqual(report["note_db"][0], 10 * np.log10(1.125))
         self.assertEqual(report["blocks"][-1]["end_frame"], len(hardware))
         with self.assertRaisesRegex(ValueError, "120 ms"):
             pad_strike_errors(hardware[:-1], firmware[:-1], RATE // 20)
+
+    def test_quiet_octaves_keep_their_score_and_absolute_levels(self):
+        import numpy as np
+        from release_audio import pad_strike_errors
+
+        frames = np.arange(round(0.120 * RATE))
+        quiet = np.zeros((len(frames), 2))
+        quiet[:, 0] = 1e-5 * (-1.0) ** frames
+        report = pad_strike_errors(quiet, 2 * quiet, RATE // 20)
+        self.assertEqual(report["note_db"], [None, None])
+        for window in report["octaves"]:
+            self.assertEqual(window["dominant_hz"][0], 16000)
+            self.assertAlmostEqual(window["hardware_band_dbfs"][0], -100)
+            self.assertAlmostEqual(window["hardware_rms_dbfs"][0], -100)
+            self.assertAlmostEqual(window["error_db"][0], 20 * np.log10(2))
+            self.assertEqual(window["firmware_band_dbfs"][1], -300)
+            self.assertEqual(window["error_db"][1], 0)
 
     def test_pad_windows_keep_both_sides_of_note_off_and_partial_tail(self):
         import numpy as np
