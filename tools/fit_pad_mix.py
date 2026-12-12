@@ -152,6 +152,53 @@ def decay_loss(code):
     return -20 * math.log10(1 - step / (1 << 31)) * CORE_RATE / (8 * FRAME_CYCLES)
 
 
+def fit_short_decay(dry, observed, ratios, tolerance):
+    """Fit the envelope before testing waveform similarity on a short, fixed-pitch strike."""
+    if min(len(dry), len(observed)) < CLIP_FRAMES:
+        raise MissingAttack("short decay fitting needs two full attack windows")
+
+    def normalized(signal):
+        rms = signal[ALIGNMENT:ALIGNMENT + WINDOW].std(axis=0, dtype=np.float64)
+        return signal * np.divide(1, rms, out=np.zeros_like(rms), where=rms >= FLOOR)
+
+    shift, *_ = ReferenceAudio([normalized(dry)]).compare(normalized(observed), fractional=True)
+    start = np.rint((shift + ALIGNMENT) * PHASES).astype(int)
+    reference = ReferenceAudio([dry])
+    reference.prepare_subframes()
+    # Apply decay to raw samples. Removing DC before shaping would modulate the offset.
+    frames, phases = np.divmod(start, PHASES)
+    expected = np.stack([reference.fractional_samples(np.array([0]), frames, phases, offset)[0]
+                         for offset in (0, WINDOW)]).astype(np.float64)
+    actual = observed[ALIGNMENT:ALIGNMENT + 2 * WINDOW].reshape(2, WINDOW, 2).astype(np.float64)
+    actual -= actual.mean(axis=1, keepdims=True)
+    power = np.square(actual).sum(axis=1)
+    candidates = []
+    result = {"delay_frames": float(shift[0]), "candidates": candidates}
+    if np.any(power < FLOOR**2 * WINDOW):
+        return result
+
+    time = np.arange(2 * WINDOW).reshape(2, WINDOW, 1) / RATE
+    with np.errstate(divide="ignore"):
+        predicted = 20 * np.log10(ratios)
+    for code in range(1, 99):
+        shaped = expected * 10 ** (-decay_loss(code) * time / 20)
+        shaped -= shaped.mean(axis=1, keepdims=True)
+        source = np.square(shaped).sum(axis=1)
+        covariance = (shaped * actual).sum(axis=1)
+        if np.any(source < FLOOR**2 * WINDOW):
+            continue
+        correlation = covariance / np.sqrt(source * power)
+        if not np.all(correlation >= MINIMUM_CORRELATION):
+            continue
+        gain = 20 * np.log10(covariance / source)
+        errors = np.max(np.abs(predicted[:, :, None, :] - gain), axis=(2, 3))
+        for level, pan in np.argwhere(errors <= tolerance):
+            candidates.append(dict(level=int(level), pan=int(pan), decay=code,
+                                   max_error_db=float(errors[level, pan]),
+                                   min_correlation=float(correlation.min())))
+    return result
+
+
 def fit_decay_pair(dry, observed, ratios, tolerance, *, fit_tune):
     """Estimate a falling drum envelope, keeping time in the observed pitch domain."""
     if min(len(dry), len(observed)) < DECAY_FRAMES:
@@ -206,7 +253,9 @@ def recordings(paths, profiles):
 
 def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=False, fit_decay=False, rank_tune=False,
                  layer=None, pads=None, programs=None, velocities=None, dry_targets_only=False,
-                 short_attack=False):
+                 short_attack=False, short_decay=False):
+    if short_decay and (fit_tune or fit_decay or rank_tune or short_attack):
+        raise ValueError("short decay requires a separate fixed-tuning comparison")
     if short_attack and (fit_tune or fit_decay or rank_tune):
         raise ValueError("short attacks require fixed tuning and constant gain")
     if rank_tune and (fit_tune or fit_decay):
@@ -248,8 +297,9 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                 continue
             solution = {"dry_sha256": dry["sha256"], "dry_manifest": str(reference)}
             try:
-                if fit_decay and any(row["note_off_frame"] - row["midi_frame"] < frames - ALIGNMENT
-                                     for row in (dry, take)):
+                if fit_decay and any(
+                    row["note_off_frame"] - row["midi_frame"] < frames - ALIGNMENT for row in (dry, take)
+                ):
                     raise MissingAttack("Note Off falls inside the decay comparison window")
                 dry_wave, _ = load_attack(reference, dry, clip_frames=frames)
                 observed_wave, _ = load_attack(path, take, clip_frames=frames)
@@ -266,10 +316,13 @@ def compare_pads(firmware, dry_paths, observed_paths, tolerance, *, fit_tune=Fal
                 ratios = pan_ratios(gains, controls["40"], controls["41"])
                 if rank_tune:
                     solution["retake_tunings"] = rank_tunes(dry_wave, observed_wave)
-                elif fit_decay:
+                elif fit_decay or short_decay:
                     if manifest["profile"] != "preset-bypass" or controls["43"] or controls["44"]:
                         raise ValueError("decay recovery requires bypass and zero dry attack and decay")
-                    solution.update(fit_decay_pair(dry_wave, observed_wave, ratios, tolerance, fit_tune=fit_tune))
+                    if short_decay:
+                        solution.update(fit_short_decay(dry_wave, observed_wave, ratios, tolerance))
+                    else:
+                        solution.update(fit_decay_pair(dry_wave, observed_wave, ratios, tolerance, fit_tune=fit_tune))
                 elif fit_tune:
                     solution.update(fit_tuned_pair(dry_wave, observed_wave, ratios, tolerance))
                 else:
@@ -335,6 +388,8 @@ def main():
                         help="Suggest two dry retake pitches by attack correlation without fitting controls")
     parser.add_argument("--short-attack", action="store_true",
                         help="Fit fixed-tuning pad gain in two 20 ms windows for rapidly fading hits")
+    parser.add_argument("--short-decay", action="store_true",
+                        help="Fit active decay in two 60 ms stereo windows at the recorded tuning")
     parser.add_argument("--fit-decay", action="store_true", help="Estimate active drum decay from 220 ms of audio")
     parser.add_argument("--consensus", action="store_true",
                         help="Report common pad controls across matched observations and list unmatched takes")
@@ -347,7 +402,8 @@ def main():
         result = compare_pads(args.firmware.read_bytes(), args.dry, args.observed, args.gain_tolerance_db,
                               fit_tune=args.fit_tune, fit_decay=args.fit_decay, layer=args.layer, pads=args.pad,
                               programs=args.program, velocities=args.velocity, rank_tune=args.rank_tune,
-                              dry_targets_only=args.dry_targets_only, short_attack=args.short_attack)
+                              dry_targets_only=args.dry_targets_only, short_attack=args.short_attack,
+                              short_decay=args.short_decay)
         if args.consensus:
             result["consensus"] = pad_consensus(result["takes"])
     except (OSError, ValueError, KeyError, wave.Error) as error:

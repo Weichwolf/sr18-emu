@@ -14,6 +14,29 @@ from sample_capture import RATE
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the preset matcher")
 class MatchPresetAudioTest(unittest.TestCase):
+    def test_calibration_precedes_absolute_onset_floor(self):
+        import numpy as np
+        from capture_audio import file_hash, PRE_ROLL
+        from match_preset_audio import CLIP_FRAMES, MissingAttack, load_attack
+
+        with TemporaryDirectory() as folder:
+            recording = Path(folder) / "quiet.wav"
+            with wave.open(str(recording), "wb") as stream:
+                stream.setparams((2, 3, RATE, 0, "NONE", "not compressed"))
+                stream.writeframes(bytes(6 * PRE_ROLL))
+                stream.writeframes((512).to_bytes(3, "little") * (4 * CLIP_FRAMES))
+            take = dict(file=recording.name, sha256=file_hash(recording), frames=PRE_ROLL + 2 * CLIP_FRAMES)
+            manifest = recording.parent / "manifest.json"
+            with self.assertRaises(MissingAttack):
+                load_attack(manifest, take)
+            clip, onset = load_attack(manifest, take, calibration_gain=-4.0)
+            self.assertGreaterEqual(onset, PRE_ROLL)
+            self.assertEqual(clip.shape, (CLIP_FRAMES, 2))
+            self.assertEqual(clip.min(), -4 * 512 / 2**23)
+            for gain in (0, np.nan, np.inf):
+                with self.assertRaisesRegex(ValueError, "calibration gain"):
+                    load_attack(manifest, take, calibration_gain=gain)
+
     def test_repeat_averages_preserve_a_different_decay(self):
         import numpy as np
         from match_preset_audio import ALIGNMENT, CLIP_FRAMES, WINDOW, repeat_correlations

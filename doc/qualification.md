@@ -5199,3 +5199,81 @@ Both passes matched all 262,796 SPORT0 words and 133,509 frames in each run.
 
 All runs fit on average. The 99th percentile exceeds the 1.451 ms
 period in every run. Live MIDI latency and XRuns require separate testing.
+
+### Drum pads with short decay and fixed tuning
+
+Use the [36 drum assignments](sound-rom.md#drum-assignments-with-a-short-decay-search)
+in `321fd01d`. At velocity 80 the short decay comparison gives a
+single candidate for program 50 pad 4 (decay 25) and programs 57, 61
+and 64 pad 5 (decay 35). All four reach at least 0.9986 correlation
+and at most 0.051 dB gain error on both channels in both 60 ms windows.
+After freezing the bank, repeat the dry and effects-bypassed sessions
+at velocity 112 with a 1,050 ms gate and 2,100 ms windows. All four
+recover exactly the same level, pan, tuning and decay. These checks
+compare the two hardware settings and isolate the pad controls from
+the reconstructed PCM.
+
+Separately record the 108 new mapped targets at velocities 48, 80 and
+112, effects bypassed, on MIDI channel 10. Use a 250 ms gate with
+OCTA-CAPTURE inputs 5 and 6 at gain index 28, 44,100 Hz and 1,024
+frames. Reject the 24-strike session in which program 46 pad 11 at
+velocity 112 outlasted 2,700 ms. Repeat that pad at all three velocities
+with 6,000 ms windows and the other seven pads with 2,900 ms windows.
+Use 1,550, 1,700, 2,250 and 8,900 ms windows for the other groups.
+Program 68 pad 10 at velocity 112 has activity through the bin ending
+at 8,650 ms.
+
+Replay the event bytes with firmware 1.02 and Blackfin `fa24c25`.
+Apply the established board polarity and 12 dB gain correction before
+detecting emulator attacks. This places both signals on the same scale
+for the −80 dBFS floor. Program 48 pad 10 at velocity 48 falls below
+the detector threshold without this correction. Use
+`load_attack(..., calibration_gain=-(10 ** (12 / 20)))` on the original
+emulator PCM24 file, with unity calibration for hardware. Compare the
+returned clips directly. Apply the same correction once to the original
+full render for level and tail measurements.
+
+All 108 independent strikes have complete, unclipped attacks and tails.
+The six retained comparison sessions had zero XRuns and zero dropped
+MIDI events. Restore JACK to 64 frames after recording. The note RMS
+test passes for 86 strikes, all audible 50 ms windows for 76 and both
+dominant octave windows for 105. In total 64 strikes pass all three
+tests, including every velocity on 16 pads. This leaves 44 strikes
+outside at least one limit.
+
+The three index 124 strikes in program 79 exceed the hardware note
+level by about 5.14 dB. The fast decay settings confirmed by hardware
+still give errors of 0.711–0.720 dB on index 205 and 1.136–1.138 dB
+on index 217. Keep the controls and investigate their source levels
+and timing across the other pads sharing those records. For index 401
+the emulator is silent at 800 ms at velocity 112 while the hardware
+right channel still measures −69.45 dBFS. The error uses a numerical
+floor of −300 dBFS for digital silence.
+
+The table lists failures by velocity. R means the whole-note RMS error
+exceeds 0.5 dB, W means an audible window exceeds 1 dB and B means a
+dominant octave exceeds 1.5 dB. A dash indicates all three passed.
+Omit pads that passed at all three velocities.
+
+| Program | Drum pad | Index | 48 | 80 | 112 |
+| --- | ---: | ---: | --- | --- | --- |
+| 00 | 10 | 369 | R | RW | RW |
+| 38 | 5 | 196 | – | W | W |
+| 39 | 11 | 390 | W | W | W |
+| 41 | 11 | 373 | – | – | W |
+| 45 | 12 | 377 | – | – | W |
+| 46 | 11 | 380 | R | – | – |
+| 48 | 10 | 351 | – | – | R |
+| 50 | 4 | 217 | RW | RW | RW |
+| 57 | 5 | 205 | R | R | R |
+| 61 | 5 | 205 | R | R | R |
+| 64 | 5 | 205 | R | R | R |
+| 66 | 11 | 389 | RW | W | W |
+| 68 | 10 | 343 | W | – | W |
+| 78 | 7 | 539 | W | – | – |
+| 79 | 2 | 124 | RWB | RWB | RWB |
+| 82 | 2 | 127 | W | W | W |
+| 86 | 11 | 401 | W | W | W |
+| 94 | 10 | 347 | – | – | RW |
+| 94 | 12 | 354 | W | W | W |
+| 98 | 6 | 459 | W | – | – |
