@@ -7836,3 +7836,45 @@ events, raw WAVs and renders. The four hardware takes at
 zero XRuns and zero dropped events. Firmware renders have
 no clipping or unpaired final words. Restore 64 frames and
 verify four JACK routes and preamp gains of 28 on both inputs.
+
+### Preset 45 with the measured factory attack
+
+Use keys 43, 52 and 60 with effects bypassed. Test MIDI pad
+property 43 in the range 0–6 against the untouched preset on
+key 43 at velocity 80, using 1,650 ms windows. The device
+matches attack 0 only. Reject the alternate attack 3 image
+`a61e58fd` despite its passing level and pitch measurements
+on 21 strikes. Keep the original preset parameters and use
+the [reconstructed transient](sound-rom.md#preset-45-bass-transient).
+
+Replay the original 15 notes and six more at velocities 56
+and 104. Freeze image `afecdfbd` before capturing the final
+six at velocities 72 and 88. Gates are 2,150 ms in the first
+row and 2,750 ms elsewhere. Report absolute maxima.
+
+| Velocities | Notes | RMS dB | Held dB | Release dB | Attack band dB | Standard cents | Extended cents | Crossing ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 48, 80, 112 | 9 | 0.1984 | 0.2522 | 0.7239 | 0.2032 | 0.0308 | 0.0580 | 8.8079 |
+| 64, 96 | 6 | 0.1995 | 0.2509 | 0.6234 | 0.2033 | 0.2608 | 0.0363 | 1.4722 |
+| 56, 104 | 6 | 0.1989 | 0.2506 | 0.9649 | 0.2022 | 0.3087 | 0.0345 | 0.2172 |
+| 72, 88 | 6 | 0.1991 | 0.2488 | 0.5245 | 0.2032 | 0.3562 | 0.0274 | 0.9342 |
+
+All 27 strikes meet the measured level, pitch and dominant
+attack band limits. The worst held window across the first
+15 falls from 2.4963 to 0.2522 dB. Check all 27 distinct WAV
+hashes, plans, raw captures, MIDI logs and rendered audio.
+Tails are complete, with no clipping or unpaired final words.
+Record at 44,100 Hz and 512 frames on inputs 5/6 with zero
+XRuns and no dropped MIDI. Restore 64 frames, all four routes
+and both preamps at 28.
+
+Timing remains unresolved. Of 23 measurable release crossing
+pairs, key 52 at velocity 48 differs by 8.8079 ms. Apply
+`attack_audio.measure_attack` to both complete streams at the
+scheduled MIDI frames, using the final UART byte for firmware.
+The raw onset difference ranges from −41.927 to −37.415 ms.
+The filtered 10–90% rise differs by 5.969–7.128 ms, exceeding
+the 5 ms limit. The onset-relative diagnostic stays within
+0.352 ms, but the unfiltered relative rise differs by up to
+16.774 ms. Keep the scheduled measurement and the separate
+path calibration requirement.
