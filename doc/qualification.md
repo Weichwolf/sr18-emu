@@ -8101,3 +8101,73 @@ OCTA-CAPTURE inputs 5/6 used 512 frames with no XRuns or lost
 MIDI events. Verify restoration to 64 frames, four routes and
 both preamps at 28. These measurements leave stock effects,
 calibrated timing and live operation open.
+
+### Independent checks of 47 assignments from dry attack rankings
+
+Freeze `571543ab` after the 255 development strikes described
+in [the attack ranking trial](sound-rom.md#testing-consistent-attacks-across-factory-velocities).
+Use a new bypassed factory capture at velocities 48, 80 and 112
+for each pad, with no temporary sound substitution. Replay the
+same MIDI schedules through firmware 1.02 and decode the stereo
+SPORT output. Apply the established inverted polarity and +12 dB
+in floating point, then align each attack to fractional frames
+for this level and spectrum test. This alignment does not test
+live latency or relative onset timing.
+
+Check absolute error per strike against 0.5 dB for note RMS,
+1 dB for each audible 50 ms interval and 1.5 dB for the dominant
+octave in each of the first two 60 ms intervals. The table lists
+only strikes outside at least one limit. The last column gives
+the start of the worst interval when it exceeds 1 dB.
+
+| Program | Layer | Pad | Velocity | Index | RMS (dB) | Interval (dB) | Octave (dB) | Start (ms) |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 85 | percussion | 11 | 112 | 422 | 0.1952 | 3.3470 | 0.4353 | 150 |
+| 52 | drum | 4 | 48 | 177 | 0.2502 | 0.2092 | 1.9711 | – |
+| 81 | drum | 4 | 112 | 183 | 0.1838 | 4.9729 | 0.1869 | 150 |
+| 40 | percussion | 11 | 112 | 466 | 0.2632 | 4.6089 | 0.2514 | 100 |
+| 98 | drum | 5 | 112 | 454 | 0.1752 | 2.4475 | 0.0581 | 100 |
+| 89 | drum | 4 | 112 | 173 | 0.2225 | 2.7439 | 0.2600 | 150 |
+| 99 | percussion | 6 | 48 | 466 | 0.2522 | 4.8508 | 0.2249 | 100 |
+| 99 | percussion | 6 | 80 | 466 | 0.1976 | 4.1400 | 0.2123 | 100 |
+| 99 | percussion | 6 | 112 | 466 | 0.2448 | 32.9445 | 0.2208 | 150 |
+| 1 | percussion | 11 | 48 | 422 | 0.1925 | 1.2214 | 0.8115 | 100 |
+| 26 | drum | 4 | 48 | 187 | 0.2345 | 1.7635 | 0.1669 | 100 |
+| 26 | drum | 4 | 80 | 187 | 0.2291 | 1.7111 | 0.1662 | 100 |
+| 78 | drum | 4 | 80 | 173 | 0.2208 | 2.6791 | 0.2617 | 150 |
+| 78 | drum | 4 | 112 | 173 | 0.2176 | 2.7695 | 0.2618 | 150 |
+| 81 | percussion | 11 | 48 | 466 | 0.2454 | 4.6844 | 0.2284 | 100 |
+| 81 | percussion | 11 | 80 | 466 | 0.1935 | 30.8266 | 0.2116 | 150 |
+| 81 | percussion | 11 | 112 | 466 | 0.2433 | 32.4195 | 0.2167 | 150 |
+| 82 | percussion | 10 | 80 | 466 | 0.1987 | 4.0664 | 0.2115 | 100 |
+| 82 | percussion | 10 | 112 | 466 | 0.2461 | 4.6207 | 0.2177 | 100 |
+| 48 | percussion | 11 | 48 | 466 | 0.2719 | 16.9078 | 2.0506 | 100 |
+| 48 | percussion | 11 | 80 | 466 | 0.1497 | 15.3133 | 1.7908 | 100 |
+| 48 | percussion | 11 | 112 | 466 | 0.1923 | 17.9807 | 2.1158 | 100 |
+| 78 | drum | 5 | 48 | 231 | 0.2363 | 4.2674 | 0.5919 | 100 |
+| 78 | drum | 5 | 80 | 231 | 0.2252 | 35.7031 | 0.2481 | 150 |
+| 78 | drum | 5 | 112 | 231 | 0.2217 | 35.4181 | 0.2056 | 150 |
+| 89 | drum | 5 | 80 | 231 | 0.2278 | 3.6621 | 0.2049 | 100 |
+| 89 | drum | 5 | 112 | 231 | 0.2264 | 36.1106 | 0.2929 | 150 |
+| 67 | drum | 4 | 112 | 172 | 0.0724 | 2.3518 | 0.1001 | 250 |
+| 84 | drum | 2 | 48 | 509 | 0.1828 | 3.5757 | 0.0154 | 300 |
+
+Of 141 strikes across 21 sound indices, 112 meet all three
+limits and 30 of 47 pads pass at every tested velocity. All
+note levels pass (maximum 0.4052 dB). There are 25 interval-only
+failures, one octave-only failure and three failures on both.
+On 466 and 231 alone, 17 strikes fail. For instance, program
+89 drum 5 at 112 measures −79.4 dBFS on the louder hardware
+channel in the interval starting at 150 ms. The emulator
+measures −115.5 dBFS after record HD ends at about 114 ms.
+Recheck the original indexed tails before changing the gain.
+
+All 141 reference hashes are distinct and disjoint from the
+development strikes, indexed reference set and bank source
+WAVs. All hardware tails are complete. The eleven firmware
+renders have no clipped samples or unmatched stereo words.
+Capture at 44.1 kHz and 512 frames logged zero XRuns and
+zero lost MIDI events. JACK reported a memory lock warning
+during restoration. Verify 64 frames at 44.1 kHz, four routes
+and preamps 28/28 after capture. Live operation at 64 frames
+and stock effects remain unqualified.

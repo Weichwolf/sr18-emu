@@ -2,14 +2,44 @@
 """Compare factory pads with temporary sound substitutions in the same kit."""
 
 import argparse
+from collections import defaultdict
 import json
 import math
 from pathlib import Path
 import wave
 
 from capture_audio import PRE_ROLL, file_hash, validate_manifest
-from preset_capture import PAD_NOTES, acquisition
+from preset_capture import PAD_NOTES, VELOCITIES, acquisition
 from sample_capture import RATE, sound_message
+
+
+def attack_candidates(takes, minimum=0.995):
+    """Suggest substitutions only when the same index wins at all standard velocities."""
+    if not 0 < minimum <= 1:
+        raise ValueError("invalid attack correlation threshold")
+    groups = defaultdict(list)
+    for take in takes:
+        if take["layer"] in PAD_NOTES and take["velocity"] in VELOCITIES:
+            groups[take["program"], take["layer"], take["pad"]].append(take)
+
+    candidates = {}
+    for key, rows in groups.items():
+        if {row["velocity"] for row in rows} != set(VELOCITIES):
+            continue
+        indices = set()
+        for row in rows:
+            leaders = row.get("attack_leaders", [])
+            if not row["usable"] or len(leaders) != 2:
+                break
+            first, second = leaders
+            if (first["index"] == second["index"]
+                    or not -1 <= second["attack_correlation"] < minimum <= first["attack_correlation"] <= 1):
+                break
+            indices.add(first["index"])
+        else:
+            if len(indices) == 1:
+                candidates[key] = indices.pop()
+    return candidates
 
 
 def plan(candidates, velocity=112, gate_ms=350, window_ms=1200):
@@ -118,7 +148,9 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     create = commands.add_parser("plan")
     create.add_argument("output", type=Path)
-    create.add_argument("--pad", action="append", nargs=4, required=True, metavar=("PROGRAM", "LAYER", "PAD", "INDEX"))
+    inputs = create.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--pad", action="append", nargs=4, metavar=("PROGRAM", "LAYER", "PAD", "INDEX"))
+    inputs.add_argument("--attacks", type=Path, help="Dry factory report from match_preset_audio.py --attack-leaders")
     create.add_argument("--velocity", type=int, default=112)
     create.add_argument("--gate-ms", type=int, default=350)
     create.add_argument("--window-ms", type=int, default=1200)
@@ -129,9 +161,15 @@ def main():
         if args.command == "compare":
             print(json.dumps(compare(args.manifest), indent=2, allow_nan=False))
         else:
-            choices = {(int(p), layer, int(pad)): int(index) for p, layer, pad, index in args.pad}
-            if len(choices) != len(args.pad):
-                parser.error("duplicate factory pad")
+            if args.attacks:
+                report = json.loads(args.attacks.read_text())
+                if report["reference_profile"] != "dry":
+                    parser.error("expected an indexed dry corpus comparison")
+                choices = attack_candidates(report["takes"])
+            else:
+                choices = {(int(p), layer, int(pad)): int(index) for p, layer, pad, index in args.pad}
+                if len(choices) != len(args.pad):
+                    parser.error("duplicate factory pad")
             events, meta = plan(choices, args.velocity, args.gate_ms, args.window_ms)
             write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
     except (OSError, KeyError, ValueError) as error:

@@ -285,23 +285,35 @@ def references(corpus, requested, *, same_program=False):
     return grouped
 
 
-def score_recording(reference_audio, reference_takes, observation, onset, origins):
+def recording_scores(reference_audio, reference_takes, observation, onset, origins):
     shifts, attacks, decays, gains = reference_audio.compare(observation, fractional=True)
-    ranked = {}
+    scores = []
     for i, (path, take) in enumerate(reference_takes):
         index = take["requested_multisample_index"]
         decay = None if np.isnan(decays[i]) else float(decays[i])
         attack = float(attacks[i])
         score = min(attack, decay) if decay is not None else attack
-        previous = ranked.get(index)
-        if previous is None or score > previous["score"]:
-            ranked[index] = {
-                "index": index, "score": score, "attack_correlation": attack, "decay_correlation": decay,
-                "reference_delay_frames": origins[i] - onset + float(shifts[i]),
-                "observation_over_reference_db": float(gains[i]) if np.isfinite(gains[i]) else None,
-                "manifest": str(path), "file": take["file"], "sha256": take["sha256"],
-            }
-    return sorted(ranked.values(), key=lambda candidate: (-candidate["score"], candidate["index"]))
+        scores.append({
+            "index": index, "score": score, "attack_correlation": attack, "decay_correlation": decay,
+            "reference_delay_frames": origins[i] - onset + float(shifts[i]),
+            "observation_over_reference_db": float(gains[i]) if np.isfinite(gains[i]) else None,
+            "manifest": str(path), "file": take["file"], "sha256": take["sha256"],
+        })
+    return scores
+
+
+def rank_indices(scores, field="score"):
+    """Preserve the best take for each distinct index under the selected metric."""
+    best = {}
+    for row in scores:
+        index = row["index"]
+        if index not in best or row[field] > best[index][field]:
+            best[index] = row
+    return sorted(best.values(), key=lambda row: (-row[field], row["index"]))
+
+
+def score_recording(reference_audio, reference_takes, observation, onset, origins):
+    return rank_indices(recording_scores(reference_audio, reference_takes, observation, onset, origins))
 
 
 def summarize_pads(by_pad):
@@ -349,7 +361,8 @@ def repeat_correlations(factory, indexed, minimum):
     return windows
 
 
-def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False, require_indices=()):
+def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False, require_indices=(),
+                    attack_leaders=False):
     required = set(require_indices)
     if required and not same_program:
         raise ValueError("required indices need same-program references")
@@ -406,7 +419,10 @@ def compare_presets(corpus, paths, minimum, *, layer=None, same_program=False, r
                 else:
                     if same_program and take["usable"]:
                         factory[take["sha256"]] = audio
-                    ranked = score_recording(reference_audio, available, audio, onset, origins)
+                    scores = recording_scores(reference_audio, available, audio, onset, origins)
+                    ranked = rank_indices(scores)
+                    if attack_leaders:
+                        result["attack_leaders"] = rank_indices(scores, "attack_correlation")[:2]
                     result["reference_indices_compared"] = len(ranked)
                     result["best_candidate"] = ranked[0]
                     result["candidates"] = [candidate for candidate in ranked if candidate["score"] >= minimum]
@@ -444,6 +460,8 @@ def main():
     parser.add_argument("corpus", type=Path, help="Parent directory of dry index capture sessions")
     parser.add_argument("presets", type=Path, nargs="+", help="Preset-dry manifest files")
     parser.add_argument("--minimum-correlation", type=float, default=0.995)
+    parser.add_argument("--attack-leaders", action="store_true",
+                        help="Also report the two best distinct attack matches for follow-up hardware tests")
     parser.add_argument("--layer", choices=("drum", "percussion", "bass"),
                         help="Compare only this layer across mixed preset sessions")
     parser.add_argument("--same-program", action="store_true",
@@ -455,7 +473,8 @@ def main():
         parser.error("expected a corpus directory and a minimum correlation in (0, 1]")
     try:
         result = compare_presets(args.corpus, args.presets, args.minimum_correlation,
-                                 layer=args.layer, same_program=args.same_program, require_indices=args.require_index)
+                                 layer=args.layer, same_program=args.same_program, require_indices=args.require_index,
+                                 attack_leaders=args.attack_leaders)
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))
