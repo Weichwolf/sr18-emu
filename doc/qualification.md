@@ -2181,6 +2181,35 @@ events. The early unfinished tail was the only unusable capture. JACK
 warned about memory locking. After recording, verify 64 frames, four
 audio routes and preamps 28/28.
 
+### Drum pad 2 with index 91
+
+Replay programs 57, 59, 61, 63 and 67 on firmware 1.02 and Blackfin
+`fe21963`. Send note 38 on channel 10 at velocities 48, 80 and 112.
+Bypass master effects and retain the factory pad controls. Use fixed
+inverted SPORT gain of +12 dB, fractional attack alignment, the 20 Hz
+analysis high-pass and 50 ms windows with a −80 dBFS threshold.
+
+Fit 8,060 stereo frames from the indexed dry take for both trials.
+The first image used 6,200 Hz without compensation. All 15 strikes
+exceeded the 1 dB window limit. The largest errors occurred at
+100–150 or 250–300 ms. Freeze the [second image](sound-rom.md#tuned-drum-pad-2)
+with a 7,000 Hz source and linked envelope compensation. Capture a
+fresh set with a longer gate. Both rate and compensation changed, so
+the comparison measures their combined effect.
+
+| Gate / window (ms) | Note RMS peak (dB) | Audible window peak (dB) | Attack RMS peak (dB) | Dominant octave peak (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| 850 / 2,100 | 0.2602 | 1.8079 | 0.8230 | 0.0060 |
+| 950 / 2,300 | 0.0204 | 0.4158 | 0.0798 | 0.8042 |
+
+All 15 new strikes pass the note, audible window and dominant octave
+limits. The worst window is program 61 at velocity 80 at 500–550 ms.
+Minimum attack correlation is 0.9222. The level improvement comes with
+a larger dominant octave error. The recordings had complete tails,
+zero XRuns and zero dropped events at 44,100 Hz and 1,024 frames.
+These offline comparisons leave full-band fidelity, effects, other
+velocities and live deadlines open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
