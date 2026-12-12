@@ -790,6 +790,71 @@ Freeze the rebuilt image before comparing independent preset captures.
 The screen cannot establish sustain, release, stock effects or the
 original factory velocity boundaries.
 
+### Adding bass sources at the measured velocity switches
+
+The 997-record bank has no unreferenced sample names or identical sets
+of PCM planes. Five additional records would exceed the firmware limit.
+The following procedure uses three new sources and retires one old
+record. All five sources were checked at the recorded key with 7,400 ms
+gates. See the [preset comparisons](qualification.md#firmware-playback-on-both-sides-of-five-bass-switches).
+
+Use the original dry indexed WAV at 44,100 Hz with its manifest. For
+each new source, run the following from the repository root, substituting
+the SHA-256 of the extracted take. The example fits index 596 at velocity
+112. The output JSON is one sample specification for the local ROM plan.
+
+```sh
+python3 tools/bass_source.py "$manifest" "$digest" "$local/V596N060.wav" \
+    --lead 80262 --period 29161.87 --gain-db 11.183242317256187
+```
+
+The lead begins one 44-frame bin before the detected attack. For a
+one-shot it specifies the entire retained length. Supply a measured
+period in capture frames for loops. The period search for these two
+takes used the largest late autocorrelation peak near the observed
+repeat, followed by fractional refinement against 3–6 seconds of the
+held waveform. The tool selects the integer source rate between 43,000
+and 43,403 Hz that minimizes repeat error after Q15 step truncation on
+the SPORT clock. It fits the mono mean on the integer player grid using
+linear interpolation and a squared penalty of 0.01 against the
+band-limited resampling estimate. The normal equations are symmetric
+tridiagonal because each observation uses two adjacent samples.
+Use `build_sound_rom.py --zero-crossings` for the final cuts.
+
+| Source | Input velocity | Lead | Period | Gain dB | Stored Hz | Packed loop start | Loop frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| V596N060 | 112 | 80,262 | 29,161.87 | 11.183242317256187 | 43,295 | 78,467 | 28,629 |
+| V598N060 | 112 | 24,696 | 36,231.03 | 11.183242317256187 | 43,025 | 23,866 | 35,347 |
+| V614N060 | 48 | 12,348 | — | 19.271127023148075 | 43,403 | — | — |
+
+The low-velocity 614 sound fell below the audible floor after its
+initial decay. Treat it as a one-shot on this key. The faint later
+signal in the held recording does not establish an audible loop.
+On the previous velocity-80 takes at note 60, 614 and 615 agreed within
+0.044 dB in aligned 50 ms windows over 7.1 seconds. Reuse the shorter
+B615N060 loop for both. Remove B614N060. Raise B615N060 by
+`20 * log10(gain[99] / gain[93])` using the firmware level table.
+Set the existing 615 layers to level 93 and the existing 614 layers
+to level 95 to retain the previous program gain correction.
+
+Add the following discrete layers at their played root keys with zero
+tuning and zero velocity-to-tune. Each velocity gets its own slot.
+
+| Index | Note | Velocities | PCM record | Layer level |
+| ---: | ---: | --- | --- | ---: |
+| 596 | 60 | 111, 112 | V596N060 | 99 |
+| 598 | 60 | 111, 112 | V598N060 | 99 |
+| 614 | 60 | 48, 75 | V614N060 | 99 |
+| 623 | 43 | 111, 112 | B624N043 | 99 |
+| 632 | 43 | 111, 112 | B633N043 | 93 |
+
+At note 43, the velocity-112 attacks of 623 and 632 matched indexed
+velocity-80 takes of 624 and 633 respectively. Correlations exceeded
+0.99987 in both windows. The measured gains were +2.925 and −0.701 dB.
+Subtracting the linear velocity change of +2.923 dB gives the two
+level choices above. These are measured reconstructions. The original
+directory names, sample boundaries and rates remain unknown.
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.
