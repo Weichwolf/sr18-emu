@@ -2123,6 +2123,64 @@ On key 52 at 4,850 ms the errors increased from 6.905 to 15.793 dB at
 Both versions stayed within 0.257 dB for attack RMS and 0.006 cent
 for sustained pitch. This comparison does not measure live latency.
 
+### Percussion pad 12 with index 457
+
+Use firmware 1.02, Blackfin `fe21963`, percussion pad 12 on note 80,
+channel 10, and velocities 48, 80 and 112. Measure with factory pad
+controls and master effects bypassed. Use the same fixed analog gain,
+polarity, fractional attack alignment and audible 50 ms windows as in
+the preceding pad tests. The [control fit](sound-rom.md#tuned-percussion-pad-12)
+used separate 550 and 700 ms gates.
+
+With the initial assignments at a 750 ms gate, 13 of 21 comparisons
+exceeded 1 dB in an audible window. One of those recordings, program 48
+at 112, still exceeded the tail threshold at the end of the 1,650 ms
+window. Exclude it from acceptance. Longer recordings of programs 48,
+72 and 94 at 112 confirmed activity through 1,250–1,350 ms.
+
+First try the longer PCM with the third indexed dry take at 112.
+Check all nine programs with a 1,050 ms gate and 2,250 ms window.
+Twenty of the 21 new assignments passed the level checks. Program 48
+at 80 triggered the onset detector at frame 1,188 on low-level input
+before the attack. Keep this failure. Both upper velocities on the
+untuned programs 08 and 27 fell silent early. Changing only their
+decay from 0 to 99 changed exactly two bytes in the image.
+
+At a 650 ms gate all three program 48 velocities passed. In the
+1,500–1,550 ms window, three of the six untuned strikes still differed
+by 1.04–1.08 dB. Inspect the indexed dry takes there. Relative to
+the detected attack, their high-pass filtered mono RMS levels were
+−89.28, −89.30 and −88.36 dBFS. Use the first recording in place of
+the third to reduce this local excess. Freeze the bank before capturing
+all nine programs again with an 850 ms gate and 2,350 ms window.
+
+All 21 tuned cases passed the level checks at 850 ms. Peak whole-note
+error was 0.136 dB or less and peak window error was 0.445 dB or less.
+However, the two untuned velocity-112 hits differed by 3.51 and 3.18 dB
+at 1,800–1,850 ms. The same window of the first dry source had a spectral
+peak at 20 Hz after the comparison high-pass. The repeat peaks were
+2,580 and 2,560 Hz. The rendered right channel reached −79.5 and
+−78.8 dBFS against −83.0 and −82.0 dBFS on the hardware.
+
+Filter the upper source alone and rebuild. Keep the attack detector,
+20 Hz analysis filter and −80 dBFS window threshold unchanged. Use new
+takes with a 950 ms gate and a 2,450 ms window on all nine programs.
+
+All 27 comparisons passed the level and dominant-band checks. Maximum
+absolute error was 0.275 dB for attack RMS, 0.057 dB for the dominant
+attack octave, 0.143 dB over the whole note and 0.345 dB across audible
+50 ms windows. Minimum attack correlation was 0.96798. The checks cover
+levels and bands. Sample identity remains unverified. Absolute onset timing, intermediate
+velocities and the original master effects remain open.
+
+The final 27 WAVs were distinct from the other 116 recordings in this
+series. Verify extracted windows against the raw stereo recordings,
+the MIDI schedules and the rebuilt final ROM digest. Across all sessions
+at 44.1 kHz and 1,024 frames there were zero XRuns and dropped MIDI
+events. The early unfinished tail was the only unusable capture. JACK
+warned about memory locking. After recording, verify 64 frames, four
+audio routes and preamps 28/28.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
