@@ -1717,6 +1717,51 @@ no clipping, zero XRuns and no dropped MIDI events at 44.1 kHz and
 1,024 frames. JACK reported a memory lock warning. The final check
 confirmed 64 frames, four routes and both sensitivities at 28.
 
+### Shared bass source at key 60
+
+Use the [shared stereo record](sound-rom.md#sharing-the-key-60-bass-source)
+for programs 01, 06 and 08. The new image SHA-256 is
+`5eb758043d80308b99cf01f08da488f41653b51ec96057c4fd7480fd9e35ae2c`.
+It uses 997 records, 996 identical to the previous bank, with 190,166
+bytes after the last record. Both channels of the retained loop cross
+downwards at the join. All 5,913 mappings survived the change.
+
+At velocity 80 use an 8,350 ms gate in each program. Across all three
+hardware pairs and 164 complete windows per pair, the lowest channel
+correlation was 0.999976 and the maximum deviation from the attack gain
+was 0.008 dB. The initial gains relative to 01 were +1.843 dB in 06
+and +4.033 dB in 08. At velocity 48 in all three programs and 112 in
+01 and 08, use a 2,650 ms gate. The four hardware pairs stayed within
+0.013 dB over 50 windows with correlation above 0.99992.
+
+Replay all eight notes on both images with identical MIDI and Blackfin
+`07cc9dd`. The first render jobs stopped early. Discard the partial
+traces and use only the complete reruns. On the shared image all eight
+notes stayed within 0.075 dB whole-note RMS and 0.068 cent sustained
+pitch error. The previous maxima were 0.145 dB and 0.009 cent.
+Two full decays passed on the shared image and one on the previous
+image. The maximum error on the shared image was 10.258 dB.
+
+At velocity 48 in programs 01 and 06 the previous image hit the
+264-frame alignment boundary. On the new image 06 still hit that
+boundary and 01 aligned to a different cycle with correlation as low
+as 0.836. A diagnostic search extending to 9 ms found offsets of
+284.9375 and 276 frames on the new image, with correlations above
+0.99994. Keep the original 6 ms results in the totals.
+
+Repeat all three programs at velocities 48 and 80 with a 1,750 ms
+gate. All six comparisons on the shared bank now resolved within the
+original alignment window. Maximum whole-note RMS error was 0.079 dB
+and pitch error was below 0.007 cent. Two of six decays passed on
+each image. The shared source preserves both level and pitch within
+tolerance and frees two slots. Release accuracy remains open.
+
+All 14 dry takes matched the planned MIDI and raw stereo windows.
+They had complete tails, no clipping, zero XRuns and no MIDI drops
+at 44.1 kHz and 1,024 frames. JACK reported a memory lock warning.
+The final check confirmed 64 frames, four routes and sensitivities
+28/28.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and

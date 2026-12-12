@@ -955,6 +955,47 @@ unchanged.
 These tests establish an attack match only. Check sustained pitch,
 level and release separately using [firmware playback](qualification.md#bass-key-transposition).
 
+### Sharing the key-60 bass source
+
+Start from the eight-velocity image beginning `8bbec9e7`. In dry
+programs 01, 06 and 08, key 60 has a common waveform over the measured
+holds. Use a single stereo record and keep the distinct layer gains.
+This procedure tests one reconstruction. It does not establish the
+sample names or loop positions in the original ROM.
+
+1. Keep B619N060 and remove B602N060 and B606N060. On B619N060 set
+   `source_gain_db` to `20 * log10(gain[99] / gain[95]) + 0.08` using
+   the firmware level table. The 0.08 dB adjustment centers the earlier
+   dry attack residuals. Retain the original WAV, rate and loop.
+2. Point the existing key-60 layers of 602, 619 and 606 at B619N060.
+   Set level 95 on 602 and 619 and level 93 on 606. The difference
+   between 93 and 95 is about −0.717 dB, close to the previous
+   −0.715 dB source correction on B606N060.
+3. Keep all program settings and discrete velocities. Use 48 and 80
+   on 619, and 48, 80 and 112 on 602 and 606. Leave 619 at 112 open.
+   Rebuild with zero crossings and verify all assignments by sample
+   name after the directory indices move.
+
+Compare matched notes from a dry preset capture against the coverage
+report of its planned ROM. For example, use the long velocity-80 session.
+
+```sh
+python3 tools/bass_sustain.py "$local/coverage.json" "$capture" \
+    --program 1 --program 6 --program 8
+```
+
+The tool checks the capture against its MIDI, original raw windows and
+coverage. It compares pairs at equal key and velocity. It uses the two
+60 ms attack windows for the initial match and fixes the offset and
+gain for the entire comparison. After the 20 Hz high-pass, interpolate
+the first signal at that offset. Compare both channels separately in
+complete 50 ms windows, stopping at least 50 ms before scheduled Note
+Off. The report gives the weakest waveform correlation and the largest
+gain deviation from the attack, with their window starts. A silent
+channel leaves the comparison unresolved. Use the separate
+[firmware comparison](qualification.md#shared-bass-source-at-key-60)
+to assess the actual bank.
+
 ### Checking the bass capture pre-roll
 
 Some fitted bass WAVs start one onset bin before the measured attack.
