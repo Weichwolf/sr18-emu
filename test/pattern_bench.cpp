@@ -157,7 +157,43 @@ void check_notes(std::span<const sr18::SportWord> words) {
   }
 }
 
+struct PeriodSummary {
+  double render_ms{};
+  double peak_delay_ms{};
+  std::size_t missed{};
+};
+
+// Each period becomes available at its nominal start. Finishing early
+// cannot buy time for future MIDI input. A late finish delays the next start.
+constexpr PeriodSummary summarize(std::span<const double> times, double budget_ms) {
+  PeriodSummary result;
+  double delay{};
+  for (const double elapsed : times) {
+    result.render_ms += elapsed;
+    delay = std::max(0.0, delay + elapsed - budget_ms);
+    result.peak_delay_ms = std::max(result.peak_delay_ms, delay);
+    if (delay > 0.0) { ++result.missed; }
+  }
+  return result;
+}
+
+// Early finish, consecutive overruns, a short but late period, then recovery.
+constexpr auto example = summarize(std::array{1.0, 4.0, 4.0, 1.0, 1.0, 1.0, 1.0}, 2.0);
+static_assert(example.render_ms == 13 && example.peak_delay_ms == 4 && example.missed == 5);
+
 void report(std::vector<double> &times) {
+  // The final step stops mid-period. Keep it in the historical percentiles.
+  static_assert(end_cycle * rate % (period * core_rate) != 0);
+  const auto full = std::span<const double>{times}.first(times.size() - 1);
+  const auto summary = summarize(full, deadline_ms);
+  if (summary.render_ms <= 0.0) { throw std::runtime_error("No timed full periods"); }
+  const double budget = static_cast<double>(full.size()) * deadline_ms;
+  std::cout << std::fixed << std::setprecision(3) << "full_periods=" << full.size()
+            << " budget_ms=" << budget << " render_ms=" << summary.render_ms
+            << " realtime_factor=" << budget / summary.render_ms
+            << " simulated_misses=" << summary.missed << " peak_delay_ms=" << summary.peak_delay_ms
+            << '\n';
+
   std::ranges::sort(times);
   constexpr auto percentile = 99U;
   constexpr auto scale = 100U;

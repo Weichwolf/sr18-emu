@@ -4703,6 +4703,40 @@ active cycles were 500,370,020, 700,394,084 and 900,344,420. One warm
 release run loaded 3,405 objects, compiled none and took 1.192 ms at
 the median and 2.241 ms at p99 with 212 late steps.
 
+#### Prepared throughput and accumulated delay
+
+Use the first 1,314 complete periods in chronological order. Exclude the
+last partial period from this calculation only. Divide the 1,906.939 ms
+audio budget by the sum of measured render times to obtain the realtime
+factor. A value above one means the measured work fits on average.
+
+Model one serial renderer with input arriving at each period boundary.
+Start with zero delay and update it after each period with
+`max(0, delay + render_ms - 64000/44100)`. Count every positive result
+as a simulated miss. This includes short renders that finish late due to
+earlier overruns. The peak delay is the largest such result. This model
+excludes JACK scheduling, buffering and MIDI transport.
+
+Build the diagnostic from the 996-sample plan used in #328. The image
+has 54 bytes free and SHA-256
+`d59f2b35fcc8e38bfec38c16a21badd61ab1e6541461b122750fa96582e8913d`.
+Pin the release benchmark with Blackfin `7a3be24` to CPU 0 on the
+i5-1135G7. All three runs loaded 3,292 objects with zero compilations,
+matched 262,796 SPORT0 words and 133,509 stereo frames between passes,
+and reproduced the three active cycles above.
+
+| Run | Render ms | Realtime factor | p99 ms | Over budget | Simulated misses | Peak delay ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1529.379 | 1.247 | 1.695 | 62 | 79 | 1.891 |
+| 2 | 1535.586 | 1.242 | 1.601 | 34 | 42 | 0.505 |
+| 3 | 1523.584 | 1.252 | 1.664 | 35 | 51 | 1.456 |
+
+A separate 997 Hz user-cycle profile before adding the summary covered
+startup and both passes with a warm cache. Of 5,406 samples, the generated
+code accounted for 61.90% of the weighted profile, `Core::run_with_limit`
+for 15.96%, the application's native lookup callback for 4.66% and PCM processing
+for 0.97%. Live acceptance remains open.
+
 #### Host profile experiment
 
 Use Clang 19 release ThinLTO with Blackfin 93c6b8b. Train the host CLI
