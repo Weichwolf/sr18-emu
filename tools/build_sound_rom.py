@@ -123,6 +123,9 @@ def wave_record(spec, directory, *, align_pcm=False):
             output_channels = spec.get("channels", channels)
             if type(output_rate) is not int or not 1 <= output_rate <= 65535:
                 raise ValueError(f"invalid ROM sample rate for {source}")
+            playback_rate = spec.get("playback_rate_hz", output_rate)
+            if type(playback_rate) is not int or not 1 <= playback_rate <= 65535:
+                raise ValueError(f"invalid ROM playback rate for {source}")
             if type(output_channels) is not int or not 1 <= output_channels <= channels:
                 raise ValueError(f"invalid ROM channel count for {source}")
             first, end = spec["frames"]
@@ -162,7 +165,8 @@ def wave_record(spec, directory, *, align_pcm=False):
 
         frames, planes, loop_index = zero_crossings(planes, frames, output_channels, output_rate, loop_index)
     loop_word = NO_LOOP if loop_index is None else loop_index
-    return SAMPLE.pack(frames, output_rate, output_channels, 2, loop_word) + planes
+    # Playback calibration changes the header only, after all PCM and loop edits.
+    return SAMPLE.pack(frames, playback_rate, output_channels, 2, loop_word) + planes
 
 
 def multisample_record(spec, sample_names):
