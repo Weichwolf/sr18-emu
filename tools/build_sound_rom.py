@@ -326,10 +326,33 @@ def place_samples_before_directory(samples, overflow, *, maximize=False):
     return offsets
 
 
+def pack_multisamples(entries, *, overlap):
+    """Return offsets by directory name and the packed read-only bodies."""
+    bodies = bytearray()
+    offsets = {}
+    # Slot indices are zero-based. Start the next body inside unused
+    # slot 8 so slots 9..15 see byte 8 of its first seven layers as
+    # their name terminator. Leave the four-byte trailer untouched.
+    stride = 9 * LAYER.size - 8
+    shared = MULTISAMPLE_BYTES - stride
+    for _, data in entries:
+        if data in offsets:
+            continue
+        if (overlap and bodies and not any(bodies[-MULTISAMPLE_BYTES + 8 * LAYER.size:])
+                and not any(data[8:shared:LAYER.size]) and not any(data[7 * LAYER.size:])):
+            del bodies[-shared:]
+        offsets[data] = len(bodies)
+        bodies.extend(data)
+    return {name: offsets[data] for name, data in entries}, bodies
+
+
 def build(plan, directory, *, align_pcm=False):
     compact = plan.get("compact", False)
     if not isinstance(compact, bool):
         raise ValueError("compact must be a boolean")
+    overlap = plan.get("overlap_empty_slots", False)
+    if not isinstance(overlap, bool) or (overlap and not compact):
+        raise ValueError("overlap_empty_slots must be a boolean and requires compact mode when enabled")
     samples = sorted(table_specs(plan["samples"], SAMPLE_PLAYBACK_CAPACITY, unique=True),
                      key=lambda item: item[0])
     sample_names = {name for name, _ in samples}
@@ -375,33 +398,35 @@ def build(plan, directory, *, align_pcm=False):
     data_at = table_at + sum(U32.size + len(entries) * ENTRY.size for _, entries, _ in records)
     data_bytes = 0
     for section, entries, _ in records:
-        bodies = (data for _, data in entries)
-        # Directory names and indices stay distinct. Only share complete,
-        # byte-identical multisample bodies, including the instrument class.
         if compact and section == MULTISAMPLE_SECTION:
-            bodies = set(bodies)
-        data_bytes += sum(map(aligned_size, bodies))
+            voice_offsets, voice_data = pack_multisamples(entries, overlap=overlap)
+            data_bytes += len(voice_data)
+        else:
+            data_bytes += sum(aligned_size(data) for _, data in entries)
     before_directory = place_samples_before_directory(
         records[0][1], data_at + data_bytes - ROM_BYTES, maximize=compact)
-    voice_offsets = {}
     image = bytearray(ROM_BYTES)
     for section, entries, word in records:
         field = DIRECTORY_OFFSET + section
         U32.pack_into(image, field, table_at - field)
         U32.pack_into(image, table_at, len(entries))
         table_at += U32.size
+        packed = compact and section == MULTISAMPLE_SECTION
+        if packed:
+            voice_base = data_at
+            image[data_at:data_at + len(voice_data)] = voice_data
+            data_at += len(voice_data)
         for name, data in entries:
-            offset = before_directory.get(name) if section == SAMPLE_SECTION else None
-            if compact and section == MULTISAMPLE_SECTION:
-                offset = voice_offsets.get(data)
-            if offset is None:
-                offset = data_at
-                if compact and section == MULTISAMPLE_SECTION:
-                    voice_offsets[data] = offset
-                data_at += aligned_size(data)
+            if packed:
+                offset = voice_base + voice_offsets[name]
+            else:
+                offset = before_directory.get(name) if section == SAMPLE_SECTION else None
+                if offset is None:
+                    offset = data_at
+                    data_at += aligned_size(data)
+                image[offset:offset + len(data)] = data
             relative = (offset - table_at) & U32_MASK
             ENTRY.pack_into(image, table_at, relative, len(data) if word is None else word, name)
-            image[offset:offset + len(data)] = data
             table_at += ENTRY.size
 
     inventory = inspect(image)

@@ -168,6 +168,51 @@ class BuildSoundRomTest(unittest.TestCase):
         pads = decoded["program_tables"]["drum_percussion"]["programs"][0]["pads"]
         self.assertEqual([pad["multisample_index"] for pad in pads], [0, 1])
 
+    def test_overlap_preserves_layer_indices_trailers_and_aliases(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan["programs"] = {}
+            _, drum, bass = plan["multisamples"]
+            first = dict(drum, velocity_to_start=0)
+            second = dict(first, name="SECOND", layers=first["layers"][::-1])
+            third = dict(first, name="THIRD", layers=first["layers"][:1])
+            plan.update(compact=True, multisamples=[
+                first, second, dict(first, name="COPY"), third, dict(drum, name="START"), bass])
+            plain, end = build(plan, root)
+            packed, used = build(dict(plan, overlap_empty_slots=True), root)
+            for invalid in (dict(plan, compact=False, overlap_empty_slots=True),
+                            dict(plan, overlap_empty_slots=1)):
+                with self.assertRaisesRegex(ValueError, "overlap_empty_slots"):
+                    build(invalid, root)
+        self.assertEqual(end - used, 2 * 138)
+        voices = inspect(packed)["multisamples"]
+        start = voices[0]["offset"]
+        self.assertEqual([v["offset"] - start for v in voices], [0, 154, 0, 308, 600, 892])
+        for before, after in zip(inspect(plain)["multisamples"], voices, strict=True):
+            for voice in (before, after):
+                del voice["offset"]
+                for layer in voice["layers"]:
+                    if layer["sample_index"] is None:
+                        self.assertEqual(layer["name"], "")
+                voice["layers"] = [l for l in voice["layers"] if l["sample_index"] is not None]
+            self.assertEqual(before, after)
+
+    def test_overlap_never_overwrites_a_live_slot_or_control(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan.update(programs={}, compact=True)
+            layer = dict(plan["multisamples"][1]["layers"][0], velocity=[0, 0], keys=[0, 0], root=0)
+            for left, right, depth, saved in [(8, 7, 0, 138), (9, 7, 0, 0), (8, 8, 0, 0), (8, 7, 1, 0)]:
+                with self.subTest(left=left, right=right, depth=depth):
+                    plan["multisamples"] = [
+                        dict(name="ONE", kind="drum", layers=[layer] * left, velocity_to_filter=depth),
+                        dict(name="TWO", kind="drum", layers=[layer] * right)]
+                    _, end = build(plan, root)
+                    _, used = build(dict(plan, overlap_empty_slots=True), root)
+                    self.assertEqual(end - used, saved)
+
     def test_sample_count_at_firmware_playback_limit(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

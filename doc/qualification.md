@@ -2210,6 +2210,28 @@ zero XRuns and zero dropped events at 44,100 Hz and 1,024 frames.
 These offline comparisons leave full-band fidelity, effects, other
 velocities and live deadlines open.
 
+### Higher storage rate for drum index 91
+
+Build both [overlapping banks](sound-rom.md#overlapping-unused-slots)
+before recording. Use the preceding five programs, note 38, velocities
+48, 80 and 112, a 1,050 ms gate and 2,450 ms window. Bind the new
+hardware plans to the 22,050 Hz image. For comparison replay the same
+MIDI bytes at the same cycles with the 7,000 Hz image and score against
+the same hardware WAV hashes. Retain the fixed gain and alignment rules
+above. The storage rate and retained duration both change.
+
+| Stored Hz | Frames before alignment | Peak note error dB | Peak window error dB | Peak attack error dB | Peak dominant octave error dB | Minimum attack correlation |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 7,000 | 8,060 | 0.02015 | 0.43774 | 0.07889 | 0.81165 | 0.92116 |
+| 22,050 | 26,460 | 0.00283 | 0.24786 | 0.00312 | 0.02234 | 0.99754 |
+
+Both images pass all 15 level and dominant octave comparisons. Keep the
+22,050 Hz source for its closer attack waveform and smaller errors. The
+largest audible window error occurs at 950–1,000 ms in program 57 at
+velocity 112. All takes had complete decays with zero XRuns and zero
+dropped MIDI events at 44,100 Hz and 1,024 frames. This checks one
+sound with effects bypassed. Full-kit and live checks remain open.
+
 ### Factory pad measurements for programs 29–99
 
 The velocity-80 dry screen for programs `29`–`32` recorded the 24 drum and
