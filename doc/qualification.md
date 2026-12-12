@@ -6571,3 +6571,54 @@ strikes. The maximum backlog reached 72 periods in that run and 33 in
 poll5. Even poll6 with zero XRuns missed 397 audio periods. The wake
 improves idle delay, but these runs show no consistent improvement in
 delivered audio. LIVE remains open.
+
+## Firmware transfer cost at 64 frames
+
+Sample user cycles at 4 kHz for 6.9 seconds during the same dummy
+JACK probe at `e0197de`. Generated code accounts for 67.04% of cycles,
+`Core::run_with_limit` for 17.99% and the application's transfer
+callback for 9.49%. The profile includes the entire process after
+activation. It does not attribute every sample to a particular voice.
+
+Compare each candidate against a fresh control series with Blackfin
+`6b5edaa`, firmware 1.02 and the warm pattern benchmark on CPU 0.
+Run four pairs, reversing order for the middle two. Count user-mode
+instructions and cycles during prepared playback and compare the
+cycle-stamped SPORT stream and float PCM byte for byte with the
+reference. Times below are medians of the individual runs' p99 values.
+Miss counts come from the benchmark's simulated queue.
+
+| Layout | Instructions (G) | Cycles (G) | Real-time factor | p99 (ms) | Misses |
+|---|---:|---:|---:|---:|---:|
+| Control | 14.246 | 5.480 | 1.3045 | 1.446 | 18 |
+| 64-byte slot alignment | 14.246 | 5.494 | 1.3020 | 1.600 | 38.5 |
+| Control | 14.246 | 5.442 | 1.3145 | 1.612 | 46 |
+| Copy metadata into recent entries | 14.167 | 5.428 | 1.3185 | 1.690 | 58.5 |
+| Control | 14.246 | 5.426 | 1.3190 | 1.623 | 35 |
+| Also cache the watch end there | 14.014 | 5.408 | 1.3225 | 1.580 | 33 |
+| Control | 14.246 | 5.627 | 1.2730 | 1.856 | 113.5 |
+| Cache the watch end in the original slot | 14.003 | 5.379 | 1.3295 | 1.492 | 22 |
+
+Keep the original pointer table and store the exclusive watch end
+beside the block address. A nonzero verified version already implies
+that the slot has a bank counter. The final variant retired 1.70% fewer
+host instructions. Timing varied substantially, including one control
+with 420 simulated misses. The four final runs still missed 27, 79, 12
+and 17 simulated periods. Every comparison matched all 262,796 SPORT0
+words and 133,509 stereo frames with zero new compilations.
+
+Repeat the 4 kHz profile in both orders on dummy JACK at 44,100 Hz
+and 64 frames. The callback column is the share of user cycles in
+the firmware block resolver. Onset uses detected attacks only.
+
+| Run | Callback | XRuns | Missing periods | Render p99 (µs) | Detected | Onset p99 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| final1 | 8.67% | 12 | 235 | 1728 | 12/12 | 5.6902 |
+| control1 | 9.48% | 13 | 297 | 1641 | 12/12 | 8.2735 |
+| control2 | 9.22% | 4 | 233 | 1632 | 12/12 | 4.7619 |
+| final2 | 8.57% | 16 | 376 | 1700 | 12/12 | 4.7619 |
+
+All four runs accepted 28 MIDI events without drops or live preparation.
+Both final profiles spent a smaller share in the resolver. Missing
+periods moved in opposite directions. JACK reported memory lock failures
+and ran without real-time scheduling, so LIVE remains open.

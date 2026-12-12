@@ -40,13 +40,15 @@ public:
   [[nodiscard]] const std::uint64_t *instruction_bank_version(std::uint32_t address,
                                                               std::size_t size) const noexcept;
 
-  void watch_instructions(std::uint32_t address, std::size_t size) noexcept {
-    // CPU data mappings can write SDRAM. The separate L1 instruction banks
-    // are checked on DMA writes regardless of the current instruction window.
-    instruction_window_ =
-        address < sdram_size
-            ? blackfin::MappedWriteRange{.first = address, .end = std::uint64_t{address} + size}
-            : blackfin::MappedWriteRange{};
+  // Only SDRAM is writable through CPU data mappings. DMA writes to
+  // instruction RAM invalidate execution separately, so its window is empty.
+  [[nodiscard]] static std::uint32_t instruction_window_end(std::uint32_t address,
+                                                            std::size_t size) noexcept {
+    return address < sdram_size ? address + static_cast<std::uint32_t>(size) : 0;
+  }
+
+  void watch_instructions(std::uint32_t address, std::uint32_t end) noexcept {
+    instruction_window_ = {.first = address, .end = end};
     // Blackfin exposes one contiguous range. Writes in the gap between
     // the prefix and a higher block are filtered by observe_instruction_write.
     watched_.end = std::max<std::uint64_t>(code_prefix, instruction_window_.end);
