@@ -10,7 +10,7 @@ import wave
 from capture_audio import file_hash, validate_manifest
 from compare_pad_decay import FRAMES, compare, select as select_decay
 from match_preset_audio import load_attack
-from preset_capture import acquisition
+from preset_capture import VELOCITIES, acquisition
 from sample_capture import RATE, pad_selection, property_message, write_plan
 
 PARAMETERS = {"attack": 43, "decay": 44, "filter": 46}
@@ -68,6 +68,35 @@ def matches(score):
     return score["attack"] >= .995 and score["rms_error_db"] is not None and score["rms_error_db"] < .03
 
 
+def select_filter(scores):
+    """Require the same isolated filter match at all standard pad velocities."""
+    winners = set()
+    velocities = {row["velocity"] for row in scores}
+    if not velocities.issuperset(VELOCITIES):
+        return None
+    for velocity in velocities:
+        measured = {}
+        for row in scores:
+            if row["velocity"] != velocity:
+                continue
+            code = row["code"]
+            if code in measured:
+                return None
+            measured[code] = row["factory"]
+        eligible = [code for code, score in measured.items() if matches(score)]
+        if len(eligible) != 1:
+            return None
+        code = eligible[0]
+        # A coarse sweep or a saturated filter can hide an adjacent match.
+        for neighbor in (code - 1, code + 1):
+            if 0 <= neighbor <= 99:
+                error = measured.get(neighbor, {}).get("rms_error_db")
+                if error is None or not error > 4 * measured[code]["rms_error_db"]:
+                    return None
+        winners.add(code)
+    return next(iter(winners)) if len(winners) == 1 else None
+
+
 def analyze(folder, events, meta, *, short=False):
     path = folder / "extracted/manifest.json"
     manifest = json.loads(path.read_bytes())
@@ -116,6 +145,7 @@ def analyze(folder, events, meta, *, short=False):
                   rms_window_ms=10 if short else 50)
     if field == "46":
         result["compatible_depths"] = sorted(depths)
+        result["selected_filter"] = select_filter(scores)
     else:
         result["parameter"] = "attack" if field == "43" else "decay"
         if field == "44":

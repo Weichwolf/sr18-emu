@@ -7,6 +7,28 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required for filter comparisons")
 class PadFilterTest(unittest.TestCase):
+    def test_filter_requires_distinct_adjacent_codes_at_each_velocity(self):
+        from pad_filter import select_filter
+
+        def sweep(center, velocity):
+            return [dict(code=code, velocity=velocity,
+                         factory=dict(attack=.999, rms_error_db=.01 if code == center else .2))
+                    for code in range(max(0, center - 1), min(100, center + 2))]
+
+        for code in (0, 64, 99):
+            rows = [row for v in (48, 80, 112) for row in sweep(code, v)]
+            self.assertEqual(select_filter(rows), code)
+            self.assertIsNone(select_filter(rows[:-1]))
+            self.assertIsNone(select_filter(rows + rows[:1]))
+        rows = sweep(64, 48) + sweep(64, 80)
+        self.assertIsNone(select_filter(rows))
+        self.assertIsNone(select_filter(rows + sweep(65, 112)))
+        self.assertIsNone(select_filter(rows + sweep(64, 112) + sweep(65, 127)))
+        for error in (None, .01, .04, float("nan")):
+            final = sweep(64, 112)
+            final[0]["factory"]["rms_error_db"] = error
+            self.assertIsNone(select_filter(rows + final))
+
     def test_quadratic_velocity_term_and_upper_limit(self):
         from pad_filter import effective_filter
         from build_sound_rom import multisample_record

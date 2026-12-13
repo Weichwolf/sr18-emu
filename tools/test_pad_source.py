@@ -14,6 +14,18 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_trim_keeps_both_channels_in_phase_and_preserves_quiet_attack(self):
+        import numpy as np
+        from pad_source import trim_anchor_preroll
+
+        pcm = np.array([[0, 0], [1, 1], [0, 0], [0, 32], [33, 0], [0, 0],
+                        [0, -32768], [0, 0]], dtype="<i2")
+        np.testing.assert_array_equal(trim_anchor_preroll(pcm), pcm[2:])
+        np.testing.assert_array_equal(trim_anchor_preroll(pcm[:, 1:]), pcm[5:, 1:])
+        for invalid in (np.zeros_like(pcm), pcm[3:]):
+            with self.assertRaises(ValueError):
+                trim_anchor_preroll(invalid)
+
     def test_average_dry_repeats_aligns_before_encoding(self):
         import numpy as np
         from pad_source import average_anchor, fit_anchor
