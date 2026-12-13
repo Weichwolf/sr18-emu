@@ -28,20 +28,27 @@ def schedule(programs, selected, velocity=112, held_ms=800, window_ms=None):
 
 def measurements(selected, folders, velocity=112, held_ms=800):
     groups = {}
+    required = {k for k in selected if k[-1] == velocity}
     for folder in folders:
         path = folder / "extracted" / "manifest.json"
         samples = read(path)["samples"]
         captured = read(folder / "capture-plan.json")
-        programs = sorted({r["program"] for r in samples})
+        targets = {key(take) for take in captured["takes"]}
+        if not targets or not targets <= required:
+            raise ValueError("unexpected pad gate targets")
+        programs = sorted({target[0] for target in targets})
         window_frames, = {take["window_frames"] for take in captured["takes"]}
         window_ms = (1000 * window_frames + RATE - 1) // RATE
-        events, plan = schedule(programs, selected, velocity, held_ms, window_ms)
+        events, plan = schedule(programs, targets, velocity, held_ms, window_ms)
         actual = [tuple(map(int, line.split())) for line in (folder / "events.txt").read_text().splitlines()]
         if actual != events or captured != json.loads(json.dumps(plan)):
             raise ValueError("unexpected pad gate schedule")
         pairs = defaultdict(list)
         for row in samples:
-            pairs[key(row)].append((row["note_off_frame"] - row["midi_frame"], path, row))
+            target = key(row)
+            if target not in targets:
+                raise ValueError("unexpected pad gate take")
+            pairs[target].append((row["note_off_frame"] - row["midi_frame"], path, row))
         for target, pair in pairs.items():
             if [gate for gate, _, _ in pair] != [g * RATE // 1000 for g in (150, held_ms)]:
                 raise ValueError("expected one short and one held note")
@@ -49,7 +56,7 @@ def measurements(selected, folders, velocity=112, held_ms=800):
                 if target in groups:
                     raise ValueError("duplicate usable hardware pad")
                 groups[target] = pair
-    if groups.keys() != {k for k in selected if k[-1] == velocity}:
+    if groups.keys() != required:
         raise ValueError("incomplete pad gate survey")
     verify(groups.values())
     return [compare(*pair) for pair in groups.values()]

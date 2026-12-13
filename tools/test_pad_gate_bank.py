@@ -90,6 +90,24 @@ class GateBankTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "incomplete"):
                     measurements(selected, [initial])
 
+    def test_pads_in_one_program_can_use_different_windows(self):
+        targets = sorted(k for k in self.selected if k[-1] == 112)
+        with TemporaryDirectory() as tmp:
+            folders = []
+            for i, (target, window) in enumerate(zip(targets, (1750, 2950), strict=True)):
+                folder = Path(tmp) / str(i)
+                events, plan = schedule([80], {target}, window_ms=window)
+                write_plan(folder, events, plan, 10, 0, plan["program_change_channels"])
+                (folder / "extracted").mkdir()
+                samples = [dict(t, usable=True, sha256=f"{i}-{j}") for j, t in enumerate(plan["takes"])]
+                (folder / "extracted/manifest.json").write_text(json.dumps(dict(samples=samples)))
+                folders.append(folder)
+            with (patch("pad_gate_bank.verify"),
+                  patch("pad_gate_bank.compare", side_effect=lambda *pair: key(pair[0][2]))):
+                self.assertEqual(measurements(self.selected, folders), targets)
+                with self.assertRaisesRegex(ValueError, "unexpected pad gate targets"):
+                    measurements({targets[0]}, folders)
+
     def test_gate_pairs_require_matching_pad_and_distinct_recordings(self):
         _, plan = schedule([80], self.selected)
         rows = [dict(t, **self.row, short_sha256=f"s{i}", long_sha256=f"h{i}")
