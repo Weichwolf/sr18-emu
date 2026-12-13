@@ -9710,3 +9710,65 @@ at 44.1 kHz and 512 frames with no XRuns or lost MIDI.
 After both batches JACK returned to 64 frames, four routes
 and sensitivities 28/28. These offline comparisons leave
 AUDIO, FACTORY-KITS and LIVE open.
+
+#### Separating gate and source duration (#512)
+
+Use program 26 drum pad 11 (373), program 46 percussion
+pad 12 (378) and program 75 drum pad 11 (359). Bypass master
+effects. Capture velocities 80 and 112 with a 250 ms gate,
+then a 3,600 ms gate, both with 4,700 ms windows. Replay
+each schedule using #510, the [six-byte decay edit](sound-rom.md#restoring-factory-decay-and-shared-levels-512)
+and the final #512 reconstruction.
+
+| Bank | Short gate | Long gate |
+| --- | --- | --- |
+| #510 | 0/6 | 2/6 |
+| Decay 99 only | 2/6 | 2/6 |
+| Decay and longer sources | 6/6 | 6/6 |
+
+The decay edit alone reproduces the #510 long-gate SPORT
+trace byte for byte under **both** schedules. Both 46
+velocities now pass. On 26 and 75 the same tail blocks
+remain missing with either gate. The right channel on 26
+at velocity 112 still reaches −77.44 dBFS at 2,550 ms
+while LZ lasts only about 1,866 ms. With the source changes
+the short and long SPORT traces again match each other.
+For four further checks at 112 use drum pad 11 of 02, 04,
+23 and 70 with a 250 ms gate and 4,200 ms window. All four
+fail on #510 and pass on #512.
+
+Freeze the resulting image before recording the following
+15 pads. Test 48, 80 and 112 on each with a new 750 ms gate
+and 4,200 ms window. Compare both images against each
+strike with the same calibration and ±6 and ±10 ms
+fractional alignment searches.
+
+| Sound | Programs | Pad |
+| --- | --- | --- |
+| 359 | 71, 75, 76 | Drum 11 |
+| 373 | 25, 26, 41 | Drum 11 |
+| 374 | 02, 04, 23, 61, 70 | Drum 11 |
+| 378 | 46 | Percussion 12 |
+| 387 | 15, 16 / 49 | Drum 12 / Drum 11 |
+
+For a separate regression check replay the earlier #504
+650 ms schedules and the #510 2,300 ms percussion test.
+On 359 the nine old failures now pass. On 373 the pass
+count rises from two to nine of nine, and on 378 from one
+to three of three. The three 390 failures in the same
+#504 batch remain unchanged. Keep the archive comparisons
+separate from the fresh 750 ms results.
+
+On the 45 fresh strikes the pass count rises from 14 to
+45 with both alignment ranges. The worst errors are 0.292
+dB for note RMS, 0.614 dB for the audible tail and 0.100 dB
+for dominant octave. The minimum first-window channel
+correlation is 0.99744 or better on the refitted sources.
+The retained Lh on 378 at 112 has correlation 0.93057.
+Keep the remaining waveform difference open.
+
+All 95 distinct strikes including training, dry fits and
+level comparisons were usable with zero XRuns or lost MIDI
+at 44.1 kHz and 512 frames. Each batch restored 64 frames,
+four routes and sensitivities 28/28. The offline bypass
+checks leave stock effects, other velocities and LIVE open.

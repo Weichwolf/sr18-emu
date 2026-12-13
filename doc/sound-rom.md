@@ -7861,3 +7861,76 @@ of Kz, La and Lh and all other retained sample records against
 #508. The 8,100 targets still resolve with 288 shared PCM
 assignments. The local image has 111,968 bytes free and SHA-256
 `ce48a43b5d4cea6e6a24f5581b48f6f0993adee8d74b6e57ea76bdc8a2586ec5`.
+
+### Restoring factory decay and shared levels (#512)
+
+Start from #510. Set decay to 99 on drum pad 11 in programs
+25, 26, 71, 75 and 76 and percussion pad 12 in 46. Verify
+that just six bytes change from 0 to 99. The resulting
+diagnostic image has SHA-256
+`54a79a1c024c1e037c454495a0e769209c1fe10b4af602f58e17c1a2e828549a`.
+Test short and long gates with the original sources before
+changing any samples. Also set decay to 99 on drum pad 11 in
+02, 04, 23 and 70 after checking those pads separately.
+
+#### Verifying the relative levels
+
+Compare archived dry attacks across sound IDs at fixed
+velocity. At 80 the measured gain difference between 373 and
+374 is 12.5102 dB. Between 374 and 387 it is −14.3884 dB.
+The firmware gain table predicts these differences with
+levels 69, 99 and 64 respectively. Test this hypothesis with
+a new dry schedule on kit 00, drum pad 1, MIDI channel 10,
+note 36 and level 72. Capture IDs 373, 374 and 387 in order
+at velocities 48, 80 and 112 twice each with a 3,800 ms gate
+and 4,950 ms window. Run the following with local paths.
+
+```sh
+python3 tools/pad_pair.py "$manifest" 373 374 387 \
+    --levels 69 99 64 --firmware "$loader" --gate-ms 3800 --window-ms 4950
+```
+
+The attack gain is measured before correction. For the full
+stereo comparison multiply the louder prediction by the
+ratio of the two table entries to match the quieter one.
+Entries 69, 99 and 64 are 7,760, 32,766 and 6,252. Keep a
+single fractional alignment across the whole take. Each row
+below includes all twelve cross-index pairs at the three
+velocities. Nine additional within-index pairs check repeats.
+
+| Pair | Min attack correlation | Min full channel correlation | Max gain residual dB | Worst 50 ms block dB |
+| --- | --- | --- | --- | --- |
+| 373 / 374 | 0.999325 | 0.997328 | 0.00307 | 0.1183 |
+| 373 / 387 | 0.999180 | 0.994237 | 0.00174 | 0.0667 |
+| 374 / 387 | 0.999371 | 0.996196 | 0.00301 | 0.1126 |
+
+Use `drum_velocity.share_anchors` to replace LZ by La for
+373 at −12.51 dB and Lv by La for 387 at −14.388 dB.
+Remove LZ and Lv. Retain La at level 99 for 374 and for
+the existing 48 and 80 layers of 378. Keep Lh at 112.
+
+#### Refitting LG and La
+
+Record eight indexed dry strikes each on 359 and 373 at
+level 99 and velocity 112, a 3,700 ms gate and 4,800 ms
+window. Keep sensitivities 28/28. Select the reference with
+the most first-window correlations ≥0.9995 and keep those
+repeats in capture order after the reference. Use
+`pad_source.py` with `--average-with`, `--rate 43403` and
+`--highpass-hz 20`. Apply no additional ROM source gain.
+Repeat indices are zero-based.
+
+| Record | Source | Repeats | Anchor ms | Channels | Gain dB | Frames |
+| --- | --- | --- | --- | --- | --- | --- |
+| LG | 359 | 0,2,4,5,6 | 2600 | mono | 6.083496339542156 | 112847 |
+| La | 373 | 7,0,1,2,3,4,5,6 | 3470 | stereo | 6.45596229195138 | 150609 |
+
+For LG use layer level 70 on all three anchors. The two
+gains combine dry level calibration, −5.200579569706381 dB
+and compensation for layer level 70 or 69 as in #508.
+The 373 reference reconstructs the louder La by undoing
+its layer attenuation. Verify shared zero endpoints and all
+other retained PCM records. Only the 18 selections on 373
+and 387 change sample name across the 8,100 targets.
+The image has 3,764 bytes free and SHA-256
+`d6b2b3e004229540a47e060ded4f7e41a08c05a085ea6a7c936c403bfe630150`.
