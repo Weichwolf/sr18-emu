@@ -81,6 +81,15 @@ are within 1 ms. The respective worst errors are 3.140 and
 3.434 ms. Release uses the −6 dB crossing in both signals.
 These timings cover this bass sound and offline PCM output.
 
+Measure from the last byte of each echoed MIDI message to
+its corresponding audio edge. On hardware the median is
+0.341 ms for onset and 0.635 ms for release. On the offline
+replay the medians are 0.212 and −0.656 ms relative to the
+emulated UART completion. The audio gate relative to the
+echoed MIDI gate has median residuals of +0.261 ms on hardware
+and −0.911 ms offline. Preserve this difference in the timing
+report when aligning the two paths by their onsets.
+
 ## Sample capture
 
 Sample one labeled pad at a time, with repeat takes at each velocity and enough
