@@ -14589,6 +14589,25 @@ The largest remaining stock tail error is 2.282 dB, rounded
 up, on program 74 at velocity 80. The same twelve stock
 strikes meet the note and dominant-band limits.
 
+Use more of the PCM16 range before applying the playback
+level. Refit the coherent dry decays with 15.148 dB more
+gain for Ku and 23.989 dB more for Kv. Use layer level 62
+for Ku and 40 for Kv to compensate, using the level table
+from v1.02. Scale the established PCM through the first
+56,144 and 42,720 frames, respectively. The packed peaks
+are 26,845 and 26,656 PCM16 units. The fixed-point playback
+model gives attack level differences below 0.00005 dB.
+Image `8184f299` retains the frame counts, storage rates
+and exact zero endpoints.
+
+Replay the matched hardware recordings with the original
+firmware. At 44.1 kHz all twelve stock strikes and all
+twelve bypassed strikes pass. The largest stock note,
+tail and dominant-band errors are 0.407, 0.651 and
+0.426 dB, rounded up. All four reverb-off strikes from
+programs 74 and 83 pass, with a maximum tail error of
+0.616 dB.
+
 #### Extend the index 359 tail within its storage budget
 
 Compare gates of 150 and 900 ms at velocity 112 on program
@@ -14633,7 +14652,13 @@ LG and E6, preserves all program bytes and all 8,100
 standard selections, and leaves 3,498 bytes free. Compare
 the nine LG strikes again. The fifteen affected E6 strikes
 in programs 57, 59, 61, 63 and 67 are all usable, with zero
-XRuns and no dropped MIDI. Both E6 replays are pending.
+XRuns and no dropped MIDI. All nine LG strikes pass.
+Their largest note, tail and band errors are 0.304, 0.336
+and 0.628 dB, rounded up. The fifteen E6 strikes meet
+the note and dominant-band limits at both storage rates.
+All fifteen exceed the tail limit at both rates. In the
+new dry repeats of index 91, both channels stay coherent
+beyond the current record's 1,200 ms end.
 
 #### Index 370 across its factory assignments
 
@@ -14729,6 +14754,11 @@ velocity selections. An independent stock holdout
 covers the five pads at all three standard velocities.
 All fifteen strikes are usable with no XRuns or dropped
 MIDI events at 44.1 kHz and 512 frames.
+Three pass after the edits, compared with two on the
+control. The note RMS failures fall from three to one.
+Program 30 pad 1 improves from 79.556–91.597 dB tail
+error to 2.171–2.976 dB. These results motivate longer
+dry captures for the remaining abbreviated records.
 
 Refit the full LO decay at 30,650 Hz and correct its
 attack response, fading the correction out between 120
@@ -14742,6 +14772,12 @@ and leaves 120 bytes free. Compare fresh stock LO strikes
 in programs 04, 23, 25 and 49, and the two affected pads
 on program 11. All eighteen takes are usable at 44.1 kHz
 and 512 frames with zero XRuns and no dropped MIDI events.
+All twelve LO strikes pass at 30,650 Hz, up from six
+at 29,950 Hz. All twelve also pass at 38,400 Hz. The
+six Kd and JT strikes yield the same two passes at
+both rates. Pack the LO, Kd and JT records into
+`89dc9284` with the established LG and 349 records
+and the measured gates.
 
 With the wider LW, all fifteen stock strikes pass the note
 and dominant-band limits at velocity 80. Eleven also pass
@@ -14765,6 +14801,101 @@ in firmware with the factory effects enabled. Both
 Metal46 stock strikes still pass. The stock LG strike
 in program 76 at velocity 112 remains open before
 replaying the extended LG.
+
+On seven further LW strikes, leave EQ and compression
+enabled and switch reverb off. The physical left channel
+still reaches −76.08 dBFS at 3,700–3,750 ms on program 16
+at velocity 112. The current LW record stops near
+2,925 ms. All seven misses are in the tail. With reverb
+alone, five of seven pass. A higher precision PCM trial
+at the same rate and duration keeps the same pass counts
+for stock and reverb-off.
+
+Record six dry strikes of index 370 with 5,100 ms
+holds at pad level 97 and sensitivity 60. All six are
+usable at 44.1 kHz and 512 frames with zero XRuns and
+no dropped MIDI. At 3,700–3,750 ms, the dry signal
+reaches −69.14 dBFS in the right channel at velocity
+112. Independent means at velocities 80 and 112
+correlate above 0.97 in both channels in that block.
+
+Test whether the reader mixes overlapping drum layers
+by assigning LW twice at level 87. In the Metal46
+bypass replay, the drum engine raises the attack by
+0.102 dB on percussion pad 11, as predicted by summing
+the two level gains. The three percussion strikes pass
+on both images.
+
+Keep the 35,500 Hz stereo attack and fit the overlapping
+stereo body at 21,700 Hz. Crossfade from 345 to 540 ms
+on a common playback timeline. The body retains the
+3,700 ms signal and ends at a zero crossing near
+3,890 ms. The fixed-point model reproduces the first
+120 ms of the established attack. Pack both layers in
+`a3e478be`. It keeps the 48 standard LW assignments
+and leaves 1,504 bytes free in the complete bank.
+Record independent stock and bypass comparisons in
+programs 14, 16, 20, 26, 39 and 46.
+
+### Gate checks for 103 factory pads
+
+Use the earlier whole-grid replay to select factory pads
+whose firmware tails are too quiet after 250 ms and whose
+current Decay value is still 0. Select the five indices
+with the most affected pads and add the affected Rock and
+Metal assignments. This covers 103 pads in 33 programs
+and 270 of the earlier tail failures. The earlier replay
+identifies the cases. The new hardware recordings supply
+the evidence for each envelope setting.
+
+At velocity 112, record bypassed pairs with gates of 150
+and 900 ms. Choose 1,750, 2,850 or 4,450 ms windows per
+pad. Check each capture's exact schedule and require
+independent usable recordings for both gates. All 206
+strikes are usable at 44.1 kHz with a 512-frame period,
+zero XRuns and zero dropped MIDI events. All 103 pairs
+meet the sustained-tail criterion. The maximum note,
+tail and band errors are 0.002, 0.185 and 0.010 dB,
+rounded up.
+
+Set Decay 99 on these 103 pads and the earlier five
+confirmed pads. Rebuild `164d7061` on the combined
+349 and 359 image and compare all bytes. The 108 measured
+Decay bytes account for every difference. Record separate
+stock takes with 250 ms gates, using velocities 80 and
+112. Five independent schedules cover the 103 pads.
+All 103 stock strikes are usable, with zero XRuns and
+no dropped MIDI events. The first 25-strike comparison
+improves from zero to sixteen passes.
+
+### Extending four short factory records
+
+Record six long indexed dry strikes per sound at
+44.1 kHz, sensitivity 60, velocities 80 and 112. Compare
+independent repeat means from the two velocities. At
+1,200–1,250 ms, E6 retains stereo correlation above
+0.90. At 1,850–1,900 ms, DE retains correlation above
+0.94 on both channels before the mono fit. The existing
+records end around 1,200 and 1,666 ms respectively.
+
+Extend CM to 1,057 ms, DE to 2,007 ms, E6 to 1,540 ms
+and K5 to 1,060 ms, rounded to milliseconds. For E6,
+match the dry decay against the 22,050 Hz source at
+350–500 ms, then fit the extension at its current
+15,900 Hz storage rate. The splice correlation is
+0.99808 and the first 6,083 stored frames match the
+previous compact record. CM, DE and K5 splice directly
+at their existing rates. All four preserve the packed
+attack and end at zero.
+
+The four extensions add 42,144 bytes. Fitting S203V080
+at 32,750 Hz and the one-shot bass source V614N052 at
+31,250 Hz recovers 39,658 bytes. Trial image `6c3b2775`
+leaves 730 bytes free and retains all 8,100 standard
+selections. Two independent stock schedules cover the 22
+anchor strikes affected by the tails and the 22 affected
+by the rate changes. All 44 takes are usable at 44.1 kHz
+and 512 frames, with zero XRuns and no dropped MIDI.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
@@ -14810,6 +14941,16 @@ and 124 as applicable. All 25 are usable, with zero
 XRuns and no dropped MIDI events. Score against the keys
 in the holdout plan so that missing keys remain in its
 denominator.
+
+The first image passes 15 of 25 stock strikes. All 25
+meet the note and dominant-band limits. Combine the
+higher precision Ku and Kv records with the extended
+37,750 Hz LG in `c9965889`. Run the same 25 takes and
+MIDI bytes through the original firmware. All 25 pass.
+The largest note, tail and band errors are 0.404, 0.648
+and 0.634 dB, rounded up. Program 76 at velocity 124
+improves from 26.369 dB of tail error to 0.109 dB,
+rounded up.
 
 #### Cymbal 360 in Rock01 and fourteen other kits
 
