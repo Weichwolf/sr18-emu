@@ -105,6 +105,7 @@ private:
   [[nodiscard]] std::uint8_t read_panel_columns() noexcept;
   [[nodiscard]] std::optional<std::uint64_t> midi_deadline() const noexcept;
   [[nodiscard]] std::optional<std::uint64_t> peripheral_deadline() noexcept;
+  void update_mdma_deadline() noexcept;
   void advance_uart();
   void advance_audio();
   void advance_mdma();
@@ -162,6 +163,7 @@ private:
   std::uint64_t instruction_bank_version_{1};
   std::uint64_t sdram_version_{1};
   std::optional<std::uint64_t> next_peripheral_;
+  std::optional<std::uint64_t> next_non_mdma_;
   // Device access and service invalidate the deadline before modifying their state.
   bool peripheral_deadline_dirty_{true};
   bool pll_pending_{};

@@ -11256,3 +11256,44 @@ The reference-only build produced SHA-256
 Direct substitution of the seven threshold bytes in the hardware
 profile reproduced this image exactly. The three prepared MIDI
 schedules and stop cycles match those of the detector trial.
+
+### Memory DMA service during stock replay (#516)
+
+A 35-second user-cycle profile across six concurrent firmware renders
+at 499 Hz collected 46,255 samples with zero lost. The core run loop
+accounted for 13.34% and the lookup callback for 4.73%. Peripheral
+interrupt forwarding alone accounted for 3.15%. Moving instruction
+backups out of each cached block saved only 0.001% of instructions
+and 0.53% of cycles in the short comparison below. Discard that layout.
+
+The board now remembers the earliest timer, SPORT0 or UART deadline
+separately while memory DMA is active. A transfer that precedes all
+three devices services memory DMA and refreshes just its deadline.
+When any other event is due, including ties and instruction overshoot,
+the existing service order applies. The stream test schedules four
+halfword transfers at cycles 25 through 40 and MIDI at 30 and 45.
+
+Compare release builds against `eaab531` with Blackfin `78d73c6` and
+a warm AOT cache. Use firmware 1.02, the 800 ms O9 trial image
+`70bc7f8e` and the velocity 112 multisample schedule through cycle
+2,650,000,000. Pin to CPU 0 and alternate A B B A B A A B. Count
+user instructions and cycles with perf stat. Each process includes
+boot and SPORT file output. Other stock renders are running on
+separate logical CPUs, so treat cycle counts as host-specific.
+
+| Build | Median instructions (billions) | Median cycles (billions) |
+| --- | ---: | ---: |
+| Original | 74.106 | 30.224 |
+| Separate memory DMA deadline | 69.055 | 28.649 |
+
+All eight runs loaded 3,326 blocks without compilation, stopped at
+PC `0x0001adf0` and reproduced all 573,126 SPORT records byte for byte
+(SHA-256 `dc28da59127d47dcb2ab06c2885711cf90bfe33d8abf67458d1138335a425229`).
+The medians decreased by 6.82% for instructions and 5.21% for cycles.
+
+Replay the independent seven-kit `gate-191-v48` schedule through cycle
+10,000,008,548 on detector image `8e6a52ac`. All 2,168,180 SPORT records
+match the original trace digest. The rendered 1,101,505 stereo frames
+at 44,100 Hz are byte-identical to the original WAV, with zero clipped
+samples and no unpaired words. These checks cover offline equivalence.
+The live JACK deadline still needs separate verification.

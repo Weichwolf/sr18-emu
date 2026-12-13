@@ -291,13 +291,17 @@ std::optional<std::uint64_t> Board::peripheral_deadline() noexcept {
 
   auto next = sport_.front().transmit_deadline();
   if (const auto timer = timers_.deadline(); timer && (!next || *timer < *next)) { next = timer; }
-  if (const auto dma = mdma_.deadline(peripheral_clock()); dma && (!next || *dma < *next)) {
-    next = dma;
-  }
   if (const auto midi = midi_deadline(); midi && (!next || *midi < *next)) { next = midi; }
-  next_peripheral_ = next;
+  next_non_mdma_ = next;
+  update_mdma_deadline();
+  return next_peripheral_;
+}
+
+void Board::update_mdma_deadline() noexcept {
+  next_peripheral_ = next_non_mdma_;
+  const auto dma = mdma_.deadline(peripheral_clock());
+  if (dma && (!next_peripheral_ || *dma < *next_peripheral_)) { next_peripheral_ = dma; }
   peripheral_deadline_dirty_ = false;
-  return next;
 }
 
 std::optional<std::uint64_t>
@@ -381,7 +385,17 @@ void Board::advance_uart() {
 
 void Board::advance_peripherals() {
   const auto next = peripheral_deadline();
-  if (!next || *next > core_->progress().cycles) { return; }
+  if (!next) { return; }
+  const auto now = core_->progress().cycles;
+  if (*next > now) { return; }
+
+  // Memory DMA only touches RAM and the sound ROM. Keep other deadlines
+  // across its beats, but preserve service order on a tie or CPU overshoot.
+  if (!next_non_mdma_ || *next_non_mdma_ > now) {
+    advance_mdma();
+    update_mdma_deadline();
+    return;
+  }
 
   advance_timers();
   advance_mdma();
