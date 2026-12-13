@@ -13796,10 +13796,48 @@ correlation during the first 125 ms exceeds 0.999998 in
 every case. Estimate the release from the projection onto
 the held waveform in 0.75 ms windows. The −6 dB
 point ranges from 200.375 to 203.125 ms after the aligned
-attack, with a median of 202.250 ms. Keep the I8 PCM
-unchanged on the basis of the held-note measurement.
-The short-gate cases outside tolerance remain pending a
-comparison with measured hardware Note Off timestamps.
+attack, with a median of 202.250 ms. The short-gate cases
+outside tolerance remain pending a comparison with measured
+hardware Note Off timestamps.
+
+The shared-I8 and separate-record ROMs produce the same SPORT
+trace and WAV on the four independent 200 ms takes of index
+292. On the separate 1,600 ms take at velocity 48, the shared
+record gives 0.100 dB maximum tail error, compared with
+0.109 dB with the separate record. The longer shared I8
+affects the held portion and preserves the short-gate scores.
+
+### Bass loop entry and wrap on the current banks
+
+Inspect all packed PCM planes in `74611541`, `9ce56e64` and
+`03249756`.
+Every head, tail and loop start is zero. On 11 of the 81
+loop planes, the neighboring samples do not cross in the
+same direction on initial entry and on a wrap. Enable
+`match_loop_entry` on the affected records
+`B608N043`, `B609N052`, `B611N052`, `B612N043`,
+`B612N052`, `B624N043`, `B633N043`, `B633N060` and
+`V596N060`. The new images `6d46ec15`, `c2487ce2` and
+`fae11d1a`
+preserve all nine loop periods, source playback rates and
+8,100 target assignments. All 81 loop planes cross in the
+same direction at entry and wrap.
+
+Replay nine archived indexed dry probes through the original
+firmware with both `74611541` and `6d46ec15`. Use their
+recorded controls, velocities and 1,250–1,600 ms gates.
+The phase change moves the largest held-window error by
+at most 0.00036 dB and the maximum tail error by at most
+0.00376 dB. Two probes pass all three limits. The seven
+remaining errors peak in the first block at Note Off
+and need independent release verification.
+
+Repeat `V596N060` with the archived 12-second held note.
+The first digital difference is 1,812.35 ms after onset,
+at the loop. The difference over the remainder of the held
+note peaks at −92.29 dBFS and measures −137.15 dBFS RMS.
+The 6.295 dB late-held difference against the hardware
+is the same in both ROMs.
 
 ### Combined Rock01 core replay
 
