@@ -17,31 +17,29 @@ from sound_rom import PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, inspect
 from stock_multisample import inventory
 from stock_replay import key, read, score, session, summarize
 
-GATES = (150, 800)
 
-
-def schedule(programs, selected):
+def schedule(programs, selected, velocity=112, held_ms=800):
     return acquisition(programs, dict(drum=10, percussion=10, bass=1), range(1, 13), [],
-                       [112], 1, 1650, 650, 0, ["drum", "percussion"], bypass_effects=True,
-                       mapped=selected, pad_gate_ms=GATES, restore_first=True)
+                       [velocity], 1, held_ms + 850, 650, 0, ["drum", "percussion"], bypass_effects=True,
+                       mapped=selected, pad_gate_ms=(150, held_ms), restore_first=True)
 
 
-def measurements(selected, folders):
+def measurements(selected, folders, velocity=112, held_ms=800):
     groups = defaultdict(list)
     for folder in folders:
         path = folder / "extracted" / "manifest.json"
         samples = read(path)["samples"]
         programs = sorted({r["program"] for r in samples})
-        events, plan = schedule(programs, selected)
+        events, plan = schedule(programs, selected, velocity, held_ms)
         actual = [tuple(map(int, line.split())) for line in (folder / "events.txt").read_text().splitlines()]
         if actual != events or read(folder / "capture-plan.json") != json.loads(json.dumps(plan)):
             raise ValueError("unexpected pad gate schedule")
         for row in samples:
             groups[key(row)].append((row["note_off_frame"] - row["midi_frame"], path, row))
-    if groups.keys() != {k for k in selected if k[-1] == 112}:
+    if groups.keys() != {k for k in selected if k[-1] == velocity}:
         raise ValueError("incomplete pad gate survey")
     for pair in groups.values():
-        if [gate for gate, _, _ in pair] != [g * RATE // 1000 for g in GATES]:
+        if [gate for gate, _, _ in pair] != [g * RATE // 1000 for g in (150, held_ms)]:
             raise ValueError("expected one short and one held note")
     verify(groups.values())
     return [compare(*pair) for pair in groups.values()]
@@ -95,10 +93,10 @@ def trial(baseline, output, rows):
     return dict(sha256=rebuilt["rom_sha256"], baseline=decoded["sha256"], changes=changes, rows=rows)
 
 
-def replay(action, bank, folders, output, rows):
+def replay(action, bank, folders, output, rows, held_ms=800):
     """Score short and held notes separately since they share factory keys."""
     digest = read(bank / "coverage.json")["rom_sha256"]
-    groups = {gate: [] for gate in GATES}
+    groups = {gate: [] for gate in (150, held_ms)}
     for folder in folders:
         path = folder / "extracted" / "manifest.json"
         wire, stop, takes = session(path, read(path)["samples"], profile="preset-bypass")
@@ -118,7 +116,7 @@ def replay(action, bank, folders, output, rows):
     if action == "prepare":
         return
     results = {}
-    for gate, field in zip(GATES, ("short_sha256", "long_sha256"), strict=True):
+    for gate, field in zip((150, held_ms), ("short_sha256", "long_sha256"), strict=True):
         strikes = groups[gate]
         if {r["sha256"] for r in strikes} != {r[field] for r in rows}:
             raise ValueError("changed short or held recordings")
@@ -136,6 +134,8 @@ if __name__ == "__main__":
     parser.add_argument("--indices", nargs="+", type=int, required=True)
     parser.add_argument("--programs", nargs="+", type=int, default=range(100))
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--velocity", type=int, choices=VELOCITIES, default=112)
+    parser.add_argument("--held-ms", type=int, choices=(800, 900), default=800)
     args = parser.parse_args()
     selected = set().union(*(inventory(args.bank, i)[0] for i in args.indices))
     selected = {k for k in selected if k[0] in args.programs}
@@ -144,15 +144,15 @@ if __name__ == "__main__":
     if args.action == "plan":
         if len(args.folders) != 1:
             parser.error("expected one new capture folder")
-        events, plan = schedule(sorted({k[0] for k in selected}), selected)
+        events, plan = schedule(sorted({k[0] for k in selected}), selected, args.velocity, args.held_ms)
         write_plan(args.folders[0], events, plan, 10, 0, plan["program_change_channels"])
     else:
         if not args.output:
             parser.error("provide the bank or replay output directory")
-        rows = measurements(selected, args.folders)
+        rows = measurements(selected, args.folders, args.velocity, args.held_ms)
         if args.action == "build":
             report = trial(args.bank, args.output, rows)
         else:
-            report = replay(args.action, args.bank, args.folders, args.output, rows)
+            report = replay(args.action, args.bank, args.folders, args.output, rows, args.held_ms)
         if report is not None:
             print(json.dumps(report, allow_nan=False, indent=2))

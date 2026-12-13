@@ -20,6 +20,17 @@ class DrumSwitchTest(unittest.TestCase):
         self.assertEqual(original["sources"], {"413": ["hard"]})
         with self.assertRaisesRegex(ValueError, "unrelated"):
             derived_bank(original, gate, dict(tail, baseline="a"))
+        second = dict(baseline="c", sha256="d", probe={"sha256": ["soft"]}, aliases=[{"sha256": ["alias"]}])
+        updated = derived_bank(original, gate, tail, second)
+        self.assertEqual(updated["rom_sha256"], "d")
+        self.assertEqual(updated["sources"]["pad_tail"], ["dry", "soft", "alias"])
+        self.assertEqual(tail["probe"]["sha256"], ["dry"])
+        last = dict(baseline="d", sha256="e", rows=[dict(short_sha256="z", long_sha256="w")])
+        complete = derived_bank(original, gate, tail, second, last)
+        self.assertEqual(complete["sources"]["pad_gates"], ["x", "y", "z", "w"])
+        self.assertEqual(complete["rom_sha256"], "e")
+        with self.assertRaisesRegex(ValueError, "unrelated"):
+            derived_bank(original, gate, tail, tail)
 
     def test_attack_threshold(self):
         pcm = np.array([0, 5, -327, 328, -32768, 0], dtype="<i2")

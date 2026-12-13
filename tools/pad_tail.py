@@ -48,7 +48,8 @@ def analyze(path, firmware):
     root = path.parents[1]
     takes = manifest["samples"]
     index = takes[0]["requested_multisample_index"]
-    events, plan = acquisition([index], "drum", 1, 10, 36, 0, [112], 3300, 2500,
+    velocity = takes[0]["velocity"]
+    events, plan = acquisition([index], "drum", 1, 10, 36, 0, [velocity], 3300, 2500,
                                profile="dry", repeats=12)
     expected = json.loads(json.dumps(plan))
     if (json.loads((root / "capture-plan.json").read_text()) != expected
@@ -63,7 +64,7 @@ def analyze(path, firmware):
     digests = [take["sha256"] for take in takes]
     gain = calibrated_anchor_gain(path, digests, level_table(firmware.read_bytes()))
     clips, _ = aligned_repeats(path, digests, 2405, stereo=True, refine=True)
-    return dict(index=index, sha256=digests, gain_db=gain, windows=blocks(clips))
+    return dict(index=index, velocity=velocity, sha256=digests, gain_db=gain, windows=blocks(clips))
 
 
 if __name__ == "__main__":

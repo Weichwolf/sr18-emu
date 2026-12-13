@@ -11812,3 +11812,92 @@ The 250 ms series retains all 27 passes.
 The 300 ms series also retains 27/27. For the five OI strikes
 in each series, the maximum block error falls from 0.906 to
 0.810 dB at 250 ms and from 0.052 to 0.011 dB at 300 ms.
+
+### Shared low-velocity record OH (#516)
+
+On combined image `4be1f2a5`, program 03 percussion pad 9 at 112
+passes with a 0.4464 dB worst block error. The complete 26-strike
+stock schedule passes 10/26. This tests the revised OI in a second
+kit. At velocity 48, index 488 uses OH on 30 pads. Index 489
+also uses OH on program 59 percussion pad 9.
+
+Record twelve 48-velocity dry strikes separately for 488 and 489
+with the same 3,300 ms window and 2,500 ms gate as the 112 probe.
+The verified MIDI velocity selects the layer in pad_tail_bank.py.
+For a shared record, include --alias MANIFEST for each other index.
+Require disjoint audio, the same velocity, an attack correlation
+of at least 0.999 and gain agreement within 0.02 dB. Apply the
+same fractional delay to both channels for the whole comparison.
+Check the waveform correlation and audible 50 ms blocks before
+allowing the shared record to change.
+
+For these two recordings the shift was 19.8074 frames at 44.1 kHz.
+The attack correlation was 0.999986, the level difference was
+−0.000394 dB and the stereo correlation over 1,205 ms was 0.999989.
+The largest audible block difference was 0.024 dB. Only the twelve
+488 strikes contribute to the new PCM.
+
+Use --rate 5200 --duration-ms 800. The packed OH grows from
+2,920 to 4,131 mono frames after trimming 29 frames of lead-in.
+The SHA-256 is
+`c3bec3b42d716991d4950a665eeb0c8c7e1882cb727d78a61d2b8456c39d40e6`.
+All other records and 8,100 target assignments match.
+
+Compare percussion pad 9 on programs 03 and 80 with effects
+bypassed. Use velocities 48 and 55, gates of 150 and 900 ms
+and a 1,750 ms window. All eight takes were outside the source
+and gate measurements. The original record failed all eight on
+decay. All eight pass with the new OH, with maximum note, block
+and band errors below 0.005, 0.145 and 0.015 dB respectively.
+
+On program 59 pad 9, verify the 48-velocity hardware pair
+separately. Use pad_gate_bank.py with --indices 489 --programs 59
+--velocity 48 --held-ms 900. The largest difference between
+the hardware strikes is 0.040 dB. The bank still stops the
+short strike early. Testing decay 99 changes one byte at offset
+33,525,344. The new SHA-256 is
+`05b847493f29884187ed8a22da763909b66c56dbda6ad142f6a251079242f608`.
+The short and held errors are now 0.0873 and 0.1268 dB.
+Count both as development measurements. The four new capture
+sessions yielded 34 usable takes with zero XRuns and no lost
+MIDI events. JACK returned to 44,100 Hz and 64 frames.
+
+Pass the gate and tail reports to drum_switch_replay.py --derived
+in build order. The exclusion list includes the other index's
+probe even when its audio only verified the shared record.
+The 391 source, survey and gate hashes are disjoint from the
+original 8,100 stock clips and from the eight new bypass checks.
+
+Replay the 48-velocity stock schedules for programs 03, 59 and
+80 on `05b84749` with stock_replay.py. Use the original gap
+session for 03 and batch sessions for 59 and 80. All 80 selected
+strikes are measurable. Of these, 29 pass all three limits, 13
+miss note RMS, 46 miss the decay limit and all pass the band
+check. The following table covers percussion pad 9 only.
+
+| Program | Index | Note dB | Band dB | Worst block dB | Block start ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 03 | 488 | 0.005 | 0.010 | 0.102 | 850 |
+| 59 | 489 | 0.023 | 0.015 | 3.837 | 500 |
+| 80 | 488 | 0.007 | 0.008 | 9.861 | 950 |
+
+Program 80's worst block is now too loud on the right. The
+hardware measures −88.995 dBFS and the emulator −79.134 dBFS.
+On the 488 dry training recording, the two six-strike averages
+have correlations above 0.98 on both channels from 600–650 ms.
+They fall below 0.12 from 700–750 ms. The last part of the
+packed OH record beyond 700 ms has a peak of one PCM16 unit.
+
+To test this interval, repeat the tail build on `05b84749` with
+--duration-ms 705, retaining the 5 ms pre-attack allowance before
+trimming. The resulting SHA-256 is
+`5550bad7ebb6f766d65fdf9543bb2074505c4eb05ab5bbb9e5172a71ef0e97ca`.
+Its first 3,636 OH frames are byte-identical to the longer trial.
+Frame 3,637 is the new zero endpoint.
+
+On the same 26 program 80 strikes at velocity 48, the shorter
+record moves the worst pad 9 block to 900 ms, with an error of
+8.254 dB. Both versions pass 11/26. Shortening this quiet region
+alone cannot explain the remaining discrepancy. Keep the 705 ms
+build experimental. Rebuilding OI from the original 112 probe
+with the velocity-aware selection reproduces `4be1f2a5` exactly.

@@ -13,14 +13,23 @@ from drum_switches import strikes
 from stock_replay import read, schedule, score
 
 
-def derived_bank(report, gate, tail):
+def derived_bank(report, gate, tail, *additional):
     """Keep every gate and PCM source out of tests of the derived bank."""
-    if report["rom_sha256"] != gate["baseline"] or gate["sha256"] != tail["baseline"]:
-        raise ValueError("unrelated drum bank reports")
     sources = dict(report["sources"])
-    sources["pad_gates"] = [r[k] for r in gate["rows"] for k in ("short_sha256", "long_sha256")]
-    sources["pad_tail"] = tail["probe"]["sha256"]
-    return dict(report, sources=sources, rom_sha256=tail["sha256"])
+    sources["pad_gates"] = []
+    sources["pad_tail"] = []
+    digest = report["rom_sha256"]
+    for step in (gate, tail, *additional):
+        if step["baseline"] != digest:
+            raise ValueError("unrelated drum bank reports")
+        if "probe" in step:
+            sources["pad_tail"].extend(step["probe"]["sha256"])
+            for alias in step.get("aliases", []):
+                sources["pad_tail"].extend(alias["sha256"])
+        else:
+            sources["pad_gates"].extend(r[k] for r in step["rows"] for k in ("short_sha256", "long_sha256"))
+        digest = step["sha256"]
+    return dict(report, sources=sources, rom_sha256=digest)
 
 
 def run(action, report, rom, folder, output, *, holdout=False):
@@ -68,10 +77,13 @@ if __name__ == "__main__":
     for name in ("report", "rom", "folder", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--holdout", action="store_true")
-    parser.add_argument("--derived", nargs=2, type=Path, metavar=("GATE_REPORT", "TAIL_REPORT"))
+    parser.add_argument("--derived", nargs="+", type=Path, metavar="REPORT",
+                        help="Gate and tail reports in build order")
     args = parser.parse_args()
     args.report = read(args.report)
     if args.derived:
+        if len(args.derived) < 2:
+            parser.error("expected at least two bank reports")
         args.report = derived_bank(args.report, *map(read, args.derived))
     del args.derived
     print(json.dumps(run(**vars(args)), indent=2, allow_nan=False))

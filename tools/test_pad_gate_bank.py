@@ -27,6 +27,10 @@ class GateBankTests(unittest.TestCase):
                          [k for k in sorted(self.selected) if k[-1] == 112 for _ in range(2)])
         self.assertEqual([t["note_off_frame"] - t["midi_frame"] for t in plan["takes"]],
                          [RATE * 150 // 1000, RATE * 800 // 1000] * 2)
+        _, quiet = schedule([80], self.selected, velocity=48, held_ms=900)
+        self.assertEqual([t["velocity"] for t in quiet["takes"]], [48] * 4)
+        self.assertEqual([t["note_off_frame"] - t["midi_frame"] for t in quiet["takes"]],
+                         [RATE * 150 // 1000, RATE * 900 // 1000] * 2)
 
     def test_audibility(self):
         self.assertTrue(sustained(self.row))

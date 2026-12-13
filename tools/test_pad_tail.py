@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from pad_tail import RATE, WIDTH, blocks
-from pad_tail_bank import layer_name
+from pad_tail_bank import check_waveforms, layer_name
 
 
 class PadTailTest(unittest.TestCase):
@@ -13,16 +13,38 @@ class PadTailTest(unittest.TestCase):
         voices = [dict(kind="drum", layers=[
             dict(sample="soft", velocity=[1, 111]), dict(sample="mid", velocity=[112, 124]),
             dict(sample="hard", velocity=[125, 127])])]
-        self.assertEqual(layer_name(voices, 0), "mid")
+        for velocity, name in ((1, "soft"), (48, "soft"), (111, "soft"), (112, "mid"),
+                               (124, "mid"), (125, "hard"), (127, "hard")):
+            self.assertEqual(layer_name(voices, 0, velocity), name)
+        for velocity in (0, True, 128):
+            with self.assertRaises(ValueError):
+                layer_name(voices, 0, velocity)
         for index in (-1, 1):
             with self.assertRaises(ValueError):
-                layer_name(voices, index)
+                layer_name(voices, index, 112)
         voices.append(dict(kind="drum", layers=[dict(sample="mid", velocity=[1, 127])]))
         with self.assertRaisesRegex(ValueError, "shared"):
-            layer_name(voices, 0)
+            layer_name(voices, 0, 112)
+        self.assertEqual(layer_name(voices, 0, 112, [1]), "mid")
+        with self.assertRaises(ValueError):
+            layer_name(voices, 0, 112, [1, 1])
+        voices[1]["layers"][0]["velocity"] = [48, 48]
+        with self.assertRaisesRegex(ValueError, "measured velocity"):
+            layer_name(voices, 0, 112, [1])
         voices[0]["layers"][0]["velocity"][1] = 112
         with self.assertRaises(ValueError):
-            layer_name(voices, 0)
+            layer_name(voices, 0, 112)
+
+    def test_shared_waveform_uses_the_same_delay_throughout(self):
+        reference = np.random.default_rng(488).normal(size=(RATE, 2)) * .001
+        reference[:WIDTH] *= 100
+        shifted = np.roll(reference, -7, axis=0)
+        self.assertAlmostEqual(check_waveforms(reference, shifted, 7)["correlation"], 1)
+        with self.assertRaisesRegex(ValueError, "waveform"):
+            check_waveforms(reference, shifted, 0)
+        shifted[3 * WIDTH:6 * WIDTH, 1] *= .5
+        with self.assertRaisesRegex(ValueError, "tail levels"):
+            check_waveforms(reference, shifted, 7)
 
     def test_fractional_alignment_recovers_shared_stereo_delay(self):
         from match_preset_audio import CLIP_FRAMES, FFT_FRAMES, PHASES
