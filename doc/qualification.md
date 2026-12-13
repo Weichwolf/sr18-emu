@@ -13931,8 +13931,12 @@ maximum tail error. The largest discrepancy returns to the right
 channel at 350–400 ms. At velocity 80 the strike passes with
 0.340 dB note, 0.524 dB band and 0.999 dB tail error. The same
 multisample is also assigned to drum pad 10 in program 82.
-That program and the presets using the shortened records still
-need verification with this image.
+Its independent velocity-48 take improves from 46.849 to 1.468 dB
+maximum tail error, with 0.682 dB note error. At velocity 112 the
+hardware left channel still measures −78.855 dBFS at 2,300–2,350 ms,
+past the end of the fit. Keep `a23d89e5` as a diagnostic image. A
+longer stereo fit and the comparisons for presets using the
+shortened records remain open.
 
 ### Combined Rock01 core replay
 

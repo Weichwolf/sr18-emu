@@ -59,6 +59,18 @@ tracks and four bass tracks consecutively. Convert the tagged User
 timing words to plain ticks and reorder the tracks before using them
 in this Preset record.
 
+The importer checks the six-byte `HIDDEN` prefix at `0x8fc4`.
+At `0x920c` it parses the decimal suffix and adds 100 to address
+the firmware's 592-byte runtime pattern slots. User 00 is slot
+125. To test loading a User default from ROM, install the three-note
+`TIMING` fixture as `HIDDEN25` with an empty Preset 00 and erased
+serial flash. Select User 00 and send the archived MIDI clock
+schedule. The result matches the Preset 00 control byte for byte
+over 280,157 timestamped SPORT0 words. The first nonzero word is
+at cycle 900,344,420 in both runs. The trace SHA-256 is
+`2c200fe29f72eb290985a26db3c3e5e605f89ebeab831407d1dd5089632de523`.
+This exercises a ROM-provided default without a User backup.
+
 As a conversion probe, use the `World 2` header's 109 BPM, 4/4 and
 four bars, and the program selections observed in firmware after
 loading its User flash record. Those resolve to reconstructed drum
@@ -75,6 +87,15 @@ the Preset render. After aligning the attack, 5,415 of the
 5,422 overlapping stereo frames match exactly. Both versions
 end at the same core cycle. Keep the converted record as a
 diagnostic fixture pending verification of the event timing.
+
+Copy the converted Preset 00 to User 00 on the emulated panel and
+export a User backup with the firmware's MIDI sender. The 78 data
+packets decode to the same 768 events across all twelve tracks,
+including every timing tag and payload byte. Of the 34 User header
+bytes, only byte 19 changes, from `0x00` to `0x80`. This sets bit 15
+of the drum kit reference when using reconstructed Preset kit 00.
+The re-exported 4,666-byte file has SHA-256
+`7e15ae894ef183b8f289943ee55b6d6adc0beddeb42e6beeb6f46aa302f8cd35`.
 
 With a built 114-byte diagnostic pattern, firmware 1.02 accepted MIDI Start
 and 120 BPM MIDI Clock. Its three authored notes at ticks 0, 96 and 192
