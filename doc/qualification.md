@@ -13295,6 +13295,16 @@ into capture batches and supply the later batches to
 `pad_loop_replay.py` with `--additional-folder`. The verifier
 checks the full union against both ROMs.
 
+The independent B600N060 survey contains 153 usable note-60
+takes in 51 programs at velocities 48, 80 and 112. Use six
+bypassed batches with 1,300 ms holds and 2,900 ms capture
+windows. Program 78 at velocity 48 needed a fresh 6,500 ms
+window. Its replacement retains the same hold time. The seven
+sessions use 44,100 Hz and have zero XRuns and lost MIDI events.
+The validated union has a resolved hardware partial in both
+held intervals of every take. The stereo and mono firmware
+replays remain in progress.
+
 For the two bass loops that free space for LO, replay each
 assignment with 1,300 ms holds and the master effects bypassed.
 Each trial passes the note, band, tail and held-pitch limits
