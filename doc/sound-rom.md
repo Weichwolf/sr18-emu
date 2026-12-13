@@ -7823,3 +7823,41 @@ plane remain zero. All 8,100 grid targets, effects and program
 records are unchanged. The image still has 10,878 bytes free
 and SHA-256
 `2615b59faa60a4b877eefa1060a037b2a16a713f6f9fbe05b14d7653090c2aaf`.
+
+### High-velocity bandwidth on 351 (#510)
+
+Use `tools/pad_pair.py MANIFEST 374 378` on a fresh dry
+schedule from `sample_capture.acquisition` with those two
+indices, drum pad 1 in kit 00, channel 10, note 36, level
+72, velocities 48, 80 and 112 and two repeats. Hold for
+4,000 ms and capture 5,100 ms. Compare every pair within
+each velocity. Apply the fractional attack shift once to
+the entire stereo recording after subtracting the pre-roll
+mean and high-pass filtering at 20 Hz. Include the final
+partial 50 ms block and both channels in the audible error.
+
+| Velocity | Minimum full correlation | Worst block dB | Worst attack gain difference dB |
+| --- | --- | --- | --- |
+| 48 | 0.999539 | 0.1182 | 0.00077 |
+| 80 | 0.999649 | 0.0879 | 0.00046 |
+| 112 | 0.023669 | 8.7796 | 5.76802 |
+
+The table uses all four cross-index pairs per velocity.
+At 112 even the best channel correlation is below 0.061.
+Starting from #508 use `drum_velocity.share_anchors` with
+the v1.02 level table, index 378, Lg, La and relative gain
+0 dB. Only the velocity 48 and 80 layers of 378 change.
+Keep Lh at 112. Removing Lg frees 261,044 bytes including
+directory and record overhead. The two changed grid selections
+belong to program 46 percussion pad 12.
+
+Refit Kz from the same ten dry strikes at 112 used in #504.
+Use `pad_source.py --rate 43403 --anchor-ms 2940 --highpass-hz 20
+--gain-db 6.093496339542157` with the nine additional digests
+in capture order via `--average-with`. Omit the #508 tail
+gain ramp and keep layer level 70. This yields 127,604 mono
+frames on the firmware playback grid. Verify the zero endpoints
+of Kz, La and Lh and all other retained sample records against
+#508. The 8,100 targets still resolve with 288 shared PCM
+assignments. The local image has 111,968 bytes free and SHA-256
+`ce48a43b5d4cea6e6a24f5581b48f6f0993adee8d74b6e57ea76bdc8a2586ec5`.

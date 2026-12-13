@@ -9665,3 +9665,48 @@ All 42 captures were usable with zero XRuns and lost MIDI
 events at 44.1 kHz and 512 frames. JACK returned to 64 frames
 with four routes and sensitivities 28/28. The measurements
 are offline and leave LIVE, FACTORY-KITS and AUDIO open.
+
+#### Bandwidth of the loud 351 strike (#510)
+
+Use the #508 stock recording at velocity 112 for rate
+selection. Fit 2,940 ms with the same dry repeats, 20 Hz
+high-pass, layer level 70 and gain 6.403496339542157 dB
+at each candidate rate. Compare the first 60 ms minimum
+channel correlation on the original firmware.
+
+| Stored Hz | Program 42 | Program 65 |
+| --- | --- | --- |
+| 16200 (#508) | 0.94326 | 0.83902 |
+| 26500 | 0.99226 | 0.94133 |
+| 34500 | 0.99773 | 0.98504 |
+| 43403 | 0.99942 | 0.99884 |
+
+Reduce the last candidate's gain by 0.31 dB to compensate
+for the measured excess in both programs. Use the
+[shared source and final rate](sound-rom.md#high-velocity-bandwidth-on-351-510)
+for independent validation. Repeat the #508 stock schedule
+on all four pads at 48, 80 and 112. Both banks pass all
+twelve level comparisons. At 112 the new 42 and 65 attack
+correlations are 0.99955 and 0.99882. Respective maximum
+audible block errors fall from 0.730 and 0.766 dB to
+0.093 and 0.104 dB.
+
+Use 2,300 ms gates and 4,200 ms windows for bypass. On
+drum pad 10 in 35, 42, 48 and 65 at 112 the minimum attack
+correlation rises from 0.96043 to 0.99963. Maximum note,
+tail and dominant octave errors fall from 0.106, 0.492
+and 0.541 dB to 0.012, 0.084 and 0.016 dB.
+
+Also compare percussion pad 12 of 46 at 48, 80 and 112.
+Both banks pass at 48. At 80 the revised note error drops
+from 0.245 to 0.228 dB but both renders become silent
+too soon after Note Off. The right hardware channel is
+still at −79.52 dBFS at 2,750 ms. At 112 the unchanged Lh
+also fails the tail check at 2,700 ms. Investigate Note Off
+and the source lengths before accepting this pad.
+
+The twelve dry and nineteen validation strikes were usable
+at 44.1 kHz and 512 frames with no XRuns or lost MIDI.
+After both batches JACK returned to 64 frames, four routes
+and sensitivities 28/28. These offline comparisons leave
+AUDIO, FACTORY-KITS and LIVE open.
