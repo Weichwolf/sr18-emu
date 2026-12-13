@@ -10314,6 +10314,28 @@ older 45 recordings. Absolute gain differences are below
 0.011 dB. The firmware again passes 24 note RMS, 26 dominant
 band, eight tail and seven combined checks.
 
+The selected reconstruction `74611541` assigns the power-on
+program and factory program 66 to EQ/compressor selector 2.
+On the program 66 velocity-80 schedule, the startup trace
+loads selector 2 with makeup 8, then clears both enables.
+Selecting 66 leaves the enables clear. An emulator preselection
+of program 10 loads selector 7 and the subsequent recorded
+Program Change to 66 reloads selector 2 and makeup 8.
+
+For the first drum strike, replaying the same hardware receipt
+with this preselection reduces note RMS error from 11.302 to
+0.00016 dB and band error from 11.423 to 0.007 dB. Its largest
+tail error is still 1.067 dB. The preselection is diagnostic.
+Use the same recorded setup on the hardware and emulator for
+qualification.
+
+Across the 313 archived schedules, 60 contain one or more
+strikes before the first drum Program Change to a different
+EQ/compressor selector. For this ROM that affects 1,407 targets
+in 18 kits. Track these comparisons as dependent on the
+startup effect state. Establish the effect state on both paths
+before scoring those targets for acceptance.
+
 For kit 00 use the same command with program 0, a separate
 output directory and `--window-ms 6000`. Reject the shorter
 session because drum pads 10 and 12 were still audible at
@@ -13633,6 +13655,25 @@ velocity 80, both bypassed gate replays then pass the note, tail
 and band limits. Their maximum errors are 0.197, 0.596 and
 0.566 dB. The stock comparison at all three velocities and
 the remaining percussion tails are pending.
+
+For Metal46 percussion pad 4, align dry index 363 at velocity
+80 to the two effects-bypassed kit takes. The independent kit
+takes correlate at 0.893 and 0.917 in the two channels at
+1,600–1,650 ms, where the indexed take has already released.
+Blend their pan- and gain-normalized mean into the dry record
+from 1,400 to 1,520 ms. The resulting LN record preserves
+39,141 packed frames and ends at a zero crossing near 1,735 ms.
+For pad 10, the dry index 396 and held kit take correlate
+above 0.969 in both channels at 1,200–1,250 ms. Extend MA
+from that dry source to a zero crossing near 1,440 ms.
+
+Raise both pad levels from 77 to 78 in the respective trials.
+At both gate lengths the LN trial has maximum note, tail and
+band errors of 0.161, 0.610 and 0.134 dB. The MA trial has
+errors of 0.265, 0.603 and 0.365 dB. Each preserves the audio
+records and assignments of the other pads. The combined 32 MiB
+image requires a lower stored rate for LN. Recheck both gate
+lengths against the same hardware receipts in the combined image.
 
 ### Combined Rock01 core replay
 
