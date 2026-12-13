@@ -9990,6 +9990,13 @@ and 8.7 MB respectively. The corresponding SPORT traces
 use 27.3 and 75.2 MB. CPU time is comparable on these two
 sessions, including trace decoding.
 
+Start the 313 original schedules on `282bd11c` with
+direct WAV scoring. Keep the 488 measurements already
+completed on `0ce9ccca` with their original ROM receipt.
+The new comparison uses a separate result directory
+and records the executable and ROM hashes for every
+completed session.
+
 Use `stock_replay.py score STOCK DIRECTORY` to compare the
 selected strikes to OCTA-CAPTURE 5/6. Verify original raw
 samples, extracted clips, MIDI selection, period, sensitivities
@@ -15209,6 +15216,9 @@ with one for the control. The remaining errors include
 all three velocities at key 43, which is about 1.06 dB
 too loud in the first 50 ms. Key 52 at velocity 48 has
 a 1.140 dB release error.
+All four strikes pass a fresh check with the master
+effects bypassed. The stock-case discrepancy therefore
+requires the active effect chain.
 
 ### Rock01 percussion and factory EQ
 
@@ -15375,8 +15385,10 @@ The original PCM in this trial ends near 3,910 ms.
 Encode the longer hardware source, preserving stereo, at
 14,400 Hz for 4,445 ms. The new `Ll` record in `282bd11c`
 ends at a zero crossing and passes that strike with a
-0.362 dB maximum tail error. Keep the extended-velocity
-and independent gate checks separate from that trial.
+0.362 dB maximum tail error. At velocities 107, 112 and
+127 with a 550 ms gate, all three independent stock
+strikes also pass. The largest note, tail and band
+errors round up to 0.149, 0.362 and 0.469 dB.
 
 ### Rock01 remaining pad tails
 
@@ -15398,6 +15410,26 @@ The first independent stock replay passes four of five
 strikes. Drum pad 10 at velocity 112 still has a 1.148 dB
 tail error near 2,750 ms. The other four tail errors are
 at most 0.227 dB.
+
+Apply a smooth 0.72 dB boost to the measured late part
+of `LT`, beginning at 2,500 ms. In `99998f50`, all
+three new stock strikes with a 450 ms gate pass at
+velocities 48, 80 and 112. Their maximum tail error
+is 0.851 dB. The control passes two of the three.
+
+The raw index-205 capture has a repeatable low-frequency
+pulse near 1,150 ms after the much louder first portion.
+It appears at velocities 48, 80 and 112. On the
+velocity-112 repeats, over 97% of coherent pulse energy
+is below 45 Hz on each channel. Keep the existing
+`Gg` PCM identical and add a 210 Hz one-shot pulse in
+`90135bf0`. Only the index-205 layer selections change.
+Its stock replay compares the shared sound with both
+short and long decay settings. Five of nine fresh
+strikes pass. All three short-decay strikes pass. On
+Rock01, velocities 48 and 80 pass, and at velocity 112
+the 750–800 ms portion of the preceding decay still
+falls short. The pulse remains a diagnostic layer.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
