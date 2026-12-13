@@ -15433,6 +15433,19 @@ note RMS within 0.001 dB on both pads. The matching
 firmware replay still exceeds the same drum pad decay
 limit with either routing value.
 
+Use the single early reflection from the send survey
+on both target pads. Record each original factory
+sound and sound 191, each with its measured send and
+with send zero. All ten takes are usable at 44.1 kHz
+and 512 frames. The first reflection is about 6 dB
+too loud in both channels for the factory sound 97
+on drum pad 2. With sound 191 substituted on the same
+pad, the corresponding gain differences are under
+0.35 dB. On the percussion pad, the original sound
+agrees within 0.06 dB and the sound-191 substitution
+within 0.30 dB. The isolated reflection puts the
+excess in the path through sound 97 on that pad.
+
 ### Compressor ratio control on programs 03, 46 and 54
 
 At 44.1 kHz and 512 frames, record 24 hardware strikes
