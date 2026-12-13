@@ -15627,6 +15627,43 @@ the respective maximum tail errors are 15.902,
 1.683 and 1.466 dB. All twelve pass note RMS and
 dominant-band checks.
 
+With EQ and compressor on and reverb off, the same
+three pads still miss the decay limit. Their maximum
+errors are 16.356, 1.676 and 1.394 dB. With
+compressor alone or compressor and reverb, all six
+strikes pass. Reverb and EQ together miss once, on
+program 03 drum pad 6, at 1.159 dB. Writing the
+three factory enable flags explicitly reproduces
+the stock failures.
+
+### Shared sounds in Rock02
+
+The complete 81-strike factory comparison for program
+55 on `282bd11c` passes 51. Retake drum pads 4,
+6–10 at velocity 112, with a 450 ms gate, both
+in stock mode and with the master effects bypassed.
+All twelve captures are usable. On `3a9d2e45`,
+the two pad assignments of sound 270 pass dry with
+maximum tail errors of 0.103 and 0.077 dB. In stock
+mode their respective tail errors are 30.155 and
+22.505 dB. For sound 277 on pad 9, the tail error
+is 2.703 dB dry and 52.265 dB stock. The extended
+sound 368 on pad 10 passes with either effect state.
+
+Record three new held, dry repeats at each standard
+velocity for indices 270 and 277. All eighteen
+takes are usable. Sound 270's last coherent blocks
+above −80 dBFS occur before its existing PCM ends
+at all three velocities. Sound 277 shows coherent
+decay continuing below −80 dBFS past all three
+packed endpoints. In `5da26080`, extend `Ia`,
+`Ib` and `Ic` at the original 4,450 Hz rate to
+2,188.1 ms, 2,223.1 ms and 2,239.3 ms. The splice
+correlations exceed 0.99989 and the prefixes
+before the overlaps are byte-identical. All three
+PCM records end at zero and the 8,100 standard
+selections compare exactly.
+
 ### Drum and percussion velocity coverage beyond the three anchors
 
 Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
