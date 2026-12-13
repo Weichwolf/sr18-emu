@@ -15100,6 +15100,63 @@ covering keys 43, 52 and 60 at velocities 48, 80 and 112.
 All nine satisfy the note, tail and dominant-band limits.
 The largest errors round up to 0.017, 0.485 and 0.042 dB.
 
+### Bass reverb sends in all 100 factory programs
+
+Use `tools/pad_send.py plan DIR --bass --calibration` to
+record the 100 send codes on bass sound 600, MIDI key 52.
+Isolate the early return at 145 ms and bypass the other
+effects. Measure the return at the median delay of the
+calibration takes with send codes 20–99. Compare the
+projection against the calibration in two windows on each
+channel. For the factory survey use `--bass --programs`
+with the same probe sound and omit the send edit.
+
+The survey resolves all 100 programs at 44.1 kHz and 512
+frames. Programs 22, 81 and 82 needed a second capture
+with a 1,500 ms window and resolve to 0. All capture
+sessions have zero XRuns and no dropped MIDI events.
+Seven programs have nonzero sends.
+
+| Program | Bass send |
+| --- | ---: |
+| 12 | 50 |
+| 15 | 30 |
+| 30 | 38 |
+| 32 | 38 |
+| 34 | 38 |
+| 41 | 50 |
+| 46 | 48 |
+
+`pad_send_bank.py` packs the survey as `2aba229d`.
+Relative to `0ce9ccca`, exactly six bass pad bytes
+change. All 8,100 sample selections compare exactly.
+Capture key 52 at velocity 80 separately on the six
+changed programs with their factory effects. The number
+of passing strikes rises from one to three. Programs 15,
+30 and 34 meet the audio limits. On 12, 32 and 41 the
+note and dominant-band metrics pass, and tail errors of
+5.951, 6.399 and 2.210 dB remain. Repeat those three
+strikes with only reverb switched off. All three pass
+with tail errors below 0.737 dB.
+
+### Rock01 percussion and factory EQ
+
+Confirm the pad levels with dry hardware edits at velocity
+80. Pads 5, 7 and 8 use levels 79, 67 and 64. Firmware
+replay passes all three with the master effects bypassed.
+Repeat the three pads while switching EQ, compressor and
+reverb independently. The failures follow EQ and are also
+present with EQ as the sole enabled effect.
+
+Isolate the four EQ bands on Rock01 and the reference
+program 13 with a broadband pad. Both give a low shelf
+near +6 dB at 160 Hz, boosts of +6 dB near 4,500 Hz and
++3 dB near 7,500 Hz, and a neutral high shelf. The dry
+firmware spectra already show deficits in the upper bands
+of all three pads. Their two stored sounds, `Mx` and `MO`,
+are mono fits at 7,700 and 10,800 Hz. EQ increases the
+contribution of the affected bands to the note RMS.
+
 ### Indexed sounds outside the factory kit grid
 
 The packed bank `ea85a16c` includes all 583 playable drum
@@ -15140,6 +15197,13 @@ before using a wider offset. Replay the independent three-
 velocity holdout with the original QR record in `ea85a16c`.
 All three strikes now pass, with a maximum tail error of
 0.141 dB.
+
+Re-score all 87 held-out strikes using the wider onset
+search. The pad strikes pass 70 of 78 comparisons. All
+26 pass at velocities 48 and 80. At velocity 112 eight
+indices still exceed the tail limit. The bass request
+passes three of nine comparisons. Every strike meets the
+note and dominant-band limits.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 

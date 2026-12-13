@@ -118,7 +118,7 @@ def verify_schedule(samples, events):
             raise ValueError("pad test strike does not match its MIDI events")
 
 
-def verified_capture(path, profile):
+def verified_capture(path, profile, *, require_usable=True):
     """Validate the capture and the origin of every extracted strike."""
     manifest = json.loads(path.read_text())
     validate_manifest(path, manifest)
@@ -131,7 +131,7 @@ def verified_capture(path, profile):
     rows = manifest["samples"]
     with wave.open(str(folder / "octa-5-6-raw.wav"), "rb") as raw:
         for row in rows:
-            if not row["usable"] or file_hash(path.parent / row["file"]) != row["sha256"]:
+            if (require_usable and not row["usable"]) or file_hash(path.parent / row["file"]) != row["sha256"]:
                 raise ValueError("incomplete or changed index test strike")
             raw.setpos(row["midi_frame"] - PRE_ROLL)
             frames = row["window_frames"] + PRE_ROLL

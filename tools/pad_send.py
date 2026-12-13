@@ -14,11 +14,14 @@ from pad_index_probe import verified_capture
 from preset_capture import PAD_NOTES
 from reverb_assignment import SIZE, compare, spectrum
 from reverb_timing import clip
-from sample_capture import DRY_PAD_PROPERTIES, RATE, property_message, sound_message, write_plan
+from sample_capture import (DRY_PAD_PROPERTIES, RATE, dry_pad_properties, preset_schedule, property_message,
+                            sound_message, write_plan)
 
 EARLY = {1: 1, 2: 0, 3: 0, 5: 0, 7: 0, 8: 0, 9: 100, 10: 145, 11: 0, 12: -6}
 BYPASS = {13: 0, 14: 0, 15: 0, 20: 0, 26: 0}
 COMMON = {k: v for k, v in DRY_PAD_PROPERTIES.items() if k != 49} | {40: 85}
+BASS_PROPERTIES = {k: v for k, v in dry_pad_properties("bass").items() if k != 49}
+BASS_CALIBRATION_PROGRAM = 46
 
 
 def frames(ms):
@@ -57,10 +60,56 @@ def acquisition(program, calibration=False):
     return events, meta
 
 
-def load(path, program, calibration=False):
-    manifest = verified_capture(path, "effect-parameter-test")
+def bass_acquisition(programs, calibration=False, *, window_ms=800):
+    """Probe the factory bass send using the same dry bass sound in every kit."""
+    programs = tuple(programs)
+    if (not programs or len(set(programs)) != len(programs)
+            or any(type(program) is not int or not 0 <= program <= 99 for program in programs)
+            or (calibration and programs != (BASS_CALIBRATION_PROGRAM,))):
+        raise ValueError("expected distinct factory programs or the bass calibration program")
+    if type(window_ms) is not int or window_ms < 800:
+        raise ValueError("expected a bass capture window of at least 800 ms")
+    events, takes = [], []
+
+    def emit(time, message):
+        events.append((frames(time), len(message), *message))
+
+    def preset(time, program):
+        for delay, message in preset_schedule(10, program, (1,)):
+            emit(time + delay, message)
+
+    preset(100, 10)
+    preset(400, 0)
+    time = 1100
+    for program in programs:
+        preset(time, 0 if program else 10)
+        preset(time + 300, program)
+        emit(time + 700, property_message(EARLY))
+        emit(time + 790, property_message(BYPASS))
+        time += 1050
+        for value in range(100) if calibration else (None,):
+            emit(time, sound_message("bass", 1, 600))
+            controls = BASS_PROPERTIES if value is None else BASS_PROPERTIES | {49: value}
+            emit(time + 90, property_message(controls))
+            at = time + 420
+            emit(at, (0x90, 52, 80))
+            emit(at + 120, (0x80, 52, 0))
+            takes.append(dict(program=program, layer="bass", pad=None, channel=1, note=52, velocity=80,
+                              repeat=1 + len(takes), sound=600, send_setting=value, midi_frame=frames(at),
+                              note_off_frame=frames(at + 120), window_frames=frames(window_ms)))
+            time = at + window_ms + 110
+    preset(time, 10)
+    preset(time + 300, 0)
+    if any(a[0] + round(a[1] * RATE / 3125) >= b[0] for a, b in zip(events, events[1:])):
+        raise ValueError("overlapping MIDI messages")
+    return events, dict(sample_rate_hz=RATE, inputs=[5, 6], seconds=time // 1000 + 3, kit=0,
+                        profile="effect-parameter-test", program_change_channels=[10, 1],
+                        pad_properties=BASS_PROPERTIES.copy(), effect_properties=EARLY | BYPASS, takes=takes)
+
+
+def verified_schedule(path, events, plan_data, *, require_usable=True):
+    manifest = verified_capture(path, "effect-parameter-test", require_usable=require_usable)
     folder = path.parents[1]
-    events, plan_data = acquisition(program, calibration)
     expected = json.loads(json.dumps(plan_data))
     recorded = [tuple(map(int, line.split())) for line in (folder / "events.txt").read_text().splitlines()]
     if events != recorded or json.loads((folder / "capture-plan.json").read_text()) != expected:
@@ -69,12 +118,16 @@ def load(path, program, calibration=False):
             or json.loads((folder / "preamp.json").read_text()) != manifest["preamp"]):
         raise ValueError("changed recording settings")
     for row, target in zip(manifest["samples"], expected["takes"], strict=True):
-        if not row["usable"] or any(row[key] != value for key, value in target.items()):
+        if any(row[key] != value for key, value in target.items()):
             raise ValueError("unusable or mismatched pad send strike")
     return manifest
 
 
-def reflection(samples):
+def load(path, program, calibration=False):
+    return verified_schedule(path, *acquisition(program, calibration))
+
+
+def reflection(samples, arrival=None):
     """Project the return on the direct strike in two independent stereo windows."""
     direct = samples[:5200]
     delayed = samples[6200:11800]
@@ -82,15 +135,20 @@ def reflection(samples):
         raise ValueError("incomplete pad send window")
     size = 16384
     a, b = [np.fft.rfft(x, size, axis=0) for x in (direct, delayed)]
-    cross = (b * a.conj()).sum(axis=1)
-    lag = float(np.argmax(np.fft.irfft(cross)[:400]))
     omega = 2j * np.pi * np.fft.rfftfreq(size)
-    for _ in range(5):
-        value = cross * np.exp(lag * omega)
-        curvature = (value * omega ** 2).sum().real
-        if curvature >= 0:
-            break
-        lag -= np.clip((value * omega).sum().real / curvature, -.5, .5)
+    if arrival is None:
+        cross = (b * a.conj()).sum(axis=1)
+        lag = float(np.argmax(np.fft.irfft(cross)[:400]))
+        for _ in range(5):
+            value = cross * np.exp(lag * omega)
+            curvature = (value * omega ** 2).sum().real
+            if curvature >= 0:
+                break
+            lag -= np.clip((value * omega).sum().real / curvature, -.5, .5)
+    else:
+        if not 6200 <= arrival < 6600:
+            raise ValueError("arrival outside the pad send window")
+        lag = arrival - 6200
     shifted = np.fft.irfft(b * np.exp(lag * omega[:, None]), axis=0)
     gains = []
     for window in (slice(256, 1600), slice(1600, 4400)):
@@ -128,13 +186,16 @@ def identify(row, reference):
     return dict(value=value if resolved else None, estimates=estimates)
 
 
-def direct_spectrum(samples):
-    """Isolate sound 191 before the first return at frame 6335."""
-    return spectrum(np.pad(samples[:5200], ((0, SIZE - 5200), (0, 0))))
+def direct_spectrum(samples, *, taper=False):
+    """Isolate the direct sound before the first return at frame 6335."""
+    direct = samples[:5200]
+    if taper:
+        direct = direct * np.hanning(len(direct))[:, None]
+    return spectrum(np.pad(direct, ((0, SIZE - 5200), (0, 0))))
 
 
-def check_source(samples, reference):
-    fit = compare(direct_spectrum(samples), reference)
+def check_source(samples, reference, *, taper=False):
+    fit = compare(direct_spectrum(samples, taper=taper), reference)
     if min(fit["correlation"]) < .999:
         raise ValueError(f"unexpected direct pad sound: {fit['correlation']}")
 
@@ -177,20 +238,84 @@ def survey(calibration, sessions):
                 unresolved=sum(row["value"] is None for row in rows))
 
 
+def bass_survey(calibration, sessions):
+    manifest = verified_schedule(calibration, *bass_acquisition([BASS_CALIBRATION_PROGRAM], calibration=True))
+    settings = manifest["preamp"], manifest["jack_period_frames"]
+    calibration_audio = [clip(calibration, take) for take in manifest["samples"]]
+    source = direct_spectrum(calibration_audio[0], taper=True)
+    # Estimate the delay from strong returns, then measure weak returns at that delay.
+    arrivals = [reflection(samples)["lag_frames"] for samples in calibration_audio[20:]]
+    if any(abs(value - 6335) > .5 for value in arrivals):
+        raise ValueError("inconsistent bass calibration delay")
+    arrival = float(np.median(arrivals))
+    controls = []
+    for take, samples in zip(manifest["samples"], calibration_audio, strict=True):
+        check_source(samples, source, taper=True)
+        controls.append(dict(sha256=take["sha256"], **reflection(samples, arrival)))
+    reference = curve(controls)
+    seen = {row["sha256"] for row in controls}
+    if len(seen) != 100:
+        raise ValueError("reused bass calibration audio")
+
+    rows = {}
+    attempts = []
+    for path in sessions:
+        plan_data = json.loads((path.parents[1] / "capture-plan.json").read_text())
+        batch = [take["program"] for take in plan_data["takes"]]
+        window, = {take["window_frames"] for take in plan_data["takes"]}
+        events, meta = bass_acquisition(batch, window_ms=round(window * 1000 / RATE))
+        manifest = verified_schedule(path, events, meta, require_usable=False)
+        if settings != (manifest["preamp"], manifest["jack_period_frames"]):
+            raise ValueError("changed bass recording settings")
+        for take in manifest["samples"]:
+            program = take["program"]
+            if program in rows:
+                if rows[program]["value"] is not None:
+                    raise ValueError("duplicate resolved bass send")
+                attempts.append(rows[program])
+            if take["sha256"] in seen:
+                raise ValueError("reused bass pad take")
+            seen.add(take["sha256"])
+            row = dict(program=program, layer="bass", pad=1, sha256=take["sha256"])
+            if not take["usable"]:
+                rows[program] = dict(row, value=None, reason="unusable capture")
+                continue
+            samples = clip(path, take)
+            check_source(samples, source, taper=True)
+            projection = reflection(samples, arrival)
+            rows[program] = dict(row, **projection, **identify(projection, reference))
+    return dict(layer="bass", calibration=controls, rows=list(rows.values()), programs=sorted(rows),
+                unresolved=sum(row["value"] is None for row in rows.values()), attempts=attempts)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     capture = commands.add_parser("plan")
     capture.add_argument("output", type=Path)
+    capture.add_argument("--bass", action="store_true")
+    capture.add_argument("--window-ms", type=int)
     group = capture.add_mutually_exclusive_group(required=True)
     group.add_argument("--calibration", action="store_true")
     group.add_argument("--program", type=int, choices=range(100))
+    group.add_argument("--programs", type=int, nargs="+")
     check = commands.add_parser("survey")
+    check.add_argument("--bass", action="store_true")
     check.add_argument("calibration", type=Path)
     check.add_argument("sessions", type=Path, nargs="+")
     args = parser.parse_args()
     if args.command == "plan":
-        events, meta = acquisition(0 if args.calibration else args.program, args.calibration)
+        if args.bass:
+            programs = args.programs or ([BASS_CALIBRATION_PROGRAM] if args.calibration else [args.program])
+            if args.calibration and args.window_ms is not None:
+                parser.error("--window-ms requires a factory bass probe")
+            events, meta = bass_acquisition(programs, args.calibration,
+                                           window_ms=800 if args.window_ms is None else args.window_ms)
+        else:
+            if args.programs or args.window_ms is not None:
+                parser.error("--programs and --window-ms require --bass")
+            events, meta = acquisition(0 if args.calibration else args.program, args.calibration)
         write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
     else:
-        print(json.dumps(survey(args.calibration, args.sessions), allow_nan=False, indent=2))
+        analyze = bass_survey if args.bass else survey
+        print(json.dumps(analyze(args.calibration, args.sessions), allow_nan=False, indent=2))

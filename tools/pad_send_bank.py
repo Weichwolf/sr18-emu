@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Pack measured drum and percussion send levels, checking every other ROM byte."""
+"""Pack measured pad sends, checking every other ROM byte."""
 
 import argparse
 import json
@@ -14,6 +14,8 @@ from sound_rom import PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, inspect
 
 
 def assignments(report):
+    bass = report.get("layer") == "bass"
+    layers = {"bass": 1} if bass else {"drum": 12, "percussion": 12}
     controls = report["calibration"]
     reference = curve(controls)
     seen = {row["sha256"] for row in controls}
@@ -24,8 +26,10 @@ def assignments(report):
         if row["sha256"] in seen:
             raise ValueError("reused pad measurement")
         seen.add(row["sha256"])
+        if row["value"] is None:
+            raise ValueError("unresolved pad send")
         program, layer, pad = row["program"], row["layer"], row["pad"]
-        if not (0 <= program < 100 and layer in ("drum", "percussion") and 1 <= pad <= 12):
+        if not (0 <= program < 100 and layer in layers and 1 <= pad <= layers[layer]):
             raise ValueError("invalid pad address")
         key = program, pad + (12 if layer == "percussion" else 0)
         fit = identify(row, reference)
@@ -33,7 +37,7 @@ def assignments(report):
             raise ValueError("duplicate, unresolved or changed pad send")
         values[key] = fit["value"]
     programs = sorted({p for p, _ in values})
-    if not programs or report["programs"] != programs or len(values) != 24 * len(programs):
+    if not programs or report["programs"] != programs or len(values) != sum(layers.values()) * len(programs):
         raise ValueError("incomplete pad send survey")
     return values
 
@@ -58,18 +62,19 @@ def verify_sends(programs, report):
 def build(baseline, measurements, output):
     report = json.loads(measurements.read_text())
     values = assignments(report)
+    table = "bass" if report.get("layer") == "bass" else "drum_percussion"
     plan = json.loads((baseline / "rom-plan.json").read_text())
     original = bytearray((baseline / "pads.rom").read_bytes())
     coverage = json.loads((baseline / "coverage.json").read_text())
     inventory = inspect(bytes(original))
     if inventory["sha256"] != coverage["rom_sha256"]:
         raise ValueError("baseline coverage does not match ROM")
-    programs = inventory["program_tables"]["drum_percussion"]["programs"]
-    edits = plan["programs"]["drum_percussion"]
+    programs = inventory["program_tables"][table]["programs"]
+    edits = plan["programs"][table]
     changed = 0
     for (program, slot), value in values.items():
         kit = programs[program]
-        if kit["midi_program_number"] != program or not kit["reverb_preset"]:
+        if kit["midi_program_number"] != program or (table == "drum_percussion" and not kit["reverb_preset"]):
             raise ValueError("unexpected program order or missing reverb selector")
         pad, = [p for p in edits[program]["pads"] if p["slot"] == slot]
         pad["effect_send"] = value
@@ -79,7 +84,7 @@ def build(baseline, measurements, output):
     image, inventory, rebuilt = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     if image != original or rebuilt["targets"] != coverage["targets"]:
         raise ValueError("unexpected changes outside pad send bytes")
-    verify_sends(inventory["program_tables"]["drum_percussion"]["programs"], report)
+    verify_sends(inventory["program_tables"][table]["programs"], report)
     write_bank(plan, baseline, output, image, rebuilt)
     return dict(sha256=file_hash(output / "pads.rom"), changed_bytes=changed, measured=len(values))
 

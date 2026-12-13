@@ -4,12 +4,40 @@ import unittest
 
 import numpy as np
 
-from pad_send import acquisition, check_source, curve, direct_spectrum, identify, reflection
+from pad_send import acquisition, bass_acquisition, check_source, curve, direct_spectrum, identify, reflection
 from pad_send_bank import assignments, verify_sends
 from sample_capture import property_message
 
 
 class PadSendTest(unittest.TestCase):
+    def test_factory_bass_probe_preserves_sends_and_uses_bass_midi(self):
+        events, plan = bass_acquisition([41, 46, 54])
+        takes = plan["takes"]
+        self.assertEqual(plan["program_change_channels"], [10, 1])
+        self.assertEqual([take["program"] for take in takes], [41, 46, 54])
+        for take in takes:
+            self.assertIsNone(take["send_setting"])
+            self.assertEqual(take["layer"], "bass")
+            self.assertIn((take["midi_frame"], 3, 0x90, 52, 80), events)
+        for event in events:
+            if event[2] == 240:
+                self.assertNotIn(49, event[9:-1:5])
+        with self.assertRaises(ValueError):
+            bass_acquisition([54, 54])
+
+    def test_bass_calibration_and_pack_addresses(self):
+        events, plan = bass_acquisition([46], calibration=True)
+        self.assertEqual([take["send_setting"] for take in plan["takes"]], list(range(100)))
+        for level in range(100):
+            edit = tuple(property_message(plan["pad_properties"] | {49: level}))
+            self.assertEqual(sum(event[2:] == edit for event in events), 1)
+        controls = [dict(gains=[level] * 4, lag_frames=6335, sha256=str(level)) for level in range(100)]
+        bass = dict(controls[48], program=46, layer="bass", pad=1, value=48, estimates=[48] * 4, sha256="bass")
+        report = dict(layer="bass", calibration=controls, rows=[bass], programs=[46])
+        self.assertEqual(assignments(report), {(46, 1): 48})
+        with self.assertRaises(ValueError):
+            assignments(report | {"rows": [bass | {"layer": "drum"}]})
+
     def test_decoded_sends_check_layer_and_address(self):
         report = dict(programs=[30], rows=[dict(program=30, layer="percussion", pad=1, value=14)])
         pad = dict(layer="percussion", pad=1, effect_send=14)
