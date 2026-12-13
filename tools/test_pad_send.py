@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+import unittest
+
+import numpy as np
+
+from pad_send import acquisition, curve, identify, reflection
+from pad_send_bank import assignments
+from sample_capture import property_message
+
+
+class PadSendTest(unittest.TestCase):
+    def test_factory_sweep_preserves_send_and_reloads_kit(self):
+        events, meta = acquisition(2)
+        self.assertEqual(len(meta["takes"]), 24)
+        self.assertEqual([t["pad"] for t in meta["takes"]], list(range(1, 13)) * 2)
+        self.assertEqual([e[3] for e in events if e[2] == 201][-1], 0)
+        self.assertNotIn(49, meta["pad_properties"])
+        for event in events:
+            if event[2] == 240:
+                self.assertNotIn(49, event[9:-1:5])
+        sweep, cal = acquisition(0, True)
+        self.assertEqual([t["send_setting"] for t in cal["takes"]], list(range(100)))
+        for k in range(100):
+            data = tuple(property_message(cal["pad_properties"] | {49: k}))
+            self.assertEqual(sum(e[2:] == data for e in sweep), 1)
+
+    def test_delayed_stereo_projection(self):
+        rng = np.random.default_rng(18)
+        source = np.zeros((16384, 2))
+        source[256:4400] = rng.normal(size=(4144, 2))
+        result = reflection(source + np.roll(source, 6335, axis=0) * [.1, .2])
+        self.assertAlmostEqual(result["lag_frames"], 6335)
+        np.testing.assert_allclose(result["gains"], [.1, .2, .1, .2])
+        with self.assertRaisesRegex(ValueError, "missing"):
+            reflection(source * 0)
+
+    def test_calibration_and_disagreement(self):
+        rows = [dict(gains=[k] * 4, lag_frames=6335, sha256=str(k)) for k in range(100)]
+        reference = curve(rows)
+        for k, row in enumerate(rows):
+            self.assertEqual(identify(row, reference)["value"], k)
+        for bad in (dict(rows[1], gains=[1, 2, 1, 2]), dict(rows[1], lag_frames=6300),
+                    dict(rows[1], gains=[105] * 4)):
+            self.assertIsNone(identify(bad, reference)["value"])
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            curve(rows[::-1])
+        samples = [dict(rows[32], estimates=[32] * 4, value=32, program=0, layer=layer, pad=pad,
+                        sha256=f"{layer}-{pad}") for layer in ("drum", "percussion") for pad in range(1, 13)]
+        report = dict(calibration=rows, rows=samples, programs=[0])
+        self.assertEqual(assignments(report), {(0, k): 32 for k in range(1, 25)})
+        samples[-1]["value"] = 31
+        with self.assertRaisesRegex(ValueError, "changed"):
+            assignments(report)
+        samples.pop()
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            assignments(report)

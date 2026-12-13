@@ -10770,6 +10770,13 @@ failures. This is an internal-level diagnostic on a fixed
 sound and velocity. The thresholds require separate validation
 against the device settings across other sounds.
 
+Using `--gates hardware` instead on the same 21-program
+replay gave 14 passes. The seven gated kits all failed the
+note and decay checks while passing the band checks. The
+second build reproduced all per-strike scores. The device
+settings and the diagnostic thresholds remain separate
+until the internal level difference is accounted for.
+
 ### SPORT trace decoding during the stock audit
 
 On VIRUS, compare the scalar decoder and block reader on the
@@ -10791,3 +10798,41 @@ These timings cover offline trace conversion only. The block
 reader checks cadence across buffer boundaries and validates
 both unsigned slots before narrowing. Mixed slot counts and
 irregular input use the scalar reader with row diagnostics.
+
+### Measuring individual pad sends
+
+Use a temporary kit edit to isolate a single early return.
+Set property 10 to 145 ms, early level to −6 dB and the
+comb, all-pass, early-stage and feedback counts to zero.
+Bypass the gate, both input filters, compressor and EQ.
+Select sound 191 at level 85, play at velocity 112 and
+hold for 120 ms. Record 600 ms per hit and reload program
+00 at the end. The calibration writes property 49 from 0
+to 99 on one pad. Each kit survey leaves 49 untouched on
+all 12 drum and 12 percussion pads.
+
+```sh
+python3 tools/pad_send.py plan CALIBRATION --calibration
+python3 tools/pad_send.py plan KIT --program 0
+python3 tools/pad_send.py survey CAL_MANIFEST KIT_MANIFEST ... >sends.json
+python3 tools/pad_send_bank.py BASELINE sends.json OUTPUT
+```
+
+After alignment, correlate the return against the direct
+strike and refine the common stereo delay around the peak.
+Fit return gain independently on each channel over frames
+256–1,599 and 1,600–4,399. Require four strictly increasing
+calibration curves. For a nonzero send require all four
+nearest settings to agree and a delay of 6,335 ±0.5 frames.
+Accept zero only below half the first nonzero projection in
+all four measurements. Retain unresolved measurements in
+the survey and reject incomplete kits at build time.
+
+The 100-point sweep and 240 pad strikes on programs 00–09
+completed with no XRuns or dropped events. Adjacent nonzero
+calibration steps differed by at least 0.3509 dB. All four
+estimates agreed on every pad. The nonzero return delays
+ranged from 6,335.054 to 6,335.061 frames. Of 240 sends, 168
+were 32 and one was zero (07 drum pad 2). For 00, percussion
+pads 5, 6 and 11 measured 36, 38 and 53. All other pads on
+that kit measured 32.

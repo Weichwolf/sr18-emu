@@ -8293,3 +8293,16 @@ the canonical effect packets, all 8,100 pad assignments,
 sample headers and both PCM planes. Two builds with
 `--filters filters.json --gates hardware --all-kits` produced
 SHA-256 `5b688368958e5b9f9832463931e88558d136c6ef53bf1358bde8197b188b7185`.
+
+### Pad send bytes
+
+`pad_send_bank.py` fits the recorded projections against
+the four calibration curves again before using any survey
+row. Map drum pads to slots 1–12 and percussion to 13–24.
+Write byte 19 of each 20-byte pad record after the 24-byte
+program header. Compare the complete rebuilt image to an
+independent copy with only these bytes changed. Also compare
+the full 8,100-entry target list. Against `5b688368`, the
+first ten programs changed 239 bytes for 240 measurements.
+SHA-256 was
+`55102f20dc66876b930a92f1bbaf0f7db8d86a842f0120850fd7fd5adc67cb0b`.
