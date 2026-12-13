@@ -104,7 +104,8 @@ def run(action, report, folder, stereo, mono, output, additional_folders=()):
     captures = []
     for p in folders:
         path = p / "extracted" / "manifest.json"
-        capture = session(path, read(path)["samples"], profile="preset-bypass")
+        usable = [row for row in read(path)["samples"] if row["usable"]]
+        capture = session(path, usable, profile="preset-bypass")
         lines = (p / "events.txt").read_text().splitlines()
         check_bypass([list(map(int, line.split()[2:])) for line in lines])
         captures.append((path, *capture))

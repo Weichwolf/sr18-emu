@@ -13287,8 +13287,10 @@ The 32,000 Hz version passes 54 and 77 in restored stock. The
 note RMS errors at 67 and 70 are 0.515 and 0.517 dB. The 38,400 Hz
 version passes all four independent stock clips, with maximum
 note RMS of 0.162 dB, band error of 0.019 dB and tail error of
-0.259 dB. The remaining LO assignments and all 153 assignments
-of B600N060 need independent replay. Split the long bass survey
+0.259 dB. On those same clips the measured onset differs by at
+most 0.015 ms from the 18,650 Hz replay. The remaining LO
+assignments and all 153 assignments of B600N060 need independent
+replay. Split the long bass survey
 into capture batches and supply the later batches to
 `pad_loop_replay.py` with `--additional-folder`. The verifier
 checks the full union against both ROMs.

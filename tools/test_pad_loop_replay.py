@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from pad_loop_replay import RATE, held_errors, verify_loop_targets
+from pad_loop_replay import RATE, held_errors, run, verify_loop_targets
 
 
 class LoopReplayTests(unittest.TestCase):
@@ -55,3 +55,23 @@ class LoopReplayTests(unittest.TestCase):
             record["loop_index"] = None
             with self.assertRaisesRegex(ValueError, "loop format"):
                 verify_loop_targets(*args, rows)
+
+    def test_an_unfinished_take_needs_a_usable_retake(self):
+        incomplete = dict(usable=False, sha256="incomplete")
+        retake = dict(usable=True, sha256="retake")
+        first, second = Path("batch"), Path("retakes")
+        report, stereo, mono, output = map(Path, ("report.json", "original", "mono", "replay"))
+        info = dict(mono_loop={"name": "bass"}, baseline="old", sha256="new")
+        reads = {report: info, first / "extracted/manifest.json": {"samples": [incomplete]},
+                 second / "extracted/manifest.json": {"samples": [retake]}}
+
+        with (patch("pad_loop_replay.read", side_effect=reads.__getitem__),
+              patch.object(Path, "read_text", return_value=""),
+              patch("pad_loop_replay.session", side_effect=lambda path, rows, **kw: ("", 0, rows)),
+              patch("pad_loop_replay.verify_loop_targets") as verify,
+              patch("pad_loop_replay.replay", return_value=[]) as replay):
+            run("prepare", report, first, stereo, mono, output, [second])
+            for call in verify.call_args_list:
+                self.assertEqual(call.args[-1], [retake])
+            self.assertEqual([call.args[-1] for call in replay.call_args_list],
+                             [output / first.name, output / second.name])
