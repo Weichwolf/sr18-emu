@@ -7,6 +7,7 @@ from array import array
 from fractions import Fraction
 import json
 import math
+import re
 from pathlib import Path
 import wave
 
@@ -47,6 +48,40 @@ def decode_trace(lines):
         primary_words.append(primary)
     if len(primary_words) < CHANNELS:
         raise ValueError("expected at least one complete stereo frame")
+    return stereo_frames(first_cycle, primary_words)
+
+
+# Canonical two-slot exports fit signed int64, including cycle differences.
+# Bound the matching buffer and keep the scalar decoder for all other forms.
+TRACE_BLOCK = re.compile(r"(?:TX0 [0-9]{1,18} [0-9]{1,10} [0-9]{1,10}\n)+")
+
+
+def read_trace(source, *, block_size=512 * 1024):
+    """Decode regular exports in blocks, preserving scalar errors and mixed slots."""
+    words = array("I")
+    first = None
+    while block := source.read(block_size):
+        if not block.endswith("\n"):
+            block += source.readline()
+        if not TRACE_BLOCK.fullmatch(block):
+            break
+        rows = np.fromstring(block.replace("TX0 ", ""), dtype=np.int64, sep=" ").reshape(-1, 3)
+        if first is None:
+            first = int(rows[0, 0])
+        if (int(rows[0, 0]) != first + len(words) * WORD_CYCLES
+                or np.any(np.diff(rows[:, 0]) != WORD_CYCLES)
+                or np.any(rows[:, 1:] >= 2 * FULL_SCALE)):
+            break
+        words.frombytes(rows[:, 1].astype(np.uint32).tobytes())
+    else:
+        if len(words) >= CHANNELS:
+            return stereo_frames(first, words)
+    del words
+    source.seek(0)
+    return decode_trace(source)
+
+
+def stereo_frames(first_cycle, primary_words):
     unpaired = len(primary_words) % CHANNELS
     if unpaired:
         primary_words.pop()
@@ -68,7 +103,7 @@ def render(input_path, output_path, *, swap_channels=False, invert=False, gain_d
         raise ValueError("expected a finite gain in dB")
     gain = 10 ** (gain_db / 20)
     with input_path.open(encoding="ascii") as source:
-        first_cycle, frames, unpaired = decode_trace(source)
+        first_cycle, frames, unpaired = read_trace(source)
     native = frames.astype(np.float32) / FULL_SCALE
     if swap_channels:
         native = native[:, ::-1]

@@ -10769,3 +10769,25 @@ still at −71.50 dBFS. Keep the original limits and all four
 failures. This is an internal-level diagnostic on a fixed
 sound and velocity. The thresholds require separate validation
 against the device settings across other sounds.
+
+### SPORT trace decoding during the stock audit
+
+On VIRUS, compare the scalar decoder and block reader on the
+first 1,000,001 and 4,000,000 lines of the hardware-profile
+network replay. Use process CPU time, the same source file
+and the default best-quality converter. For each prefix
+check the first cycle, every signed stereo word, the unpaired
+word count, the complete render report and WAV bytes.
+
+| Trace rows | Scalar parse (s) | Block parse (s) | Scalar render (s) | Block render (s) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000,001 | 2.72 | 0.37 | 3.96 | 1.62 |
+| 4,000,000 | 10.82 | 1.47 | 15.52 | 7.94 |
+
+Both paths gave identical results. The longer prefix produced
+2,032,128 stereo frames at 44,100 Hz with SHA-256
+`8501765ad0a4d9b1c643b6e5456e42d405ea8fb3e0426acfcd576b2175424a9f`.
+These timings cover offline trace conversion only. The block
+reader checks cadence across buffer boundaries and validates
+both unsigned slots before narrowing. Mixed slot counts and
+irregular input use the scalar reader with row diagnostics.

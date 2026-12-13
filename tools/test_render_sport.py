@@ -3,6 +3,7 @@
 
 from ctypes.util import find_library
 from importlib.util import find_spec
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -34,6 +35,36 @@ class RenderSportTest(unittest.TestCase):
             decode_trace(["TX0 0 0", "TX0 4608 10 4294967296"])
         with self.assertRaisesRegex(ValueError, "complete stereo frame"):
             decode_trace(["TX0 0 0"])
+
+    def test_block_decoder_matches_scalar_across_row_boundaries(self):
+        from render_sport import decode_trace, read_trace
+        from unittest.mock import patch
+
+        text = "".join(f"TX0 {9 + i * 4608} {4294967295 - i} 4294967295\n" for i in range(13))
+        expected = decode_trace(StringIO(text))
+        with patch("render_sport.decode_trace", side_effect=AssertionError("unexpected fallback")):
+            for size in (1, text.index("\n") + 1, 110, len(text)):
+                first, frames, unpaired = read_trace(StringIO(text), block_size=size)
+                self.assertEqual((first, unpaired), (expected[0], expected[2]))
+                self.assertEqual(frames.tolist(), expected[1].tolist())
+
+    def test_block_decoder_preserves_scalar_validation(self):
+        from render_sport import read_trace
+
+        first = "TX0 0 1 0\nTX0 4608 2 0\n"
+        for bad, error in [
+            ("TX0 9217 0 0", "cadence changed"),
+            ("TX0 9216 4294967296 0", "out-of-range"),
+            ("TX0 9216 0 4294967296", "out-of-range"),
+            ("TX0 9216 0 18446744073709551616", "out-of-range"),
+            ("TX0 9216 0 -1", "out-of-range"),
+            ("TX0 9216 0 x", "invalid SPORT0 integer"),
+            ("TX1 9216 0 0", "invalid SPORT0 trace"),
+        ]:
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, error + ".*row 3"):
+                read_trace(StringIO(first + bad + "\n"), block_size=len(first))
+        mixed = first + "TX0 9216 3\nTX0 13824 4 0"
+        self.assertEqual(read_trace(StringIO(mixed), block_size=len(first))[1].tolist(), [[1, 2], [3, 4]])
 
     def test_pcm24_reports_and_saturates_clipping(self):
         import numpy as np
