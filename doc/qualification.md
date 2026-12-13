@@ -43,9 +43,12 @@ capture for this software-echo analysis.
 
 ### Physical MIDI return at 44,100 Hz
 
-The 32-note hardware timing run is provisional while the operator's
-report of front-panel activity at the start of a recording is matched
-to its session. The recording supplies no PCM for the sample bank.
+Flag the 32-note hardware timing run from around 15:43 CET on
+2026-12-13 as potentially affected by the operator's reported panel
+activity. The warning did not identify the exact recording. Keep this
+run out of hardware acceptance and sample-bank reconstruction until a
+hands-off repeat verifies the result. Keep the original files for
+diagnosis.
 
 The v1.02 setup property directory identifies Clock In, Clock Out and
 MIDI THRU as properties 57, 58 and 59. The THRU setter at `0xb508`
@@ -60,8 +63,9 @@ bass index 621, MIDI note 52 and velocity 80. Use two passes of the
 16 combinations of Note On and Note Off positions. Each pass uses
 positions 0, 16, 32 and 48 modulo 64. The recording uses a 512-frame
 period and contains 64 ordered MIDI return edges, with zero XRuns or
-lost MIDI events. All 32 audio takes are usable. The final controller
-probe confirms the restored THRU state and JACK returns to 64 frames.
+lost MIDI events. Signal and event checks pass on all 32 takes. The
+final controller probe confirms the restored THRU state and JACK
+returns to 64 frames.
 
 From each scheduled Note On, the median return delay is 38.628 ms
 and the median audio onset delay is 38.944 ms. The audio onset
@@ -4055,6 +4059,15 @@ panel and MIDI sequence produces entirely silent frames.
 The seeded flash is byte-identical after playback. This
 exercises a manufacturer-supplied User pattern through the
 original sequencer and the current reconstructed kits.
+
+Test the SAVE/COPY and ERASE startup combination on the emulated
+panel with the exported `TIMING` User 00 pages loaded. Firmware
+1.02 takes the startup reinitialization path and writes erased
+bytes throughout the 1 MiB User flash export. User 00 then emits
+silent stereo PCM and still returns MIDI Start, 80 clocks and
+Stop. This test used only the emulator and a synthetic preset
+directory. Use User backup or per-pattern copies to preserve
+existing recordings on physical hardware.
 
 The local ALSA sequencer receiver recorded all 59,017 bytes of the Alesis
 Trigger I/O backup from a temporary local MIDI source. The received file
@@ -10391,6 +10404,15 @@ in 18 kits. Track these comparisons as dependent on the
 startup effect state. Establish the effect state on both paths
 before scoring those targets for acceptance.
 
+For Blues01, replay both complete archived kit 01 schedules from
+`74611541` with the diagnostic preselection of kit 10. The recorded
+events retain their times and each scored take retains its hardware
+hash. At velocity 48, 21 of 27 takes pass the combined audio limits,
+compared with zero on the cold replay. At velocity 112, 16 of 26 pass,
+compared with zero. Band failures drop to one per schedule and note
+level failures to five per schedule. The hardware recordings lack an
+explicit matching effect preselection, so keep these results diagnostic.
+
 For kit 00 use the same command with program 0, a separate
 output directory and `--window-ms 6000`. Reject the shorter
 session because drum pads 10 and 12 were still audible at
@@ -13851,8 +13873,29 @@ Build `0d55d608` from this ROM with the extended JB and
 the independently screened 26,000 Hz LN. The image has
 9,592 bytes free and changes only those two PCM records.
 The selections in the 8,100-target grid and the
-phase-matched bass loops carry over. The next comparison
-uses the Metal46 factory schedules at velocities 80 and 112.
+phase-matched bass loops carry over. Replay both complete Metal46
+factory schedules at velocities 80 and 112. Eight of 13 strikes
+pass at each velocity. The original `74611541` passes five at
+velocity 80 and seven at velocity 112. For drum pad 7, the
+maximum tail error drops from 18.991 to 0.532 dB at velocity 80
+and from 18.959 to 10.722 dB at velocity 112.
+
+The kit transposes drum pad 7 up two semitones. The first JB
+extension plays for about 1.29 s at that pitch. Its largest
+velocity-112 error falls in the 1,300–1,350 ms block, where the
+hardware strike still decays. Extend the same dry recording mean
+to 7,332 frames at 4,450 Hz in `3870358e`. Remove low-frequency
+drift from the appended mean before selecting the final zero
+crossing. The first 5,643 packed frames remain byte-identical to
+`0d55d608`, the overlap correlation is 0.99919, both endpoints
+are zero and all other samples and assignments are preserved.
+
+Replay the unchanged MIDI prefixes through the complete scoring
+window for drum pad 7, using the same independent hardware takes.
+Maximum tail errors are 0.504 dB at velocity 80 and 0.850 dB at
+velocity 112. Both pass with note error at most 0.101 dB and band
+error at most 0.017 dB. Complete the same two schedules to check
+the other strikes with this image.
 
 ### Combined Rock01 core replay
 
@@ -13985,3 +14028,21 @@ compilations. Retired host instructions fall from 105.467 to
 overlap at 1.629–1.650 ms for the control and 1.634–1.641 ms
 with the change. The warm replay still misses the 1.451 ms
 period deadline in 5,289 periods with the change.
+
+### Guarded Blackfin instruction runs
+
+In a local Blackfin AOT trial, extend the regular guarded span
+from 8 to 12 instructions and the repeated multiply span from
+12 to 20. The cold replay builds 3,487 native objects. The
+trial and control give identical guest progress and PCM over
+all 5,512 warm Rock01 periods. The representative kernel
+checks in both modes and the stack and transfer-prefix checks
+also pass.
+
+Pin four warm runs to CPU 1 in A/B/B/A order with the stock
+replays suspended. Host instructions fall from 104.134 to
+103.454 billion per run, about 0.65%. Median time falls from
+1.669–1.672 ms to 1.649–1.657 ms. The p99 rises from
+2.817–2.947 ms to 3.083–3.212 ms, with more than 5,290 periods
+above the 1.451 ms deadline in each replay. Keep the current
+Blackfin span lengths for live playback.
