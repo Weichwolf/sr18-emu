@@ -68,6 +68,13 @@ def cutoffs(path):
 DETECTOR_DB = {11: -56, 12: -71, 13: -70, 25: -73, 39: -55, 82: -72, 95: -71}
 
 
+def gate_arguments(parser):
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--gates", choices=("hardware", "detector"))
+    group.add_argument("--gate-offset-db", type=int, dest="gates", metavar="DB",
+                       help="Add this signed dB offset to every measured gate threshold")
+
+
 def parameters(program, filters=None, gates=None):
     if program == 85:
         return [0, *parameters(0, filters, gates)[1:]]
@@ -76,12 +83,17 @@ def parameters(program, filters=None, gates=None):
     hp, lp = filters[program] if filters is not None else (0, 0)
     gate = [0, -90, 0, 0, 0]
     if gates is not None:
-        if filters is None or gates not in ("hardware", "detector"):
+        offset = type(gates) is int
+        if filters is None or (not offset and gates not in ("hardware", "detector")):
             raise ValueError("expected measured filters and a known gate profile")
         if program in GATE_TIMES:
             fields = gate_properties(program)
             if gates == "detector":
                 fields[16] = DETECTOR_DB[program]
+            elif offset:
+                fields[16] += gates
+                if not -90 <= fields[16] <= 0:
+                    raise ValueError("gate threshold outside -90 to 0 dB")
             gate = [1, *(fields[i] for i in range(16, 20))]
     return [1, 0, int(hp > 0), hp or 50, int(lp > 0), lp or 20000,
             feedback, damping, width, delay, count,
@@ -159,7 +171,7 @@ if __name__ == "__main__":
     for name in ("firmware", "baseline", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--filters", type=Path, help="Measured reverb_filters.py report")
-    parser.add_argument("--gates", choices=("hardware", "detector"))
+    gate_arguments(parser)
     parser.add_argument("--all-kits", action="store_true")
     args = parser.parse_args()
     print(build_bank(args.firmware, args.baseline, args.output,

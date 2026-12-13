@@ -11215,3 +11215,44 @@ metric unchanged. At velocity 112, the median across all 30 extended
 −2.91 dB at 15–17 kHz. For this 27,800 Hz source the deficit spans
 the source Nyquist frequency. A controlled rate comparison is needed
 to distinguish a bandwidth limit from processing differences.
+
+### Comparing reverb decay times on program 39 (#516)
+
+Use the two hardware manifests from each independent gate comparison.
+The first contains the factory settings. The second writes the measured
+threshold and times to the device. Only the first MIDI stream can test
+the ROM thresholds, since the other stream overwrites them.
+
+```sh
+python3 tools/reverb_edges.py gate-191-v48 FACTORY REPLAY ROM OUTPUT \
+    --filters FILTERS --gates detector
+```
+
+Repeat with `gate-142-v80` and `gate-1-v112`. The tool verifies both
+hardware schedules and the firmware render. It measures stereo mean
+square over sliding 44-frame windows within the first 650 ms of each
+aligned strike. It reports the centre of the last window above each
+of −55, −60, −65 and −70 dBFS. Null means the level was never reached
+or the final window was still above it.
+
+| Sound | Velocity | Factory (ms) | Explicit hardware replay (ms) | Detector ROM (ms) | Firmware minus factory (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 191 | 48 | 236.67 | 236.69 | 205.37 | −31.29 |
+| 142 | 80 | 366.37 | 366.51 | 350.63 | −15.74 |
+| 1 | 112 | 352.74 | 352.86 | 324.56 | −28.19 |
+
+The table uses −60 dBFS and ROM `8e6a52ac`. All twelve level crossings
+on program 39 occurred earlier in the firmware replay. The two hardware
+runs differed by at most 0.35 ms across the twelve. These are output
+level crossings. The direct signal and reverberation both contribute,
+so the comparison alone cannot locate the internal gate transition.
+The differences are relative to each aligned onset and leave absolute
+MIDI latency out of this decay measurement.
+
+For a common threshold adjustment use `--gate-offset-db -13` in both
+`reverb_bank.py` and `reverb_firmware.py` with the measured filters.
+The reference-only build produced SHA-256
+`3f1fd32bd94f51a0219f915d9b1161f3e76504d06518b2bbdbec74544acc00b9`.
+Direct substitution of the seven threshold bytes in the hardware
+profile reproduced this image exactly. The three prepared MIDI
+schedules and stop cycles match those of the detector trial.

@@ -58,3 +58,40 @@ class GateTest(unittest.TestCase):
             _, plan = acquisition([program], "gate-replay")
             self.assertEqual(plan["takes"][0]["edits"], fields | {20: 0, 26: 0})
         self.assertEqual(parameters(0, filters), parameters(0, filters, "hardware"))
+
+    def test_common_offset_changes_only_enabled_thresholds(self):
+        import argparse
+        from reverb_bank import EARLY, gate_arguments, parameters
+
+        parser = argparse.ArgumentParser()
+        gate_arguments(parser)
+        self.assertEqual(parser.parse_args(["--gate-offset-db", "-13"]).gates, -13)
+        self.assertEqual(parser.parse_args(["--gates", "hardware"]).gates, "hardware")
+        filters = {k: (0, 0) for k in EARLY}
+        for program in EARLY:
+            measured = parameters(program, filters, "hardware")
+            self.assertEqual(parameters(program, filters, 0), measured)
+            if program in GATE_TIMES:
+                measured[15] -= 13
+            self.assertEqual(parameters(program, filters, -13), measured)
+        for offset in (-32, 60, True, 3.5):
+            with self.assertRaises(ValueError):
+                parameters(82, filters, offset)
+
+    def test_reject_gate_override_during_rom_comparison(self):
+        from reverb_firmware import run
+        with self.assertRaisesRegex(ValueError, "overwrite"):
+            run("score", None, "gate-191-v48-replay", None, None, {}, -13)
+
+    def test_last_stereo_windows_use_final_crossing_and_flag_censoring(self):
+        from reverb_edges import FRAMES, LEVELS, RATE, WIDTH, last_windows
+
+        samples = np.zeros((FRAMES, 2))
+        self.assertEqual(last_windows(samples), [None] * len(LEVELS))
+        samples[:5000, 0] = .1
+        samples[10000, 1] = -.1
+        self.assertEqual(last_windows(samples), [(10000 + WIDTH / 2) * 1000 / RATE] * len(LEVELS))
+        samples[-1] = .1
+        self.assertEqual(last_windows(samples), [None] * len(LEVELS))
+        with self.assertRaisesRegex(ValueError, "short"):
+            last_windows(samples[:-1])

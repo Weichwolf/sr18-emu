@@ -8,7 +8,7 @@ from pathlib import Path
 
 from capture_audio import file_hash
 from kit_effects import GATE_CHECKS, GATE_TIMES, load
-from reverb_bank import EARLY, assignments, cutoffs, packet
+from reverb_bank import EARLY, assignments, cutoffs, gate_arguments, packet
 from sound_rom import inspect
 from stock_replay import read, schedule, score, summarize
 
@@ -43,6 +43,8 @@ def session(path, mode):
 
 
 def run(action, path, mode, rom, output, filters=None, gates=None):
+    if mode in GATE_CHECKS and GATE_CHECKS[mode][2]:
+        raise ValueError("explicit MIDI settings overwrite the ROM gate thresholds")
     if (mode == "send" or mode in GATE_CHECKS) and (filters is None or gates is None):
         raise ValueError("reverb survey requires filters and gates")
     check_bank(rom.read_bytes(), filters, gates, all_kits=mode == "send")
@@ -72,7 +74,7 @@ if __name__ == "__main__":
     for name in ("manifest", "rom", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--filters", type=Path, help="Measured reverb_filters.py report")
-    parser.add_argument("--gates", choices=("hardware", "detector"))
+    gate_arguments(parser)
     args = parser.parse_args()
     report = run(args.action, args.manifest, args.mode, args.rom, args.output,
                  cutoffs(args.filters) if args.filters else None, args.gates)
