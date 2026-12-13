@@ -66,7 +66,7 @@ def verify_capture(folder, selected, velocity):
     return path, wire, stop, verified
 
 
-def run(action, bank, index, folders, output):
+def run(action, bank, index, folders, output, *, spectrum=False):
     selected, digest = inventory(bank, index)
     rows = []
     for velocity, folder in zip(VELOCITIES, folders, strict=True):
@@ -87,7 +87,7 @@ def run(action, bank, index, folders, output):
         if (saved["sha256"] != digest or saved["stop_cycle"] != stop
                 or (directory / "events.txt").read_text() != wire):
             raise ValueError("changed ROM or MIDI schedule")
-        rows.extend(score(path, takes, directory, stop))
+        rows.extend(score(path, takes, directory, stop, spectrum=spectrum))
     if action == "score":
         if {key(r) for r in rows} != selected:
             raise ValueError("incomplete multisample replay")
@@ -103,7 +103,8 @@ if __name__ == "__main__":
     parser.add_argument("index", type=int)
     parser.add_argument("folders", type=Path, nargs=3, help="Capture folders in velocity order 48, 80, 112")
     parser.add_argument("--output", type=Path, help="Replay root, defaults to the bank directory")
+    parser.add_argument("--spectrum", action="store_true", help="Include signed attack band differences in scores")
     args = parser.parse_args()
-    report = run(args.action, args.bank, args.index, args.folders, args.output or args.bank)
+    report = run(args.action, args.bank, args.index, args.folders, args.output or args.bank, spectrum=args.spectrum)
     if report is not None:
         print(json.dumps(report, allow_nan=False, indent=2))

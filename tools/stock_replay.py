@@ -146,9 +146,26 @@ def aligned(raw, gain, at):
     return filtered[first:]
 
 
-def screen(hw, emu, gate):
+def attack_spectrum(reference, playback):
+    """Signed stereo power differences over the aligned first 120 ms, for diagnosis only."""
+    edges = (20, 250, 1000, 2000, 4000, 8000, 11000, 13000, 15000, 17000, 19000, 20700)
+    frames = RATE * 120 // 1000
+    if min(len(reference), len(playback)) < frames:
+        return None
+    frequency = np.fft.rfftfreq(frames, 1 / RATE)
+    window = np.hanning(frames)[:, None]
+    powers = [np.abs(np.fft.rfft(audio[:frames] * window, axis=0)) ** 2 for audio in (reference, playback)]
+    differences = []
+    for low, high in zip(edges, edges[1:]):
+        mask = (frequency >= low) & (frequency < high)
+        first, second = (np.sum(power[mask]) for power in powers)
+        differences.append(float(10 * np.log10(second / first)) if min(first, second) > 0 else None)
+    return dict(frames=frames, edges_hz=list(edges), firmware_minus_hardware_db=differences)
+
+
+def screen(hw, emu, gate, *, spectrum=False):
     """Screen levels, tail and dominant bands only. Preserve the uncorrected timing delta."""
-    return _compare_audio(hw, emu, gate, GAIN, "hardware", "firmware")
+    return _compare_audio(hw, emu, gate, GAIN, "hardware", "firmware", spectrum=spectrum)
 
 
 def screen_gates(long_take, short_take, short_gate):
@@ -161,7 +178,7 @@ def screen_gate_settings(factory, replay, gate):
     return _compare_audio(factory, replay, gate, 1.0, "factory", "replay")
 
 
-def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label):
+def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, spectrum=False):
     if len(hw) != len(emu):
         raise ValueError("incomplete comparison window")
     clips, onsets = [], []
@@ -194,13 +211,16 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label):
     worst = dict(channel=channel, end_frame=end, after_note_off=frame >= gate, **levels)
     first = errors["octaves"][0]
     gain = [a - b for a, b in zip(first["firmware_rms_dbfs"], first["hardware_rms_dbfs"], strict=True)]
-    return dict(note_db=max(note), tail_db=tail, worst_frame=frame, worst_block=worst, attack_gain_db=gain,
-                band_db=max(max(w["error_db"]) for w in errors["octaves"]),
-                attack=float(attack[0]), second=None if np.isnan(second[0]) else float(second[0]),
-                raw_delta_ms=1000 * (offset - onsets[0]) / RATE, frames=count)
+    result = dict(note_db=max(note), tail_db=tail, worst_frame=frame, worst_block=worst, attack_gain_db=gain,
+                  band_db=max(max(w["error_db"]) for w in errors["octaves"]),
+                  attack=float(attack[0]), second=None if np.isnan(second[0]) else float(second[0]),
+                  raw_delta_ms=1000 * (offset - onsets[0]) / RATE, frames=count)
+    if spectrum:
+        result["attack_spectrum"] = attack_spectrum(reference, playback)
+    return result
 
 
-def score(path, takes, directory, stop):
+def score(path, takes, directory, stop, *, spectrum=False):
     render = read(directory / "render.json")
     wav = directory / "audio.wav"
     expected = dict(core_rate_hz=CORE_RATE, sample_rate_hz=RATE, first_word_cycle=FIRST_WORD,
@@ -220,7 +240,7 @@ def score(path, takes, directory, stop):
             with wave.open(str(path.parent / t["file"]), "rb") as clip:
                 hw = clip.readframes(count)
             row = {k: t[k] for k in (*FIELDS, "sha256")}
-            row.update(screen(hw, audio.readframes(count), t["note_off_frame"] - t["midi_frame"]))
+            row.update(screen(hw, audio.readframes(count), t["note_off_frame"] - t["midi_frame"], spectrum=spectrum))
             results.append(row)
     return results
 

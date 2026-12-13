@@ -11179,3 +11179,39 @@ The detector gate experiment (ROM prefix `d0676774`, sound 191, send
 programs passed, up from zero with the hardware threshold values.
 The other ten failed decay only. This probe uses the fitting velocity
 and cannot establish performance on independent sounds.
+
+### Independent gate replay and isolated decay checks (#516)
+
+Replaying the 21 gate references from the physical settings check
+through the firmware gave the following results. Each row covers
+programs 11, 12, 13, 25, 39, 82 and 95. Recomputing the scores from
+the original manifests and rendered WAVs reproduced all six reports.
+
+| Index | Velocity | Explicit hardware settings on device | Hardware thresholds in ROM | Detector thresholds in ROM |
+| --- | ---: | ---: | ---: | ---: |
+| 191 | 48 | 7/7 | 0/7 | 4/7 |
+| 142 | 80 | 7/7 | 0/7 | 0/7 |
+| 1 | 112 | 7/7 | 0/7 | 2/7 |
+
+All 15 remaining detector failures were confined to decay. Program 39
+missed by 31.52, 15.26 and 14.10 dB respectively. The largest error
+occurred in blocks beginning at 250, 350 and 350 ms. The detector
+profile remains experimental.
+
+In a separate program 03 replay, extending only index 305 (Ja) to
+6,675 stereo frames at 4,450 Hz with a crossfade over frames
+5,650–6,000 reduced drum pad 9 decay error from 27.29 to 0.79 dB
+at velocity 112. The session improved from 11 to 12 of 26 passes.
+Extending only index 483 on the same base improved velocity 48 from
+11 to 13 of 27 passes. Percussion pads 6 and 11 went from 21.49 and
+29.03 dB decay error to 0.70 and 0.48 dB respectively.
+
+Use the optional `--spectrum` flag with `stock_multisample.py score`
+to inspect the signed firmware minus hardware power difference over
+the first 120 ms. The diagnostic sums both channels after applying
+a Hann window to each aligned waveform. It leaves every acceptance
+metric unchanged. At velocity 112, the median across all 30 extended
+483 strikes was −1.79 dB at 11–13 kHz, −3.44 dB at 13–15 kHz and
+−2.91 dB at 15–17 kHz. For this 27,800 Hz source the deficit spans
+the source Nyquist frequency. A controlled rate comparison is needed
+to distinguish a bandwidth limit from processing differences.

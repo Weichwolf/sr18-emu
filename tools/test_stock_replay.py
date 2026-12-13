@@ -5,7 +5,8 @@ import unittest
 import numpy as np
 
 from stock_replay import (BYTE_CYCLES, CORE_RATE, FIELDS, FIRST_WORD, FRAME_CYCLES, GAIN, PRE_ROLL,
-                          RATE, VELOCITIES, grouped, schedule, screen, screen_gate_settings, summarize, targets)
+                          RATE, VELOCITIES, attack_spectrum, grouped, schedule, screen, screen_gate_settings,
+                          summarize, targets)
 
 
 def pcm(signal):
@@ -51,6 +52,10 @@ class StockReplayTest(unittest.TestCase):
         for metric in ("note_db", "tail_db", "band_db"):
             self.assertLess(result[metric], .001)
         self.assertGreater(result["attack"], .999)
+        detailed = screen(hw, pcm(play), RATE // 4, spectrum=True)
+        bands = detailed.pop("attack_spectrum")
+        self.assertEqual(result, detailed)
+        self.assertLess(max(map(abs, bands["firmware_minus_hardware_db"])), .001)
         play[:, 1] *= .5
         changed = screen(hw, pcm(play), RATE // 4)
         self.assertAlmostEqual(changed["note_db"], 6.0206, places=3)
@@ -58,6 +63,18 @@ class StockReplayTest(unittest.TestCase):
         self.assertEqual(screen(bytes(len(hw)), hw, RATE // 4)["unresolved"], "hardware")
         with self.assertRaises(ValueError):
             screen(hw, hw[:-6], RATE // 4)
+
+    def test_attack_spectrum_sign_channels_and_duration(self):
+        time = np.arange(RATE // 4) / RATE
+        tones = np.sin(2 * np.pi * time[:, None] * [500, 14000])
+        changed = tones * [.5, 2]
+        changed[RATE * 120 // 1000:] = 0
+        bands = attack_spectrum(tones, changed)
+        for low, ratio in [(250, .5), (13000, 2)]:
+            index = bands["edges_hz"].index(low)
+            self.assertAlmostEqual(bands["firmware_minus_hardware_db"][index], 20 * np.log10(ratio))
+        self.assertIsNone(attack_spectrum(tones, changed[:500]))
+        self.assertEqual(attack_spectrum(tones, tones * 0)["firmware_minus_hardware_db"], [None] * 11)
 
     def test_gate_settings_compare_at_unity_gain(self):
         signal = np.zeros((RATE // 2, 2))
