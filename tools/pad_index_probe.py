@@ -231,6 +231,23 @@ def paired_scores(path, manifest, dry=None):
     return results
 
 
+def corroborate_index(candidates, probes):
+    """Check a unique gain candidate against paired strikes at all three velocities."""
+    if len(candidates) != 1 or not probes:
+        return None
+    index, = candidates
+    pads = {(p["program"], p["layer"], p["pad"]) for p in probes}
+    if len(pads) != 1 or {p["velocity"] for p in probes} != set(VELOCITIES):
+        return None
+    hashes = {p[field] for p in probes for field in ("original_sha256", "edited_sha256")}
+    if len(hashes) != 2 * len(probes):
+        return None
+    if all(p["index"] == index and 0.995 <= p["attack"] <= 1
+           and abs(p["gain_db"]) <= 0.05 for p in probes):
+        return index
+    return None
+
+
 def gain_winner(probes, repeat_attack, repeat_gain_db):
     """Separate two correlated attacks when only one preserves the factory gain."""
     if len(probes) != 2 or len({p["index"] for p in probes}) != 2:

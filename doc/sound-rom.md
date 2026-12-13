@@ -7174,3 +7174,32 @@ among retained sample records. Compare grid selections by name to
 account for directory renumbering. The four substitutions on 126
 and 128 are the only sample name changes. Direct and shared pad
 assignment counts are unchanged.
+
+### Three more occurrences of 368 (#482)
+
+Compare substitutions of 346 and 368 in drum slot 10 at velocity
+112. In programs 57, 70 and 78 the unedited repeats correlate above
+0.9997 with less than 0.001 dB gain difference. Substitution of 346
+gives 0.453–0.512 correlation and adds 5.78–6.64 dB. Substitution
+of 368 gives correlation above 0.9997 and less than 0.002 dB
+difference. Fit both factory attacks per kit to independently
+recorded dry attacks with the measured tuning.
+
+| Program | Sound | Level | Pan | Tune |
+| --- | --- | --- | --- | --- |
+| 57 | 368 | 70 | 29 | 0 |
+| 70 | 368 | 80 | 39 | 0 |
+| 78 | 368 | 85 | 29 | +1 |
+
+Image `cdc584fb9bbd242cdebaa1e65c244d9b92781259ca596537c101afd6988db5e2`
+retains all sample records from #480. Check every grid entry against
+that image. Only the nine new assignments change, bringing the counts
+to 7,680 direct, 288 shared and 132 unassigned across 100 programs
+and three velocities.
+
+For pads with a single gain candidate, `corroborate_index` requires
+independent original and substituted strikes at 48, 80 and 112.
+Every pair must match the same index on the same pad with attack
+correlation at least 0.995 and gain error at most 0.05 dB. This
+checks the candidate against the hardware. Controls and playback
+still need separate measurements.

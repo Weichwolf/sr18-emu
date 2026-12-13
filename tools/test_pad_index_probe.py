@@ -15,6 +15,22 @@ from sample_capture import RATE, acquisition, sound_message, write_plan
 
 
 class PadIndexTest(unittest.TestCase):
+    def test_single_gain_candidate_requires_independent_matching_pairs(self):
+        from pad_index_probe import corroborate_index
+
+        rows = [dict(program=38, layer="percussion", pad=11, index=514, velocity=v,
+                     original_sha256=f"a{v}", edited_sha256=f"b{v}", attack=.995, gain_db=-.05)
+                for v in (48, 80, 112)]
+        self.assertEqual(corroborate_index([514], rows), 514)
+        self.assertIsNone(corroborate_index([514, 515], rows))
+        self.assertIsNone(corroborate_index([514], rows[:-1]))
+        for change in (dict(index=515), dict(program=39), dict(attack=.9949), dict(gain_db=.051),
+                       dict(edited_sha256="a48"), dict(velocity=127)):
+            with self.subTest(change=change):
+                self.assertIsNone(corroborate_index([514], [*rows[:-1], rows[-1] | change]))
+        extra = rows[0] | dict(original_sha256="c", edited_sha256="d", gain_db=.2)
+        self.assertIsNone(corroborate_index([514], [*rows, extra]))
+
     def test_gain_winner_requires_a_repeatable_original_and_one_separated_rival(self):
         from pad_index_probe import gain_winner
 
