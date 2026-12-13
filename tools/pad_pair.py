@@ -76,11 +76,8 @@ def compare_strikes(first, second, predicted_ratio=None):
     return score | tail_metrics(x, y, score["shift_frames"])
 
 
-def compare(path, indices, velocities, gate_ms, window_ms, repeats, *, levels=None, gains=None):
-    if (len(indices) < 2 or len(set(indices)) != len(indices) or repeats < 2
-            or not velocities or len(set(velocities)) != len(velocities)):
-        raise ValueError("expected distinct IDs, distinct velocities and at least two repeats")
-    factors = relative_gains(indices, levels, gains)
+def verified_schedule(path, indices, velocities, gate_ms, window_ms, repeats):
+    """Bind indexed strikes to the complete dry MIDI sequence and recording settings."""
     manifest = verified_capture(path, "dry")
     folder = path.parents[1]
     events, plan = acquisition(indices, "drum", 1, 10, 36, 0, velocities, window_ms, gate_ms,
@@ -90,12 +87,22 @@ def compare(path, indices, velocities, gate_ms, window_ms, repeats, *, levels=No
     if (capture_receipt(folder) != (manifest["source_frame_count"], manifest["jack_period_frames"])
             or json.loads((folder / "preamp.json").read_text()) != manifest["preamp"]):
         raise ValueError("changed recording settings")
-    clips = {}
     seen = set()
     for take, expected in zip(manifest["samples"], plan["takes"], strict=True):
         if take["sha256"] in seen or any(take[k] != v for k, v in expected.items()):
             raise ValueError("reused or mismatched strike")
         seen.add(take["sha256"])
+    return manifest
+
+
+def compare(path, indices, velocities, gate_ms, window_ms, repeats, *, levels=None, gains=None):
+    if (len(indices) < 2 or len(set(indices)) != len(indices) or repeats < 2
+            or not velocities or len(set(velocities)) != len(velocities)):
+        raise ValueError("expected distinct IDs, distinct velocities and at least two repeats")
+    factors = relative_gains(indices, levels, gains)
+    manifest = verified_schedule(path, indices, velocities, gate_ms, window_ms, repeats)
+    clips = {}
+    for take in manifest["samples"]:
         attack, onset = load_attack(path, take)
         with wave.open(str(path.parent / take["file"]), "rb") as wav:
             audio = np.asarray(stereo_pcm(wav.readframes(wav.getnframes())), dtype=float).T / FULL_SCALE

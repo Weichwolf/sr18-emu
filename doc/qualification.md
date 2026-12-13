@@ -9772,3 +9772,29 @@ level comparisons were usable with zero XRuns or lost MIDI
 at 44.1 kHz and 512 frames. Each batch restored 64 frames,
 four routes and sensitivities 28/28. The offline bypass
 checks leave stock effects, other velocities and LIVE open.
+
+### Tuned tails and independent velocity checks (#514)
+
+Compare images `d6b2b3e0` and `11e9f424` on the same fresh
+effects-bypassed drum pad 11 recordings for programs 39, 46,
+62 and percussion pad 12 on 46. Use velocities 48, 80 and 112,
+a 750 ms gate and a 4,700 ms window. The earlier image passes
+six of twelve level, tail and dominant-band checks. Its tails
+end early on 39 and 62 at all three velocities. The new image
+passes twelve of twelve with maximum absolute differences of
+0.311 dB for note RMS, 0.592 dB for audible tail and 0.131 dB
+for dominant octave (upper bounds rounded up).
+
+Check drum pad 11 on 39 and 46 again at velocities 64, 96,
+106, 107 and 120 with 1,400 ms gates. All ten pass the same
+three checks, including both sides of the transition. Maximum
+differences are below 0.270, 0.508 and 0.081 dB respectively.
+Both alignment searches give the same pass counts. Minimum
+first-window channel correlation across all 22 is 0.9367.
+Waveform differences remain. Stock effects and LIVE are open.
+
+Verify the 163 distinct hardware strikes including development
+data against the original raw captures. All were usable with
+zero XRuns and dropped MIDI events at 44.1 kHz and 512 frames.
+Each batch restored 64 frames, four routes and gains 28/28.
+The firmware replays had no clipped samples or unpaired words.
