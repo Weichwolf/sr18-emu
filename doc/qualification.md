@@ -13839,6 +13839,21 @@ note peaks at −92.29 dBFS and measures −137.15 dBFS RMS.
 The 6.295 dB late-held difference against the hardware
 is the same in both ROMs.
 
+Replay the same 13 Metal46 factory takes at velocity 80
+with `fae11d1a`. Seven pass all three limits, compared
+with five in `74611541` and six with the seven Decay
+edits alone. The percussion pad 10 note and tail errors
+drop to 0.281 and 0.635 dB. Its reference measurements in
+the original bank were 1.322 and 23.899 dB. Drum pad 7
+still has an 18.991 dB tail error.
+
+Build `0d55d608` from this ROM with the extended JB and
+the independently screened 26,000 Hz LN. The image has
+9,592 bytes free and changes only those two PCM records.
+The selections in the 8,100-target grid and the
+phase-matched bass loops carry over. The next comparison
+uses the Metal46 factory schedules at velocities 80 and 112.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
