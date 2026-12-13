@@ -156,6 +156,11 @@ def screen_gates(long_take, short_take, short_gate):
     return _compare_audio(long_take, short_take, short_gate, 1.0, "long", "short")
 
 
+def screen_gate_settings(factory, replay, gate):
+    """Compare a factory reverb gate to its explicit hardware settings at unity gain."""
+    return _compare_audio(factory, replay, gate, 1.0, "factory", "replay")
+
+
 def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label):
     if len(hw) != len(emu):
         raise ValueError("incomplete comparison window")

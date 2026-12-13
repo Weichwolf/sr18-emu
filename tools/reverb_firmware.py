@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from capture_audio import file_hash
-from kit_effects import load
+from kit_effects import GATE_CHECKS, GATE_TIMES, load
 from reverb_bank import EARLY, assignments, cutoffs, packet
 from sound_rom import inspect
 from stock_replay import read, schedule, score, summarize
@@ -30,6 +30,9 @@ def session(path, mode):
     if mode == "send":
         if programs not in [list(range(i, i + 10)) for i in range(0, 100, 10)]:
             raise ValueError("expected a complete ten-program survey group")
+    elif mode in GATE_CHECKS:
+        if programs != sorted(GATE_TIMES):
+            raise ValueError("expected the seven gated reference programs")
     elif programs != sorted(EARLY):
         raise ValueError("expected all measured programs in order")
     folder = path.parents[1]
@@ -40,8 +43,8 @@ def session(path, mode):
 
 
 def run(action, path, mode, rom, output, filters=None, gates=None):
-    if mode == "send" and (filters is None or gates is None):
-        raise ValueError("send survey requires filters and gates")
+    if (mode == "send" or mode in GATE_CHECKS) and (filters is None or gates is None):
+        raise ValueError("reverb survey requires filters and gates")
     check_bank(rom.read_bytes(), filters, gates, all_kits=mode == "send")
     wire, stop, takes = session(path, mode)
     events = output / "events.txt"
@@ -65,7 +68,7 @@ def run(action, path, mode, rom, output, filters=None, gates=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("prepare", "score"))
-    parser.add_argument("mode", choices=("network-replay", "open-network-long", "send"))
+    parser.add_argument("mode", choices=("network-replay", "open-network-long", "send", *GATE_CHECKS))
     for name in ("manifest", "rom", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--filters", type=Path, help="Measured reverb_filters.py report")

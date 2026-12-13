@@ -10958,3 +10958,37 @@ checks from 9 to 11. Median worst decay errors dropped from 7.17 to
 5.23 dB on drums and from 1.41 to 0.85 dB on percussion. Drum pad 1
 regressed from 8.11 to 8.33 dB while percussion pad 10 improved
 from 17.17 to 0.06 dB. Keep the altered image diagnostic.
+
+### Cross-checking fitted gate times and thresholds
+
+Use the following six schedules on the physical device. They leave
+EQ and compression bypassed and use the same 250 ms note and maximum
+send as the original reverb probe. Each pair covers programs 11, 12,
+13, 25, 39, 82 and 95 in order. The second capture writes only the
+additional threshold and timing fields 16–19 after each program reload.
+
+| Probe | Multisample | Velocity |
+| --- | ---: | ---: |
+| `gate-191-v48` | 191 | 48 |
+| `gate-142-v80` | 142 | 80 |
+| `gate-1-v112` | 1 | 112 |
+
+For each probe, replace `MODE` with the first-column value.
+
+```sh
+python3 tools/kit_effects.py plan FACTORY MODE
+python3 tools/kit_effects.py plan REPLAY MODE-replay
+```
+
+Record and extract both sessions, then run
+
+```sh
+python3 tools/kit_effects.py compare-gate MODE FACTORY/extracted/manifest.json REPLAY/extracted/manifest.json
+```
+
+The comparison requires equal preamp settings and JACK periods, distinct
+recordings, identical targets and matching windows. Both hardware paths
+use unity gain. For the firmware comparison run `reverb_firmware.py`
+with the first capture, the reference bank with measured filters and
+`--gates hardware`. Keep diagnostic threshold trials separate. Replaying
+the second MIDI stream would overwrite the ROM thresholds.

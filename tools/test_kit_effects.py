@@ -1,17 +1,63 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
+import wave
 
 import numpy as np
 
-from kit_effects import (MODES, PAD, REVERB_PAD, acquisition, cluster, group_reverb, reverb,
+from kit_effects import (GATE_CHECKS, GATE_TIMES, MODES, PAD, REVERB_PAD, acquisition,
+                         cluster, compare_gate_settings, gate_properties, group_reverb, reverb,
                          input_response, reverb_inputs, reverb_survey)
 from match_preset_audio import CLIP_FRAMES
 from sample_capture import RATE, property_message, sound_message
 
 
 class KitEffectsTest(unittest.TestCase):
+    def test_gate_settings_require_independent_captures(self):
+        mode = "gate-191-v48"
+        first = acquisition(sorted(GATE_TIMES), mode)[1]["takes"][0]
+        capture = dict(preamp=[28, 28], jack_period_frames=512)
+        factory = dict(capture, samples=[dict(first, sha256="a", file="a.wav")])
+        replay = dict(capture, samples=[dict(first, sha256="b", file="b.wav")])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "manifest.json"
+            for name, value in (("a.wav", 1), ("b.wav", 2)):
+                with wave.open(str(path.parent / name), "wb") as audio:
+                    audio.setparams((2, 3, RATE, 0, "NONE", ""))
+                    audio.writeframes(bytes([value]) * 6)
+            with (patch("kit_effects.load", side_effect=[factory, replay] * 3),
+                  patch("stock_replay.screen_gate_settings", return_value={}) as screen):
+                row, = compare_gate_settings(mode, path, path)
+                self.assertEqual(row["replay_sha256"], "b")
+                screen.assert_called_once_with(bytes([1]) * 6, bytes([2]) * 6, RATE // 4)
+                replay["samples"][0]["sha256"] = "a"
+                with self.assertRaisesRegex(ValueError, "reused"):
+                    compare_gate_settings(mode, path, path)
+                replay["jack_period_frames"] = 64
+                with self.assertRaisesRegex(ValueError, "capture settings"):
+                    compare_gate_settings(mode, path, path)
+
+    def test_gate_cross_checks(self):
+        programs = sorted(GATE_TIMES)
+        self.assertEqual(len(GATE_CHECKS), 6)
+        for mode, (sound, velocity, replay) in GATE_CHECKS.items():
+            events, meta = acquisition(programs, mode)
+            self.assertEqual([t["program"] for t in meta["takes"]], programs)
+            messages = [e[2:] for e in events]
+            self.assertEqual(messages.count(tuple(sound_message("drum", 1, sound))), 7)
+            self.assertEqual([m[2] for m in messages if m[0] == 153 and m[2]], [velocity] * 7)
+            for row in meta["takes"]:
+                edits = {20: 0, 26: 0}
+                if replay:
+                    edits.update(gate_properties(row["program"]))
+                self.assertEqual(row["edits"], edits)
+                self.assertIn(tuple(property_message(edits)), messages)
+            with self.assertRaisesRegex(ValueError, "seven"):
+                acquisition(programs[:-1], mode)
+
     def test_group_reverb_ignores_only_mutually_inaudible_windows(self):
         reference = np.array([[-70., -64.], [-74., -77.], [-80., -90.]])
         other = reference.copy()

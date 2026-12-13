@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from stock_replay import (BYTE_CYCLES, CORE_RATE, FIELDS, FIRST_WORD, FRAME_CYCLES, GAIN, PRE_ROLL,
-                          RATE, VELOCITIES, grouped, schedule, screen, summarize, targets)
+                          RATE, VELOCITIES, grouped, schedule, screen, screen_gate_settings, summarize, targets)
 
 
 def pcm(signal):
@@ -58,6 +58,17 @@ class StockReplayTest(unittest.TestCase):
         self.assertEqual(screen(bytes(len(hw)), hw, RATE // 4)["unresolved"], "hardware")
         with self.assertRaises(ValueError):
             screen(hw, hw[:-6], RATE // 4)
+
+    def test_gate_settings_compare_at_unity_gain(self):
+        signal = np.zeros((RATE // 2, 2))
+        signal[PRE_ROLL + 1000:] = np.random.default_rng(8).normal(0, .05, (len(signal) - PRE_ROLL - 1000, 2))
+        factory = pcm(signal)
+        signal[-4000:, 0] *= .5
+        comparison = screen_gate_settings(factory, pcm(signal), RATE // 4)
+        self.assertLess(screen_gate_settings(factory, factory, RATE // 4)["note_db"], .001)
+        self.assertAlmostEqual(comparison["tail_db"], 6.0206, places=3)
+        self.assertIn("factory_dbfs", comparison["worst_block"])
+        self.assertIn("replay_dbfs", comparison["worst_block"])
 
     def test_signed_tail_evidence_on_partial_release_block(self):
         signal = np.zeros((RATE // 2, 2))

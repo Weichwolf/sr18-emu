@@ -30,6 +30,11 @@ REVERB_MODES["gate-off-long"] = {15: 0, 20: 0, 26: 0}
 REVERB_MODES["gate-hold120"] = {18: 120, 20: 0, 26: 0}
 GATE_TIMES = {11: (0, 85, 0), 39: (0, 85, 0), 13: (0, 116, 122), 95: (0, 116, 122),
               12: (84, 8, 123), 25: (84, 8, 123), 82: (84, 8, 123)}
+# Compare the untouched gate to its fitted parameters at independent operating points.
+GATE_CHECKS = {f"gate-{sound}-v{velocity}{suffix}": (sound, velocity, bool(suffix))
+               for sound, velocity in ((191, 48), (142, 80), (1, 112))
+               for suffix in ("", "-replay")}
+REVERB_MODES.update({mode: {20: 0, 26: 0} for mode in GATE_CHECKS})
 REVERB_MODES["gate-times"] = {20: 0, 26: 0}
 REVERB_MODES["gate-attack83"] = {17: 83, 20: 0, 26: 0}
 REVERB_MODES["gate-threshold40"] = {16: -40, 20: 0, 26: 0}
@@ -77,7 +82,12 @@ def acquisition(programs, mode):
     window = 4300 if reverb else 1100
     if mode in ("open-network-long", "gate-off-long"):
         window = 6000
-    events, meta = plan([(p, "drum", 1) for p in programs], ["reverb"], 112, 250, window)
+    sound, velocity, replay_gate = GATE_CHECKS.get(mode, (191, 112, False))
+    if mode in GATE_CHECKS:
+        if list(programs) != sorted(GATE_TIMES):
+            raise ValueError("expected all seven gated reference programs")
+        window = 1800
+    events, meta = plan([(p, "drum", 1) for p in programs], ["reverb"], velocity, 250, window)
     edits = modes[mode]
     if mode == "network-replay" and not set(programs) <= NETWORK_PROBES.keys():
         raise ValueError("no measured network for requested program")
@@ -92,14 +102,16 @@ def acquisition(programs, mode):
         if mode == "network-replay":
             values = NETWORK_PROBES[row["program"]]
             properties = dict(zip((7, 8, 9, 13, 14), values, strict=True)) | edits
-        row.update(edits=properties, sound=191)
+        if replay_gate:
+            properties = edits | gate_properties(row["program"])
+        row.update(edits=properties, sound=sound)
     strikes = iter(meta["takes"])
     result = []
     for event in events:
         if event[2:] != tuple(property_message({1: 0})):
             result.append(event)
             continue
-        for ms, message in ((-240, sound_message("drum", 1, 191)), (-120, property_message(pad)),
+        for ms, message in ((-240, sound_message("drum", 1, sound)), (-120, property_message(pad)),
                             (0, property_message(next(strikes)["edits"]))):
             result.append((event[0] + round(ms * RATE / 1000), len(message), *message))
     meta.update(profile="effect-parameter-test", effect_properties=edits, pad_properties=pad)
@@ -122,6 +134,36 @@ def load(path, mode):
         if any(take[k] != v for k, v in target.items()):
             raise ValueError("changed kit probe strike")
     return manifest
+
+
+def compare_gate_settings(mode, factory, replay):
+    """Pair the same strikes after factory reload and after writing gate properties."""
+    from stock_replay import FIELDS, screen_gate_settings
+
+    if mode not in GATE_CHECKS or GATE_CHECKS[mode][2]:
+        raise ValueError("expected a factory gate check")
+    a = load(factory, mode)
+    b = load(replay, mode + "-replay")
+    if any(a[k] != b[k] for k in ("preamp", "jack_period_frames")):
+        raise ValueError("different gate check capture settings")
+    seen = set()
+    rows = []
+    for first, second in zip(a["samples"], b["samples"], strict=True):
+        fields = (*FIELDS, "sound", "channel", "midi_frame", "note_off_frame", "window_frames")
+        if any(first[k] != second[k] for k in fields):
+            raise ValueError("different gate check targets or timing")
+        clips = []
+        for path, take in ((factory, first), (replay, second)):
+            if take["sha256"] in seen:
+                raise ValueError("reused gate check audio")
+            seen.add(take["sha256"])
+            with wave.open(str(path.parent / take["file"]), "rb") as audio:
+                clips.append(audio.readframes(audio.getnframes()))
+        row = {k: first[k] for k in fields}
+        gate = first["note_off_frame"] - first["midi_frame"]
+        rows.append(dict(row, factory_sha256=first["sha256"], replay_sha256=second["sha256"],
+                         **screen_gate_settings(*clips, gate)))
+    return rows
 
 
 def match(reference, signal):
@@ -367,6 +409,10 @@ if __name__ == "__main__":
     capture.add_argument("output", type=Path)
     capture.add_argument("mode", choices=MODES | REVERB_MODES)
     capture.add_argument("--program", type=int, action="append")
+    gates = commands.add_parser("compare-gate")
+    gates.add_argument("mode", choices=[mode for mode, (_, _, replay) in GATE_CHECKS.items() if not replay])
+    gates.add_argument("factory", type=Path)
+    gates.add_argument("replay", type=Path)
     check = commands.add_parser("compare")
     for name in ("eq", "chain", "dry"):
         check.add_argument(name, type=Path)
@@ -387,12 +433,15 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.command == "plan":
         default = sorted(NETWORK_PROBES) if args.mode in ("network-replay", "open-network-long") else range(100)
-        if args.mode in ("gate-times", "gate-hold120", "gate-threshold40", "gate-threshold60", "gate-candidate", "gate-replay"):
+        if args.mode in GATE_CHECKS or args.mode in (
+                "gate-times", "gate-hold120", "gate-threshold40", "gate-threshold60", "gate-candidate", "gate-replay"):
             default = sorted(GATE_TIMES)
         elif args.mode == "gate-attack83":
             default = [12, 25, 82]
         events, meta = acquisition(args.program or default, args.mode)
         write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
+    elif args.command == "compare-gate":
+        print(json.dumps(compare_gate_settings(args.mode, args.factory, args.replay), indent=2, allow_nan=False))
     elif args.command == "inputs":
         print(json.dumps(reverb_inputs(args.dry, args.factory, args.minus6, args.minus12), indent=2, allow_nan=False))
     elif args.command == "survey":
