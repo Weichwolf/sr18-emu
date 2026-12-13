@@ -13773,6 +13773,26 @@ and 0.422 dB band error. The higher-rate LN in the shared-I8
 trial reaches 0.693 and 0.270 dB respectively. Pads 5 and 10
 are within 0.001 dB of one another across the two replays.
 
+On the separate-record ROM, the independent indexed dry takes
+of 292 at velocities 42 and 79 give 1.061 and 1.107 dB error
+in the first 50 ms after Note Off. At 80 and 115, the other
+layer passes at 0.406 and 0.802 dB. Replay a 1,600 ms held dry
+strike at velocity 48 from the earlier indexed survey. Its
+maximum level error over the complete tail is 0.109 dB.
+The 200 ms takes from the velocity survey give errors of
+0.965 dB at 48 and 2.571 dB at 72, with opposite signs.
+
+At 44,100 Hz, align all 21 recorded lower-layer strikes
+with 200 ms gates to the held hardware strike. The waveform
+correlation during the first 125 ms exceeds 0.999998 in
+every case. Estimate the release from the projection onto
+the held waveform in 0.75 ms windows. The −6 dB
+point ranges from 200.375 to 203.125 ms after the aligned
+attack, with a median of 202.250 ms. Keep the I8 PCM
+unchanged on the basis of the held-note measurement.
+The short-gate cases outside tolerance remain pending a
+comparison with measured hardware Note Off timestamps.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
