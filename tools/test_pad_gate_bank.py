@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from pad_gate_bank import measurements, replay, schedule, sustained
+from pad_gate_bank import measurements, paired_results, replay, schedule, sustained
 from sample_capture import RATE, write_plan
 from stock_replay import key
 
@@ -64,6 +64,25 @@ class GateBankTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "schedule"):
                 measurements(self.selected, [folder])
 
+    def test_gate_pairs_require_matching_pad_and_distinct_recordings(self):
+        _, plan = schedule([80], self.selected)
+        rows = [dict(t, **self.row, short_sha256=f"s{i}", long_sha256=f"h{i}")
+                for i, t in enumerate(plan["takes"][::2])]
+        short = [dict(t, **self.score, sha256=t["short_sha256"]) for t in rows]
+        held = [dict(t, **self.score, sha256=t["long_sha256"]) for t in rows]
+        self.assertEqual(paired_results(rows, short, held[::-1])["outcomes"], {"both": 2})
+        short[0]["tail_db"] = 10
+        held[1]["unresolved"] = "window"
+        self.assertEqual(paired_results(rows, short, held)["outcomes"], {"held_only": 1, "unresolved": 1})
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            paired_results(rows, short[:1], held)
+        held[0]["sha256"], held[1]["sha256"] = held[1]["sha256"], held[0]["sha256"]
+        with self.assertRaisesRegex(ValueError, "changed short"):
+            paired_results(rows, short, held)
+        held[0]["sha256"] = rows[0]["long_sha256"] = short[0]["sha256"]
+        with self.assertRaisesRegex(ValueError, "changed short"):
+            paired_results(rows, short, held)
+
     def test_replay_separates_identical_keys_by_gate(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -73,7 +92,7 @@ class GateBankTests(unittest.TestCase):
             _, plan = schedule([80], self.selected)
             takes = plan["takes"][:2]
             (folder / "extracted/manifest.json").write_text(json.dumps(dict(samples=takes)))
-            rows = [dict(short_sha256="first", long_sha256="second")]
+            rows = [dict(takes[0], **self.row, short_sha256="first", long_sha256="second")]
             scored = [dict(t, sha256=d, **self.score) for t, d in zip(takes, ("first", "second"))]
             scored[1]["tail_db"] = 2
             args = root, [folder], root / "out", rows
@@ -83,6 +102,7 @@ class GateBankTests(unittest.TestCase):
                 result = replay("score", *args)
                 self.assertEqual(result["gates"][150]["totals"]["within_limits"], 1)
                 self.assertEqual(result["gates"][800]["totals"]["within_limits"], 0)
+                self.assertEqual(result["pairs"]["outcomes"], {"short_only": 1})
                 rows[0]["short_sha256"] = "second"
                 with self.assertRaisesRegex(ValueError, "changed short"):
                     replay("score", *args)

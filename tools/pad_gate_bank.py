@@ -3,11 +3,12 @@
 """Compare short and held factory pads before testing a one-shot decay setting."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import math
 from pathlib import Path
 
+from pad_effect_replay import passes
 from pad_note_off import compare, verify
 from pad_send_bank import write_bank
 from preset_capture import VELOCITIES, acquisition
@@ -93,6 +94,52 @@ def trial(baseline, output, rows):
     return dict(sha256=rebuilt["rom_sha256"], baseline=decoded["sha256"], changes=changes, rows=rows)
 
 
+def paired_results(rows, short, held):
+    """Report which durations passed for each verified hardware pad."""
+    by_target = {}
+    seen = set()
+    for row in rows:
+        target = key(row)
+        if target in by_target:
+            raise ValueError("duplicate hardware pad")
+        by_target[target] = row
+    by_gate = []
+    for strikes, field in ((short, "short_sha256"), (held, "long_sha256")):
+        indexed = {}
+        for strike in strikes:
+            target = key(strike)
+            digest = strike["sha256"]
+            if (target not in by_target or target in indexed or digest in seen
+                    or digest != by_target[target][field]):
+                raise ValueError("changed short or held recordings")
+            indexed[target] = strike
+            seen.add(digest)
+        if indexed.keys() != by_target.keys():
+            raise ValueError("incomplete gate replay")
+        by_gate.append(indexed)
+    outcomes = Counter()
+    pairs = []
+    for target, row in by_target.items():
+        a, b = (indexed[target] for indexed in by_gate)
+        if "unresolved" in a or "unresolved" in b:
+            outcome = "unresolved"
+        else:
+            match passes(a), passes(b):
+                case True, True:
+                    outcome = "both"
+                case True, False:
+                    outcome = "short_only"
+                case False, True:
+                    outcome = "held_only"
+                case False, False:
+                    outcome = "neither"
+        outcomes[outcome] += 1
+        pairs.append(dict(program=row["program"], layer=row["layer"], pad=row["pad"],
+                          note=row["note"], velocity=row["velocity"], sustained=sustained(row),
+                          outcome=outcome, short_tail_db=a.get("tail_db"), held_tail_db=b.get("tail_db")))
+    return dict(outcomes=outcomes, rows=pairs)
+
+
 def replay(action, bank, folders, output, rows, held_ms=800):
     """Score short and held notes separately since they share factory keys."""
     digest = read(bank / "coverage.json")["rom_sha256"]
@@ -115,15 +162,13 @@ def replay(action, bank, folders, output, rows, held_ms=800):
             groups[gate * 1000 // RATE].append(result)
     if action == "prepare":
         return
+    paired = paired_results(rows, groups[150], groups[held_ms])
     results = {}
-    for gate, field in zip((150, held_ms), ("short_sha256", "long_sha256"), strict=True):
-        strikes = groups[gate]
-        if {r["sha256"] for r in strikes} != {r[field] for r in rows}:
-            raise ValueError("changed short or held recordings")
+    for gate, strikes in groups.items():
         totals = summarize(strikes)["totals"]
         del totals["missing"]
         results[gate] = dict(totals=totals, rows=strikes)
-    return dict(sha256=digest, gates=results)
+    return dict(sha256=digest, gates=results, pairs=paired)
 
 
 if __name__ == "__main__":

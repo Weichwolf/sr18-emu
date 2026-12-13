@@ -12036,3 +12036,79 @@ and 92 move into tolerance with `e38b4a6c`, and all 23 previous
 passes remain within tolerance. Program 59 improves from 7.129
 to 2.232 dB. Use `e38b4a6c` for the next OH checks. Keep the
 separate 8,100-target baseline tied to its original ROM hash.
+
+### Note length on all 50 assignments of 492 (#516)
+
+Decode the factory assignments on `e38b4a6c`. Percussion pad 10
+uses index 492 in 50 programs. The three standard velocities
+select the same OO record. It has 3,952 mono frames at 5,200 Hz.
+Use pad_gate_bank.py with --indices 492, velocity 112, holds of
+150 and 800 ms, and a 1,650 ms recording window with effects
+bypassed. In ascending program order, split the assignments into
+groups of 6, 22 and 22. The first group covers 01, 02, 03, 06,
+09 and 12.
+
+All 100 hardware strikes were usable. The three sessions captured
+10,010,700 frames at 44.1 kHz with preamps 28/28, a 512-frame
+period, zero XRuns and no dropped MIDI events. JACK returned
+to 64 frames with the same gains and four audio connections.
+The 100 hashes are unique and disjoint from the bank source
+chain, the switch survey and the original 8,100 factory takes.
+
+All 50 short and held hardware pairs pass the sustained test.
+The maximum differences are 0.0024 dB for note level, 0.0039 dB
+for the dominant band and 0.217 dB for a decay block. Rebuild
+with decay 99 on the 48 assignments where the value was zero.
+Programs 09 and 21 already have 99. The only changes in the
+packed image are those 48 bytes. Its SHA-256 is
+`fe4c0cda208d6b7e978412b3241bb0e201c62c71b01c7d4c6a65fa028a210d31`.
+
+Use prepare and score on the first group with the preceding
+image and on all groups with the new one. The pairs report
+matches each recording hash to its own program, layer, pad,
+note, velocity and duration. It counts both passes, short only,
+held only, neither and unresolved pairs separately. A failure
+on one duration remains visible even if the other passes.
+
+On the preceding image, all six held strikes pass. Only 09
+passes at 150 ms. In the other five the firmware is already
+effectively silent during an audible hardware block. For example,
+on 01 the right channel measures −66.33 dBFS on hardware and
+below −190 dBFS in the render at 350–400 ms.
+
+On `fe4c0cda` both durations pass on each of the 50 pads.
+The first six assignments improve from 7/12 to 12/12 strikes.
+For the other 44 this run measures the new bank only.
+
+| Gate ms | Strikes | Max note dB | Max band dB | Max block dB |
+| ---: | ---: | ---: | ---: | ---: |
+| 150 | 50 | 0.027 | 0.011 | 0.354 |
+| 800 | 50 | 0.027 | 0.011 | 0.298 |
+
+The same takes establish the gate behavior and score the replay.
+Treat this as a development check. Stock effects, other velocities
+and independent holdout recordings still need verification.
+
+#### Prioritizing the remaining gate measurements
+
+Run `pad_gate_survey.py ROM STOCK CAPTURES` on `fe4c0cda`.
+Use the same verified velocity-80 stock and bypass selection as
+stock_routes.py. All 2,400 drum and percussion hash pairs agree
+with the earlier route survey. At 1,193 of these addresses the
+reconstruction still has decay zero. Using the capture detector's
+last active window at least 100 ms after Note Off gives an initial
+list of 845.
+
+For a common signal test, apply the 20 Hz analysis high-pass
+to each bypass capture and use Note Off on the MIDI timeline.
+Require at least −80 dBFS RMS in the same channel during both
+50–100 and 100–150 ms after Note Off. Among the decay-zero pads,
+484 drum and 232 percussion addresses meet this condition.
+All 716 were in the initial list. The leading multisample indices
+are 427 with 30 candidates and 483 with 28. All 50 assignments of
+492 also have measurable signal in these windows, with decay 99
+on the new image.
+
+This ranks candidates for independent comparisons at different
+gate lengths. A voice can continue into a release stage after
+Note Off. The ranking alone cannot establish the decay byte.

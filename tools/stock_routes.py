@@ -53,15 +53,16 @@ def choose(root, original):
     return selected
 
 
-def compare(stock, root):
+def bypass_pairs(stock, root):
     original = {}
     for path, receipts in grouped(stock["recordings"]).items():
         mid = [r for r in receipts if r["velocity"] == 80]
         if mid:
             for take in session(path, mid)[2]:
+                if key(take) in original:
+                    raise ValueError("repeated factory strike")
                 original[key(take)] = path, take
     used = {r["sha256"] for r in stock["recordings"]}
-    results = []
     for path, receipts in choose(root, original).items():
         frames = bypass_frames((path.parents[1] / "events.txt").read_bytes())
         for take in session(path, receipts, profile="preset-bypass")[2]:
@@ -69,10 +70,16 @@ def compare(stock, root):
                 raise ValueError("missing effect bypass or reused recording")
             used.add(take["sha256"])
             source, row = original[key(take)]
-            reference = ReferenceAudio([load_attack(path, take)[0]])
-            result = match(reference, load_attack(source, row)[0])
-            results.append(dict(program=row["program"], layer=row["layer"], pad=row["pad"],
-                                note=row["note"], stock=row["sha256"], bypass=take["sha256"], **result))
+            yield source, row, path, take
+
+
+def compare(stock, root):
+    results = []
+    for source, row, path, take in bypass_pairs(stock, root):
+        reference = ReferenceAudio([load_attack(path, take)[0]])
+        result = match(reference, load_attack(source, row)[0])
+        results.append(dict(program=row["program"], layer=row["layer"], pad=row["pad"],
+                            note=row["note"], stock=row["sha256"], bypass=take["sha256"], **result))
     return results
 
 
