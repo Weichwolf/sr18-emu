@@ -211,7 +211,8 @@ def paired_scores(path, manifest, dry=None):
     for original, edited in zip(rows[::2], rows[1::2], strict=True):
         source, _ = load_attack(path, original)
         other, _ = load_attack(path, edited)
-        shift, early, late, gain = ReferenceAudio([source]).compare(other, fractional=True)
+        # A pitched attack can peak on a different cycle at whole-frame resolution.
+        shift, early, late, gain = ReferenceAudio([source]).compare(other, exhaustive=True)
         results.append(dict(program=original["program"], layer=original["layer"], pad=original["pad"],
                             velocity=original["velocity"], index=edited["requested_multisample_index"],
                             original_sha256=original["sha256"], edited_sha256=edited["sha256"],
@@ -300,7 +301,7 @@ def substitution_evidence(paths):
                 raise ValueError("inconsistent pad recording setup")
             if original["note_off_frame"] - original["midi_frame"] != repeat["note_off_frame"] - repeat["midi_frame"]:
                 raise ValueError("different substitution gates")
-            _, attack, _, gain = ReferenceAudio([a]).compare(b, fractional=True)
+            _, attack, _, gain = ReferenceAudio([a]).compare(b, exhaustive=True)
             repeats.append(dict(indices=[x["index"], y["index"]], attack=float(attack[0]), gain_db=float(gain[0])))
         yield key, probes, repeats
 

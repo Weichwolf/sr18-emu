@@ -15,6 +15,29 @@ from sample_capture import RATE, acquisition, sound_message, write_plan
 
 
 class PadIndexTest(unittest.TestCase):
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for audio comparisons")
+    def test_pitched_pair_finds_fractional_peak_on_the_correct_cycle(self):
+        from unittest.mock import patch
+
+        import numpy as np
+        from match_preset_audio import CLIP_FRAMES
+        from pad_index_probe import paired_scores
+
+        def strike(offset):
+            t = np.arange(CLIP_FRAMES) + offset
+            left = np.sin(2 * np.pi * .35 * t) * np.exp(-t / 1500)
+            right = .4 * np.sin(2 * np.pi * .29 * t)
+            return np.column_stack((left, right)).astype(np.float32), 0
+
+        factory = dict(program=84, layer="percussion", pad=11, velocity=48, sha256="a")
+        edited = dict(requested_multisample_index=510, sha256="b")
+        with patch("match_preset_audio.load_attack", side_effect=[strike(0), strike(5.5)]):
+            row, = paired_scores(None, dict(samples=[factory, edited]))
+        self.assertEqual(row["shift_frames"], 5.5)
+        self.assertGreater(row["attack"], .9999)
+        self.assertGreater(row["second"], .9999)
+        self.assertAlmostEqual(row["gain_db"], 0, places=3)
+
     def test_single_gain_candidate_requires_independent_matching_pairs(self):
         from pad_index_probe import corroborate_index
 

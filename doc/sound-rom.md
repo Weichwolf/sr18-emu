@@ -7379,3 +7379,31 @@ and drum pad 11 in program 49. These six bytes change from 0 to
 99. Program 00 already used 99. The resulting SHA-256 is
 `e0f7662b24afa8fc834747c3dca3ecf9c687d4ea5133585e96023f8250329eb1`.
 These are fitted settings for the reconstructed bank.
+
+### Four pad assignments in kits 84 and 88 (#490)
+
+Start from the six decay corrections in #488. Use the paired
+[hardware substitutions](qualification.md#aligning-pitched-substitutions-in-programs-84-and-88-490)
+to check the archive candidates. For each pad capture six more
+strikes at 112 with cumulative temporary edits. Start with stock
+pad controls and effects bypassed, then set level 72 and pan 50
+together, tune as below, attack 0, decay 0 and finally filter 99.
+Compare the second strike to the first with two 20 ms windows and
+a 0.12 dB tolerance against the firmware level and pan ratios.
+Each pad has a unique level and pan fit.
+
+| Program | Layer | Pad | Sound | Level | Pan | Tune |
+| --- | --- | --- | --- | --- | --- | --- |
+| 84 | Drum | 4 | 250 | 99 | 46 | 0 |
+| 84 | Percussion | 7 | 516 | 89 | 66 | 0 |
+| 84 | Percussion | 11 | 510 | 77 | 39 | 0 |
+| 88 | Percussion | 7 | 524 | 99 | 54 | +1 |
+
+Pack with attack 0, decay 99 and filter 99 for the bypass
+comparison. These settings are playback hypotheses, as the short
+strikes cannot uniquely identify every control. The image SHA-256
+is `1ee1523eda34a0e5002ea284de239afd61499fac97a629c02ac7bcdd6a99a008`.
+All packed sample records match #488. Only the twelve targeted
+entries change in the 100-program coverage grid. There are 7,719
+mapped entries, 288 with shared PCM and 93 without explicit
+assignments (31 pads).
