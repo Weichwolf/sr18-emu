@@ -58,16 +58,10 @@ def verify_loop_targets(bank, digest, name, channels, takes):
     return rom
 
 
-def run(action, report, folder, stereo, mono, output):
-    info = read(report)
-    name = info["mono_loop"]["name"]
-    path = folder / "extracted" / "manifest.json"
-    wire, stop, takes = session(path, read(path)["samples"], profile="preset-bypass")
-    check_bypass([list(map(int, line.split()[2:])) for line in (folder / "events.txt").read_text().splitlines()])
+def replay(action, capture, banks, output):
+    path, wire, stop, takes = capture
     results = []
-    for bank, channels, field in ((stereo, 2, "baseline"), (mono, 1, "sha256")):
-        digest = info[field]
-        rom = verify_loop_targets(bank, digest, name, channels, takes)
+    for field, rom, digest in banks:
         case = dict(rom=str(rom.resolve()), sha256=digest, stop_cycle=stop)
         directory = output / field
         if action == "prepare":
@@ -80,7 +74,7 @@ def run(action, report, folder, stereo, mono, output):
             raise ValueError("changed loop replay")
         results.append((directory, score(path, takes, directory, stop)))
     if action == "prepare":
-        return
+        return []
     rows = []
     for i, take in enumerate(takes):
         gate = take["note_off_frame"] - take["midi_frame"]
@@ -98,7 +92,35 @@ def run(action, report, folder, stereo, mono, output):
                 signals.append(aligned(clip.readframes(take["frames"]), GAIN,
                                        onset + row["raw_delta_ms"] * RATE / 1000))
         rows.append(dict(stereo=results[0][1][i], mono=results[1][1][i], **held_errors(*signals, gate)))
-    return dict(record=name, report_sha256=file_hash(report), rows=rows)
+    return rows
+
+
+def run(action, report, folder, stereo, mono, output, additional_folders=()):
+    info = read(report)
+    name = info["mono_loop"]["name"]
+    folders = [folder, *additional_folders]
+    if len({p.name for p in folders}) != len(folders):
+        raise ValueError("capture folders need unique names")
+    captures = []
+    for p in folders:
+        path = p / "extracted" / "manifest.json"
+        capture = session(path, read(path)["samples"], profile="preset-bypass")
+        lines = (p / "events.txt").read_text().splitlines()
+        check_bypass([list(map(int, line.split()[2:])) for line in lines])
+        captures.append((path, *capture))
+    takes = [take for _, _, _, rows in captures for take in rows]
+    if len({t["sha256"] for t in takes}) != len(takes):
+        raise ValueError("reused loop recording")
+    banks = []
+    for bank, channels, field in ((stereo, 2, "baseline"), (mono, 1, "sha256")):
+        digest = info[field]
+        banks.append((field, verify_loop_targets(bank, digest, name, channels, takes), digest))
+    results = []
+    for p, capture in zip(folders, captures, strict=True):
+        directory = output / p.name if additional_folders else output
+        results.extend(replay(action, capture, banks, directory))
+    if action == "score":
+        return dict(record=name, report_sha256=file_hash(report), rows=results)
 
 
 if __name__ == "__main__":
@@ -106,6 +128,8 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("prepare", "score"))
     for field in ("report", "folder", "stereo", "mono", "output"):
         parser.add_argument(field, type=Path)
+    parser.add_argument("--additional-folder", dest="additional_folders", type=Path,
+                        action="append", default=[], help="Another capture batch for the same loop")
     result = run(**vars(parser.parse_args()))
     if result is not None:
         print(json.dumps(result, indent=2, allow_nan=False))

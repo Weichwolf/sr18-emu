@@ -13253,6 +13253,46 @@ the attack. Across the nine strikes, those blocks differ by
 The fixture uses each kit's stock effect settings. Separate effect
 and pad-level measurements are needed to explain the remainder.
 
+### LO bandwidth under the factory EQ
+
+Capture pad 12 at velocity 80 in 54, 67, 70 and 77, using the
+same 250 ms gate for stock, all effects bypassed, each master
+effect bypassed separately, and a fresh restored stock take.
+All 24 captures are usable at 44,100 Hz with zero XRuns or MIDI
+losses. Stock-to-restored note RMS differs by less than 0.001 dB
+and the maximum 50 ms difference is 0.155 dB.
+
+With all effects bypassed or with EQ switched off, the 18,650 Hz
+LO image passes the four pads. Switching off reverb or compression
+leaves the early level errors essentially unchanged in 67, 70 and
+77. With the compressor off, hardware EQ and firmware EQ give
+similar gains between 1 and 9 kHz. In program 67 the hardware EQ
+raises the 12–15 kHz band by about 14 dB on both channels. The
+firmware reproduces that boost. The underlying emulator signal
+in this band is still 6.24 dB short on the left and 7.88 dB short
+on the right with EQ bypassed.
+
+Refit LO from the same twelve long dry strikes, keeping the
+approximately 4.02-second duration and one shared stereo alignment.
+Image `31b67605` uses 32,000 Hz and `c1fd3c0d` uses 38,400 Hz.
+In `c1fd3c0d` the 154,356-frame record has zero endpoints and
+16 leading frames to retain the alignment of the earlier trial.
+Both images keep the original EQ and compressor records and all
+8,100 pad selections. They reduce B600N060 to its common mono
+waveform to free 312,284 PCM bytes, preserving the loop length,
+rate and crossing directions. The stereo residual of that packed
+loop is 1.934 PCM16 units RMS.
+
+The 32,000 Hz version passes 54 and 77 in restored stock. The
+note RMS errors at 67 and 70 are 0.515 and 0.517 dB. The 38,400 Hz
+version passes all four independent stock clips, with maximum
+note RMS of 0.162 dB, band error of 0.019 dB and tail error of
+0.259 dB. The remaining LO assignments and all 153 assignments
+of B600N060 need independent replay. Split the long bass survey
+into capture batches and supply the later batches to
+`pad_loop_replay.py` with `--additional-folder`. The verifier
+checks the full union against both ROMs.
+
 For the two bass loops that free space for LO, replay each
 assignment with 1,300 ms holds and the master effects bypassed.
 Each trial passes the note, band, tail and held-pitch limits
