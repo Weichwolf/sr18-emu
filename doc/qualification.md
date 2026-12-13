@@ -8738,3 +8738,41 @@ XRuns or lost MIDI at 44.1 kHz with 512 frames. Firmware renders
 have no clipped or unpaired samples. JACK reported scheduling and
 memory locking warnings. Four restoration checks found 64 frames,
 four routes and preamps at 28/28.
+
+### Drum 176 and shared records on 126 and 128 (#480)
+
+Check key 64 in the packed image at every velocity from 1 to 127.
+Compare separate dry hardware sweeps against two attacks per layer
+at 124 and 127. Require correlation above 0.995 with both matching
+attacks and below 0.98 with both alternatives. At least one strike
+at every velocity supports the split at 125. Repeatability at 1
+remains uncertain. The initial sweep missed 1 and 2. At level 99
+only one of seven strikes at 1 passed, five fell below the correlation
+threshold and one lacked a detectable attack in the matcher. Exclude
+one ambiguous strike at 66. All five repeats there passed.
+
+Reserve 54 fresh strikes with effects bypassed, a 400 ms gate and a
+1,300 ms window. Keep these separate from the 38 source strikes and
+the diagnostic sweeps. Compare offline firmware audio using inverted
+polarity and +12 dB. Both ±6 ms and ±10 ms searches pass the three
+level limits on all 54 strikes.
+
+* For 176 test drum pad 4 in programs 14, 19, 20, 24, 31, 66 and
+  74 and pad 6 in 78 at velocities 48, 80, 112, 124, 125 and 127.
+  Maximum note RMS, audible 50 ms tail and dominant octave errors
+  are 0.054, 0.180 and 0.047 dB. Minimum attack correlation is
+  0.9977 or higher. Program 31 tail errors at 112 and 127 fell
+  from 3.227 and 3.265 dB to 0.116 and 0.089 dB across runs.
+* For 126 and 128 test drum pad 2 in programs 80 and 87 at 48,
+  80 and 112. Replaying the old image against these same six takes
+  puts the program 87 tail errors at 48 and 80 at 1.598 and
+  1.010 dB. Sharing the gain-adjusted record reduces them to
+  0.619 and 0.614 dB. Both 112 renders are unchanged. At 48
+  attack correlations near 0.968 still show waveform differences.
+
+Across all ten pads the worst errors are 0.229, 0.619 and 0.904 dB
+respectively. All comparison takes have complete tails, zero XRuns
+and zero lost MIDI events. Firmware output has no clipping or
+unpaired words. Capture used 44.1 kHz and 512 frames with scheduling
+and memory locking warnings. Three restoration checks found 64 frames,
+four routes and preamps at 28/28. Live qualification remains open.
