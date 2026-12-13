@@ -12232,3 +12232,142 @@ the count from 3 to 25, retaining all three prior passes.
 Programs 17, 22, 57 and 63 still miss level, band and decay.
 Program 47 misses decay only. The factory recordings are
 development rechecks from earlier in this audit.
+
+The complete bypass replay on `66aaa97a` retains all 116 prior
+passes and fixes eight tails. All 62 pads now pass at both 150
+and 800 ms with velocity 80. The combined scores agree row for
+row with the three partial reports (24, 21 and 17 pads), with
+62 distinct hardware takes per gate. Programs 42 and 49 improve
+alongside 16 and 23. Across the 64 strikes on 427, maximum note,
+band and decay errors are below 0.010, 0.013 and 0.366 dB.
+Velocity switching below 48 on 427 remains unresolved.
+
+#### Splitting the attack and decay bandwidth of 483
+
+For a controlled trial on `66aaa97a`, rebuild O9 twice from
+one dry strike. Require the 27,800 Hz fit to reproduce the
+entire packed original after applying the plan gain. Fit the
+attack at the internal 43,403 Hz player rate. Interpolate the
+lower-rate fit with the truncated Q15 phase step and crossfade
+on the player timeline with a raised cosine from 360 to 410 ms.
+Keep both endpoints at zero. Apply the source gain once to the
+combined PCM. Using the already attenuated ROM tail would apply
+another −5.20 dB and led to 28 decay failures at velocity 80 in
+a discarded trial. External capture and replay remain at 44,100 Hz.
+
+Run pad_tail_bank.py on `66aaa97a` with the original dry
+velocity-80 manifest for 483 and the following options.
+
+```
+--extend-anchor c9cceb52cb929beadc5e4737d5fecd0e7ebd5a1a47b567bf81b13819b6db36fa
+--rate 43403 --duration-ms 800 --blend-ms 360 410
+```
+
+The result matches the independently built trial image byte
+for byte, with SHA-256
+`88341f907c18b844a54826af244984f772949da7ff7f12e7eec0a5d4e4d7eea6`.
+
+On the three factory483v recordings, score the 480 and 800 ms
+versions at 27,800 Hz against identical hardware strikes. The
+combined reports reproduce all per-velocity rows. No pass was
+lost and all 90 strikes were measured on each image.
+
+| Velocity | 480 ms, `2dcad916` | 800 ms, `cff07898` |
+| ---: | ---: | ---: |
+| 48 | 11/30 | 26/30 |
+| 80 | 3/30 | 25/30 |
+| 112 | 2/30 | 23/30 |
+| Total | 16/90 | 74/90 |
+
+The remaining 16 failures include all three velocities on
+programs 17, 22, 57 and 63. The other four miss decay only,
+on 47 at 80 and 112 and on 03 and 26 at 112.
+
+#### Velocity tuning on index 427
+
+Record the dry drum at every velocity on pad 1, note 36,
+channel 10, kit 00 with a 300 ms gate and 1,100 ms window.
+Split the recording into 20–55, 56–91, 92–127 and 1–19. All
+127 strikes were usable with zero XRuns, lost MIDI events,
+clipping or incomplete tails at 44,100 Hz, 512 frames and
+preamps 28/28. JACK returned to 64 frames and four connections.
+
+The earlier seven-velocity probe showed a progressive time
+shift relative to the 48 and 80 anchors. In a sweep of integer
+offsets from −13 to +13 cents, the closest attack to 20 was
+48 at −10 cents. For 64 it was 80 at −10 cents. Use these
+two hypotheses alongside the three unchanged anchors. Require
+a single match with correlation at least 0.995 in each of two
+60 ms windows and at most 0.5 dB of gain error after allowing
+for velocity. Fit the five regions on the 108 new strikes
+from 20 through 127, using the older probe as the reference.
+
+```sh
+python3 tools/drum_tuning_bank.py BANK REFERENCE TRIAL V20 V56 V92 --index 427 > tuning.json
+python3 tools/drum_switch_replay.py prepare tuning.json TRIAL/pads.rom V1 OUTPUT --holdout
+```
+
+Render the schedule through firmware 1.02, then repeat the
+second command with score in place of prepare. For the three
+training sessions omit --holdout. Starting from `66aaa97a`
+gives SHA-256
+`0a8d14e74c3306a34c6562a551c469242a9cb9467d83341e62112f3d61bf572c`.
+All packed samples and all existing factory target mappings
+at the three anchor velocities remain unchanged.
+
+| Velocities | Record | Tuning in cents | Measured switch evidence |
+| --- | --- | ---: | --- |
+| 1–25 | Mn | −10 | 20–25 |
+| 26–50 | Mn | 0 | 26–50 |
+| 51–76 | Mo | −10 | 51–76 |
+| 77–100 | Mo | 0 | 77–100 |
+| 101–127 | Mp | 0 | 101–127 |
+
+The first region extends below the fitting data. The separate
+1–19 recording was inspected during development. It contains
+no training hashes. All 18 strikes from 2 through 19 pass
+note, band and tail limits. Velocity 1 remains unresolved by
+the audibility check. Its aligned 300 ms RMS was −75.49 and
+−75.51 dBFS on hardware and −75.54 dBFS on both emulator
+channels. This diagnostic does not establish a tail pass.
+
+Across the full sweep, the replay resolves 126 distinct strikes.
+All 126 pass note and band limits. Of those, 65 also pass decay.
+Every decay miss has its largest error at 300–350 ms, directly
+after Note Off. At velocity 56 the worst channel measures −74.66
+dBFS on hardware and −94.96 dBFS in the replay. Treat these
+as release discrepancies even with very similar attacks.
+
+| Velocities | Within all three limits | Unresolved | Decay misses |
+| --- | ---: | ---: | ---: |
+| 1–25 | 24 | 1 | 0 |
+| 26–50 | 12 | 0 | 13 |
+| 51–76 | 1 | 0 | 25 |
+| 77–100 | 1 | 0 | 23 |
+| 101–127 | 27 | 0 | 0 |
+
+Repeat velocities 56, 74, 80 and 91 at 44,100 Hz and 64 frames
+with the same 300 ms gate. The four new audio hashes are disjoint
+from all tuning references and sweep inputs. The capture receipt
+reports no XRuns or lost MIDI events while armed. Velocity 74
+passes again. The other three still miss the 300–350 ms block
+by 20.65–22.17 dB (rounded). Reducing the JACK period alone did
+not resolve the release errors.
+
+The 64-frame session is unsuitable for live qualification.
+JACK logged a client XRun during setup. Three other runs at
+64 frames had 13, 23 and 57 XRuns while armed, respectively,
+with no lost MIDI events. Exclude them from the audio comparison.
+The first two ran with background renders paused. CPU affinity
+alone did not give repeatable operation.
+
+#### Full factory bypass comparison before extending OI
+
+The complete firmware replay on `d8f5e9f5` confirms the split
+first observed on program 80. With the 65 decay edits, all
+35 pads assigned to 487 pass both gates at velocity 112. All
+30 assigned to 488 miss decay at both gates while passing
+note and band limits. For each gate, the worst block begins
+at 550 ms on one pad, 600 ms on 23 and 650 ms on six.
+These are the original development recordings with effects
+bypassed. This comparison predates the longer OI sample.

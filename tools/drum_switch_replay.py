@@ -8,7 +8,6 @@ import json
 from pathlib import Path
 
 from capture_audio import file_hash
-from drum_switch_bank import INDICES
 from drum_switches import strikes
 from stock_replay import read, schedule, score
 
@@ -38,7 +37,8 @@ def run(action, report, rom, folder, output, *, holdout=False):
     sources = {digest for group in report["sources"].values() for digest in group}
     if holdout:
         sources.update(t["sha256"] for group in report["switches"] for t in group["rows"])
-    checked = {digest: (i, v) for i, v, digest, _ in strikes([folder], INDICES)}
+    indices = {group["index"] for group in report["switches"]}
+    checked = {digest: (i, v) for i, v, digest, _ in strikes([folder], indices)}
     if not checked or sources.intersection(checked):
         raise ValueError("missing or reused dry test strikes")
     seconds = read(folder / "capture-plan.json")["seconds"]

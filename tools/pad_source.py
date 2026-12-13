@@ -413,6 +413,24 @@ def prepare(manifest_path, digest, rate, frames, gain_db, *, stereo=False, highp
     return compensate_envelope(audio, pcm, rate, gain_db) if compensate else pcm
 
 
+def native_attack(attack, tail, rate, start_ms, end_ms):
+    """Join two fits of one mono take before applying the ROM source gain."""
+    if not 0 < rate < PLAYER_RATE or not 120 <= start_ms < end_ms < len(attack) * 1000 / PLAYER_RATE:
+        raise ValueError("expected a lower-rate tail and a blend after the first 120 ms")
+    if abs(len(attack) * rate / PLAYER_RATE - len(tail)) > 1:
+        raise ValueError("expected fits of the same duration")
+    if any(x.ndim != 1 or x.dtype != np.dtype("<i2") or x[0] or x[-1] for x in (attack, tail)):
+        raise ValueError("expected mono PCM16 with zero endpoints")
+    frames = np.arange(len(attack))
+    step = rate * Q15 // PLAYER_RATE
+    low = np.interp(frames * step / Q15, np.arange(len(tail)), tail)
+    phase = np.clip((frames * 1000 / PLAYER_RATE - start_ms) / (end_ms - start_ms), 0, 1)
+    weight = (1 - np.cos(np.pi * phase)) / 2
+    result = np.rint((1 - weight) * attack + weight * low).astype("<i2")
+    result[-1] = 0
+    return result
+
+
 def verify_attack(pcm, rate, reference):
     """Require both 60 ms attack windows to survive a tail refit byte for byte."""
     frames = round(rate * .120)

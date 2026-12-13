@@ -5,10 +5,38 @@ import unittest
 import numpy as np
 
 from pad_tail import RATE, WIDTH, blocks
-from pad_tail_bank import check_waveforms, edge_windows, layer_name, verify_loop
+from pad_source import PLAYER_RATE, native_attack
+from pad_tail_bank import check_waveforms, edge_windows, layer_name, packed_mono, verify_loop
 
 
 class PadTailTest(unittest.TestCase):
+    def test_native_attack_retains_q15_tail_and_applies_gain_once(self):
+        rate = 27800
+        attack = np.full(PLAYER_RATE, 8000, dtype="<i2")
+        tail = np.arange(rate, dtype="<i2")
+        attack[[0, -1]] = tail[-1] = 0
+        pcm = native_attack(attack, tail, rate, 360, 410)
+        np.testing.assert_array_equal(pcm[:15625], attack[:15625])
+        self.assertEqual(pcm[-1], 0)
+        step = rate * 32768 // PLAYER_RATE
+        for i in (18000, 31000, 42000):
+            self.assertEqual(pcm[i], round(i * step / 32768))
+        i = round(.385 * PLAYER_RATE)
+        self.assertAlmostEqual(pcm[i], (8000 + i * step / 32768) / 2, delta=2)
+        raw = packed_mono(pcm, dict(name="sample", source_gain_db=20 * np.log10(.5).item()))
+        np.testing.assert_array_equal(np.frombuffer(raw, "<i2"), np.rint(pcm / 2))
+
+    def test_native_attack_rejects_mismatched_sources_and_invalid_windows(self):
+        attack = np.zeros(PLAYER_RATE, dtype="<i2")
+        tail = np.zeros(27800, dtype="<i2")
+        for rate, start, end in [(PLAYER_RATE, 360, 410), (27800, 119, 130),
+                                 (27800, 360, 360), (27800, 360, 1000), (27000, 360, 410)]:
+            with self.assertRaises(ValueError):
+                native_attack(attack, tail, rate, start, end)
+        tail[-1] = 1
+        with self.assertRaises(ValueError):
+            native_attack(attack, tail, 27800, 360, 410)
+
     def test_reduced_loop_crosses_on_first_entry_and_on_wrap(self):
         signal = np.array([0, -300, 0, 300, 0, -300, 0], dtype="<i2")
         for sign in (-1, 1):

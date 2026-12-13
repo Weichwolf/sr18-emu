@@ -9,17 +9,18 @@ import wave
 
 import numpy as np
 
+from build_sound_rom import scale_pcm, source_gain
 from capture_audio import file_hash
 from drum_switch_bank import attack_start
 from fit_kit_levels import level_table
 from match_preset_audio import ReferenceAudio, load_attack
 from pad_send_bank import write_bank
-from pad_source import (aligned_repeats, average_anchor, calibrated_anchor_gain, dry_take,
+from pad_source import (aligned_repeats, average_anchor, calibrated_anchor_gain, dry_take, native_attack,
                         prepare, refine_shift, verify_attack)
 from pad_tail import RATE, WIDTH, analyze
 from preset_capture import VELOCITIES
 from program_coverage import build_coverage, mono_reductions, sample_records
-from sound_rom import inspect
+from sound_rom import PLAYER_RATE, inspect
 from stock_replay import read
 
 
@@ -110,8 +111,15 @@ def verify_loop(samples, loop):
         raise ValueError("loop entry and wrap must cross in the same direction")
 
 
+def packed_mono(pcm, spec):
+    gain = source_gain(spec.get("source_gain_db", 0), spec["name"])
+    return scale_pcm(pcm.astype("<i2", copy=False).tobytes(), 2, 1, len(pcm), gain, spec["name"])
+
+
 def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), extend_anchor=None,
-          mono_loop=None):
+          mono_loop=None, blend_ms=None):
+    if blend_ms is not None and (not extend_anchor or rate != PLAYER_RATE):
+        raise ValueError("blend requires a dry anchor at the player rate")
     if not 1 <= duration_ms <= 2500 or not 1 <= rate <= 44100:
         raise ValueError("expected a positive rate and a duration within the dry gate")
     if extend_anchor:
@@ -137,9 +145,17 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
         raise ValueError("expected a mono one-shot")
     if extend_anchor:
         pcm = prepare(manifest, extend_anchor, rate, None, probe["gain_db"], anchor_ms=duration_ms)
-        if rate != record["sample_rate_hz"] or len(pcm) <= record["frames_per_channel"]:
-            raise ValueError("expected a longer record at the original rate")
-        verify_attack(pcm, rate, baseline / spec["wav"])
+        original_rate = record["sample_rate_hz"]
+        if blend_ms is None:
+            if rate != original_rate or len(pcm) <= record["frames_per_channel"]:
+                raise ValueError("expected a longer record at the original rate")
+            verify_attack(pcm, rate, baseline / spec["wav"])
+        else:
+            low = prepare(manifest, extend_anchor, original_rate, None, probe["gain_db"], anchor_ms=duration_ms)
+            offset = record["channel_offsets"][0]
+            if packed_mono(low[:, 0], spec) != old[offset:offset + record["bytes_per_channel"]]:
+                raise ValueError("dry anchor does not reproduce the original packed record")
+            pcm = native_attack(pcm[:, 0], low[:, 0], original_rate, *blend_ms)[:, None]
         start = 0
     else:
         pcm = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], duration_ms, refine=True)
@@ -168,7 +184,11 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
         packed, = [s for s in decoded["samples"] if s["name"] == name]
         size = 2 * round(rate * .120)
         a, b = record["channel_offsets"][0], packed["channel_offsets"][0]
-        if old[a:a + size] != image[b:b + size]:
+        expected = old[a:a + size]
+        if blend_ms is not None:
+            expected = packed_mono(trimmed[:size // 2], spec)
+            details.update(blend_ms=blend_ms, tail_rate=original_rate)
+        if expected != image[b:b + size]:
             raise ValueError("changed packed attack")
     if mono_loop:
         reduction, = mono_reductions(old, inventory, image, decoded)
@@ -192,6 +212,8 @@ if __name__ == "__main__":
     parser.add_argument("--duration-ms", type=int, required=True)
     parser.add_argument("--extend-anchor", metavar="SHA256", help="Extend a single verified dry take at its fitted rate")
     parser.add_argument("--mono-loop", metavar="NAME", help="Pack a near-identical stereo loop as mono")
+    parser.add_argument("--blend-ms", type=int, nargs=2, metavar=("START", "END"),
+                        help="With --extend-anchor, blend a player-rate attack into the same take at its original rate")
     parser.add_argument("--alias", action="append", type=Path, default=[],
                         help="Verified dry probe manifest for another index sharing this record")
     print(json.dumps(build(**vars(parser.parse_args())), indent=2, allow_nan=False))
