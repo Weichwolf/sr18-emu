@@ -13205,6 +13205,37 @@ that block with a correlation of 0.991. The packed record ends
 at about 2,966 ms. This sample needs a longer dry reconstruction
 in addition to the factory decay setting.
 
+With eight Decay fields changed from 0 to 99, ROM `94df5d9a`
+passes 14 of the 18 bypass replays, up from four. Rock01 pad 12
+passes both gate lengths with at most 0.574 dB of tail error.
+In the independent 600 ms factory session, that pad passes at
+velocities 48 and 80. At velocity 112 it still drops a block of
+audible tail beginning at 3,100 ms. The Metal tom on pad 7 and
+cymbal on pad 10 still miss the paired decay limit with effects
+bypassed.
+
+The indexed dry takes from the 6,500 ms hold survey support the
+shared source of 364 and 378 at velocity 112. At that velocity
+their attack correlation is 0.99995 and maximum block difference
+is 0.115 dB. At velocity 48 the attack correlation is 0.083.
+The extended LO trial (`dd974993`) keeps the shared reference
+for 378 restricted to velocity 112 and extends the stereo record
+to 74,974 frames. Its factory replay and the two bass loop
+reductions used to fit the ROM remain under test.
+
+The lower layer of Rock01's drum pad 3 uses index 119 record Es.
+Refit it from the twelve clean velocity-80 dry strikes at
+26,000 Hz. The 7,021-frame stereo record has common zero
+endpoints. At velocities 48 and 80 the maximum factory band
+error falls from 3.663 to 0.017 dB and both tail errors are below
+0.047 dB. The measured onset moves about 5.35 ms earlier on the
+same two clips. Relative timing still needs independent
+calibration. Record Et at velocity 112 still misses the tail
+limit. The B613N043 reduction used for space changes sustained
+pitch by at most 0.001 cent and stays below −96 dBFS against the
+stereo version. Both versions miss the hardware pitch limit in
+the second held interval by measuring about 0.63 cent high.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the

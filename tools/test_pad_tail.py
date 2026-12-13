@@ -12,14 +12,13 @@ from pad_tail_bank import check_waveforms, edge_windows, extend_decay, layer_nam
 class PadTailTest(unittest.TestCase):
     def test_extended_decay_preserves_prefix_with_fractional_alignment(self):
         rate = 2000
-        delay = 8.4
         t = np.arange(3 * rate) / rate
 
         def source(time):
             return 9000 * np.exp(-time * 4) * np.sin(2 * np.pi * (159 * time + 21 * time**2))
 
-        for gains in ([1.], [1., .85]):
-            with self.subTest(channels=len(gains)):
+        for delay, gains in ((8.4, [1.]), (8.4, [1., .85]), (-8.4, [1., .85])):
+            with self.subTest(channels=len(gains), delay=delay):
                 prefix = np.rint(source(t[:rate, None]) * gains).astype("<i2")
                 longer = source(t[:, None] - delay / rate) * gains * .75
                 samples, details = extend_decay(prefix, longer, rate, 1500)

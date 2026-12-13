@@ -163,7 +163,10 @@ def extend_decay(prefix, anchor, rate, duration_ms, *, fade_ms=None):
         norm = np.linalg.norm(left, axis=0) * np.linalg.norm(right, axis=0)
         return min(np.sum(left * right, axis=0) / norm) if np.all(norm > 0) else -1.
 
-    _, center = max((match(anchor[lag + fitting.start:lag + fitting.stop]), lag) for lag in range(search))
+    # The packed attack can retain more or less leading silence than the dry anchor.
+    first_lag = -min(search, fitting.start)
+    _, center = max((match(anchor[lag + fitting.start:lag + fitting.stop]), lag)
+                    for lag in range(first_lag, search))
     correlation, delay = max((match(aligned(lag)[fitting]), float(lag))
                              for lag in center + np.linspace(-.65, .65, 65))
     if correlation < .995:
