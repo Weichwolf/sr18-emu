@@ -12112,3 +12112,123 @@ on the new image.
 This ranks candidates for independent comparisons at different
 gate lengths. A voice can continue into a release stage after
 Note Off. The ranking alone cannot establish the decay byte.
+
+### Gate and source checks on percussion indices 427 and 483 (#516)
+
+Use pad_gate_bank.py on `fe4c0cda` with --indices 427 483,
+--velocity 80 and --held-ms 800. The two groups occupy 32 and
+30 pads across 47 programs. In ascending order split the programs
+into groups of 5, 17, 17 and 8. Capture the 150 and 800 ms notes
+in 1,650 ms windows with all master effects bypassed. The first
+group covers 01–05. Program 03 includes two pads using 483.
+
+All 124 takes were usable and distinct. The four sessions recorded
+11,862,900 frames at 44.1 kHz, JACK period 512, preamps 28/28,
+zero XRuns and no MIDI losses. All 62 hardware pairs pass the
+sustained check. Maximum note, dominant band and block differences
+are 0.0016, 0.0114 and 0.813 dB or less. The resulting 30 and
+28 changes to decay 99 give SHA-256
+`2dcad9169e61866d1e29980354eb7eaa0fe8fd03f031697a4a61b09b326b10a7`.
+
+#### Fitting the longer O9 in the packed image
+
+With that image as the baseline use pad_tail_bank.py with the
+original indexed dry 483 manifest and the following options.
+
+```
+--extend-anchor c9cceb52cb929beadc5e4737d5fecd0e7ebd5a1a47b567bf81b13819b6db36fa
+--rate 27800 --duration-ms 800 --mono-loop B628N043
+```
+
+Check the original MIDI schedule, velocity and gain before fitting.
+The 480 ms and 800 ms records contain 13,344 and 22,240 mono frames.
+The first 120 ms match exactly in the WAV and in packed PCM.
+Without a space reduction the image exceeds 32 MiB. An initial
+trial on B624N043 had the wrong sign immediately before loop
+entry. Discard it. The B628N043 version saves 56,268 PCM bytes
+and preserves 28,134 frames, 43,353 Hz playback rate and loop
+start 24,596. The start, loop point and end are zero. Entry
+and wrap cross in the same direction. The channel reduction
+differs from the original stereo PCM by 1.640 RMS units or less,
+at most 7 units per sample and at most 0.5 unit from the mean.
+
+The resulting SHA-256 is
+`cff078987ac07de4b5d2ea8e6397beb335315e046a6bb9e963e0ab2eb42dce0f`.
+All other sample records and the 8,100 target assignments match
+the preceding image. Applying the same PCM changes to `fe4c0cda`
+produces `7916e696b21cc691f746bf9f661f396cdf62ec5d638a79809cbee90b5510f4b3`.
+Changing the 58 decay bytes at the relocated program addresses
+in this second image reproduces `cff07898` exactly.
+
+#### Bass loop regression and independent stock notes
+
+Use `pad_loop_replay.py prepare REPORT FOLDER STEREO MONO OUTPUT`
+and then score with the same arguments after rendering. Use the
+report for `7916e696`, original bank `fe4c0cda` and trial bank
+`7916e696`. The schedule plays bass note 43 on program 35 with
+effects bypassed at velocities 48, 80 and 112. Use a 1,800 ms
+hold, 3,200 ms window and restore_first. The tool checks the
+selected loop against the decoded kit, key and velocity ranges
+and the full bass target list for this record.
+
+After onset alignment, compare the dominant partial above 20 Hz
+in three 550 ms intervals starting at 250, 800 and 1,250 ms.
+The largest pitch change from the stereo render is 0.0047 cent
+or less. Against hardware the maximum is below 0.371 cent for
+both banks. The difference signal over the entire hold is below
+−88.87 dBFS on each channel.
+
+| Velocity | Stereo maximum block dB | Mono maximum block dB |
+| ---: | ---: | ---: |
+| 48 | 1.495 | 1.492 |
+| 80 | 0.745 | 0.743 |
+| 112 | 0.598 | 0.598 |
+
+The first note still fails on the release at 1,850 ms. Both
+other notes pass note, band and tail limits. Keep the original
+stereo source for further loop work.
+
+On `7916e696` also test percussion pad 10 on 01, 02, 03 and 35
+with stock effects, velocities 48 and 80, gate 210 ms and
+window 3,100 ms. All eight 492 strikes pass with maximum note,
+band and block errors below 0.036, 0.013 and 0.321 dB. These
+are independent of the earlier 150 and 800 ms gate recordings.
+Both new sessions at 44.1 kHz and 512 frames with preamps 28/28
+had no XRuns, drops, clipped strikes or unfinished tails. JACK
+returned to 64 frames with four connections.
+
+#### Separating decay and sample length on 427 and 483
+
+Replay the first nine pads at velocity 80 with effects bypassed
+on `fe4c0cda`, `2dcad916` and `cff07898`. The number of short
+notes meeting the three audio limits rises from 1/9 to 9/9 with
+the decay edits alone. All nine held notes pass on each bank.
+The 800 ms O9 retains all passes.
+
+On all four bypass groups with `cff07898`, both gates pass
+for all 30 pads assigned to 483. Maximum note, band and block
+errors are 0.207, 0.243 and 0.940 dB or less. For 427, 28/32
+pads pass at each gate. Programs 16, 23, 42 and 49 fail at
+550–600 ms at both durations. All eight misses are confined
+to the tail. The 580 ms Mo record ends inside this block.
+
+Run pad_tail_bank.py on `cff07898` using the original dry
+velocity-80 manifest for 427 with these arguments.
+
+```
+--extend-anchor 266261cf600600b31c6f4e01304c3ba13760a67314d35adeb29ed31e7201c7b9
+--rate 5200 --duration-ms 800
+```
+
+This extends only Mo and yields SHA-256
+`66aaa97ae66a2c74d6361a0ed0e91757cfc7dfdb2bc3a546a0db739f99a59ee2`.
+On the second bypass group, programs 16 and 23 now pass at
+both durations. The other 44 passes remain intact.
+
+With stock effects, use the prior factory483v80 recording and
+the stock_multisample.py schedule. Compare `2dcad916` to
+`cff07898` on the same 30 strikes. The longer O9 improves
+the count from 3 to 25, retaining all three prior passes.
+Programs 17, 22, 57 and 63 still miss level, band and decay.
+Program 47 misses decay only. The factory recordings are
+development rechecks from earlier in this audit.

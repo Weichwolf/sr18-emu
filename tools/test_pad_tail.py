@@ -5,10 +5,23 @@ import unittest
 import numpy as np
 
 from pad_tail import RATE, WIDTH, blocks
-from pad_tail_bank import check_waveforms, edge_windows, layer_name
+from pad_tail_bank import check_waveforms, edge_windows, layer_name, verify_loop
 
 
 class PadTailTest(unittest.TestCase):
+    def test_reduced_loop_crosses_on_first_entry_and_on_wrap(self):
+        signal = np.array([0, -300, 0, 300, 0, -300, 0], dtype="<i2")
+        for sign in (-1, 1):
+            verify_loop(signal * sign, 2)
+        for index in (0, 1, 2, 3, 5, 6):
+            changed = signal.copy()
+            changed[index] = -changed[index] if changed[index] else 1
+            with self.assertRaises(ValueError):
+                verify_loop(changed, 2)
+        for loop in (None, 0, len(signal) - 1):
+            with self.assertRaises(ValueError):
+                verify_loop(signal, loop)
+
     def test_edge_windows_follow_capture_grid_and_keep_stereo_phase(self):
         signal = np.random.default_rng(489).normal(size=(RATE // 5, 2)) * .01
         other = signal.copy()

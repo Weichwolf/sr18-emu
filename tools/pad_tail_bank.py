@@ -11,12 +11,14 @@ import numpy as np
 
 from capture_audio import file_hash
 from drum_switch_bank import attack_start
+from fit_kit_levels import level_table
 from match_preset_audio import ReferenceAudio, load_attack
 from pad_send_bank import write_bank
-from pad_source import aligned_repeats, average_anchor, refine_shift
+from pad_source import (aligned_repeats, average_anchor, calibrated_anchor_gain, dry_take,
+                        prepare, refine_shift, verify_attack)
 from pad_tail import RATE, WIDTH, analyze
 from preset_capture import VELOCITIES
-from program_coverage import build_coverage, sample_records
+from program_coverage import build_coverage, mono_reductions, sample_records
 from sound_rom import inspect
 from stock_replay import read
 
@@ -98,10 +100,29 @@ def verify_alias(manifest, probe, other, firmware, duration_ms):
                 attack=float(similarity), gain_db=float(gain), **check_waveforms(*means, delay, duration_ms))
 
 
-def build(baseline, manifest, firmware, output, rate, duration_ms, alias=()):
+def verify_loop(samples, loop):
+    """Require exact zeros and the same crossing on entry and subsequent wraps."""
+    if (loop is None or not 0 < loop < len(samples) - 2
+            or samples[0] or samples[-1] or samples[loop]):
+        raise ValueError("invalid zero endpoints")
+    entry, wrap, after = (int(samples[i]) for i in (loop - 1, -2, loop + 1))
+    if entry * after >= 0 or wrap * after >= 0:
+        raise ValueError("loop entry and wrap must cross in the same direction")
+
+
+def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), extend_anchor=None,
+          mono_loop=None):
     if not 1 <= duration_ms <= 2500 or not 1 <= rate <= 44100:
         raise ValueError("expected a positive rate and a duration within the dry gate")
-    probe = analyze(manifest, firmware)
+    if extend_anchor:
+        _, take = dry_take(manifest, extend_anchor)
+        gain = calibrated_anchor_gain(manifest, [extend_anchor], level_table(firmware.read_bytes()))
+        probe = dict(index=take["requested_multisample_index"], velocity=take["velocity"],
+                     sha256=[extend_anchor], gain_db=gain)
+        if alias:
+            raise ValueError("alias checks require repeated strikes")
+    else:
+        probe = analyze(manifest, firmware)
     plan = read(baseline / "rom-plan.json")
     coverage = read(baseline / "coverage.json")
     old = (baseline / "pads.rom").read_bytes()
@@ -114,8 +135,15 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=()):
     record, = [t for t in inventory["samples"] if t["name"] == name]
     if record["channel_count"] != 1 or "loop_frame" in spec:
         raise ValueError("expected a mono one-shot")
-    pcm = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], duration_ms, refine=True)
-    start = attack_start(pcm[:, 0], rate, crossing=True)
+    if extend_anchor:
+        pcm = prepare(manifest, extend_anchor, rate, None, probe["gain_db"], anchor_ms=duration_ms)
+        if rate != record["sample_rate_hz"] or len(pcm) <= record["frames_per_channel"]:
+            raise ValueError("expected a longer record at the original rate")
+        verify_attack(pcm, rate, baseline / spec["wav"])
+        start = 0
+    else:
+        pcm = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], duration_ms, refine=True)
+        start = attack_start(pcm[:, 0], rate, crossing=True)
     trimmed = pcm[start:, 0].copy()
     trimmed[0] = 0
     directory = output.with_name(output.name + "-pcm")
@@ -125,14 +153,35 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=()):
         stream.setparams((1, 2, rate, len(trimmed), "NONE", "not compressed"))
         stream.writeframes(trimmed.tobytes())
     spec.update(wav=str(path.resolve()), frames=[0, len(trimmed)], sha256=file_hash(path))
+    changes = {name}
+    if mono_loop:
+        bass, = [s for s in plan["samples"] if s["name"] == mono_loop]
+        bass["channels"] = 1
+        changes.add(mono_loop)
     image, decoded, updated = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     before, after = sample_records(old, inventory), sample_records(image, decoded)
     if (updated["targets"] != coverage["targets"] or before.keys() != after.keys()
-            or {k for k in before if before[k] != after[k]} != {name}):
+            or {k for k in before if before[k] != after[k]} != changes):
         raise ValueError("unexpected change to other samples or mappings")
+    details = {}
+    if extend_anchor:
+        packed, = [s for s in decoded["samples"] if s["name"] == name]
+        size = 2 * round(rate * .120)
+        a, b = record["channel_offsets"][0], packed["channel_offsets"][0]
+        if old[a:a + size] != image[b:b + size]:
+            raise ValueError("changed packed attack")
+    if mono_loop:
+        reduction, = mono_reductions(old, inventory, image, decoded)
+        if (reduction["name"] != mono_loop or reduction["rms_error_pcm16"] > 2
+                or reduction["peak_mean_error_pcm16"] > .5):
+            raise ValueError("unexpected channel reduction error")
+        current, = [s for s in decoded["samples"] if s["name"] == mono_loop]
+        samples = np.frombuffer(image, "<i2", current["frames_per_channel"], current["channel_offsets"][0])
+        verify_loop(samples, current["loop_index"])
+        details["mono_loop"] = reduction
     write_bank(plan, baseline, output, image, updated)
     return dict(baseline=inventory["sha256"], sha256=decoded["sha256"], record=name,
-                trimmed_frames=start, frames=len(trimmed), rate=rate, probe=probe, aliases=aliases)
+                trimmed_frames=start, frames=len(trimmed), rate=rate, probe=probe, aliases=aliases, **details)
 
 
 if __name__ == "__main__":
@@ -141,6 +190,8 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument("--rate", type=int, required=True)
     parser.add_argument("--duration-ms", type=int, required=True)
+    parser.add_argument("--extend-anchor", metavar="SHA256", help="Extend a single verified dry take at its fitted rate")
+    parser.add_argument("--mono-loop", metavar="NAME", help="Pack a near-identical stereo loop as mono")
     parser.add_argument("--alias", action="append", type=Path, default=[],
                         help="Verified dry probe manifest for another index sharing this record")
     print(json.dumps(build(**vars(parser.parse_args())), indent=2, allow_nan=False))
