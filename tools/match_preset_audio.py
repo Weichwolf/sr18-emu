@@ -66,6 +66,14 @@ def _attack_samples(path, take, clip_frames, calibration_gain):
         raw = wav.readframes(frames)
     if len(raw) != frames * 2 * PCM_WIDTH:
         raise ValueError(f"incomplete recording in {wav_path}")
+    return attack_samples(raw, clip_frames, calibration_gain)
+
+
+def attack_samples(raw, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
+    """Locate the onset in stereo PCM24 with the same pre-roll as an extracted take."""
+    if len(raw) % (2 * PCM_WIDTH) or not np.isfinite(calibration_gain) or calibration_gain == 0:
+        raise ValueError("expected complete PCM24 frames and finite nonzero calibration gain")
+    frames = len(raw) // (2 * PCM_WIDTH)
     if frames < PRE_ROLL + clip_frames:
         raise MissingAttack("recording ends inside the comparison window")
     samples = np.asarray(stereo_pcm(raw), dtype=np.float32).T / FULL_SCALE

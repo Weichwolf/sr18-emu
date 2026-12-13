@@ -7978,3 +7978,89 @@ samples. Six of 8,100 selections change name, two on 380,
 three on 372 and one on 378. There are 7,812 direct mappings,
 288 shared and 102,720 bytes free. Image SHA-256 is
 `11e9f424b9c81eab606ffc4aa680396eedcb7cee67a6ddc7356da19896ee7755`.
+
+### Factory EQ candidates from a common excitation (#516)
+
+Use the [kit effect probes](qualification.md#separating-routing-and-kit-gain).
+Compare the first two 60 ms windows of the same transient at
+velocity 112 with reverb and compression disabled. Start with
+42, 45 and 63 from #506. In ascending program order, take the
+best minimum correlation across both windows, creating another
+reference below 0.998. Measure the compressor contribution at
+the same setting by restoring compression. All 100 measured
+first-window gains lie within 0.015 dB of the indicated integer.
+The labels identify representative programs. Table order and
+the original ROM selector numbers remain unknown.
+
+| Reference kit | Compressor contribution (dB) | Programs |
+| --- | --- | --- |
+| 3 | 8 | 03, 30, 40, 43, 73, 75, 80, 92 |
+| 5 | 8 | 05, 86, 96 |
+| 7 | 7 | 07, 08, 36, 58, 64, 72, 85 |
+| 10 | 14 | 10, 97 |
+| 11 | 7 | 11, 51, 53, 78, 79, 82, 83, 84, 88, 89 |
+| 13 | 7 | 13, 23, 29, 31, 39, 54, 56, 60, 68, 69, 91, 98, 99 |
+| 18 | 8 | 18, 26, 27, 46, 55 |
+| 42 | 9 | 09, 12, 14, 16, 19, 20, 21, 28, 42, 59, 76, 95 |
+| 45 | 8 | 00, 01, 02, 04, 06, 15, 24, 32, 33, 34, 35, 37, 44, 45, 62, 66, 77, 94 |
+| 63 | 8 | 17, 22, 25, 38, 41, 47, 48, 49, 50, 52, 57, 61, 63, 65, 67, 70, 71, 74, 87, 90, 93 |
+| 81 | 8 | 81 |
+
+For the 51-program test image start from `11e9f424`. Use
+selector 1 on the 42 group, 2 on the 45 group and 3 on the
+63 group in drum/percussion headers. Use `mix_eq` 1 on all
+drum and bass pads in the selected programs. Route percussion
+through EQ as well except on 00, 02, 12, 14, 16, 17, 25, 35,
+42, 47, 48, 49, 50, 62, 70, 74, 93 and 95, and on pad 11
+of 52. Retain the prior setting on the ambiguous pad 12 of
+48. Keep all other programs as before. Routing is active on
+612 drum, 395 percussion and 51 bass pads in these groups.
+All 8,100 sample selections and all PCM records are unchanged.
+Test image SHA-256 is
+`427a995228a3558b24d2c2bd7363e4a3431e7fc44b2e4c17621bd05e4091748e`.
+
+#### Isolating narrow peaks and extending to 100 programs
+
+Record the eleven reference programs in ascending order with
+`kit_effects.py plan` in modes `eq`, `flat28`, `flat30`,
+`flat33` and `flat36`. Use `isolate ACTIVE NEUTRAL BAND`
+on each pair of extracted manifests. Bin the spectrum in 3 Hz
+steps for the two mid bands, search near the strongest
+measured change and account for the energy distribution
+inside each bin at high Q. On 45 the two small boosts at
+4 and 5.5 kHz have effective Q near 100 and 50. This revises
+the earlier flat mid bands from #506. On 81 the high shelf
+fits −19.83 dB with 0.062 dB residual or less. Limiting the
+fit to −18 dB left more than 1 dB residual.
+
+Build a candidate from `11e9f424` with the following paired
+effects named EQ followed by the reference number. Use the
+table order as one-based selectors and the previous program
+groups. Each row gives properties 26 through 36 in order.
+For inactive bands the center and Q are placeholders. Use
+compressor properties 20–25 of 1, 0, 5, 100, 1 and the
+measured integer contribution in the previous table. This
+preserves the measured makeup term only.
+
+| Reference | EQ properties |
+| --- | --- |
+| 42 | 1, 75, 9, 5600, 3, 1, 8500, 4, 1, 11100, 3 |
+| 45 | 1, 200, 3, 4000, 2, 100, 5500, 2, 50, 9700, 4 |
+| 63 | 1, 70, 6, 500, 0, 1, 5500, 6, 1, 10080, 12 |
+| 3 | 1, 90, 10, 4000, 2, 15, 7500, 6, 1, 11000, 5 |
+| 5 | 1, 200, 3, 500, 0, 1, 3000, 5, 1, 8000, 0 |
+| 7 | 1, 100, 3, 500, 0, 1, 6000, 3, 1, 8000, 0 |
+| 10 | 1, 110, 6, 3850, 3, 5, 5500, 4, 1, 9600, 6 |
+| 11 | 1, 200, 9, 4000, 3, 1, 7500, 9, 1, 11200, 9 |
+| 13 | 1, 160, 6, 4500, 6, 1, 7500, 3, 1, 8000, 0 |
+| 18 | 1, 200, 5, 1500, 5, 6, 7000, 3, 88, 11160, 5 |
+| 81 | 1, 120, 8, 5600, -5, 1, 2500, 0, 1, 11100, -20 |
+
+Apply the same routing rule across all 100 kits. Enable
+`mix_eq` for every drum and bass pad. Enable percussion
+except on 00, 02, 07, 10, 12, 14, 16, 17, 18, 23, 25, 35,
+42, 46, 47, 48, 49, 50, 51, 62, 70, 72, 74, 75, 85, 89,
+93, 95, 99 and percussion pad 11 of 52. Leave bass headers
+unchanged. All PCM and sample selections remain identical.
+Candidate SHA-256 is
+`f11c685584e759b07d97c31d0cfaa36d552c4f44a0e174abf7cb183e3637cbd6`.

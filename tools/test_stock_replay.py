@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+import unittest
+
+import numpy as np
+
+from stock_replay import (BYTE_CYCLES, CORE_RATE, FIELDS, FIRST_WORD, FRAME_CYCLES, GAIN, PRE_ROLL,
+                          RATE, VELOCITIES, grouped, schedule, screen, summarize, targets)
+
+
+def pcm(signal):
+    samples = np.rint(signal * (1 << 23)).astype("<i4")
+    return samples.view(np.uint8).reshape(-1, 4)[:, :3].tobytes()
+
+
+class StockReplayTest(unittest.TestCase):
+    def test_serial_order_and_stop(self):
+        events = b"0 2 201 5\n0 3 153 42 80\n0 3 153 44 112\n4410 3 137 42 0\n"
+        wire, starts, stop = schedule(events, 1)
+        timeline = [tuple(map(int, line.split())) for line in wire.splitlines()]
+        self.assertEqual([v for _, v in timeline[-11:]], [201, 5, 153, 42, 80, 153, 44, 112, 137, 42, 0])
+        self.assertEqual(starts[0, 10, 42, 80], 3 * CORE_RATE + 5 * BYTE_CYCLES)
+        self.assertEqual(starts[0, 10, 44, 112], 3 * CORE_RATE + 8 * BYTE_CYCLES)
+        self.assertLessEqual(4 * CORE_RATE, stop)
+        self.assertLess(stop, 4 * CORE_RATE + FRAME_CYCLES)
+        self.assertEqual((stop - FIRST_WORD) % FRAME_CYCLES, FRAME_CYCLES * 3 // 4)
+        for data in (b"0 2 153 42 80", b"0 3 153 42 80\n0 3 153 42 80", b"44100 3 137 42 0"):
+            with self.assertRaises(ValueError):
+                schedule(data, 1)
+
+    def test_diagnostic_program_preserves_all_note_times(self):
+        events = b"44100 2 201 2\n63945 3 153 36 112\n"
+        direct, starts, end = schedule(events, 5)
+        wire, primed, stop = schedule(events, 5, prior_program=10)
+        self.assertEqual((starts, end), (primed, stop))
+        self.assertEqual(wire.splitlines()[-5:], direct.splitlines()[-5:])
+        self.assertEqual(len(wire.splitlines()), len(direct.splitlines()) + 8)
+        for prior in (-1, 100, False):
+            with self.assertRaises(ValueError):
+                schedule(events, 5, prior_program=prior)
+        with self.assertRaises(ValueError):
+            schedule(b"1 2 201 2", 5, prior_program=10)
+
+    def test_gain_polarity_stereo_and_missing_attack(self):
+        rng = np.random.default_rng(7)
+        signal = np.zeros((RATE // 2, 2))
+        signal[PRE_ROLL + 1000:] = rng.normal(0, .05, (len(signal) - PRE_ROLL - 1000, 2))
+        hw = pcm(signal)
+        play = signal / GAIN
+        result = screen(hw, pcm(play), RATE // 4)
+        for metric in ("note_db", "tail_db", "band_db"):
+            self.assertLess(result[metric], .001)
+        self.assertGreater(result["attack"], .999)
+        play[:, 1] *= .5
+        changed = screen(hw, pcm(play), RATE // 4)
+        self.assertAlmostEqual(changed["note_db"], 6.0206, places=3)
+        self.assertEqual(screen(hw, bytes(len(hw)), RATE // 4)["unresolved"], "firmware")
+        self.assertEqual(screen(bytes(len(hw)), hw, RATE // 4)["unresolved"], "hardware")
+        with self.assertRaises(ValueError):
+            screen(hw, hw[:-6], RATE // 4)
+
+    def test_silent_second_window_has_no_correlation(self):
+        signal = np.zeros((RATE // 2, 2))
+        signal[PRE_ROLL + 400:PRE_ROLL + 600] = .05
+        result = screen(pcm(signal), pcm(signal / GAIN), RATE // 4)
+        self.assertIsNone(result["second"])
+        self.assertGreater(result["attack"], .999)
+
+    def test_complete_grid_and_accounting(self):
+        rows = [dict(zip(FIELDS, t, strict=True), sha256=str(i), manifest="x")
+                for i, t in enumerate(targets(range(100), VELOCITIES))]
+        self.assertEqual(len(grouped(rows)), 1)
+        for invalid in (rows[:-1], rows + rows[:1], [rows[0] | dict(sha256="1")] + rows[1:]):
+            with self.assertRaises(ValueError):
+                grouped(invalid)
+        good = rows[0] | dict(note_db=.5, tail_db=1., band_db=1.5)
+        bad = good | rows[1] | dict(note_db=.51, tail_db=1.01)
+        totals = summarize([good, bad, rows[2] | dict(unresolved="hardware")])["totals"]
+        self.assertEqual(totals, dict(missing=8097, unresolved=1, measured=2, within_limits=1,
+                                      note_failures=1, tail_failures=1, band_failures=0))
+        for invalid in ([good, good], [good | dict(band_db=float("nan"))]):
+            with self.assertRaises(ValueError):
+                summarize(invalid)

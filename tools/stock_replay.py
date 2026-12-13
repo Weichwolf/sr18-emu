@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Replay complete stock MIDI schedules and screen selected hardware takes against SPORT."""
+
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import wave
+
+import numpy as np
+
+from attack_audio import audible_capture
+from capture_audio import (FRAME_WIDTH, FULL_SCALE, PRE_ROLL, RATE, capture_receipt, file_hash,
+                           stereo_pcm, validate_manifest)
+from match_preset_audio import ALIGNMENT, CLIP_FRAMES, MissingAttack, ReferenceAudio, attack_samples
+from preset_coverage import event_evidence, take_problems, targets
+from preset_capture import VELOCITIES
+from release_audio import pad_strike_errors
+from render_sport import CORE_RATE, FRAME_CYCLES, WORD_CYCLES
+from sample_capture import property_message
+
+FIELDS = ("program", "layer", "pad", "note", "velocity")
+FIRST_WORD = 9037412
+BYTE_CYCLES = CORE_RATE * 10 // 31250
+GAIN = -(10 ** (12 / 20))
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def key(row):
+    return tuple(row[k] for k in FIELDS)
+
+
+def schedule(payload, seconds, *, prior_program=None):
+    """Time each MIDI byte at the end of its 10-bit frame. Keep all intervening events."""
+    serial = 2 * CORE_RATE
+    lead = 3 * CORE_RATE
+    wire = []
+    starts = {}
+    # Enable program changes before sending the original bank and program messages.
+    for value in property_message({60: 1}):
+        serial += BYTE_CYCLES
+        wire.append(f"{serial} {value}\n")
+    if prior_program is not None:
+        if type(prior_program) is not int or not 0 <= prior_program <= 99:
+            raise ValueError("expected a factory program")
+        if not payload.strip() or int(payload.split()[0]) < RATE // 10:
+            raise ValueError("not enough lead for a diagnostic program change")
+        payload = (f"2205 3 185 0 0\n2557 3 185 32 0\n2910 2 201 {prior_program}\n".encode() + payload)
+    for line in payload.splitlines():
+        frame, size, *message = map(int, line.split())
+        if size != len(message) or not message or any(not 0 <= v <= 255 for v in message):
+            raise ValueError("invalid MIDI message")
+        serial = max(serial, lead + round(frame * CORE_RATE / RATE))
+        for value in message:
+            serial += BYTE_CYCLES
+            wire.append(f"{serial} {value}\n")
+        if message[0] >> 4 == 9 and len(message) == 3 and message[2]:
+            identity = (frame, 1 + (message[0] & 15), *message[1:])
+            if identity in starts:
+                raise ValueError("duplicate Note On")
+            starts[identity] = serial
+    end = lead + seconds * CORE_RATE
+    if serial >= end:
+        raise ValueError("truncated schedule")
+    stop = end + (FIRST_WORD - WORD_CYCLES // 2 - end) % FRAME_CYCLES
+    return "".join(wire), starts, stop
+
+
+def grouped(recordings):
+    required = set(targets(range(100), VELOCITIES))
+    seen = set()
+    sessions = defaultdict(list)
+    for row in recordings:
+        if key(row) not in required or row["sha256"] in seen:
+            raise ValueError("unexpected target or reused stock take")
+        required.remove(key(row))
+        seen.add(row["sha256"])
+        sessions[Path(row["manifest"])].append(row)
+    if required:
+        raise ValueError("incomplete stock grid")
+    return sessions
+
+
+def session(path, receipts, *, profile="stock", prior_program=None):
+    root = path.parents[1]
+    manifest = read(path)
+    validate_manifest(path, manifest)
+    frames, period = capture_receipt(root)
+    if (manifest["profile"] != profile or period != manifest["jack_period_frames"]
+            or read(root / "preamp.json") != manifest["preamp"]
+            or len(manifest["preamp"]) != 2 or any(
+                p["sensitivity_index"] != 28 or p["phase_inverted"] or p["low_cut"] or p["compressor"]["enabled"]
+                for p in manifest["preamp"])):
+        raise ValueError("unexpected stock capture configuration")
+    for name, filename in (("plan", "capture-plan.json"), ("events", "events.txt"),
+                           ("capture", "octa-5-6-raw.wav")):
+        if file_hash(root / filename) != manifest[name + "_sha256"]:
+            raise ValueError(f"changed {name} in {root}")
+    plan = read(root / "capture-plan.json")
+    payload = (root / "events.txt").read_bytes()
+    evidence = event_evidence(payload)
+    wire, starts, stop = schedule(payload, plan["seconds"], prior_program=prior_program)
+    selected = {r["sha256"]: r for r in receipts}
+    takes = []
+    with wave.open(str(root / "octa-5-6-raw.wav"), "rb") as raw:
+        if (raw.getparams()[:4] != (2, 3, RATE, frames) or frames != plan["seconds"] * RATE
+                or frames != manifest["source_frame_count"]):
+            raise ValueError("incomplete raw capture")
+        for take, original in zip(manifest["samples"], plan["takes"], strict=True):
+            if any(take[k] != v for k, v in original.items()):
+                raise ValueError("changed take schedule")
+            receipt = selected.pop(take["sha256"], None)
+            if receipt is None:
+                continue
+            if (key(receipt) != key(take) or receipt["file"] != take["file"]
+                    or take_problems(path, take, *evidence)):
+                raise ValueError("invalid hardware receipt")
+            raw.setpos(take["midi_frame"] - PRE_ROLL)
+            with wave.open(str(path.parent / take["file"]), "rb") as clip:
+                count = clip.getnframes()
+                if clip.readframes(count) != raw.readframes(count):
+                    raise ValueError("clip differs from original capture")
+            identity = tuple(take[k] for k in ("midi_frame", "channel", "note", "velocity"))
+            takes.append(dict(take, cycle=starts[identity]))
+    if selected:
+        raise ValueError("missing hardware take")
+    return wire, stop, takes
+
+
+def aligned(raw, gain, at):
+    """Filter the full clip, then shift both channels by the same fractional frame."""
+    samples = np.asarray(stereo_pcm(raw), dtype=np.float64).T * (gain / FULL_SCALE)
+    filtered = audible_capture(samples)
+    first = int(np.floor(at))
+    if first < 0 or first >= len(filtered):
+        raise ValueError("attack outside clip")
+    if at != first:
+        size = 1 << (len(filtered) + RATE // 2 - 1).bit_length()
+        phase = np.exp(2j * np.pi * np.fft.rfftfreq(size) * (at - first))
+        spectrum = np.fft.rfft(filtered, size, axis=0)
+        filtered = np.fft.irfft(spectrum * phase[:, None], size, axis=0)[:len(filtered)]
+    return filtered[first:]
+
+
+def screen(hw, emu, gate):
+    """Screen levels, tail and dominant bands only. Preserve the uncorrected timing delta."""
+    if len(hw) != len(emu):
+        raise ValueError("incomplete comparison window")
+    clips, onsets = [], []
+    for label, raw, gain in (("hardware", hw, 1.0), ("firmware", emu, GAIN)):
+        try:
+            samples, onset = attack_samples(raw[:RATE // 2 * FRAME_WIDTH], calibration_gain=gain)
+        except MissingAttack as error:
+            return dict(unresolved=label, reason=str(error))
+        clips.append(samples[onset - ALIGNMENT:onset - ALIGNMENT + CLIP_FRAMES])
+        onsets.append(onset)
+    shift, attack, second, _ = ReferenceAudio([clips[0]]).compare(clips[1], exhaustive=True)
+    offset = onsets[1] - float(shift[0])
+    reference = aligned(hw, 1.0, onsets[0])
+    playback = aligned(emu, GAIN, offset)
+    count = min(len(reference), len(playback))
+    if count <= gate:
+        return dict(unresolved="window", reason="aligned recording ends before release")
+    errors = pad_strike_errors(reference[:count], playback[:count], gate)
+    note = [v for v in errors["note_db"] if v is not None]
+    blocks = [(v, block["start_frame"]) for block in errors["blocks"] for v in block["error_db"]
+              if v is not None]
+    if not note or not blocks:
+        return dict(unresolved="window", reason="inaudible comparison")
+    tail, frame = max(blocks)
+    first = errors["octaves"][0]
+    gain = [a - b for a, b in zip(first["firmware_rms_dbfs"], first["hardware_rms_dbfs"], strict=True)]
+    return dict(note_db=max(note), tail_db=tail, worst_frame=frame, attack_gain_db=gain,
+                band_db=max(max(w["error_db"]) for w in errors["octaves"]),
+                attack=float(attack[0]), second=None if np.isnan(second[0]) else float(second[0]),
+                raw_delta_ms=1000 * (offset - onsets[0]) / RATE, frames=count)
+
+
+def score(path, takes, directory, stop):
+    render = read(directory / "render.json")
+    wav = directory / "audio.wav"
+    expected = dict(core_rate_hz=CORE_RATE, sample_rate_hz=RATE, first_word_cycle=FIRST_WORD,
+                    native_frame_cycles=FRAME_CYCLES, unpaired_final_words=0, clipped_samples=0,
+                    native_frames=(stop - FIRST_WORD + FRAME_CYCLES - 1) // FRAME_CYCLES,
+                    gain_db=0, swap_channels=False, invert=False, resampler="best", wav_sha256=file_hash(wav))
+    if any(render[k] != v for k, v in expected.items()):
+        raise ValueError("inconsistent or incomplete SPORT render")
+    results = []
+    with wave.open(str(wav), "rb") as audio:
+        if audio.getparams()[:4] != (2, 3, RATE, render["frames"]):
+            raise ValueError("unexpected SPORT WAV format")
+        for t in takes:
+            first = round((t["cycle"] - FIRST_WORD) * RATE / CORE_RATE)
+            count = t["window_frames"] + PRE_ROLL
+            audio.setpos(first - PRE_ROLL)
+            with wave.open(str(path.parent / t["file"]), "rb") as clip:
+                hw = clip.readframes(count)
+            row = {k: t[k] for k in (*FIELDS, "sha256")}
+            row.update(screen(hw, audio.readframes(count), t["note_off_frame"] - t["midi_frame"]))
+            results.append(row)
+    return results
+
+
+def summarize(rows):
+    """Keep unmeasurable and missing strikes in the denominator."""
+    required = set(targets(range(100), VELOCITIES))
+    seen = set()
+    programs = [dict(program=p, missing=len(required) // 100, unresolved=0, measured=0, within_limits=0,
+                     note_failures=0, tail_failures=0, band_failures=0) for p in range(100)]
+    for row in rows:
+        identity = key(row)
+        if identity not in required or row["sha256"] in seen:
+            raise ValueError("unexpected or duplicated result")
+        required.remove(identity)
+        seen.add(row["sha256"])
+        counts = programs[row["program"]]
+        counts["missing"] -= 1
+        if "unresolved" in row:
+            counts["unresolved"] += 1
+            continue
+        counts["measured"] += 1
+        passed = True
+        for metric, limit in (("note", .5), ("tail", 1.), ("band", 1.5)):
+            error = row[metric + "_db"]
+            if not np.isfinite(error) or error < 0:
+                raise ValueError("invalid error measurement")
+            if error > limit:
+                counts[metric + "_failures"] += 1
+                passed = False
+        counts["within_limits"] += int(passed)
+    totals = {k: sum(p[k] for p in programs) for k in programs[0] if k != "program"}
+    return dict(totals=totals, programs=programs)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("prepare", "score"))
+    parser.add_argument("stock", type=Path, help="Complete preset_coverage.py report")
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--prior-program", type=int, help="Diagnostic only. Preselect a drum kit on channel 10")
+    args = parser.parse_args()
+    sessions = grouped(read(args.stock)["recordings"])
+    if len({p.parents[1].name for p in sessions}) != len(sessions):
+        parser.error("ambiguous capture directory names")
+    rows = []
+    for path, receipts in sessions.items():
+        directory = args.directory / path.parents[1].name
+        wire, stop, takes = session(path, receipts, prior_program=args.prior_program)
+        events = directory / "events.txt"
+        if args.mode == "prepare":
+            directory.mkdir(parents=True, exist_ok=True)
+            with events.open("x") as stream:
+                stream.write(wire)
+            print(directory, stop)
+        else:
+            if events.read_text() != wire:
+                raise ValueError(f"changed firmware MIDI sequence in {directory}")
+            rows.extend(score(path, takes, directory, stop))
+    if args.mode == "score":
+        print(json.dumps(dict(**summarize(rows), prior_program=args.prior_program, rows=rows), indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -9798,3 +9798,171 @@ data against the original raw captures. All were usable with
 zero XRuns and dropped MIDI events at 44.1 kHz and 512 frames.
 Each batch restored 64 frames, four routes and gains 28/28.
 The firmware replays had no clipped samples or unpaired words.
+
+### Screening complete stock sessions (#516)
+
+Use `preset_coverage.py` with the capture root and default grid.
+Pass its JSON to `stock_replay.py prepare STOCK DIRECTORY` to
+generate one firmware MIDI stream per original session. Keep
+the entire session including unselected events. The output
+lists each directory and its stop cycle. For each directory
+run the original 1.02 firmware with the same aligned sound ROM,
+`--midi-in DIRECTORY/events.txt`, the printed `--stop-cycle`
+and `--sport-out DIRECTORY/sport.txt`. Use that session's
+directory for each path. Render with the defaults of
+`render_sport.py` to `audio.wav` and save its JSON as
+`render.json` there. Keep separate directories for different
+images. Verify the ROM and executable hashes in the run log
+before comparing. The SPORT trace alone cannot identify the
+input ROM.
+
+Use `stock_replay.py score STOCK DIRECTORY` to compare the
+selected strikes to OCTA-CAPTURE 5/6. Verify original raw
+samples, extracted clips, MIDI selection, period, sensitivities
+and the full rendered frame count. Apply inverted polarity and
++12 dB in floating point. Use one common stereo alignment from
+the attack for the entire note, the causal 20 Hz high-pass,
+50 ms blocks split at release including the last partial block,
+and the two 60 ms dominant octave windows. Keep the raw timing
+difference. An inaudible second correlation window supplies no
+shape evidence. Count missing and unresolved rows separately.
+The three level and spectrum checks do not establish pitch,
+timing, independent holdout provenance or LIVE compliance.
+
+The baseline for image `11e9f424` contains 8,100 distinct
+selected strikes in 313 sessions spanning 21,233 seconds.
+All selected clips match their source frames. The 44.1 kHz
+recordings include 6,854 selected takes at 512 frames, 1,244
+at 1,024 and two at 64. Both preamps were at 28 throughout.
+
+#### Separating routing and kit gain
+
+Run `stock_routes.py STOCK CAPTURES` to match each velocity-80
+take to an unedited pad with all three effects disabled. Verify
+the bypass writes after kit selection, both raw recordings and
+the note schedules. The 2,700 bypass strikes span 163 sessions.
+With effects enabled, first-window gain rises by at least 2 dB
+on 1,200/1,200 drum strikes, 300/300 bass strikes and 851/1,200
+percussion strikes. This is a routing diagnostic. Differences
+in waveform, reverb and attack detection can also affect gain.
+Avoid deriving an EQ curve from these ratios alone.
+
+In 70 programs all percussion pads exceed that threshold.
+In 28 programs all twelve stay within 0.5 dB with attack
+correlation at least 0.985. On 48 this holds for eleven pads.
+Pad 12 needs another check (−0.633 dB, correlation 0.846).
+In 52 only percussion pad 11 stays near unity (+0.025 dB,
+correlation 0.99983).
+
+Use `kit_effects.py plan DIRECTORY MODE` for each of `eq`,
+`chain` and `dry`. The schedule puts multisample 191 on drum
+pad 1, keeps the kit master gain, routes through the EQ bus
+and disables reverb. It resets the kit between probes. Compare
+the three extracted manifests in that order with
+`kit_effects.py compare`. Each kit's compressor comparison
+uses that kit's own EQ-only reference. Relative correlations
+against 42, 45 and 63 test existing EQ candidates on the same
+broadband input. A single input cannot establish the entire
+compressor response.
+
+The initial eight-kit run used 00, 01, 02, 03, 42, 45, 63
+and 65. All 24 strikes were usable. The compressor raises
+the first 60 ms by 9.010 dB in 42 and 7.996–8.004 dB in the
+others. For 00, 01 and 02, both EQ-only windows correlate
+above 0.999 with 45. For 03 neither window reaches 0.985
+against any of the three references.
+
+#### Effect state at program selection
+
+Build an experimental image from `11e9f424`. Select EQ/compressor
+record 2 in the drum/percussion headers of 00, 01 and 02.
+Set `mix_eq` to 1 on every drum pad and bass pad of those
+programs and on the percussion pads of 01 only. Leave bass
+headers unchanged. The aligned image has SHA-256
+`9ca0b1058c734fd627fce5b615ec4ed2faf3c1fb1206a8a19d8d44fe2148d89a`.
+With the original MIDI streams the three velocity-112 sessions
+produce exactly the baseline SPORT trace hashes. Their 75
+selected strikes yield 19 note RMS passes, 16 dominant octave
+passes and zero tail passes.
+
+In a separate diagnostic use `--prior-program 10` for both
+preparation and scoring. This selects a different drum kit
+before the session while preserving all recorded note times.
+The firmware then passes 56 note RMS, 57 dominant octave and
+nine tail checks. Eight strikes pass all three checks. Program
+02 drum note RMS median error drops from 9.406 to 0.191 dB
+over nine strikes. The three bass notes on 02 pass all three
+checks. Bass on 00 and 01 still has median note RMS errors
+of 9.569 and 8.753 dB. Keep the original schedule as baseline.
+
+Isolate 02 drum pad 1 by keeping the first eight events of its
+velocity-112 session and rendering through five seconds plus
+the firmware lead. Reversing the order of channel 1 and 10
+selection or omitting the channel 1 change leaves the 11.271 dB
+note RMS error unchanged. Setting the bass header selector to
+2 also leaves that error unchanged. With prior program 10 or
+42, the note RMS error is 0.008 dB and tail error is 3.132 dB.
+Changing only 02 in the baseline image, leaving 00 and 01
+untouched, reproduces the improvement without a prior change.
+Selecting 10 without changing the baseline ROM does not.
+Investigate effect initialization when the destination and
+startup kits share the same effect preset. Do not inject extra
+program changes into normal playback.
+
+The accepted full sweep contains 300 distinct strikes across
+the 100 programs. Discard two earlier EQ takes of the whole
+sequence with seven and three XRuns. The three accepted 212 s
+sessions at 512 frames have zero XRuns or lost events. Use
+`kit_effects.py compare` and check both windows of each dry
+strike against program 00. Minimum correlations are 0.99898
+and 0.99909 or higher. For each program compare the measured
+dry gain with 20 log10 of its reconstructed drum master gain
+divided by that of program 00 using the firmware level table.
+Median absolute error is below 0.001 dB and maximum below
+0.009 dB. This verifies relative drum master levels on this
+probe. It does not test pad-specific levels or bass gain.
+
+#### Hall and decay checks on 02
+
+Use the #516 change on 02 alone (image `8dae4709`). Reload
+00 then 02 on channel 10 and capture drum pads 1–9 in order
+at 112 with a 250 ms gate and 3,000 ms windows. Compare stock,
+property 1 set to zero and a fresh stock reload. Replay the
+same schedules with firmware 1.02. Both stock runs have one
+note RMS failure, one dominant octave failure and nine tail
+failures. Without reverb all nine pass the octave check. Pad
+5 also passes the tail check. Eight tail failures remain.
+
+On 02 only, change drum pads 3 and 6–9 from decay 0 to 99.
+Replay the same reverb-off schedule with image `673ccc78`.
+All nine now meet the note and octave limits, but eight tail
+failures remain. In the worst 50 ms blocks on pads 3, 7 and
+8 the stronger hardware channel is still at −70.3, −63.1
+and −68.5 dBFS respectively. Both firmware channels have
+already fallen below −126 dBFS. These comparisons identify
+truncated or mismatched sources for further measurement.
+
+#### Checking the effect candidates
+
+For image `f11c6855` replay the common 191 probe through
+firmware 1.02. Use the unmodified hardware event files,
+including the temporary sound selection. These recordings
+also contribute to the effect fit, so keep them out of the
+independent acceptance set. On the eleven EQ-only reference
+kits, all note RMS and octave errors are below 0.375 and
+0.590 dB respectively. Nine pass the tail check. On 13 and
+81 the largest block errors are 6.631 and 5.231 dB.
+
+On the eight pilot programs all EQ-only comparisons pass.
+With compression restored all eight still pass note RMS and
+octave limits. Each fails the tail limit in the first 50 ms
+block after Note Off with errors of 2.797–6.923 dB. Compare
+input level and gate length separately before attributing
+these release-window differences to compressor parameters.
+
+For `427a9952` compare percussion pad 12 on 48 and pad 11
+on 52 with `pad_effects.py plan`. Use velocity 112, gate
+350 ms and window 2,300 ms. Replay stock, reverb disabled
+and all effects bypassed. All six pass note RMS, tail and
+dominant octave with errors below 0.196, 0.607 and 0.437 dB.
+This leaves the low correlation on 48 at velocity 80 open.
