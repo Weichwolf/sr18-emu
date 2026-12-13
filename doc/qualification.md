@@ -15654,6 +15654,18 @@ A local build with 16-instruction native blocks
 produces the same 290,107 PCM frames as the standard
 96-instruction build on that strike.
 
+Repeat the isolated comparison at sensitivity 54
+and normalize both paths to sensitivity 28. On
+program 03 drum pad 5, the 1,150–1,200 ms window
+with EQ alone measures about −98 dBFS on the
+hardware and −83.2/−81.9 dBFS left/right in the
+emulator. Its excess is present below the normal
+−80 dBFS comparison threshold. With makeup 8,
+the firmware left channel crosses that threshold
+at −79.9 dBFS. The hardware stays near −98 dBFS
+and the firmware dry comparison is below −200 dBFS
+in the same window.
+
 ### Shared sounds in Rock02
 
 The complete 81-strike factory comparison for program
@@ -15703,6 +15715,21 @@ image `ab6dda4a` applies the three replacements to
 fit for `S306V112` providing room. The standard
 selection grid is identical.
 
+On the same nine strikes, the control passes the
+six on programs 54 and 64 and misses all three on
+program 55. Their stock tail errors are 52.232
+to 57.229 dB. The trial brings all three below
+0.238 dB.
+
+Complete the four other factory assignments with
+12 fresh stock strikes and repeat the storage-control
+strike on program 48. On `ab6dda4a`, ten of the
+twelve new sound-277 strikes pass. At velocity 112,
+programs 70 and 74 still exceed the tail limit by
+0.907 and 1.163 dB. Their largest errors are on
+the right channel in the 2,200–2,250 ms block.
+The program 48 strike also passes.
+
 Trial `1ecf0d2a` also fits the long dry recordings
 of sound 270 into `IL`, `IM` and `IN` at
 4,450 Hz. Below −80 dBFS, all three recordings
@@ -15710,6 +15737,18 @@ retain a coherent tail beyond the PCM endpoints
 on `282bd11c`. The three splice correlations
 exceed 0.99996 and the packed endpoints are zero.
 The trial preserves all 8,100 standard selections.
+On the independent velocity-112 Rock02 takes,
+both affected pads pass with their stock effects
+and with the effects bypassed. The stock tail
+errors fall from 30.155 and 22.505 dB to 0.093
+and 0.086 dB. The same three PCM extensions
+also fit on the isolated `282bd11c` line in
+`71ca8dd6`, using the verified storage refit
+for `S557V112` to recover the additional space.
+The combined image changes the six tail records
+and the two storage refits. All packed program
+headers, pad bytes, effect bytes and 8,100
+standard selections compare exactly to `282bd11c`.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
