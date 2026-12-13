@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Compare two indexed dry sounds across repeated velocities and complete stereo tails."""
+"""Compare indexed dry sounds across repeated velocities and complete stereo tails."""
 
 import argparse
 from itertools import combinations
@@ -45,9 +45,42 @@ def tail_metrics(first, second, shift):
     return dict(correlation=correlations, max_block_db=float(np.max(abs(errors))))
 
 
-def compare(path, indices, velocities, gate_ms, window_ms, repeats):
-    if len(indices) != 2 or len(set(indices)) != 2 or repeats < 2 or len(set(velocities)) != len(velocities):
-        raise ValueError("expected two distinct IDs, distinct velocities and at least two repeats")
+def relative_gains(indices, levels, gains):
+    """Return predicted linear gains for the proposed firmware layer levels."""
+    if levels is None and gains is None:
+        return dict.fromkeys(indices, 1)
+    if (levels is None or gains is None or len(levels) != len(indices)
+            or any(type(level) is not int or not 1 <= level <= 99 for level in levels)):
+        raise ValueError("expected one nonzero layer level per sound and a firmware table")
+    if (len(gains) != 100 or gains[0] != 0 or any(type(g) is not int for g in gains)
+            or any(a >= b for a, b in zip(gains, gains[1:]))):
+        raise ValueError("invalid layer gain table")
+    return {index: gains[level] for index, level in zip(indices, levels, strict=True)}
+
+
+def compare_strikes(first, second, predicted_ratio=None):
+    """Compare at a fixed gain ratio without fitting either recording to the other."""
+    a, x = first
+    b, y = second
+    score = measure(ReferenceAudio([a]), b)
+    if predicted_ratio is not None:
+        if not np.isfinite(predicted_ratio) or predicted_ratio <= 0:
+            raise ValueError("expected a positive gain ratio")
+        score["expected_db"] = float(20 * np.log10(predicted_ratio))
+        score["residual_db"] = score["gain_db"] - score["expected_db"]
+        # Attenuate only the louder prediction to avoid boosting the noise floor.
+        if predicted_ratio > 1:
+            y = y / predicted_ratio
+        else:
+            x = x * predicted_ratio
+    return score | tail_metrics(x, y, score["shift_frames"])
+
+
+def compare(path, indices, velocities, gate_ms, window_ms, repeats, *, levels=None, gains=None):
+    if (len(indices) < 2 or len(set(indices)) != len(indices) or repeats < 2
+            or not velocities or len(set(velocities)) != len(velocities)):
+        raise ValueError("expected distinct IDs, distinct velocities and at least two repeats")
+    factors = relative_gains(indices, levels, gains)
     manifest = verified_capture(path, "dry")
     folder = path.parents[1]
     events, plan = acquisition(indices, "drum", 1, 10, 36, 0, velocities, window_ms, gate_ms,
@@ -74,22 +107,30 @@ def compare(path, indices, velocities, gate_ms, window_ms, repeats):
     for velocity in velocities:
         keys = [key for key in clips if key[0] == velocity]
         for left, right in combinations(keys, 2):
-            a, x = clips[left]
-            b, y = clips[right]
-            score = measure(ReferenceAudio([a]), b)
-            results.append(dict(velocity=velocity, left=left[1:], right=right[1:], **score,
-                                **tail_metrics(x, y, score["shift_frames"])))
+            ratio = factors[right[1]] / factors[left[1]] if levels is not None else None
+            score = compare_strikes(clips[left], clips[right], ratio)
+            results.append(dict(velocity=velocity, left=left[1:], right=right[1:], **score))
     return results
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
-    parser.add_argument("indices", type=int, nargs=2)
+    parser.add_argument("indices", type=int, nargs="+")
+    parser.add_argument("--levels", type=int, nargs="+", help="Proposed layer level per ID in capture order")
+    parser.add_argument("--firmware", type=Path, help="Read the layer gain table from this local v1.02 loader")
     parser.add_argument("--velocities", type=int, nargs="+", default=[48, 80, 112])
     parser.add_argument("--gate-ms", type=int, default=4000)
     parser.add_argument("--window-ms", type=int, default=5100)
     parser.add_argument("--repeats", type=int, default=2)
     args = parser.parse_args()
+    if bool(args.levels) != bool(args.firmware):
+        parser.error("--levels and --firmware must be provided together")
+    gains = None
+    if args.firmware:
+        from fit_kit_levels import level_table
+
+        gains = level_table(args.firmware.read_bytes())
     print(json.dumps(compare(args.manifest, args.indices, args.velocities, args.gate_ms,
-                             args.window_ms, args.repeats), indent=2, allow_nan=False))
+                             args.window_ms, args.repeats, levels=args.levels, gains=gains),
+                     indent=2, allow_nan=False))
