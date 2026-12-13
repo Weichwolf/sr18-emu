@@ -11632,3 +11632,65 @@ These rechecks inform development and require fresh holdouts.
 The normalized image retains all six program 40 bypass passes
 at keys 43, 52 and 60 and velocities 64 and 96. The largest
 tail error on the changed key 43 is 0.4641 dB.
+
+### Lead-in and measured release of 487 and 488 (#516)
+
+After aligning attacks, the untrimmed samples lose energy in the
+first 50 ms after Note Off. A quiet lead-in consumes part of the
+gate. Compare three builds of the normalized bank above with the
+same firmware, MIDI schedule and hardware take for each gate.
+The 250 ms series uses velocities 47, 55, 60, 82, 99, 104, 121,
+125 and 127 on 413, 487 and 488. All 27 hardware strikes were
+usable, with zero XRuns and zero dropped MIDI events. The nine
+413 strikes per series serve as unchanged controls.
+
+| Normalized build | 300 ms passes | Worst tail dB | 250 ms passes | Worst tail dB |
+| --- | ---: | ---: | ---: | ---: |
+| Original lead-in | 19/27 | 21.776 | 10/27 | 23.529 |
+| --trim threshold | 26/27 | 1.396 | 17/27 | 1.737 |
+| --trim crossing | 27/27 | 0.756 | 27/27 | 0.906 |
+
+The threshold version keeps one zero frame ahead of the first
+sample above 1% of peak magnitude. On the four low-rate records,
+a small precursor precedes a sign change into the main attack.
+For --trim crossing, move the initial zero to that sign change
+if the precursor is at most 3% of peak, the next frame exceeds
+3% and a source frame spans more than 0.125 ms. This removes
+26, 26, 30 and 25 frames from OF, OG, OH and OI respectively.
+Both variants remove 115 and 113 frames from D487H and D488H.
+The 4,450, 5,200 and 20,000 Hz rates describe reconstructed PCM.
+All comparisons use 44,100 Hz stereo audio.
+
+The crossing image built with drum_switch_bank.py --normalize
+--trim crossing has SHA-256
+`df4ea1edda373dd915baff4b97abb0779085baf9924763f9b521d2e5672c1ce5`.
+Both series informed the choice of cut and count as development
+measurements.
+
+Compared with the normalized image, 979 of 985 packed records
+are byte-identical. For the six changed records, all frames
+after the new first zero match the original suffix byte for
+byte. All six endpoints are zero at both ends. The shorter
+records save 335 mono frames.
+
+After fixing the crossing image, record two strikes per voice
+and velocity at 46, 54, 59, 84, 98, 105, 122 and 126 with a
+200 ms gate. All 32 takes were usable with zero XRuns and zero
+dropped MIDI events. The capture hashes are disjoint from the
+source strikes, switch survey and both development series.
+Program 00 dry pad 1 passes 16/16 on 487 and 14/16 on 488.
+Maximum note and band errors are 0.042 and 0.018 dB rounded
+up. Both misses are in the first 50 ms after Note Off.
+
+| 488 velocity | Repeat | Hardware right dBFS | Firmware right dBFS | Worst channel error dB |
+| --- | ---: | ---: | ---: | ---: |
+| 59 | 1 | −78.618 | −79.476 | 0.866 |
+| 59 | 2 | −75.080 | −78.832 | 3.751 |
+| 126 | 1 | −75.578 | −71.644 | 3.934 |
+| 126 | 2 | −71.956 | −71.625 | 0.342 |
+
+The hardware block varies by over 3.5 dB within each pair.
+The direction of the discrepancy changes across velocities.
+Keep both failures in the result. These measurements alone
+cannot distinguish MIDI timing variation from variation in
+the release envelope.

@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import wave
 
+import numpy as np
+
 from capture_audio import file_hash
 from drum_switches import measure, strikes
 from drum_velocity import VELOCITIES, assign_ranges
@@ -44,7 +46,55 @@ def normalize_refits(plan):
     return names
 
 
-def build(baseline, firmware, training, output, folders, normalize=False):
+def attack_start(pcm, rate, *, crossing=False):
+    """Keep one zero frame ahead of the first attack above −40 dB."""
+    level = np.abs(pcm.astype(np.int32))
+    active = np.flatnonzero(level * 100 > level.max())
+    if not active.size or not active[0] or active[0] > rate * .010:
+        raise ValueError("expected a short quiet lead-in before the attack")
+    first = int(active[0])
+    # At coarse rates one frame exceeds the packer's 0.125 ms edge window.
+    # Prefer a sign change into the main impulse over a small precursor.
+    if (crossing and rate < 8000 and first + 1 < len(pcm)
+            and level[first] * 100 <= level.max() * 3 < level[first + 1] * 100
+            and np.sign(pcm[first]) != np.sign(pcm[first + 1])):
+        return first
+    return first - 1
+
+
+def trim_attacks(plan, directory, output, mode):
+    offsets = {}
+    for sample in plan["samples"]:
+        name = sample["name"]
+        if name not in {"OF", "OG", "OH", "OI", "D487H", "D488H"}:
+            continue
+        path = Path(sample["wav"])
+        if not path.is_absolute():
+            path = directory / path
+        if file_hash(path) != sample["sha256"] or "loop_frame" in sample:
+            raise ValueError("expected the original one-shot recording")
+        with wave.open(str(path), "rb") as stream:
+            frames = stream.getnframes()
+            if (stream.getnchannels() != 1 or stream.getsampwidth() != 2
+                    or sample["frames"] != [0, frames]):
+                raise ValueError("expected a complete mono PCM16 anchor")
+            pcm = np.frombuffer(stream.readframes(frames), dtype="<i2")
+            rate = stream.getframerate()
+            offsets[name] = attack_start(pcm, rate, crossing=mode == "crossing")
+        # Avoid fading the first active frame when aligning the ROM edges.
+        trimmed = pcm[offsets[name]:].copy()
+        trimmed[0] = 0
+        target = output / (name + "-attack.wav")
+        with wave.open(str(target), "wb") as stream:
+            stream.setparams((1, 2, rate, len(trimmed), "NONE", "not compressed"))
+            stream.writeframes(trimmed.tobytes())
+        sample.update(wav=str(target.resolve()), frames=[0, len(trimmed)], sha256=file_hash(target))
+    if len(offsets) != 6:
+        raise ValueError("missing 487 or 488 attack")
+    return offsets
+
+
+def build(baseline, firmware, training, output, folders, normalize=False, trim=None):
     plan = read(baseline / "rom-plan.json")
     coverage = read(baseline / "coverage.json")
     original = (baseline / "pads.rom").read_bytes()
@@ -86,6 +136,8 @@ def build(baseline, firmware, training, output, folders, normalize=False):
         plan["samples"].append(dict(name=name, wav=str(wav.resolve()), frames=[0, len(pcm)],
                                     sha256=file_hash(wav), source_gain_db=-5.200579569706381))
     plan = assign_ranges(plan, assignments)
+    offsets = trim_attacks(plan, baseline, pcm_dir, trim) if trim else {}
+    changes.update(offsets.keys() - set(HARD.values()))
     image, updated, rebuilt = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     before = sample_records(original, inventory)
     after = sample_records(image, updated)
@@ -99,7 +151,8 @@ def build(baseline, firmware, training, output, folders, normalize=False):
     if reduction["name"] != "B601N043" or reduction["rms_error_pcm16"] > 2:
         raise ValueError("unexpected stereo loss")
     write_bank(plan, baseline, output, image, rebuilt)
-    return dict(rom_sha256=rebuilt["rom_sha256"], sources=sources, reduction=reduction, switches=reports)
+    return dict(rom_sha256=rebuilt["rom_sha256"], sources=sources, reduction=reduction,
+                switches=reports, trimmed_frames=offsets)
 
 
 if __name__ == "__main__":
@@ -107,5 +160,7 @@ if __name__ == "__main__":
     for name in ("baseline", "firmware", "training", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--normalize", action="store_true", help="Apply the level 84 to 98 correction to OF and OG")
+    parser.add_argument("--trim", choices=("threshold", "crossing"),
+                        help="Remove quiet lead-in on drums 487 and 488")
     parser.add_argument("folders", type=Path, nargs="+")
     print(json.dumps(build(**vars(parser.parse_args())), indent=2, allow_nan=False))

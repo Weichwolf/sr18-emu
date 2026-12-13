@@ -3,12 +3,32 @@ import unittest
 
 import numpy as np
 
-from drum_switch_bank import resolved_targets
+from drum_switch_bank import attack_start, resolved_targets
 from drum_switches import boundaries, classify
 from match_preset_audio import CLIP_FRAMES
 
 
 class DrumSwitchTest(unittest.TestCase):
+    def test_attack_threshold(self):
+        pcm = np.array([0, 5, -327, 328, -32768, 0], dtype="<i2")
+        self.assertEqual(attack_start(pcm, 5200), 2)
+        self.assertEqual(attack_start(np.array([0, -10, 1000, 0]), 4450), 1)
+
+    def test_reject_unexpected_lead_in(self):
+        for pcm in (np.zeros(8), np.array([300, 0]), np.r_[np.zeros(101), 100]):
+            with self.assertRaises(ValueError):
+                attack_start(pcm, 10000)
+
+    def test_coarse_attack_crossing(self):
+        pcm = np.array([0, 0, 30, -200, -1000, 0], dtype="<i2")
+        self.assertEqual(attack_start(pcm, 4450), 1)
+        self.assertEqual(attack_start(pcm, 4450, crossing=True), 2)
+        self.assertEqual(attack_start(-pcm, 5200, crossing=True), 2)
+        self.assertEqual(attack_start(pcm, 20000, crossing=True), 1)
+        for precursor in (31, -30):
+            pcm[2] = precursor
+            self.assertEqual(attack_start(pcm, 4450, crossing=True), 1)
+
     def test_bracketed(self):
         matches = {20: "x", 87: "x", 88: "y", 127: "y"}
         self.assertEqual(boundaries(matches), [(1, "x"), (88, "y")])
