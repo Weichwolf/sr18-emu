@@ -14321,6 +14321,176 @@ The highest note, tail and band errors on the complete
 22, 39, 47, 74 and 83 still need a longer PCM fit and stock
 replay.
 
+#### Program 39 drum pad 6 and the audibility of quiet tails
+
+Record two held dry strikes each at velocities 48, 80 and 112
+for indices 246 and 349, at preamp indices 80 and 64
+respectively. All twelve capture windows are usable and come
+from runs with zero XRuns and no dropped MIDI events. The
+automatic onset falls 17 ms early on one index 246 velocity-48
+take. The index 349 velocity-48 pair also falls below the
+repeat alignment criterion. Exclude both velocity-48 pairs
+from fitting. Index 246's velocity-80 and -112 waveforms agree
+on the first two aligned comparison windows at correlations
+of 0.99969 and 0.99967, with the level ratio matching the
+velocity ratio within 0.002 dB. Index 349's velocity-112
+attack and second window differ from its velocity-80 waveform.
+
+Align the four usable index 246 strikes at velocities 80 and
+112 to the original dry anchor before fitting the longer PCM.
+The new HY at 28,900 Hz has 26,589 frames, with the first
+12,427 frames identical to the baseline. The overlap
+correlates at 0.99934. The larger record costs 17,568 bytes.
+Trial `cfe4b32b` first recovers 18,200 bytes by resampling the
+stereo E7 and E8 records to 23,400 Hz and Es to 20,800 Hz.
+The three records were previously stored at 26,000 Hz. They
+retain their routing and both stereo channels. `a41bad26`
+adds the longer HY and changes Decay from 0 to 99 on program
+39 drum pad 6. It leaves 1,128 bytes free.
+
+Replay twenty independent stock strikes through the baseline
+and trial at 44.1 kHz. All seventeen comparisons of the
+resampled records retain their original pass or fail
+classification. Fourteen strikes pass across programs 03,
+09, 54 and 68. The three remaining resampled strikes miss
+the decay limit on program 09 drum pad 2. On program 39 drum
+pad 6, all three note errors improve from 0.860–0.868 dB to
+0.156–0.163 dB. Their stock tails still exceed the limit.
+
+Record another velocity-80 strike with factory effects, with
+only reverb off, and with all master effects off. The trial
+passes with all master effects off at 0.224 dB note, 0.249 dB
+tail and 0.157 dB band error. At 1,000–1,050 ms, the hardware
+left channel measures −77.21 dBFS stock, −77.20 dBFS with
+reverb off and −88.20 dBFS with all effects off. With stock
+processing, the firmware reaches the end of its direct sample
+at about 920 ms and measures −123.97 dBFS in that block. The
+EQ and compressor chain raises the early hardware signal by
+about 12.6 dB. This makes part of the direct tail that falls
+below the dry scoring floor audible in the factory kit.
+
+Record eight further held velocity-112 strikes with pad level
+97 and preamp sensitivity 74 on both inputs. Their peaks stay
+below −3.9 dBFS. The capture has zero XRuns and no dropped
+events. Normalize the repeats to the original anchor and fit
+34,970 frames of HY at 28,900 Hz. The overlap correlates at
+0.99940, the first 12,427 frames still match the baseline, and
+both ends are zero.
+
+Compare the archived velocity-112 dry takes for indices 310
+and 311 and for indices 263 and 308. The first-window
+correlations exceed 0.99999. Their largest absolute RMS
+differences in 50 ms blocks above −80 dBFS are 0.071 and
+0.221 dB. In `e4de64e1`, use Jm for the former Jp layer and
+I7 for the former Jg layer. This changes two selections in
+the standard factory grid, both velocity 112 on drum pad 7
+in programs 93 and 94. The resulting full bank leaves 5,182
+bytes free with the longer HY. Other packed records carry
+over byte for byte.
+
+Replay five new stock strikes at 44.1 kHz, with zero capture
+XRuns or dropped MIDI events. Program 39 drum pad 6 passes
+at velocities 48, 80 and 112. Its tail errors drop from
+41.406, 83.730 and 109.038 dB to 0.171, 0.204 and 0.274 dB.
+Its largest note and band errors are 0.163 and 0.148 dB. The
+two pad 7 strikes remain outside the limits. On program 93
+the note error rises by 0.010 dB and the tail error falls
+from 145.241 to 138.650 dB. On program 94 the tail error rises
+from 59.585 to 59.926 dB. The shared records still require
+qualification of the full decays on those pads.
+
+#### Programs 93 and 94 drum pad 7
+
+Compare 250 ms and 2,100 ms hardware gates at velocity 112
+with the master effects bypassed. The four captures are
+usable with zero XRuns and no dropped MIDI events. Each
+short strike sustains like its held counterpart, with
+maximum decay errors of 0.098 dB in program 93 and 0.116 dB
+in program 94. `fca6e2f6` changes only the two Decay bytes
+from 0 to 99. On the earlier independent stock schedule,
+the note errors improve to 0.884 and 0.161 dB. The tails
+still exceed the limit by more than 36 dB on both strikes.
+The original hardware is audible through 1,350 ms in
+program 93 and 1,400 ms in program 94. With effects bypassed,
+the last scored block ends at 1,250 ms in both programs.
+
+Record three more held velocity-112 dry strikes for each of
+indices 310 and 263 at preamp sensitivity 60. All six are
+usable, with zero XRuns and no dropped MIDI events. The
+longer Jm and I7 records in `6629841f` have 6,426 and 6,431
+mono frames at 4,450 Hz. They retain their first 3,471 and
+4,005 frames respectively. Both end at zero, and the full
+bank has 228 bytes free. The independent bypass strikes now
+pass both programs, with at most 0.274 dB note, 0.439 dB
+tail and 0.010 dB band error. With the stock effects, the
+tail errors drop to 1.348 and 1.095 dB. Program 93 retains
+0.884 dB note error. Its largest block error is during the
+first 50 ms, while the largest block error in program 94
+is at 1,350–1,400 ms.
+
+The signed dry attack errors are about −0.42 dB on both
+pads. A single level step in the measured firmware table
+adds 0.362 dB. `662fbb7c` changes only program 93 pad 7
+from level 83 to 84 and program 94 pad 7 from 86 to 87.
+The bypassed note errors fall below 0.096 dB, with tail
+errors at or below 0.511 dB. The separate velocity-112 stock
+take from program 94 now passes with 0.207 dB note,
+0.970 dB tail and 0.365 dB band error. Program 93 passes
+tail and band at 0.986 and 0.368 dB. Its note error with
+the factory effects exceeds the 0.500 dB limit by 0.022 dB.
+
+#### Program 09 drum pad 2
+
+With the master effects bypassed, its velocity-80 short and
+held hardware strikes agree within 0.086 dB in the scored
+decay blocks. Change only its Decay byte from 0 to 99.
+`fd528d8d` passes all three independent stock
+strikes at velocities 48, 80 and 112. The largest tail error
+on this pad falls from 18.994 to 0.378 dB. The note and band
+errors peak at 0.072 and 0.022 dB, respectively.
+
+#### Index 349 at distinct velocities
+
+Align the two longer dry velocity-80 takes to the original
+anchor. The 31,600 Hz Ku extension keeps 30,810 frames
+bit-identical through the start of the splice. The overlap
+correlates at 0.99525. The replacement holds 60,988 frames
+and adds 41,958 bytes. The other layer, Kv, retains its
+previous 28,029 frames at 16,200 Hz.
+
+Use `0d349cb9` as an isolated replay fixture for programs 22,
+47, 74 and 83, with Decay 99 on their drum pad 10. The
+fixture makes room by shortening M2, which the replay never
+selects. All twelve fresh stock strikes at velocities 48,
+80 and 112 are usable, with zero XRuns and no dropped events.
+The largest note and tail errors fall from 2.674 and 167.44
+dB to 0.870 and 139.63 dB. Every strike still exceeds the
+tail limit. At velocities 48 and 80, three kits also miss the
+band limit, reaching 2.17 dB. The hardware remains audible
+past 2 s on the lower layer in program 47 and past 2.5 s on
+the upper layer in program 74. Fit both longer layers and
+check the factory processing before selecting the full-bank
+packing.
+
+Record three more held dry takes per layer with pad level
+97 and preamp sensitivity 60. All six are usable with zero
+XRuns and no dropped events. The longer fits retain the first
+30,810 Ku frames and 23,166 Kv frames. Their overlaps
+correlate at 0.99653 and 0.99820 respectively. Ku now has
+71,891 frames at 31,600 Hz and Kv has 43,336 frames at
+16,200 Hz. Both end at zero. Together they require 94,378
+more bytes than the current full-bank records.
+
+Replay the same twelve stock takes with `ec4b1cac`, a fixture
+that uses temporary space from M2 and M3 outside the tested
+strikes. The largest tail error falls again, from 139.63 to
+2.673 dB. Four strikes meet the tail limit and program 83
+drum pad 10 at velocity 48 meets all three audio limits.
+Ten strikes still exceed the note limit. The lower layer in
+programs 22, 47 and 74 still exceeds the band limit at both
+tested velocities. The full-bank fit and the factory level
+and spectrum corrections remain open.
+
 ### Drum and percussion velocity coverage beyond the three anchors
 
 Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
