@@ -20,7 +20,7 @@ from pad_source import (aligned_repeats, average_anchor, calibrated_anchor_gain,
 from pad_tail import RATE, WIDTH, analyze
 from preset_capture import VELOCITIES
 from program_coverage import build_coverage, mono_reductions, sample_records
-from sound_rom import PLAYER_RATE, SAMPLE, inspect
+from sound_rom import PLAYER_RATE, inspect
 from stock_replay import read
 
 
@@ -120,29 +120,37 @@ def packed_mono(pcm, spec):
     return scale_pcm(pcm.astype("<i2", copy=False).tobytes(), 2, 1, len(pcm), gain, spec["name"])
 
 
-def extend_decay(prefix, anchor, rate, duration_ms):
-    """Join an aligned dry decay to a mono PCM16 record with a shared attack."""
+def extend_decay(prefix, anchor, rate, duration_ms, *, fade_ms=None):
+    """Join a dry decay to a PCM16 record with one alignment across channels."""
+    if (prefix.ndim != 2 or anchor.ndim != 2 or prefix.shape[1] not in (1, 2)
+            or prefix.shape[1] != anchor.shape[1]):
+        raise ValueError("expected matching mono or stereo waveforms")
     prefix = prefix.astype(float)
-    start, stop = (len(prefix) - round(rate * t) for t in (.180, .060))
-    fitting = slice(round(rate * .075), round(rate * .40))
+    if fade_ms is None:
+        start, stop = (len(prefix) - round(rate * t) for t in (.180, .060))
+        fitting = slice(round(rate * .075), min(start, round(rate * .40)))
+    else:
+        start, stop = (round(ms * rate / 1000) for ms in fade_ms)
+        fitting = slice(start, stop)
     end = round(rate * duration_ms / 1000)
     search = round(rate * .010)
-    if not (prefix.size and prefix[0] == 0 and fitting.start + 2 < fitting.stop <= start < stop
+    if not (prefix.size and not np.any(prefix[0]) and 0 <= fitting.start and fitting.start + 2 < fitting.stop
+            and 0 <= start < stop - 1 < len(prefix)
             and search and fitting.stop + search < len(anchor)
             and len(prefix) + round(rate * .050) < end < len(anchor) - search):
         raise ValueError("expected a zero-start fitted prefix and enough anchor for its longer decay")
     lead = prefix[fitting]
     size = 1 << (len(anchor) + rate - 1).bit_length()
-    spectrum = np.fft.rfft(anchor, size)
-    omega = 2j * np.pi * np.fft.rfftfreq(size)
+    spectrum = np.fft.rfft(anchor, size, axis=0)
+    omega = 2j * np.pi * np.fft.rfftfreq(size)[:, None]
 
     def aligned(delay):
-        return np.fft.irfft(spectrum * np.exp(delay * omega))[:len(anchor)]
+        return np.fft.irfft(spectrum * np.exp(delay * omega), axis=0)[:len(anchor)]
 
     def match(part):
-        left, right = lead - lead.mean(), part - part.mean()
-        norm = np.linalg.norm(left) * np.linalg.norm(right)
-        return float((left @ right) / norm) if norm > 0 else -1.
+        left, right = lead - lead.mean(axis=0), part - part.mean(axis=0)
+        norm = np.linalg.norm(left, axis=0) * np.linalg.norm(right, axis=0)
+        return min(np.sum(left * right, axis=0) / norm) if np.all(norm > 0) else -1.
 
     _, center = max((match(anchor[lag + fitting.start:lag + fitting.stop]), lag) for lag in range(search))
     correlation, delay = max((match(aligned(lag)[fitting]), float(lag))
@@ -151,17 +159,17 @@ def extend_decay(prefix, anchor, rate, duration_ms):
         raise ValueError("dry decay does not match the fitted prefix")
     tail = aligned(delay)
     overlap = tail[fitting]
-    gain = (lead @ overlap) / (overlap @ overlap)
+    gain = (lead.ravel() @ overlap.ravel()) / (overlap.ravel() @ overlap.ravel())
     if not np.isfinite(gain) or gain <= 0:
         raise ValueError("invalid dry decay gain")
     tail *= gain
     for frame in range(end, end - round(rate * .015), -1):
-        if tail[frame - 1] * tail[frame] <= 0:
+        if np.all(tail[frame - 1] * tail[frame] <= 0):
             end = frame
             break
     else:
         raise ValueError("missing ending zero crossing")
-    samples = splice_tail(prefix[:, None], tail[:, None], rate, offset=0, start=start, stop=stop, end=end + 1)[:, 0]
+    samples = splice_tail(prefix, tail, rate, offset=0, start=start, stop=stop, end=end + 1)
     samples = np.rint(samples)
     if np.any((samples < -32768) | (samples > 32767)):
         raise ValueError("extended decay would clip")
@@ -198,9 +206,11 @@ def verify_tail_mapping(baseline, updated, old, new, index, velocity_band, sourc
 
 
 def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), extend_anchor=None,
-          mono_loop=None, blend_ms=None, preserve_prefix=False):
+          mono_loop=None, blend_ms=None, preserve_prefix=False, fade_ms=None):
     if preserve_prefix and (extend_anchor or alias or mono_loop):
         raise ValueError("preserving the prefix requires a repeated probe of one index")
+    if fade_ms is not None and not preserve_prefix:
+        raise ValueError("a decay fade requires a preserved prefix")
     if blend_ms is not None and (not extend_anchor or rate != PLAYER_RATE):
         raise ValueError("blend requires a dry anchor at the player rate")
     if not 1 <= duration_ms <= 2500 or not 1 <= rate <= 44100:
@@ -226,23 +236,26 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
             layer_name(plan["multisamples"], index, velocity, [a["index"] for a in aliases]))
     spec, = [t for t in plan["samples"] if t["name"] == name]
     record, = [t for t in inventory["samples"] if t["name"] == name]
-    if record["channel_count"] != 1 or "loop_frame" in spec:
-        raise ValueError("expected a mono one-shot")
+    channels = record["channel_count"]
+    if record["loop_index"] is not None or "loop_frame" in spec or (channels != 1 and not preserve_prefix):
+        raise ValueError("expected a one-shot with the supported channel count")
     details = {}
     if preserve_prefix:
         if rate != record["sample_rate_hz"] or "wav" not in spec:
             raise ValueError("expected a stored WAV at the packed sample rate")
         with wave.open(str(baseline / spec["wav"]), "rb") as source:
-            if source.getframerate() != rate or source.getnchannels() != 1 or source.getsampwidth() != 2:
-                raise ValueError("expected the stored mono PCM16 waveform at the packed rate")
+            if source.getframerate() != rate or source.getnchannels() != channels or source.getsampwidth() != 2:
+                raise ValueError("expected the stored PCM16 waveform at the packed rate and channel count")
             first, last = spec.get("frames", [0, source.getnframes()])
             source.setpos(first)
-            prefix = np.frombuffer(source.readframes(last - first), "<i2")
+            prefix = np.frombuffer(source.readframes(last - first), "<i2").reshape(-1, channels)
         if len(prefix) != record["frames_per_channel"]:
             raise ValueError("stored WAV length differs from the packed record")
-        anchor = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], 2405, refine=True)
-        pcm, details = extend_decay(prefix, anchor[:, 0], rate, duration_ms)
-        pcm = pcm[:, None]
+        anchor = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], 2405,
+                                stereo=channels == 2, refine=True)
+        pcm, details = extend_decay(prefix, anchor, rate, duration_ms, fade_ms=fade_ms)
+        if fade_ms is not None:
+            details["fade_ms"] = fade_ms
         start = 0
         band, = [t["velocity"] for t in plan["multisamples"][index]["layers"]
                  if t["velocity"][0] <= velocity <= t["velocity"][1]]
@@ -264,13 +277,13 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
     else:
         pcm = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], duration_ms, refine=True)
         start = attack_start(pcm[:, 0], rate, crossing=True)
-    trimmed = pcm[start:, 0].copy()
+    trimmed = pcm[start:].copy()
     trimmed[0] = 0
     directory = output.with_name(output.name + "-pcm")
     directory.mkdir(parents=True, exist_ok=False)
     path = directory / "tail.wav"
     with wave.open(str(path), "wb") as stream:
-        stream.setparams((1, 2, rate, len(trimmed), "NONE", "not compressed"))
+        stream.setparams((channels, 2, rate, len(trimmed), "NONE", "not compressed"))
         stream.writeframes(trimmed.tobytes())
     spec.update(wav=str(path.resolve()), frames=[0, len(trimmed)], sha256=file_hash(path))
     changes = {spec["name"]}
@@ -284,9 +297,11 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
     if preserve_prefix:
         clone = spec["name"]
         verify_tail_mapping(coverage, updated, inventory, decoded, index, band, name, clone)
-        size = SAMPLE.size + 2 * details["unchanged_prefix_frames"]
+        packed, = [s for s in decoded["samples"] if s["name"] == clone]
+        size = 2 * details["unchanged_prefix_frames"]
+        offsets = zip(record["channel_offsets"], packed["channel_offsets"], strict=True)
         if (not before.keys() <= after.keys() or (modified | (after.keys() - before.keys())) != changes
-                or before[name][SAMPLE.size:size] != after[clone][SAMPLE.size:size]):
+                or any(old[a:a + size] != image[b:b + size] for a, b in offsets)):
             raise ValueError("unexpected sample record or prefix change")
     elif updated["targets"] != coverage["targets"] or before.keys() != after.keys() or modified != changes:
         raise ValueError("unexpected change to other samples or mappings")
@@ -296,7 +311,7 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
         a, b = record["channel_offsets"][0], packed["channel_offsets"][0]
         expected = old[a:a + size]
         if blend_ms is not None:
-            expected = packed_mono(trimmed[:size // 2], spec)
+            expected = packed_mono(trimmed[:size // 2, 0], spec)
             details.update(blend_ms=blend_ms, tail_rate=original_rate)
         if expected != image[b:b + size]:
             raise ValueError("changed packed attack")
@@ -323,6 +338,8 @@ if __name__ == "__main__":
     parser.add_argument("--extend-anchor", metavar="SHA256", help="Extend a single verified dry take at its fitted rate")
     parser.add_argument("--preserve-prefix", action="store_true",
                         help="Extend a stored one-shot using the aligned decay of a repeated dry probe")
+    parser.add_argument("--fade-ms", type=int, nargs=2, metavar=("START", "END"),
+                        help="Use this interval to align and crossfade the new decay with --preserve-prefix")
     parser.add_argument("--mono-loop", metavar="NAME", help="Pack a near-identical stereo loop as mono")
     parser.add_argument("--blend-ms", type=int, nargs=2, metavar=("START", "END"),
                         help="With --extend-anchor, blend a player-rate attack into the same take at its original rate")

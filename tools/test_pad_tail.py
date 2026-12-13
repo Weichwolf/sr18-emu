@@ -18,18 +18,26 @@ class PadTailTest(unittest.TestCase):
         def source(time):
             return 9000 * np.exp(-time * 4) * np.sin(2 * np.pi * (159 * time + 21 * time**2))
 
-        prefix = np.rint(source(t[:rate])).astype("<i2")
-        longer = source(t - delay / rate) * 0.75
-        samples, details = extend_decay(prefix, longer, rate, 1500)
-        retained = details["unchanged_prefix_frames"]
-        np.testing.assert_array_equal(samples[:retained], prefix[:retained])
-        self.assertAlmostEqual(details["delay_frames"], delay, delta=.02)
-        self.assertGreater(details["correlation"], .9999)
-        self.assertGreater(len(samples), len(prefix))
-        self.assertEqual(samples[-1], 0)
-        self.assertGreater(np.corrcoef(samples[rate:-1], source(t[rate:len(samples) - 1]))[0, 1], .999)
-        with self.assertRaisesRegex(ValueError, "does not match"):
-            extend_decay(prefix, np.roll(longer, 200), rate, 1500)
+        for gains in ([1.], [1., .85]):
+            with self.subTest(channels=len(gains)):
+                prefix = np.rint(source(t[:rate, None]) * gains).astype("<i2")
+                longer = source(t[:, None] - delay / rate) * gains * .75
+                samples, details = extend_decay(prefix, longer, rate, 1500)
+                retained = details["unchanged_prefix_frames"]
+                np.testing.assert_array_equal(samples[:retained], prefix[:retained])
+                self.assertAlmostEqual(details["delay_frames"], delay, delta=.02)
+                self.assertGreater(details["correlation"], .9999)
+                self.assertGreater(len(samples), len(prefix))
+                self.assertFalse(np.any(samples[-1]))
+                for channel in samples.T:
+                    self.assertGreater(np.corrcoef(channel[rate:-1], source(t[rate:len(samples) - 1]))[0, 1], .999)
+                later, details = extend_decay(prefix, longer, rate, 1500, fade_ms=(600, 800))
+                self.assertEqual(details["unchanged_prefix_frames"], 1200)
+                np.testing.assert_array_equal(later[:1200], prefix[:1200])
+                with self.assertRaisesRegex(ValueError, "does not match"):
+                    extend_decay(prefix, np.roll(longer, 200, axis=0), rate, 1500)
+                with self.assertRaises(ValueError):
+                    extend_decay(prefix, longer, rate, 1500, fade_ms=(800, 1500))
 
     def test_native_attack_retains_q15_tail_and_applies_gain_once(self):
         rate = 27800

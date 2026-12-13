@@ -12994,3 +12994,76 @@ different records and need their own long dry probes.
 The separate Rock15 factory session at velocity 80 also passes
 on both pads. Its tail errors are 0.618 dB on pad 8 and 0.740 dB
 on pad 9.
+
+The separate Rock16 factory session at velocity 80 gives tail
+errors of 1.161 dB on pad 8 and 0.777 dB on pad 9. Only pad 9
+passes the tail limit in that kit.
+
+### Low and high Metal tom layers
+
+Capture twelve dry strikes for each combination of indices 268
+and 300 at velocities 48 and 112. All four sessions have twelve
+usable takes and no XRuns or dropped MIDI events at 44.1 kHz.
+Use the same split-half comparison and extend IG at 7,400 Hz to
+approximately 1,700 ms, JO at 4,450 Hz to 1,250 ms and JQ at
+4,450 Hz to 1,300 ms. Keep the shared JO record for its other
+multisample and use JO300 for index 300. Index 268 at velocity 112
+has the same dry decay as the velocity-80 anchor within 0.14 dB
+of their expected relative velocity gain from 1,100 to 1,600 ms.
+
+The combined image is
+`c666cc6e5f2fbd2d7ee770dc8263728f75e92a2f572682ad039cc5b39dc56978`.
+In the independent Metal factory replays, all four note and band
+measurements pass. Both drums at velocity 48 pass the tail limit
+at 0.888 dB and 0.968 dB. At velocity 112, the floor tom passes
+at 0.573 dB. The middle tom still exceeds the limit at 2.205 dB
+in the left channel around 1,600 ms.
+
+### Rock01 kick and snare
+
+Capture pads 1 and 2 of program 54 at velocity 80 with effects
+bypassed and 150 and 800 ms gates. The two hardware gate lengths
+agree within 0.195 dB for the kick and 0.117 dB for the snare
+after the first Note Off. Both packed decay settings were zero.
+Use `pad_gate_bank.py` with `--indices 17 93 --programs 54
+--velocity 80` to set decay 99 on just these pads. The independent
+factory kick passes at 0.564 dB worst tail error, compared with
+4.049 dB in the previous factory replay. The snare still exceeds
+the tail limit. In the bypass replay the worst block on both
+gates occurs at 400–450 ms, after the packed sample has ended.
+
+Capture twelve dry velocity-80 notes for index 93 with a 2,500 ms
+gate. The two halves correlate above 0.95 in both channels in
+the block starting at 450 ms. Extend E7 at its packed rate with
+`pad_tail_bank.py --preserve-prefix --rate 7400 --duration-ms 600
+--fade-ms 245 320`. A shared alignment for both channels reaches
+0.9962 correlation or better in that interval. Leave the first
+1,813 frames of each plane byte-identical and end at a common
+zero crossing. The resulting bank
+`80a6389c0c2392af37c54d892678603c6377e14694250fbc40e4ec0a7be49d51`
+has a 4,439-frame E7. The previous mono extension rebuilds
+byte-identically under the same tool.
+
+With the new bank, both pads pass the bypass test at both gates.
+The largest snare tail errors are 0.862 and 0.870 dB. A separate
+factory snare take still shows 0.681 dB note error, 6.489 dB band
+error and 2.498 dB worst tail error with all factory effects enabled.
+
+### Combined Rock01 core replay
+
+Build the SR-18 consumer with Blackfin `6b19f77` and perform the
+ten-second Rock01 replay from an empty AOT cache. It builds 3,465
+blocks and reproduces the same SPORT trace byte for byte. The
+separate trial with grouped single stack transfers and the RAM
+notification opt-out also matches that trace.
+
+A new trial shares one aligned RAM bounds check for consecutive
+word loads with the same base pointer and constant offsets. If
+the span misses mapped RAM, retry the individual instructions so
+the external read or fault sees the expected retired prefix. A
+microbenchmark with four word loads and five million laps matches
+the final registers, 35 million guest instructions and 55 million
+guest cycles. Its overlapping-window callback and misalignment
+cases also agree. Two matched runs retire 675.4–675.6 million host
+instructions on the control and 549.2 million with the trial.
+The whole-firmware performance comparison is pending.
