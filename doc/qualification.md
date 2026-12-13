@@ -11583,3 +11583,52 @@ selected strikes. Remaining failures involve the other layers.
 The long dry 43 recording also shows a delayed transition.
 The present comparisons do not establish long-note agreement
 on that key or the pitch limit across the keyboard.
+
+### Drum velocity switches and hard strikes (#516)
+
+Starting from the corrected 601 bank above, record dry pad 1 at
+44,100 Hz with a 300 ms gate. Of 224 survey strikes, 217 cover
+the seven indices below. Keep 427 out of the rebuild because its
+low velocities remain ambiguous. Use drum_switches.py to compare
+each attack against 48, 80 and 112, adding 127 for indices 413,
+487 and 488. Require a unique matching sample and measurements
+on both sides of each switch at consecutive velocities. Interior
+gaps are inferred and velocities 1–19 are extrapolated.
+
+| Index | First velocity of each sample |
+| --- | --- |
+| 179 | 1 G3, 61 G4, 101 G5 |
+| 198 | 1 GX, 61 GY, 101 GZ |
+| 413 | 1 MR, 103 MS, 125 D413H |
+| 437 and 439 | 1 S437V080, 88 S437V112 |
+| 487 | 1 OF, 58 OG, 125 D487H |
+| 488 | 1 OH, 58 OI, 125 D488H |
+
+Use drum_switch_bank.py with two additional velocity 127 takes
+per hard layer, each gated for 1,250 ms. Averaging at 20 kHz
+gives three mono records. Reducing B601N043 to mono saves 54,740
+bytes with RMS error below two PCM16 units. All 8,100 existing
+targets resolve to their original sample names after directory
+renumbering. The resulting image has SHA-256
+`f8f3fc05c8f68a122b89fcd6ffc91f3aace2228797aa601879a00e5bbadaa688`.
+
+Use drum_switch_replay.py to score the 217 survey strikes against
+firmware 1.02. Of these, 157 meet all three limits for note level,
+tail and dominant band. A separate 27-strike set at velocities
+45, 57, 58, 87, 102, 103, 124, 125 and 126 gives 9/9 for 413,
+0/9 for 487 and 8/9 for 488. The first seven 487 strikes show
+a level error near 5.2 dB. The OF and OG refits lack the gain
+correction used by the other anchors.
+
+Rebuilding with --normalize restores that correction and yields
+`83995f2f572c2c95ecd8782e39b1a9cced6cad2ed90eeed8fe1c35b4cbe78373`.
+All 27 now pass note and band limits. Eight fail in the first
+50 ms after the gate. In a separate diagnostic, removing quiet
+lead-in up to the last common zero before the −60 dB threshold
+on OF, OG, D487H and D488H reduces those failures to six.
+Keep this experimental trim outside the normalized build.
+These rechecks inform development and require fresh holdouts.
+
+The normalized image retains all six program 40 bypass passes
+at keys 43, 52 and 60 and velocities 64 and 96. The largest
+tail error on the changed key 43 is 0.4641 dB.
