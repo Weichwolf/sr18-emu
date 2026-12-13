@@ -6,10 +6,31 @@ import numpy as np
 
 from pad_tail import RATE, WIDTH, blocks
 from pad_source import PLAYER_RATE, native_attack
-from pad_tail_bank import check_waveforms, edge_windows, layer_name, packed_mono, verify_loop
+from pad_tail_bank import check_waveforms, edge_windows, extend_decay, layer_name, packed_mono, verify_loop
 
 
 class PadTailTest(unittest.TestCase):
+    def test_extended_decay_preserves_prefix_with_fractional_alignment(self):
+        rate = 2000
+        delay = 8.4
+        t = np.arange(3 * rate) / rate
+
+        def source(time):
+            return 9000 * np.exp(-time * 4) * np.sin(2 * np.pi * (159 * time + 21 * time**2))
+
+        prefix = np.rint(source(t[:rate])).astype("<i2")
+        longer = source(t - delay / rate) * 0.75
+        samples, details = extend_decay(prefix, longer, rate, 1500)
+        retained = details["unchanged_prefix_frames"]
+        np.testing.assert_array_equal(samples[:retained], prefix[:retained])
+        self.assertAlmostEqual(details["delay_frames"], delay, delta=.02)
+        self.assertGreater(details["correlation"], .9999)
+        self.assertGreater(len(samples), len(prefix))
+        self.assertEqual(samples[-1], 0)
+        self.assertGreater(np.corrcoef(samples[rate:-1], source(t[rate:len(samples) - 1]))[0, 1], .999)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            extend_decay(prefix, np.roll(longer, 200), rate, 1500)
+
     def test_native_attack_retains_q15_tail_and_applies_gain_once(self):
         rate = 27800
         attack = np.full(PLAYER_RATE, 8000, dtype="<i2")

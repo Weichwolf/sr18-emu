@@ -16,15 +16,15 @@ from fit_kit_levels import level_table
 from match_preset_audio import ReferenceAudio, load_attack
 from pad_send_bank import write_bank
 from pad_source import (aligned_repeats, average_anchor, calibrated_anchor_gain, dry_take, native_attack,
-                        prepare, refine_shift, verify_attack)
+                        prepare, refine_shift, splice_tail, verify_attack)
 from pad_tail import RATE, WIDTH, analyze
 from preset_capture import VELOCITIES
 from program_coverage import build_coverage, mono_reductions, sample_records
-from sound_rom import PLAYER_RATE, inspect
+from sound_rom import PLAYER_RATE, SAMPLE, inspect
 from stock_replay import read
 
 
-def layer_name(voices, index, velocity, aliases=()):
+def matching_layer(voices, index, velocity):
     if type(velocity) is not int or not 1 <= velocity <= 127:
         raise ValueError("invalid tail probe velocity")
     if type(index) is not int or not 0 <= index < len(voices):
@@ -33,7 +33,11 @@ def layer_name(voices, index, velocity, aliases=()):
     if voice["kind"] != "drum":
         raise ValueError("expected a drum or percussion index")
     layer, = [t for t in voice["layers"] if t["velocity"][0] <= velocity <= t["velocity"][1]]
-    name = layer["sample"]
+    return layer["sample"]
+
+
+def layer_name(voices, index, velocity, aliases=()):
+    name = matching_layer(voices, index, velocity)
     users = [i for i, v in enumerate(voices) for t in v["layers"] if t["sample"] == name]
     if sorted(users) != sorted([index, *aliases]) or len(users) != len(set(users)):
         raise ValueError("shared tail record needs a probe for each index")
@@ -116,8 +120,87 @@ def packed_mono(pcm, spec):
     return scale_pcm(pcm.astype("<i2", copy=False).tobytes(), 2, 1, len(pcm), gain, spec["name"])
 
 
+def extend_decay(prefix, anchor, rate, duration_ms):
+    """Join an aligned dry decay to a mono PCM16 record with a shared attack."""
+    prefix = prefix.astype(float)
+    start, stop = (len(prefix) - round(rate * t) for t in (.180, .060))
+    fitting = slice(round(rate * .075), round(rate * .40))
+    end = round(rate * duration_ms / 1000)
+    search = round(rate * .010)
+    if not (prefix.size and prefix[0] == 0 and fitting.start + 2 < fitting.stop <= start < stop
+            and search and fitting.stop + search < len(anchor)
+            and len(prefix) + round(rate * .050) < end < len(anchor) - search):
+        raise ValueError("expected a zero-start fitted prefix and enough anchor for its longer decay")
+    lead = prefix[fitting]
+    size = 1 << (len(anchor) + rate - 1).bit_length()
+    spectrum = np.fft.rfft(anchor, size)
+    omega = 2j * np.pi * np.fft.rfftfreq(size)
+
+    def aligned(delay):
+        return np.fft.irfft(spectrum * np.exp(delay * omega))[:len(anchor)]
+
+    def match(part):
+        left, right = lead - lead.mean(), part - part.mean()
+        norm = np.linalg.norm(left) * np.linalg.norm(right)
+        return float((left @ right) / norm) if norm > 0 else -1.
+
+    _, center = max((match(anchor[lag + fitting.start:lag + fitting.stop]), lag) for lag in range(search))
+    correlation, delay = max((match(aligned(lag)[fitting]), float(lag))
+                             for lag in center + np.linspace(-.65, .65, 65))
+    if correlation < .995:
+        raise ValueError("dry decay does not match the fitted prefix")
+    tail = aligned(delay)
+    overlap = tail[fitting]
+    gain = (lead @ overlap) / (overlap @ overlap)
+    if not np.isfinite(gain) or gain <= 0:
+        raise ValueError("invalid dry decay gain")
+    tail *= gain
+    for frame in range(end, end - round(rate * .015), -1):
+        if tail[frame - 1] * tail[frame] <= 0:
+            end = frame
+            break
+    else:
+        raise ValueError("missing ending zero crossing")
+    samples = splice_tail(prefix[:, None], tail[:, None], rate, offset=0, start=start, stop=stop, end=end + 1)[:, 0]
+    samples = np.rint(samples)
+    if np.any((samples < -32768) | (samples > 32767)):
+        raise ValueError("extended decay would clip")
+    samples[-1] = 0
+    return samples.astype("<i2"), dict(unchanged_prefix_frames=start, delay_frames=delay, correlation=correlation)
+
+
+def split_tail_record(plan, sample, name, index, velocity):
+    """If the packed record is shared, retarget the selected index to its own copy."""
+    if not any(i != index and layer["sample"] == name
+               for i, voice in enumerate(plan["multisamples"]) for layer in voice["layers"]):
+        return sample
+    suffix = str(index)
+    clone = name[:8 - len(suffix)] + suffix
+    if any(record["name"] == clone for record in plan["samples"]):
+        raise ValueError("tail record already exists")
+    sample = dict(sample, name=clone)
+    plan["samples"].append(sample)
+    for layer in plan["multisamples"][index]["layers"]:
+        if layer["sample"] == name and layer["velocity"][0] <= velocity <= layer["velocity"][1]:
+            layer["sample"] = clone
+    return sample
+
+
+def verify_tail_mapping(baseline, updated, old, new, index, velocity_band, source, clone):
+    for a, b in zip(baseline["targets"], updated["targets"], strict=True):
+        previous, current = dict(a), dict(b)
+        left = [old["samples"][i]["name"] for i in previous.pop("sample_indices", [])]
+        right = [new["samples"][i]["name"] for i in current.pop("sample_indices", [])]
+        if previous.get("multisample_index") == index and velocity_band[0] <= previous["velocity"] <= velocity_band[1]:
+            left = [clone if item == source else item for item in left]
+        if previous != current or left != right:
+            raise ValueError("unexpected change to factory pad mappings")
+
+
 def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), extend_anchor=None,
-          mono_loop=None, blend_ms=None):
+          mono_loop=None, blend_ms=None, preserve_prefix=False):
+    if preserve_prefix and (extend_anchor or alias or mono_loop):
+        raise ValueError("preserving the prefix requires a repeated probe of one index")
     if blend_ms is not None and (not extend_anchor or rate != PLAYER_RATE):
         raise ValueError("blend requires a dry anchor at the player rate")
     if not 1 <= duration_ms <= 2500 or not 1 <= rate <= 44100:
@@ -138,12 +221,33 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
     if coverage["rom_sha256"] != inventory["sha256"]:
         raise ValueError("unrelated coverage")
     aliases = [verify_alias(manifest, probe, path, firmware, duration_ms) for path in alias]
-    name = layer_name(plan["multisamples"], probe["index"], probe["velocity"], [a["index"] for a in aliases])
+    index, velocity = probe["index"], probe["velocity"]
+    name = (matching_layer(plan["multisamples"], index, velocity) if preserve_prefix else
+            layer_name(plan["multisamples"], index, velocity, [a["index"] for a in aliases]))
     spec, = [t for t in plan["samples"] if t["name"] == name]
     record, = [t for t in inventory["samples"] if t["name"] == name]
     if record["channel_count"] != 1 or "loop_frame" in spec:
         raise ValueError("expected a mono one-shot")
-    if extend_anchor:
+    details = {}
+    if preserve_prefix:
+        if rate != record["sample_rate_hz"] or "wav" not in spec:
+            raise ValueError("expected a stored WAV at the packed sample rate")
+        with wave.open(str(baseline / spec["wav"]), "rb") as source:
+            if source.getframerate() != rate or source.getnchannels() != 1 or source.getsampwidth() != 2:
+                raise ValueError("expected the stored mono PCM16 waveform at the packed rate")
+            first, last = spec.get("frames", [0, source.getnframes()])
+            source.setpos(first)
+            prefix = np.frombuffer(source.readframes(last - first), "<i2")
+        if len(prefix) != record["frames_per_channel"]:
+            raise ValueError("stored WAV length differs from the packed record")
+        anchor = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], 2405, refine=True)
+        pcm, details = extend_decay(prefix, anchor[:, 0], rate, duration_ms)
+        pcm = pcm[:, None]
+        start = 0
+        band, = [t["velocity"] for t in plan["multisamples"][index]["layers"]
+                 if t["velocity"][0] <= velocity <= t["velocity"][1]]
+        spec = split_tail_record(plan, spec, name, index, velocity)
+    elif extend_anchor:
         pcm = prepare(manifest, extend_anchor, rate, None, probe["gain_db"], anchor_ms=duration_ms)
         original_rate = record["sample_rate_hz"]
         if blend_ms is None:
@@ -169,17 +273,23 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
         stream.setparams((1, 2, rate, len(trimmed), "NONE", "not compressed"))
         stream.writeframes(trimmed.tobytes())
     spec.update(wav=str(path.resolve()), frames=[0, len(trimmed)], sha256=file_hash(path))
-    changes = {name}
+    changes = {spec["name"]}
     if mono_loop:
         bass, = [s for s in plan["samples"] if s["name"] == mono_loop]
         bass["channels"] = 1
         changes.add(mono_loop)
     image, decoded, updated = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     before, after = sample_records(old, inventory), sample_records(image, decoded)
-    if (updated["targets"] != coverage["targets"] or before.keys() != after.keys()
-            or {k for k in before if before[k] != after[k]} != changes):
+    modified = {k for k in before.keys() & after.keys() if before[k] != after[k]}
+    if preserve_prefix:
+        clone = spec["name"]
+        verify_tail_mapping(coverage, updated, inventory, decoded, index, band, name, clone)
+        size = SAMPLE.size + 2 * details["unchanged_prefix_frames"]
+        if (not before.keys() <= after.keys() or (modified | (after.keys() - before.keys())) != changes
+                or before[name][SAMPLE.size:size] != after[clone][SAMPLE.size:size]):
+            raise ValueError("unexpected sample record or prefix change")
+    elif updated["targets"] != coverage["targets"] or before.keys() != after.keys() or modified != changes:
         raise ValueError("unexpected change to other samples or mappings")
-    details = {}
     if extend_anchor:
         packed, = [s for s in decoded["samples"] if s["name"] == name]
         size = 2 * round(rate * .120)
@@ -200,7 +310,7 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
         verify_loop(samples, current["loop_index"])
         details["mono_loop"] = reduction
     write_bank(plan, baseline, output, image, updated)
-    return dict(baseline=inventory["sha256"], sha256=decoded["sha256"], record=name,
+    return dict(baseline=inventory["sha256"], sha256=decoded["sha256"], record=spec["name"],
                 trimmed_frames=start, frames=len(trimmed), rate=rate, probe=probe, aliases=aliases, **details)
 
 
@@ -211,6 +321,8 @@ if __name__ == "__main__":
     parser.add_argument("--rate", type=int, required=True)
     parser.add_argument("--duration-ms", type=int, required=True)
     parser.add_argument("--extend-anchor", metavar="SHA256", help="Extend a single verified dry take at its fitted rate")
+    parser.add_argument("--preserve-prefix", action="store_true",
+                        help="Extend a stored one-shot using the aligned decay of a repeated dry probe")
     parser.add_argument("--mono-loop", metavar="NAME", help="Pack a near-identical stereo loop as mono")
     parser.add_argument("--blend-ms", type=int, nargs=2, metavar=("START", "END"),
                         help="With --extend-anchor, blend a player-rate attack into the same take at its original rate")

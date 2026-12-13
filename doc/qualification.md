@@ -12935,3 +12935,35 @@ bypassed. At 1,350 ms with effects bypassed, the levels are
 −82.7 dBFS on hardware and −142.0 dBFS in the replay for pad 8,
 and −90.6 and −144.9 dBFS for pad 9. The early loss is already
 present with effects bypassed.
+
+### Extend the captured Metal tom decays
+
+Capture twelve dry velocity-80 strikes for each of indices 268 and
+300 with a 2,500 ms gate and a 3,300 ms window. Both sets have
+twelve usable takes, zero XRuns and zero dropped MIDI events at
+44.1 kHz. `pad_tail.py` compares the first and second sets of six.
+Both channels in both halves exceed −99 dBFS and reach a
+correlation of at least 0.82 through the block starting at
+1,650 ms for index 268 and 1,150 ms for index 300. Retain 150 ms
+beyond the start of those last matching 50 ms blocks and end
+each fit on a zero crossing.
+
+Run `pad_tail_bank.py --preserve-prefix --rate 4450` in sequence
+on `metal-gates24`, first with the index-268 manifest and
+`--duration-ms 1800`, then with the index-300 manifest and
+`--duration-ms 1300`. The first edit keeps 5,255 existing frames
+of IH byte for byte and extends it to 8,011 frames. The second
+keeps 4,075 frames of JP and extends the new JP300 record to
+5,781 frames. Index 381 retains the existing JP record. Check all
+8,100 stock pad and velocity mappings by sample name because
+adding a sample can shift the packed sample offsets and indices.
+
+The resulting bank SHA-256 is
+`9a477bc32cf0eaf1c6e9e5a5d2645006ee81165fc1cf9e8db737fd19275331eb`.
+Replay the independent velocity-80 factory session of Metal
+(program 46) with the stock effects and 250 ms gate. Pad 8 meets
+the note, band and tail limits with errors of 0.043, 0.004 and
+0.738 dB. Pad 9 meets the same limits with errors of 0.015, 0.012
+and 0.836 dB. These measurements qualify the two tested pad and
+velocity combinations. The other velocities and kits need checks
+on this bank.
