@@ -9,6 +9,8 @@ from pathlib import Path
 
 from capture_audio import file_hash
 from drum_switches import strikes
+from drum_trim_batches import verify_schedule
+from sound_rom import inspect
 from stock_replay import read, schedule, score
 
 
@@ -31,23 +33,51 @@ def derived_bank(report, gate, tail, *additional):
     return dict(report, sources=sources, rom_sha256=digest)
 
 
+def verify_probes(probes, inventory):
+    """Resolve every requested velocity against the packed drum layers."""
+    expected = []
+    for probe in probes:
+        i, v = probe["index"], probe["velocity"]
+        if (type(i) is not int or not 0 <= i < len(inventory["multisamples"])
+                or type(v) is not int or not 1 <= v <= 127):
+            raise ValueError("invalid trial probe")
+        voice = inventory["multisamples"][i]
+        selected = [inventory["samples"][t["sample_index"]]["name"] for t in voice["layers"]
+                    if t["sample_index"] is not None and 0 < t["level"] <= 99
+                    and t["key_low"] <= 64 <= t["key_high"] and t["velocity_low"] <= v <= t["velocity_high"]]
+        if voice["instrument_type"] != 0 or selected != [probe["sample"]] or (i, v) in expected:
+            raise ValueError("probe does not uniquely identify the packed drum layer")
+        expected.append((i, v))
+    return expected
+
+
 def run(action, report, rom, folder, output, *, holdout=False, pairs=None):
     rom_digest = file_hash(rom)
-    pilot = "trimmed_frames" in report and "velocity" in report
+    pilot = "probes" in report or ("trimmed_frames" in report and "velocity" in report)
     if pilot and holdout:
         raise ValueError("trim surveys lack independent source receipts")
     if rom_digest != report["rom_sha256"] and not (pilot and rom_digest == report["baseline"]):
         raise ValueError("incorrect drum switch bank")
-    sources = {digest for group in report["sources"].values() for digest in group}
-    if holdout:
-        sources.update(t["sha256"] for group in report["switches"] for t in group["rows"])
-    indices = {group["index"] for group in report["switches"]}
+    if pilot:
+        probes = (report["probes"] if "probes" in report else
+                  [dict(t, velocity=report["velocity"]) for t in report["switches"]])
+        expected = verify_probes(probes, inspect(rom.read_bytes()))
+        indices = {i for i, _ in expected}
+        sources = set()
+    else:
+        sources = {digest for group in report["sources"].values() for digest in group}
+        if holdout:
+            sources.update(t["sha256"] for group in report["switches"] for t in group["rows"])
+        indices = {group["index"] for group in report["switches"]}
     checked = {digest: (i, v) for i, v, digest, _ in strikes([folder], indices)}
-    if pilot and sorted(checked.values()) != sorted((i, report["velocity"]) for i in indices):
-        raise ValueError("expected one strike for each selected trim index")
+    if pilot and list(checked.values()) != expected:
+        raise ValueError("expected ordered trim probes at their selected velocities")
     if not checked or sources.intersection(checked):
         raise ValueError("missing or reused dry test strikes")
-    seconds = read(folder / "capture-plan.json")["seconds"]
+    plan = read(folder / "capture-plan.json")
+    if "probes" in report:
+        verify_schedule(probes, plan, (folder / "events.txt").read_text())
+    seconds = plan["seconds"]
     wire, starts, stop = schedule((folder / "events.txt").read_bytes(), seconds)
     case = dict(rom=str(rom.resolve()), sha256=rom_digest, stop_cycle=stop)
     if action == "prepare":

@@ -12507,3 +12507,70 @@ resolves a 6 dB crossing for six indices (492, 426, 428, 435,
 5.419–6.032 ms to 0.045–0.726 ms. The other eight lack a
 confirmed crossing on at least one path. These dry results
 cannot establish performance with factory effects enabled.
+
+### Mixed velocity checks for drum sample starts
+
+Use `tools/drum_trim_batches.py build BASELINE TRIAL --limit 14`
+with the previous pilot bank (`0157327b`). This ranks the remaining
+430 candidates by affected stock strikes (2,378). Keep all aliases
+of a sample in the same batch. Prefer velocity 80 if available,
+otherwise take the highest surveyed velocity. The resulting 32
+batches cover 439 distinct pairs on 301 multisample indices.
+There are 78 strikes at 48, 267 at 80 and 94 at 112. Check each
+selection against the packed layers at key 64 in both images.
+The experimental ROM is
+`942b089006faa8bac4eaf438998955bf37c1cc1e75e517658cd6260ba6bfb8a7`.
+
+Use the `plan` subcommand with `TRIAL/batch-00.json CAPTURE --gate-ms 200`
+and again with a separate directory and 800 ms. Capture dry stereo
+at 44.1 kHz. Pass the batch JSON to `drum_switch_replay.py` for
+both banks. Verify the complete capture schedule including strikes
+on repeated indices. Use these recordings for development only.
+
+The first batch covers 379 stock targets. At 200 ms the trial
+gains four passes and loses one (10/14 to 13/14). At 800 ms
+one gain and one loss leave 13/14 passing. Index 464 regresses
+at both gates with approximately 0.78 dB note error. Keep its
+previous start in the follow-up experiment. The remaining batches
+have only been checked for selection and scheduling.
+
+### Rock01 live diagnostic
+
+Use the same local Rock01 MIDI excerpt with firmware 1.02 and
+`942b0890` at 44.1 kHz and 64 frames. Connect JACK MIDI directly
+and record both output ports with monitoring disconnected. The
+per-period budget is 1.451 ms. In a local experiment delaying
+output by another 64 frames, one run logged 6,522 callbacks,
+78 XRuns, 5,334 missing audio periods and a p99 render time of
+3,631 microseconds. Only 122 of 123 sent events reached the
+client before shutdown, despite zero reported queue drops.
+Other runs stopped on clock discontinuities, including repeats
+with the emulator callback running at RR priority 15. Reject
+the extra period. Offline renders and buffered playback do not
+qualify as live measurements.
+
+### Rock and Metal pad coverage
+
+Run `program_coverage.build_coverage` on the same experimental
+plan with programs `[46, *range(54, 70)]`, velocities `range(1, 128)`
+and PCM alignment enabled. Check the rebuilt bytes against the
+trial ROM before filtering the drum rows. The 204 pads have
+25,908 possible nonzero velocity selections. Of these, 12,994
+are mapped, 762 use shared PCM and 12,152 lack a matching layer.
+All gaps are on 98 pads using 43 multisamples with only three
+explicit velocities. On Metal these are indices 207, 292, 268
+and 300. On Rock01 they are 93, 119, 270 (two pads) and 277.
+The three-velocity stock screen alone cannot establish live
+playability. This is a directory check, not an acoustic test.
+
+The first Rock01 session at velocity 80 contains 26 strikes,
+with one more scheduled separately. Five drums, five percussion
+strikes and three bass notes pass. On the kick (17) note and band
+errors are under 0.002 and 0.020 dB but the 250–300 ms block
+differs by 4.05 dB. On the snare (93) the respective note and
+band errors are 0.69 and 6.45 dB. Both need further study.
+
+Recheck the previous pilot image `0157327b` against the 90 factory
+strikes using index 483. The same 74 strikes pass as before
+(26, 25 and 23 at velocities 48, 80 and 112). Of the 16 failures,
+15 exceed the block limit, down from 16.
