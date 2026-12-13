@@ -9560,3 +9560,59 @@ strikes were usable at 44.1 kHz and 512 frames with zero
 XRuns and zero lost MIDI events. JACK returned to 64 frames
 with four routes and sensitivities 28/28. The offline tests
 leave stock processing, AUDIO and LIVE open.
+
+#### Isolated EQ and stock replay (#506)
+
+Use the [candidate EQ records](sound-rom.md#estimating-factory-eq-bands-506)
+on the four #502 pads. First check the model at velocity 112
+on hardware with properties 1 and 20 zero. Record four
+schedules with these additional edits applied separately.
+
+* Set gains 28, 30, 33 and 36 to (8, 3, 4, 3), (3, 0, 0, 4),
+  (5, 0, 6, 12) and (5, 0, 6, 12) in program order.
+* Set frequencies 27, 29, 32 and 35 to (80, 5600, 8500, 11100),
+  (200, 500, 2500, 9700) and (75, 500, 5500, 10100) for
+  the final two programs.
+* Repeat the frequency edits with 31 and 34 both set to 1.
+* Repeat with 31 and 34 both set to 10.
+
+Compare stereo power against the EQ-only schedule in #502.
+On 42 the 7–9 kHz difference stays under 0.01 dB with Q
+property 1 and reaches 4.19 dB with 10. On 63 and 65 the
+frequency edits with Q property 1 raise 400–1000 Hz power
+by over 4.5 dB. These probes leave the original gains in
+place. The candidate image explicitly zeros the first peak
+on those programs. Its nominal frequency is a placeholder.
+
+Capture new stock and EQ-only strikes at velocities 48, 80
+and 112, 250 ms gates and 3,600 ms windows. Replay each
+schedule with #504 and #506. At 112 add a separate schedule
+with just reverb disabled and one with all three switches
+disabled. Invert polarity and apply 12 dB to both firmware
+renders. Compare note RMS, audible 50 ms blocks and both
+dominant octave windows.
+
+Stock improves from zero of twelve to six of twelve. All
+three velocities pass on the tested pads of 42 and 45.
+Maximum errors fall from 7.907, 9.141 and 15.366 dB to
+0.680, 3.719 and 1.501 dB. On 63 all velocities miss the
+note level. On 65 velocities 48 and 80 miss it and 112
+misses the tail. The octave error of 1.5007 dB on 65 at
+48 also exceeds the limit before rounding.
+
+At velocity 112 the #506 stock and reverb-disabled SPORT
+traces match byte for byte. The latter passes two of four.
+The 63 tail error remains 3.788 dB without reverb and drops
+to 0.802 dB with compressor also off. All four bypass
+strikes pass. Inspect the high-frequency content of the
+source recordings and the amplified noise floor on 63
+and 65 before tuning compressor dynamics.
+
+Across all three velocities EQ-only improves from zero of
+twelve to seven of twelve. Maximum errors are 0.676, 0.890
+and 1.515 dB. All 16 parameter probes and 32 independent
+validation strikes were usable with zero XRuns and lost
+MIDI events at 44.1 kHz and 512 frames. After each batch
+JACK returned to 64 frames with four routes and sensitivities
+28/28. These offline diagnostics leave FACTORY-KITS, AUDIO
+and LIVE open.
