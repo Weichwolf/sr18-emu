@@ -123,7 +123,7 @@ def mapped_targets(path, *, shared=False, changed=False, envelopes=False):
 def acquisition(programs, channels, pads, bass_notes, velocities, repeats, window_ms,
                 bass_gate_ms, restore, layers, *, dry=False, bypass_effects=False, pending=None,
                 layer_windows_ms=None, mapped=None, reference_index=None, pad_gate_ms=250, dry_tune=0,
-                dry_tunes=None):
+                dry_tunes=None, restore_first=False):
     if not programs or any(not 0 <= program <= 127 for program in programs):
         raise ValueError("expected bank-zero MIDI programs from 0 through 127")
     if any(not 1 <= channel <= 16 for channel in channels.values()):
@@ -195,6 +195,13 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         for delay, message in preset_schedule(channels["drum"], program, other_channels):
             emit(ms + delay, message)
 
+    def restore_kit(ms):
+        select(ms, 0 if restore else 10)
+        select(ms + 300, restore)
+
+    # Use the same reload on hardware and firmware before the first measured kit.
+    if restore_first:
+        restore_kit(100)
     time_ms = 1000
     scheduled_programs = []
     for program in programs:
@@ -249,14 +256,14 @@ def acquisition(programs, channels, pads, bass_notes, velocities, repeats, windo
         if mapped is not None:
             raise ValueError("no mapped playback targets match the selection")
         raise ValueError("no pending factory capture targets match the selection")
-    select(time_ms, 0 if restore else 10)
-    select(time_ms + 300, restore)
+    restore_kit(time_ms)
     profile = "preset-bypass" if bypass_effects else "stock"
     if dry:
         profile = "preset-dry" if reference_index is None else "preset-indexed"
     if tunings:
         profile = "preset-tuned"
     return events, {
+        **({"restore_first": True} if restore_first else {}),
         "sample_rate_hz": RATE, "inputs": [5, 6], "seconds": (time_ms + 1999) // 1000,
         "kit": restore, "profile": profile, "programs": scheduled_programs, "takes": takes,
         "program_change_channels": list(dict.fromkeys((channels["drum"], *other_channels))),
@@ -302,6 +309,8 @@ def main():
     parser.add_argument("--percussion-channel", type=int, default=10)
     parser.add_argument("--bass-channel", type=int, default=1)
     parser.add_argument("--restore", type=int, default=0, help="Factory preset to reload after the capture")
+    parser.add_argument("--restore-first", action="store_true",
+                        help="Also send the final kit reload sequence in the one-second lead-in")
     args = parser.parse_args()
     channels = {"drum": args.drum_channel, "percussion": args.percussion_channel, "bass": args.bass_channel}
     overrides = {layer: getattr(args, f"{layer}_window_ms") for layer in channels}
@@ -320,6 +329,7 @@ def main():
             args.restore, args.layer or list(channels), dry=args.profile == "dry",
             bypass_effects=args.profile == "bypass", pending=pending, layer_windows_ms=layer_windows_ms,
             mapped=mapped, reference_index=args.reference_index, pad_gate_ms=args.pad_gate_ms or 250,
+            restore_first=args.restore_first,
             dry_tune=args.dry_tune, dry_tunes=json.loads(args.dry_tunes.read_text()) if args.dry_tunes else None,
         )
         if digest:

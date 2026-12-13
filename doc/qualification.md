@@ -10180,3 +10180,77 @@ dry on 11 and 25.67 and 21.22 dB above dry on 52. Comparing
 60 ms attack windows. Program 85 differs from dry by only
 0.044 and 0.026 dB in the 100–150 ms block. The two short
 responses and the near-dry response need separate treatment.
+
+#### Distinguishing startup state from the kit selector (#516)
+
+Compare the velocity-112 program 45 batch with `c22fabe4`.
+All 27 selected strikes fail all three checks. On a local
+diagnostic copy change only ROM byte `0x1fe2335`, the
+EQ/compressor selector in drum program 00, from 2 to 0.
+SHA-256 is
+`1e7184230841600a3986f532e004388da24ecc20c96f59e17e6a6f2fa461d48e`.
+With identical MIDI bytes, cycles and hardware references,
+24/27 now pass note RMS, 26 pass both dominant-band windows,
+eight pass tail and seven pass all three. This deliberately
+disables the selector in another kit. Keep it out of the
+factory reconstruction.
+
+Observe SDRAM after core execution slices on the original
+combined image. The EQ/compressor selector at `0x42eefc`
+becomes 2 at cycle 405856269. EQ enable at `0x42ebbc` and
+compressor enable at `0x42eb24` both become 1, with makeup
+gain 8 at `0x42eb2b`. The initializer at `0xffa089b8` clears
+EQ enable and the one at `0xffa082d2` disables compression
+and sets makeup to 11. At cycle 405866115 both are off, yet
+the selector still reads 2. On program 45 the comparison at
+`0xa8aa`–`0xa8b2` skips the call at `0xa8c6` because the
+selector already matches. The separate reverb comparison
+uses `0x42eef8` and the call at `0xa8d2`.
+
+Replay to cycle 2,200,000,000 from erased serial flash, export
+flash and repeat with the exported image. The same startup
+changes occur on both runs. Both exports have SHA-256
+`f5fb04aa5b882706b9309e885f19477261336ef76a150c3b4d3489dfac3953ec`.
+The local diagnostic reads guest bytes only. Keep firmware and
+the measured replay unmodified. This establishes behavior on
+the reconstructed ROM, not the physical unit's power-on state.
+
+To reproduce a kit switch from a known state on both paths,
+use a separate stock capture. For example, run
+
+```sh
+python3 tools/preset_capture.py build/local/captures/reload45 45 \
+    --velocity 112 --window-ms 2600 --percussion-window-ms 1450 \
+    --bass-window-ms 1600 --restore-first
+```
+
+The extra twelve events repeat the end-of-session bank and
+program changes on channels 10 and 1 during the lead-in.
+Kit 10 begins at 100 ms and 00 at 400 ms. Every original
+event retains its frame. Use the recorded events on both
+paths without an emulator-only preselection. With the combined
+image the observed EQ/compressor selectors change from 2 to 7
+to 2, with both enables set and makeup 8 before selecting 45.
+
+For 45 this produced a SPORT trace identical to the one-byte
+diagnostic with the original MIDI. The trace SHA-256 is
+`4034a95ba91764c1719a6ec59423b4b6551219a37f905b357841dd9a37d10dbe`
+and the WAV SHA-256 is
+`9b4aa3ef95142c3f975f8f0022f6db2f7383d73182ea9a5920b339b71c760b57`.
+The 27 new hardware attacks correlate above 0.99956 with the
+older 45 recordings. Absolute gain differences are below
+0.011 dB. The firmware again passes 24 note RMS, 26 dominant
+band, eight tail and seven combined checks.
+
+For kit 00 use the same command with program 0, a separate
+output directory and `--window-ms 6000`. Reject the shorter
+session because drum pads 10 and 12 were still audible at
+2.6 seconds. All 27 new takes passed capture checks with
+zero XRuns and zero dropped MIDI events. Comparing their
+attacks with the original usable hardware takes by program,
+layer, pad, note and velocity gives correlation above 0.99913
+and absolute gain differences below 0.015 dB. Against this
+new recording the combined image passes 22 note RMS, 21
+dominant band, one tail and one combined check out of 27.
+The repeatable hardware attacks help isolate differences in
+the rendered decays. Both sessions are diagnostic data.
