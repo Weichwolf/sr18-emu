@@ -13230,9 +13230,29 @@ to 74,974 frames. The independent 600 ms Rock01 factory notes
 pass at all three standard velocities. The maximum RMS, band
 and tail errors are 0.272, 0.051 and 0.410 dB. At velocity 112
 the measured onset differs by 0.014 ms from the shorter ROM
-with the same Decay setting. The other assignments of LO and
-the two bass loop reductions used to fit the ROM remain under
-test.
+with the same Decay setting. Capture all 61 assignments of LO
+over 21 factory programs in four fresh batches with 5,100 ms
+windows and 250 ms note lengths. All 61 clips are usable at
+44,100 Hz with zero XRuns and zero lost MIDI events. The full
+firmware replay of these sessions remains in progress.
+
+For the two bass loops that free space for LO, replay each
+assignment with 1,300 ms holds and the master effects bypassed.
+Each trial passes the note, band, tail and held-pitch limits
+against hardware. Program 25 uses two layers of the same
+B623N043 record. Include both of its mapped velocities without
+dividing the combined PCM level by the number of layers.
+
+| Loop | Programs and notes | Takes | Max tail error (dB) | Max pitch error (cent) |
+| --- | --- | ---: | ---: | ---: |
+| B621N052 | 37, notes 52 and 60 | 6 | 0.726 | 0.349 |
+| B623N043 | 10 and 25, note 43 | 4 | 0.648 | 0.017 |
+
+The mono repacking retains both loop lengths, playback rates
+and exact zero crossings at entry and wrap. It saves 97,062
+PCM bytes and changes the highest measured held pitch by less
+than 0.002 cent. The held stereo-to-mono residual stays below
+−90 dBFS on every take.
 
 The lower layer of Rock01's drum pad 3 uses index 119 record Es.
 Refit it from the twelve clean velocity-80 dry strikes at
