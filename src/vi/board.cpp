@@ -179,7 +179,11 @@ Board::Board(const BootOptions &options)
   for (auto &region : memory_ | std::views::reverse) {
     // Firmware initializes SP in the scratchpad. Probe it before the other
     // disjoint RAM windows on native loads and stores.
-    if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
+    if (region.data) {
+      // Only the SDRAM data window can overlap the instruction write watch.
+      ram_.push_back(
+          {.first = region.base, .bytes = region.bytes, .notify_writes = region.base < sdram_size});
+    }
   }
 }
 

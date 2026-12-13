@@ -12920,8 +12920,28 @@ compilations, and the ten-second SPORT trace matches the control.
 | Data RAM opt-out 2 | 1.708 | 2.793 | 5,295 |
 | Control 2 | 1.779 | 2.792 | 5,292 |
 
-The median improves by about 3%. Repeat the comparison with the
-merged stack optimization before changing the public memory API.
+The median improves by about 3% in this first trial. Repeat
+against the merged stack path on CPU 1 in A B C C B A order.
+B opts out of scratchpad and L1 notifications, while C groups
+single stack transfers with neighboring instructions. The replay
+executes 1,914,441,259 guest instructions, about 347,000 per
+audio block. All six runs have zero new compilations, identical
+period-by-period guest progress and identical PCM.
+
+| Run | Render median (ms) | Render p99 (ms) | Periods above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Control 1 | 1.871 | 3.228 | 5,296 |
+| RAM opt-out 1 | 1.685 | 2.693 | 5,297 |
+| Single stack groups 1 | 1.825 | 2.940 | 5,296 |
+| Single stack groups 2 | 1.810 | 3.332 | 5,293 |
+| RAM opt-out 2 | 1.696 | 3.074 | 5,291 |
+| Control 2 | 1.868 | 2.894 | 5,293 |
+
+Both trials reproduce the ten-second Rock01 SPORT trace against
+the merged stack path. The RAM opt-out improves median throughput
+by 9.6%. Use the new option for scratchpad and L1 data SRAM.
+The live deadline remains open.
+[Blackfin PR 241](https://github.com/Weichwolf/blackfin/pull/241)
 
 ### Stock Metal check after the decay trial
 
@@ -12965,5 +12985,12 @@ Replay the independent velocity-80 factory session of Metal
 the note, band and tail limits with errors of 0.043, 0.004 and
 0.738 dB. Pad 9 meets the same limits with errors of 0.015, 0.012
 and 0.836 dB. These measurements qualify the two tested pad and
-velocity combinations. The other velocities and kits need checks
-on this bank.
+velocity combinations. In the same kit, both pads still exceed
+the 1 dB tail limit at velocities 48 and 112. At 48, the errors
+are 26.303 and 20.856 dB. At 112, they are 2.205 and 15.459 dB.
+The quieter layers and the upper sample for index 300 use
+different records and need their own long dry probes.
+
+The separate Rock15 factory session at velocity 80 also passes
+on both pads. Its tail errors are 0.618 dB on pad 8 and 0.740 dB
+on pad 9.
