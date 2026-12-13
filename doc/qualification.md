@@ -15139,6 +15139,56 @@ note and dominant-band metrics pass, and tail errors of
 strikes with only reverb switched off. All three pass
 with tail errors below 0.737 dB.
 
+#### Bass hall on programs 12, 32 and 41
+
+On the reference unit, replay the packed hall parameters
+while keeping each stock bass sound and its measured send.
+With EQ and compressor bypassed, the factory-to-replay
+tail errors on programs 12, 32 and 41 are 0.740, 0.279
+and 1.706 dB. Apply the filter, comb network and early
+reflection controls separately. Each changes the tail by
+less than 0.207 dB. Applying only the packed gate changes
+program 41 by 1.629 dB. With a longer capture window and
+the gate disabled, firmware replay passes on programs 12
+and 41, with tail errors of 0.434 and 0.863 dB.
+
+On program 32 the stereo reconstruction reproduces the
+shape of the later hall return but it is about 6 dB too
+loud. The two channel planes of each `B612` record
+correlate above 0.99999. The hardware take with master
+effects bypassed has still less side energy. Pack
+`B612N043` and `B612N052` as mono while retaining their
+loop periods and playback rates. The reconstructed planes
+differ from the source by at most 1.663 PCM16 counts RMS.
+In image `59a61a9d`, replay of the earlier key-52 test
+reduces the tail error from 6.290 to 0.408 dB.
+
+The nine new stock takes across keys 43, 52 and 60 and
+velocities 48, 80 and 112 pass eight comparisons. The
+remaining tail error is 1.171 dB at key 60, velocity 48.
+All nine pass the note and dominant-band comparisons.
+Four independent replays of key 60 at velocity 48 all
+pass, with a maximum tail error of 0.561 dB.
+The mono records reclaim 93,904 PCM bytes. Restore all 18
+shortened one-shots from the base bank byte for byte in
+`df94e490`. All 8,100 standard selections still compare
+exactly.
+
+Sweep the gate threshold during firmware replay against
+the original measured bass strikes. The −70 dB trial
+on program 12 and the −73 dB trial on 41 give maximum
+tail errors of 0.634 and 0.596 dB. These thresholds
+compensate the simulated detector level at one key and
+velocity. Pack them in separate diagnostic presets in
+`63a96bee` and leave the shared R12 preset intact. Record
+fresh takes on three keys and three velocities per kit
+to test the settings beyond the original comparison.
+On program 12, five of the nine new strikes pass. All
+nine meet the note and dominant-band limits. Four tail
+errors remain, with the largest at key 52, velocity 112
+(8.456 dB). The control passes three strikes. The
+single-threshold adjustment is provisional.
+
 ### Rock01 percussion and factory EQ
 
 Confirm the pad levels with dry hardware edits at velocity
@@ -15259,8 +15309,40 @@ prefix is byte-identical and ends at a zero crossing.
 The discarded samples are at most two PCM16 counts in
 magnitude. The complete selection grid, program and
 effect data, and loops compare exactly to `2aba229d`.
-Queue factory replay of the affected sample selections
-against the complete hardware archive.
+All nine affected Rock01 strikes in the original factory
+archive also pass. Stop the remaining shortened-record
+replays after `df94e490` restores the 18 original tails
+byte for byte.
+
+### Metal46 residual pad tails
+
+Repeat 11 previously failing Metal46 pad targets using
+250 ms gates. With reverb off one strike passes. With
+all master effects bypassed five pass, five retain tail
+errors and one exceeds the note limit. For percussion
+pads 2, 6, 7 and 8, the firmware's worst block occurs
+near the end of the packed PCM and falls below −125 dBFS
+on the failing channel while the hardware is still above
+−80 dBFS.
+
+Record 24 indexed dry takes at higher preamp sensitivity,
+three per source. All are usable at 44.1 kHz and 512
+frames with no XRuns or dropped MIDI events. In `8c2c7670`
+join measured decays to `LR`, `Gr`, `KB`, `JD` and `JS`
+at their existing rates. The splice correlations are all
+above 0.9965. The prefixes before the overlap compare
+byte for byte. All five records end at zero, and the
+8,100 standard selections compare exactly.
+
+On the five fresh stock strikes of the affected pads,
+the control passes zero and `8c2c7670` passes two.
+Percussion pads 2 and 8 pass. Drum pad 12 and percussion
+pads 6 and 7 still exceed the tail limit. A second trial
+`646eca45` uses the measured source for `Ll` and `MB`
+and extends `LR` and `JD` farther. The alignment uses
+the band shared by the source and packed PCM. The four
+joined records end at zero, with the same standard
+selection grid as the first trial.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
