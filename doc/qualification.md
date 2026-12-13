@@ -14136,6 +14136,60 @@ errors reach 1.806, 1.934 and 1.996 dB. All three excesses are
 on the left channel at 1,150–1,200 ms. Keep the measured layer
 boundary and examine the late signal on that upper layer.
 
+Record the same pad at velocities 48, 110, 111, 112 and 127
+with stock effects, reverb off, and all master effects off.
+Use the same kit reload, a 250 ms gate and 2,650 ms windows.
+All 15 hardware strikes are usable at 44.1 kHz and 512 frames
+with zero XRuns and no dropped MIDI events.
+
+Align stock and reverb-off on the 6–60 ms direct attack, before
+the reverb predelay. For velocity 112 the physical left channel
+at 1,150–1,200 ms has −81.46 dBFS direct and −75.08 dBFS wet.
+The combined level is −76.89 dBFS because the signals partially
+cancel. `bbd880bd` gives −175.77 dBFS direct there, so its combined
+level stays at the wet level of −75.10 dBFS. Across velocities
+111, 112 and 127 and both channels, the wet levels agree within
+0.15 dB in that block.
+
+Phase-align two dry velocity-112 retakes, remove rumble below
+15 Hz and continue I9 at its previous 4,450 Hz playback rate.
+`c8ddec91` retains the first 3,894 packed frames. The overlap
+correlates at 0.99907. The new 6,183-frame record ends at zero,
+adds 1,986 PCM bytes, and leaves 9,928 bytes free. All other
+sample records and the 8,100 anchor selections are unchanged.
+Replay the same stock, reverb-off and all-effects-off captures.
+Both I8 strikes keep their previous scores in all three modes.
+All nine I9 comparisons now pass, with at most 0.416 dB tail
+error. Keep the measured send and effect settings.
+
+Replay the earlier, independent seven-strike stock schedule
+with the extended record. All seven strikes meet the note,
+tail and band limits. The largest I9 errors are 0.262, 0.416
+and 0.013 dB, respectively. The late velocity-112 stock level
+on the left becomes −76.62 dBFS versus −76.89 dBFS on hardware.
+
+#### Finding other samples with audible tails after their packed end
+
+Use the verified velocity-80 bypass takes for all 2,400 drum
+and percussion pads. For each playable one-shot, calculate the
+end from its PCM frame count and the firmware Q16 step for its
+pad and layer tuning. Leave out looped layers and velocity-to-tune
+layers in this screen. Ignore velocity-to-start trim to keep the
+predicted end conservative. Align each capture on its attack.
+Starting 50 ms after the predicted end, screen stereo 50 ms
+blocks against −80 dBFS. Use the archive end marker to limit
+the initial search to plausible late decays.
+
+On `c8ddec91`, the screen covers 2,395 usable one-shot pad
+assignments. In 94 cases the hardware still has a scored block
+after the packed end. The strongest candidate is program 39
+drum pad 6 (index 246), at −69.53 dBFS after a predicted end of
+616.17 ms. Index 349 appears in four programs, reaching −70.41 dBFS
+with late blocks through 1,866 ms. Metal46 has three further
+candidates, percussion pads 7, 8 and 11 at indices 293, 301 and
+370. Verify each with repeated held captures and check its
+factory envelope independently before changing the bank.
+
 ### Drum and percussion velocity coverage beyond the three anchors
 
 Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
