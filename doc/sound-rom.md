@@ -7621,3 +7621,38 @@ the velocity 48 references for 185 and 355 change. Only M3
 and L6 change among retained sample records. The grid has
 7,800 mapped and 288 shared PCM targets. Twelve unassigned
 targets remain across programs 42, 45, 63 and 65.
+
+### Routing all standard program targets (#500)
+
+The [repeated substitutions](qualification.md#repeated-substitutions-in-programs-42-45-63-and-65-500)
+reproduce the four remaining drum pads. Recover level and pan
+from the individual control runs of #496 and #498, including
+the +1 retune in program 45. Use filter frequency 99 for the
+bypass comparison.
+
+| Program | Drum pad | Sound | Level | Pan | Tune |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | 10 | 351 | 77 | 39 | 0 |
+| 45 | 11 | 376 | 75 | 64 | +1 |
+| 63 | 11 | 391 | 91 | 61 | 0 |
+| 65 | 10 | 351 | 78 | 29 | 0 |
+
+First extend only the four pad records. Verify the 12 new
+targets, all other routes and every packed sample against #498.
+Then increase the source gain of Kz (351 at velocity 112)
+by 0.32 dB from −5.200579569706381 dB. The earlier development
+renders in 42 and 65 lost about 0.21 dB on the attack and up
+to 0.99 dB on the tail. On the development strikes the change
+reduces note RMS error from 0.563 to 0.243 dB and maximum tail
+error to 0.681 dB. Check that only Kz changes in this step,
+with zero endpoints and unchanged routing. Include programs
+35 and 48 in the independent test because they also use Kz.
+
+Image SHA-256 is
+`5c5d366f6b15ed1a090981bc107361033c0fa079c40d1ed3aec053cc862903e5`
+with 600 bytes free. All 8,100 standard targets in programs
+00–99 resolve at velocities 48, 80 and 112. There are 7,812
+direct mappings and 288 shared PCM targets. The latter do
+not disambiguate original IDs. The routing grid does not
+establish playback fidelity, intermediate velocity boundaries
+or the original binary contents of the missing ROM.

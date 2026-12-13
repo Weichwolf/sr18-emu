@@ -9346,3 +9346,94 @@ zero XRuns and zero lost MIDI events at 44.1 kHz and 512 frames.
 All 30 final strikes have complete tails. JACK returned to 64
 frames with four routes and both input sensitivities at 28.
 These measurements leave LIVE and full factory-kit audio open.
+
+### Repeated substitutions in programs 42, 45, 63 and 65 (#500)
+
+Use the gain and waveform separation from #496 for the rivals
+and #498 for the single candidate in program 63. The earlier
+individual strikes remain inconclusive under the original test.
+For a separate repeatability test, acquire six factory/replacement
+pairs per pad at each of 48, 80 and 112, with a 1,250 ms gate and
+a 2,600 ms window. In each run play all four programs in order.
+Use the following substitutions with effects bypassed.
+
+| Program | Drum pad | Index |
+| --- | ---: | ---: |
+| 42 | 10 | 351 |
+| 45 | 11 | 376 |
+| 63 | 11 | 391 |
+| 65 | 10 | 351 |
+
+Run `tools/pad_repeats.py --offset-frames 1536` with the
+18 extracted manifests in capture order. Verify the raw stereo
+audio, strike hashes, MIDI schedules, plan hashes, capture
+receipts, preamps and balanced repetitions. Start the first
+60 ms comparison three 512-frame periods after Note On. This
+keeps the start independent of amplitude crossings. In two
+of the six soft factory strikes in 42, the threshold detector
+missed the attack. Pre-roll RMS including DC was near −80 dBFS
+while the variation around the mean was near −97 dBFS.
+
+Subtract the pre-roll mean per channel before applying the
+zero-phase 20 Hz high-pass from `pad_source.remove_rumble`
+to the first half second. Require attack power above both
+−80 dBFS and 16 times the pre-roll variance. Align stereo pairs
+on the full fractional grid within ±6 ms with no gain scaling.
+Compare every filtered pair and each strike against the first
+strike of its own group. Average the factory and edited clips
+separately after alignment. Compare the first three against
+the last three for each group and the two full means against
+each other. Also compare the two means without the high-pass.
+Require at least 0.995 attack correlation and at most 0.05 dB
+absolute gain error in every check. This tests reproduction
+by the proposed sound, leaving the exclusion of other indices
+to the substitution evidence.
+
+Across all 144 strikes the minimum correlation among the
+required checks was 0.996478 (program 42 at 48). The largest
+absolute gain difference was 0.021019 dB (unfiltered means in
+program 63 at 48). The latter pair of means gave 0.00077 dB
+after the high-pass. These results include all six repetitions
+at every velocity.
+
+#### Stock playback diagnostic
+
+Use the [same packed image](sound-rom.md#routing-all-standard-program-targets-500)
+for an additional stock run with no bypass. Compare the four
+newly assigned pads with the archived stock batches for each
+program and velocity, at 250 ms gates and 2,600 ms windows.
+Check the selected strike against its raw capture and the gate
+against its original schedule. The archive used separate
+program/velocity batches. The diagnostic firmware run selected
+the twelve targets in a shorter sequence, so it does not
+reproduce the full preceding effect history.
+
+All twelve stock comparisons miss the 0.5 dB note RMS limit.
+At velocity 112, calibrated emulator levels in the first 60 ms
+relative to the hardware are as follows.
+
+| Program | Left dB | Right dB | Absolute note RMS error dB |
+| --- | ---: | ---: | ---: |
+| 42 | −11.95 | −11.95 | 12.99 |
+| 45 | −10.27 | −10.86 | 9.97 |
+| 63 | −17.16 | −17.24 | 16.07 |
+| 65 | −11.16 | −11.16 | 11.72 |
+
+The stock signal chain and program parameters require separate
+investigation. Do not absorb these differences into the dry PCM
+or mark FACTORY-KITS complete.
+
+#### Independent bypass measurements
+
+Use 2,250 ms gates and 3,800 ms windows on drum pad 10 in
+programs 35, 42, 48 and 65. Use 1,550 ms gates and 3,100 ms
+windows on drum pad 11 in programs 45 and 63. Compare 18
+fresh strikes against offline firmware 1.02 at velocities
+48, 80 and 112. All pass the three level limits at both ±6 and
+±10 ms alignment. Maximum errors are 0.36722 dB for note RMS,
+0.68127 dB for the tail and 0.38031 dB for the dominant octave.
+The minimum first-window correlation is 0.93019. All 18
+hardware tails are complete. The 162 distinct hardware strikes
+including the paired runs have no XRuns or dropped MIDI events
+at 44.1 kHz and 512 frames. JACK returned to 64 frames, four
+routes and both input sensitivities at 28. LIVE remains open.
