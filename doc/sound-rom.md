@@ -8229,3 +8229,42 @@ The nonzero comb count divides the input gain at
 `0x42ee02` gives the same-side weight 0.5 + width/200
 and complementary crossfeed. The sum of the stereo signals
 is invariant to width and the difference scales by width/100.
+
+#### Diagnostic reverb bank (#516)
+
+Start from the combined EQ and sample image with SHA-256
+`c22fabe4a7bdabd68a39888449b73e5f41eadea767bd4190beaf09dee68a9cc3`
+and its matching plan and coverage files. Create a new local
+directory using
+
+```sh
+python3 tools/reverb_bank.py build/local/firmware/sr18-v1.02.ldr BASELINE OUTPUT
+```
+
+The builder uses the 21 measured representatives in ascending
+program order. It assigns one-based selectors in the drum kit
+headers and inserts 102-byte reverb records. This is a local
+selector order. The factory order remains unknown. Leave other
+kits and pad sends unchanged. On each selected kit use the
+measured network controls, predelay and early stage count.
+Set the input to 0 dB. Use −90 dB as an experimental early
+level for 11, 13, 39 and 95. Leave both input filters and
+the gate disabled. The inactive cutoff, threshold and time
+fields are placeholders.
+
+Read back each selected record against the firmware property
+directory. Compare the packed sample headers and both channel
+planes with the input ROM independently of relocation. Check
+all 8,100 target assignments against the input coverage.
+The resulting image has SHA-256
+`414af83ec7c3f627e0cd424f64be57ae1468141e358cf3c66f6787859ea903ca`.
+A second build produced the same image byte for byte.
+
+The optional `reverb_bank.py --filters` input supplies measured
+high-pass and low-pass cutoffs for all 21 programs. The filter
+setup at 0xffa0ada6 uses 43,403 Hz (0x47298b00) for coefficient
+calculation. The stereo captures remain at 44,100 Hz. Round
+the estimates to integer Hz and treat zero as bypass. Reject
+duplicate, incomplete or unresolved measurements. Two builds
+with the measured filters gave identical bytes and SHA-256
+`639cec1cb22d90c72e778fc6deada768909a29acb3c1733ae6ac90aee9fb5f47`.

@@ -10589,3 +10589,57 @@ provisional, particularly damping. This replay directly tests
 the effect of applying five controls together to hardware.
 It cannot prove that each control is uniquely identified or
 that the firmware on the emulator produces identical output.
+
+#### Firmware reverb replay (#516)
+
+Use the [diagnostic bank](sound-rom.md#diagnostic-reverb-bank-516)
+with the unchanged 1.02 loader. Capture a separate
+`kit_effects.py plan DIRECTORY open-network-long` session
+on hardware. This reloads each measured kit and sets the
+same sound, send, EQ and compressor bypasses as the original
+survey. It clears the high-pass, low-pass and gate enables.
+All five network controls come from the ROM on the emulator
+and from the loaded kit on the hardware. A 4.3-second pilot
+had an unfinished tail on 12 at about −75.6 dBFS. Reject
+that session and use six seconds per strike.
+
+```sh
+python3 tools/reverb_firmware.py prepare open-network-long MANIFEST ROM RUN
+build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
+    --sound-rom ROM --midi-in RUN/events.txt \
+    --stop-cycle "$(jq .stop_cycle RUN/cases.json)" --sport-out RUN/sport.txt
+python3 tools/render_sport.py RUN/sport.txt RUN/audio.wav >RUN/render.json
+python3 tools/reverb_firmware.py score open-network-long MANIFEST ROM RUN
+```
+
+For the second comparison use the independent `network-replay`
+capture, its matching mode and a new run directory. This
+schedule sets the five measured controls explicitly and retains
+the physical kit's gate and filter settings. Both comparisons
+use the recorded MIDI after the standard boot lead and program
+change enable. Neither comparison measures stock pad sends.
+
+In the six-second open-network run, all 21 notes passed the
+0.5 dB level and 1.5 dB band checks. Nineteen also passed the
+1 dB decay check. The largest decay errors for programs 10
+and 97 were 2.41 dB at 450 ms and 2.38 dB at 2,150 ms.
+With the original hardware filters and gate active where
+configured, the same ROM passed 8 level, 13 band and 4 decay
+checks. Only 00, 05, 17 and 40 passed all three.
+
+To isolate the input filters, repeat the open-network test
+using `gate-off-long` on 00, 08, 11, 12, 13, 20, 25, 39,
+82 and 95. The ten strikes covered 3,175,200 frames and
+116 MIDI events with zero XRuns and no lost events. Supply
+the dry, open-network, gate-off and ten original send survey
+manifests in that order.
+
+```sh
+python3 tools/reverb_filters.py DRY OPEN GATE_OFF SEND{0..9} --delay-ppm -16 >filters.json
+```
+
+All 21 fits had error below 0.00023. Pass `--filters filters.json`
+to the bank builder and both firmware replay commands for a
+second comparison with the gate still disabled in the ROM.
+These measurements use a fixed sound and send. Factory kit
+qualification requires independent strikes with stock settings.

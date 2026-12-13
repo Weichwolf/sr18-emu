@@ -24,6 +24,9 @@ REVERB_MODES = {"send": {20: 0, 26: 0}, "muted": {1: 0, 20: 0, 26: 0}}
 REVERB_MODES.update({f"send-minus{db}": {2: -db, 20: 0, 26: 0} for db in (6, 12)})
 REVERB_MODES["zero-predelay"] = {10: 0, 20: 0, 26: 0}
 REVERB_MODES["ten-predelay"] = {10: 10, 20: 0, 26: 0}
+REVERB_MODES["open-network"] = {3: 0, 5: 0, 15: 0, 20: 0, 26: 0}
+REVERB_MODES["open-network-long"] = REVERB_MODES["open-network"]
+REVERB_MODES["gate-off-long"] = {15: 0, 20: 0, 26: 0}
 REVERB_MODES["early-minus12"] = {12: -12, 20: 0, 26: 0}
 REVERB_MODES["early-minus90"] = {12: -90, 20: 0, 26: 0}
 REVERB_MODES.update({f"ungated-minus{db}": {12: -db, 15: 0, 20: 0, 26: 0} for db in (12, 90)})
@@ -52,7 +55,10 @@ def acquisition(programs, mode):
     if mode not in modes or not programs or list(programs) != sorted(set(programs)):
         raise ValueError("expected an effect mode and increasing program numbers")
     pad = REVERB_PAD if reverb else PAD
-    events, meta = plan([(p, "drum", 1) for p in programs], ["reverb"], 112, 250, 4300 if reverb else 1100)
+    window = 4300 if reverb else 1100
+    if mode in ("open-network-long", "gate-off-long"):
+        window = 6000
+    events, meta = plan([(p, "drum", 1) for p in programs], ["reverb"], 112, 250, window)
     edits = modes[mode]
     if mode == "network-replay" and not set(programs) <= NETWORK_PROBES.keys():
         raise ValueError("no measured network for requested program")
@@ -355,7 +361,7 @@ if __name__ == "__main__":
     probe.add_argument("band", type=int, choices=BANDS)
     args = parser.parse_args()
     if args.command == "plan":
-        default = sorted(NETWORK_PROBES) if args.mode == "network-replay" else range(100)
+        default = sorted(NETWORK_PROBES) if args.mode in ("network-replay", "open-network-long") else range(100)
         events, meta = acquisition(args.program or default, args.mode)
         write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
     elif args.command == "inputs":
