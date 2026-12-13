@@ -14036,6 +14036,11 @@ both previously packed stereo channels byte for byte. All 8,100
 assignments remain the same and the image uses 2,346 fewer sample
 bytes than `90052434`.
 
+Inspect the 987 packed sample records in `6783fc55`. The first and
+last values are zero in all 1,193 channel planes. On all 81 looped
+planes the loop starts at zero, and the samples around the initial
+entry and the wrap cross in the same direction.
+
 Replay the same factory MIDI prefix through both complete scoring
 windows for program 27 percussion pads 6 and 11 at velocity 112.
 The two hardware takes and their MIDI timings are identical for
@@ -14047,14 +14052,48 @@ trial. Both retain the two standard 60 ms spectral windows.
 | 6 (Po) | 0.0273 / 0.0273 | 6.0486 / 6.0488 | 6.0408 / 6.0370 |
 | 11 (Q4) | 0.3621 / 0.3620 | 6.4868 / 6.4326 | 6.4644 / 6.4391 |
 
-Keep the short stereo records for further factory comparisons.
 Both encodings still exceed the tail and band limits in program 27.
 On pad 6 with the short encoding, the 0–40 ms level error is 0.007 dB
 in both channels. From 60 to 150 ms the emulator is 6.036–6.040 dB
 louder, with correlation above 0.999 on both channels. The archived
 sound 191 send probes in programs 27 and 29 use the identical R27
-record and give a maximum tail error of 0.128 dB. Preserve the
-shared network while isolating the percussion pad sends.
+record and give a maximum tail error of 0.128 dB.
+
+The isolated-reflection captures of those two percussion pads with
+sound 191 give send values 32 and 20, with all four stereo projections
+agreeing for each pad. Use the calibrated send curve to choose 21 and
+11 as a diagnostic for the observed excess. The `54ab63c6` trial
+changes only those two pad bytes. On the same factory MIDI and
+hardware takes, the maximum tail errors drop to 0.211 and 0.426 dB.
+The note RMS errors are 0.004 and 0.361 dB and both dominant-band
+errors are within 0.362 dB. Preserve the separately measured send
+values and shared network in the factory candidate.
+
+Repeat the same capture comparison with the long mono encoding in
+`5509c3aa` and the original send values. The 0–40 ms level changes by
+at most 0.006 dB across both pads and channels. On pad 6 the 60–150 ms
+return falls by 6.013 dB on both channels. Both strikes meet the note,
+tail and band limits while retaining the measured program settings.
+
+| Pad | Note RMS error (dB) | Maximum tail error (dB) | Dominant band error (dB) |
+| --- | ---: | ---: | ---: |
+| 6 (Po) | 0.005 | 0.081 | 0.020 |
+| 11 (Q4) | 0.361 | 0.686 | 0.449 |
+
+In `25f3501f`, encode the short cuts as mono with the same measured
+rates and zero endpoints. The first 1,796 Po frames and 2,111 Q4
+frames match the long mono encoding byte for byte. This build saves
+7,830 sample bytes compared with the short stereo image while
+preserving all program records, effect parameters and 8,100 pad
+assignments.
+
+On the same two program 27 strikes the short mono cuts give note
+errors of 0.005 and 0.361 dB, tail errors of 0.082 and 0.528 dB,
+and band errors of 0.016 and 0.426 dB. The short mono image retains
+zero endpoints in all 1,191 channel planes and phase-matched zero
+crossings on all 81 loop planes. Use this image for the next
+round of verification. The two records cover 81 targets across
+the three stock velocities, including the two tested here.
 
 ### Combined Rock01 core replay
 
