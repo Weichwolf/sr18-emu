@@ -12,6 +12,7 @@ from capture_audio import capture_receipt
 from pad_effects import plan
 from pad_index_probe import verified_capture
 from preset_capture import PAD_NOTES
+from reverb_assignment import SIZE, compare, spectrum
 from reverb_timing import clip
 from sample_capture import DRY_PAD_PROPERTIES, RATE, property_message, sound_message, write_plan
 
@@ -127,15 +128,34 @@ def identify(row, reference):
     return dict(value=value if resolved else None, estimates=estimates)
 
 
-def measure(path, program, calibration=False):
-    manifest = load(path, program, calibration)
-    rows = [dict(program=program, layer=t["layer"], pad=t["pad"], sha256=t["sha256"],
-                 **reflection(clip(path, t))) for t in manifest["samples"]]
+def direct_spectrum(samples):
+    """Isolate sound 191 before the first return at frame 6335."""
+    return spectrum(np.pad(samples[:5200], ((0, SIZE - 5200), (0, 0))))
+
+
+def check_source(samples, reference):
+    fit = compare(direct_spectrum(samples), reference)
+    if min(fit["correlation"]) < .999:
+        raise ValueError(f"unexpected direct pad sound: {fit['correlation']}")
+
+
+def measure(path, program, manifest, reference):
+    rows = []
+    for t in manifest["samples"]:
+        samples = clip(path, t)
+        try:
+            check_source(samples, reference)
+        except ValueError as error:
+            raise ValueError(f"kit {program} {t['layer']} pad {t['pad']}: {error}") from error
+        rows.append(dict(program=program, layer=t["layer"], pad=t["pad"], sha256=t["sha256"],
+                         **reflection(samples)))
     return (manifest["preamp"], manifest["jack_period_frames"]), rows
 
 
 def survey(calibration, sessions):
-    settings, controls = measure(calibration, 0, True)
+    manifest = load(calibration, 0, True)
+    direct = direct_spectrum(clip(calibration, manifest["samples"][0]))
+    settings, controls = measure(calibration, 0, manifest, direct)
     reference = curve(controls)
     seen = {row["sha256"] for row in controls}
     if len(seen) != 100:
@@ -144,7 +164,7 @@ def survey(calibration, sessions):
     programs = set()
     for path in sessions:
         program, = json.loads((path.parents[1] / "capture-plan.json").read_text())["programs"]
-        chain, strikes = measure(path, program)
+        chain, strikes = measure(path, program, load(path, program), direct)
         if settings != chain or program in programs:
             raise ValueError("changed recording settings or duplicate kit")
         programs.add(program)

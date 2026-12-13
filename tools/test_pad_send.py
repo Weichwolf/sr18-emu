@@ -4,12 +4,24 @@ import unittest
 
 import numpy as np
 
-from pad_send import acquisition, curve, identify, reflection
+from pad_send import acquisition, check_source, curve, direct_spectrum, identify, reflection
 from pad_send_bank import assignments
 from sample_capture import property_message
 
 
 class PadSendTest(unittest.TestCase):
+    def test_direct_sound_independent_of_gain_and_return(self):
+        rng = np.random.default_rng(191)
+        sound = np.zeros((12000, 2))
+        sound[256:4800] = rng.normal(size=(4544, 2))
+        reference = direct_spectrum(sound)
+        take = np.roll(sound, 5, axis=0) * [.3, .7]
+        take[6335:] += sound[:-6335]
+        check_source(take, reference)
+        take[:5200, 1] = sound[:5200, 0]
+        with self.assertRaisesRegex(ValueError, "unexpected direct pad sound"):
+            check_source(take, reference)
+
     def test_factory_sweep_preserves_send_and_reloads_kit(self):
         events, meta = acquisition(2)
         self.assertEqual(len(meta["takes"]), 24)

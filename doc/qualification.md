@@ -10917,3 +10917,44 @@ from 12.32 to 1.52 dB on drums and from 1.34 to 0.85 dB on percussion.
 Eleven strikes passed all three screens, up from nine. Drum pad 6
 still missed by 37.33 dB. This single-velocity trial does not establish
 the factory decay values.
+
+### Controlled reverb replay across all programs
+
+Run `reverb_firmware.py` in `send` mode for the ten complete decades
+with the measured filters, `--gates hardware` and image `5b688368`.
+Repeat scoring from the saved renders and original captures, checking
+the ROM, MIDI bytes, stop cycles, WAV digests and all row scores.
+Require exactly programs 00–99 and 100 distinct hardware clip hashes.
+
+| Reverb gate | Passed all three | Max note error (dB) | Max decay error (dB) | Max band error (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| Off | 82/82 | 0.174 | 0.656 | 0.535 |
+| On | 0/18 | 4.397 | 49.770 | 0.535 |
+
+Every gated program failed both note RMS and decay. The worst decay
+error occurred on 39. All 100 passed the band check. This comparison
+uses sound 191 and a fixed send, leaving ordinary pad playback open.
+
+### Direct sound check for the pad send survey
+
+Before estimating send levels, compare the first 5,200 frames of
+each aligned strike with the zero-send calibration strike. Exclude
+the return around frame 6,335. Fit one fractional delay for both
+channels, normalize each channel independently, and require at
+least 0.999 correlation on each. Check the calibration series too.
+
+The original 00–19 survey reproduced the same 480 values and
+projection scores byte for byte. In the first capture of kit 30, percussion
+pad 1 measured 0.02154 and 0.02162. Reject the kit even if its
+reflected signal would otherwise yield an apparent send value.
+
+### Program 03 at velocity 48
+
+Repeat the two decay renders on the full 27-strike velocity 48
+session. Compare original clip hashes, schedules and freshly scored
+output as at velocity 112. Changing the twelve decay bytes in
+`a6797cbb` to produce `3b748b94` raised the number passing all three
+checks from 9 to 11. Median worst decay errors dropped from 7.17 to
+5.23 dB on drums and from 1.41 to 0.85 dB on percussion. Drum pad 1
+regressed from 8.11 to 8.33 dB while percussion pad 10 improved
+from 17.17 to 0.06 dB. Keep the altered image diagnostic.
