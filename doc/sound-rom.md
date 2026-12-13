@@ -7534,3 +7534,18 @@ All sample records match #492. Exactly 30 targets gain explicit
 assignments to 422. The rest of the 100-program grid is unchanged.
 There are 7,773 mapped and 288 shared PCM targets, leaving 39
 without an explicit assignment (13 pads).
+
+### Multi-velocity substitutions in programs 05 and 25 (#496)
+
+The [comparison grid](qualification.md#checking-rival-substitutions-across-velocities-496)
+selects 457 for program 05 percussion pad 12 and 187 for
+program 25 drum pad 4. The measured level is 89 for both.
+Pan is 29 and 19 respectively, with tuning +1 and 0. Use filter
+frequency 99 for the bypass comparison.
+
+The local image has SHA-256
+`411d8d15c5d31866460fe3f360394b2b1b3ddf16ad304e91c8a8f6697cdcae61`.
+All sample records match #494. The six newly mapped targets
+are the only coverage changes across all 100 programs. There
+are 7,779 mapped targets, 288 shared PCM targets and 33 targets
+without explicit assignments (11 pads).

@@ -76,6 +76,38 @@ class PadIndexTest(unittest.TestCase):
             with self.assertRaises(MissingAttack):
                 paired_scores(path, dict(samples=[first, hit("d.wav", 4400)]), shared_onset=True)
 
+    def test_grid_combines_separate_velocity_and_gain_evidence(self):
+        from pad_index_probe import grid_winner
+
+        def row(velocity):
+            probes = [dict(index=i, attack=.999, gain_db=.01) for i in (349, 351, 352)]
+            repeats = [dict(indices=pair, attack=.999, gain_db=.02)
+                       for pair in [(349, 351), (349, 352), (351, 352)]]
+            return dict(velocity=velocity, probes=probes, repeats=repeats)
+
+        rows = [row(v) for v in (48, 80, 112)]
+        rows[0]["probes"][0]["attack"] = .98
+        rows[1]["probes"][2]["gain_db"] = -.5
+        self.assertEqual(grid_winner(rows), 351)
+        for change in (dict(attack=.989, gain_db=1), dict(gain_db=-.49), dict(gain_db=float("inf"))):
+            ambiguous = deepcopy(rows)
+            ambiguous[1]["probes"][2].update(change)
+            self.assertIsNone(grid_winner(ambiguous))
+        unstable = deepcopy(rows)
+        unstable[2]["repeats"][1]["gain_db"] = .051
+        self.assertIsNone(grid_winner(unstable))
+        conflict = row(127)
+        conflict["probes"][1]["attack"] = .97
+        self.assertIsNone(grid_winner(rows + [conflict]))
+        for incomplete in (rows[:-1], rows + [row(112)]):
+            with self.assertRaisesRegex(ValueError, "velocity"):
+                grid_winner(incomplete)
+        for field in ("probes", "repeats"):
+            incomplete = deepcopy(rows)
+            incomplete[1][field].pop()
+            with self.assertRaises(ValueError):
+                grid_winner(incomplete)
+
     def test_single_gain_candidate_requires_independent_matching_pairs(self):
         from pad_index_probe import corroborate_index
 
@@ -153,7 +185,7 @@ class PadIndexTest(unittest.TestCase):
             failed, = compare(record(root / "unchanged", *probe, [412, 412]), reference)
             self.assertIsNone(failed["identified_index"])
 
-            from pad_index_probe import resolve_attacks, resolve_gain
+            from pad_index_probe import resolve_attacks, resolve_gain, resolve_grid
 
             rival = plan({(11, "percussion", 6): 412}, 127)
             first = record(root / "first", *probe, [412, 412])
@@ -172,6 +204,17 @@ class PadIndexTest(unittest.TestCase):
             self.assertIsNone(resolve_attacks([first, alt, unstable])[0]["index"])
             with self.assertRaisesRegex(ValueError, "at least two"):
                 resolve_attacks([first])
+            groups = []
+            for v in (48, 80, 112):
+                paths = []
+                for index in (424, 412):
+                    schedule = plan({(11, "percussion", 6): index}, v)
+                    paths.append(record(root / f"v{v}-{index}", *schedule, [412, 412],
+                                        marker=v * 10 + index, scale=2 if index == 412 and v == 80 else 1))
+                groups.append(paths)
+            self.assertEqual(resolve_grid(groups)[0]["index"], 424)
+            with self.assertRaisesRegex(ValueError, "reused strike"):
+                resolve_grid(groups + groups[:1])
             with self.assertRaisesRegex(ValueError, "different substitutions"):
                 resolve_gain(first, first)
             changed = plan({(11, "percussion", 6): 412}, 112)

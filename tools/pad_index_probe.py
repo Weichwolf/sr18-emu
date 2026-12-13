@@ -342,6 +342,65 @@ def resolve_attacks(paths):
     return results
 
 
+def grid_winner(rows):
+    """Require repeatable originals and a single match across a complete candidate grid."""
+    velocities = {row["velocity"] for row in rows}
+    if len(velocities) != len(rows) or not set(VELOCITIES) <= velocities:
+        raise ValueError("expected one comparison at each standard velocity")
+    candidates = {p["index"] for p in rows[0]["probes"]}
+    if len(candidates) < 2:
+        raise ValueError("expected at least two candidate indices")
+
+    def matches(hit):
+        return .995 <= hit["attack"] <= 1 and abs(hit["gain_db"]) <= .05
+
+    def separated(hit):
+        return (-1 <= hit["attack"] <= .98 or
+                (.995 <= hit["attack"] <= 1 and .5 <= abs(hit["gain_db"]) < math.inf))
+
+    expected_pairs = {frozenset(pair) for pair in combinations(candidates, 2)}
+    possible = candidates.copy()
+    excluded = set()
+    for row in rows:
+        probes = row["probes"]
+        if len(probes) != len(candidates) or {p["index"] for p in probes} != candidates:
+            raise ValueError("different sound candidates across velocities")
+        repeats = row["repeats"]
+        if len(repeats) != len(expected_pairs) or {frozenset(r["indices"]) for r in repeats} != expected_pairs:
+            raise ValueError("incomplete original repeat comparisons")
+        if not all(matches(r) for r in repeats):
+            possible.clear()
+        possible &= {p["index"] for p in probes if matches(p)}
+        excluded.update(p["index"] for p in probes if separated(p))
+    if len(possible) == 1 and candidates - possible == excluded:
+        return next(iter(possible))
+    return None
+
+
+def resolve_grid(groups):
+    """Check one set of substitution manifests per velocity, without reusing strikes."""
+    by_pad = defaultdict(list)
+    seen = set()
+    for paths in groups:
+        rows = resolve_attacks(paths)
+        keys = {(r["program"], r["layer"], r["pad"]) for r in rows}
+        if by_pad and keys != by_pad.keys():
+            raise ValueError("different pads across velocities")
+        for row in rows:
+            for probe in row["probes"]:
+                for field in ("original_sha256", "edited_sha256"):
+                    digest = probe[field]
+                    if digest in seen:
+                        raise ValueError("reused strike across comparisons")
+                    seen.add(digest)
+            key = row["program"], row["layer"], row["pad"]
+            by_pad[key].append(row)
+    if not by_pad:
+        raise ValueError("empty comparison grid")
+    return [dict(program=p, layer=layer, pad=pad, index=grid_winner(rows), comparisons=rows)
+            for (p, layer, pad), rows in sorted(by_pad.items())]
+
+
 def main():
     from sample_capture import write_plan
 
@@ -369,9 +428,14 @@ def main():
     resolve.add_argument("second", type=Path)
     attacks = commands.add_parser("resolve-attacks", help="Distinguish two or more waveform candidates")
     attacks.add_argument("manifests", type=Path, nargs="+")
+    grid = commands.add_parser("resolve-grid", help="Distinguish candidates by waveform or gain across velocities")
+    grid.add_argument("--runs", action="append", required=True, type=Path, nargs="+", metavar="MANIFEST",
+                      help="All rival substitutions for one velocity. Repeat for 48, 80, 112 and any extra velocities.")
     args = parser.parse_args()
     try:
-        if args.command == "resolve-attacks":
+        if args.command == "resolve-grid":
+            print(json.dumps(resolve_grid(args.runs), indent=2, allow_nan=False))
+        elif args.command == "resolve-attacks":
             print(json.dumps(resolve_attacks(args.manifests), indent=2, allow_nan=False))
         elif args.command == "resolve-gain":
             print(json.dumps(resolve_gain(args.first, args.second), indent=2, allow_nan=False))
