@@ -9966,3 +9966,22 @@ on 52 with `pad_effects.py plan`. Use velocity 112, gate
 and all effects bypassed. All six pass note RMS, tail and
 dominant octave with errors below 0.196, 0.607 and 0.437 dB.
 This leaves the low correlation on 48 at velocity 80 open.
+
+On the same image select drum pad 1 of the 51 programs
+assigned the three earlier profiles. Split the ascending list
+into three batches of 17. Use 112, a 350 ms gate, 2,300 ms
+windows and reverb disabled. Replay each entire schedule
+including all intervening kit reloads. Of the 51 distinct
+strikes, 50 pass note RMS, all 51 pass dominant octave
+(maximum 0.438 dB) and 10 pass the tail limit. The same
+10 pass all three. The exception for note RMS is program 87
+at 0.649 dB. Do not extrapolate this single pad result to
+the full program or to stock reverb.
+
+Across all #516 hardware probes 463 distinct accepted strikes
+match the original stereo frames. These include 24 pilot
+strikes, 300 across-kit effect controls, 27 on 02, 55 band
+isolation strikes, six percussion controls and 51 drum controls.
+All accepted sessions report zero XRuns and dropped MIDI at
+44.1 kHz and 512 frames. Each recording batch restored the
+64-frame period, four routes and sensitivities 28/28.
