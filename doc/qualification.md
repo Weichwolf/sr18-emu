@@ -14491,6 +14491,164 @@ programs 22, 47 and 74 still exceeds the band limit at both
 tested velocities. The full-bank fit and the factory level
 and spectrum corrections remain open.
 
+#### Full-bank placement of both index 349 tails
+
+Render the existing mono Kz and LG records in the firmware's
+integer interpolation model. Fit replacements at 31,250 and
+37,750 Hz to their existing output. The source rate was
+43,403 Hz for both. In `6876eccf` the two replacements free
+100,862 bytes, which fits both longer index 349 sources and
+leaves 6,712 bytes available. The program edits set Decay 99
+on drum pad 10 in programs 22, 47, 74 and 83. Only the four
+specified PCM records change, with identical selections over
+the 8,100-target standard grid.
+
+Compare Kz and LG with 13 new hardware stock strikes that
+cover all of their affected anchor selections. The baseline
+and replacement each pass eleven strikes. The failing Kz
+strike is in program 35, whose drum pad 10 still uses Decay
+0. The failing LG strike is velocity 112 in program 76. Its
+tail error decreases from 25.928 to 3.471 dB. On the eleven
+passing strikes, the largest final note, tail and band errors
+are 0.299, 0.361 and 0.625 dB, rounded up.
+
+`tools/pcm_storage.py ROM NAME OUTPUT --rate HZ` recreates
+these reduced-rate WAVs from the packed PCM. It uses the
+firmware's fixed-point playback step and fits the new
+record against the existing native-clock output. Regenerating
+Kz, LG, La and LO with this command produces the same WAV
+hashes as the rate survey. Their factory comparisons remain
+the evidence for playback at the new rates.
+
+Measure program 35 drum pad 10 at velocity 112 with 150
+and 900 ms gates and the effects bypassed. The physical
+tails agree within 0.1563 dB in the scored blocks. Set only
+that pad's Decay byte to 99 in `ad06ae93`. The independent
+stock strike passes with 0.058 dB note, 0.110 dB tail and
+0.046 dB band error. All four factory Kz assignments now
+have a passing comparison at the checked velocity.
+
+Replay the earlier twelve index 349 stock strikes on the
+complete image. They retain the same scores as the isolated
+fixture. Record the same twelve keys and velocities with
+the master effects bypassed. All twelve satisfy the tail
+and band limits. The eight lower-layer strikes satisfy the
+note limit. The four velocity-112 strikes have 0.605–0.606 dB
+note errors. The lower layer loses about 2.36 dB at 13–15 kHz
+and 2.80 dB at 15–17 kHz in both effect states. The factory
+EQ in programs 22, 47 and 74 makes this band dominant,
+which exposes the bandwidth loss in the stock score.
+
+#### Wider source fits for index 349
+
+Fit the same six dry strikes at 40,103 Hz for Ku and
+24,000 Hz for Kv. Use the level calibration for each dry
+anchor and compensate the local interpolation loss. The
+new sources contain 91,235 and 64,201 frames. In `3e3c472a`,
+the lower storage rate of the stereo La record makes room
+for these two fits and the longer LW. Its rate changes from
+43,403 to 33,850 Hz. The full image leaves 11,910 bytes free.
+Record all 35 standard anchor selections of La with the
+factory effects at 44.1 kHz, 512 frames, zero XRuns and
+zero dropped MIDI events. Use the same recording and MIDI
+timeline for both rates. Both pass all 35 comparisons. The
+largest note, tail and dominant-band errors at the lower
+rate are 0.396, 0.605 and 1.008 dB, rounded up. The original
+rate reaches 0.022, 0.252 and 0.096 dB on the same strikes.
+
+The wider fits pass all twelve bypassed comparisons, and all
+twelve stock strikes meet the note and dominant-band limits.
+Four stock strikes also meet the tail limit. The remaining
+eight excesses are in the late decay. In program 74 at
+velocity 80, the left channel at 2,200–2,250 ms measures
+−90.91 dBFS on hardware and −91.56 dBFS in firmware with
+the effects bypassed. With factory effects, the same block
+measures −82.18 and −79.85 dBFS.
+
+Record programs 74 and 83 at velocities 80 and 112 with
+three effect settings. All four strikes
+miss the tail limit with reverb off and the other effects
+on. All four pass with EQ alone and with compression alone.
+For program 74 at velocity 80, the same left-channel block
+measures −82.21 dBFS on hardware and −79.64 dBFS in firmware
+with reverb off. EQ alone measures −88.17 and −85.63 dBFS,
+below the −80 dBFS tail scoring floor. Compression alone
+measures −90.81 and −91.53 dBFS. Keep the factory effect
+settings for stock comparisons.
+
+The tail-fit trial in `0cfbc98e` estimates the coherent
+signal across three high-sensitivity dry takes per layer.
+It retains the storage rates, frame counts, zero endpoints
+and all standard selections from `ad06ae93`. The first
+56,144 PCM frames of Ku and 42,720 of Kv are byte-identical.
+Only the late signal is refitted. The stock and bypass
+comparisons against the same independent recordings are
+pending.
+
+#### Index 370 across its factory assignments
+
+Replay fifteen independent velocity-80 stock strikes from
+the other programs that use index 370. This complements
+the earlier Metal46 measurement. All fifteen miss the tail
+limit, and thirteen have Decay 0 in the candidate bank. The
+two strikes with Decay 99 have small note errors but still
+miss the late decay limit. In program 26, the hardware
+right channel reaches −79.47 dBFS at 2,650–2,700 ms, after
+the sample ends at about 2,200 ms.
+
+Record the 150 and 900 ms gates with the master effects
+bypassed for all sixteen assignments. Eight of the first
+32 takes reach the end of their 1,750 ms window while
+their tails are still active. Use `pad_gate_bank.py plan`
+with `--window-ms 2950` to retake just the four affected
+programs. Keep the shorter windows for the other twelve
+pads. The gate tool verifies the exact schedule for each
+window and uses only complete usable pairs. Across the
+combined measurement the maximum note and tail differences
+are 0.0062 and 0.761 dB, rounded up. Apply the thirteen
+supported Decay changes in `2896ca92`. The three pads with
+Decay 99 already use the measured setting.
+
+Capture six longer dry strikes at velocities 80 and 112,
+using pad level 97 and sensitivity 60 on the OCTA-CAPTURE.
+All six are usable with zero XRuns and no dropped MIDI
+events. The measured gain ratio agrees with the velocity
+ratio within 0.001 dB. The extended stereo LW record has
+47,383 frames at 16,200 Hz and retains its first 24,462
+frames in both channels. The splice correlation is 0.99758,
+and both channels end at zero.
+
+Replay the original fifteen stock strikes with the longer
+LW and the tested Decay settings in `3e3c472a`. Six now
+meet all three limits. The maximum tail error falls from
+229.180 to 2.949 dB. The five programs using EQ selector 3
+still miss the note and dominant-band limits. Their largest
+band errors exceed 10.7 dB, and their largest level errors
+occur during the first 50 ms. Programs 14, 19, 39 and 53
+miss the tail limit only. These comparisons cover velocity
+80 and the factory settings of the fifteen programs.
+
+Fit the longer LW at several rates and project the dominant
+bands using the captured factory spectra as weights. The
+maximum projected error is 11.28 dB at 16,200 Hz and
+1.08 dB at 35,500 Hz. Pack the 103,835-frame stereo fit at
+35,500 Hz in `17f389fe`. Ten additional records use the
+fitted storage rates to make room. The complete bank leaves
+402 bytes free and preserves all 8,100 standard selections.
+Those ten records affect 83 anchor selections in 29
+programs. Capture those selections at the factory settings
+to compare `3e3c472a` and `ad06ae93`. Neither the LW change
+nor the program 35 Decay edit affects these strikes.
+
+With the wider LW, all fifteen stock strikes pass the note
+and dominant-band limits at velocity 80. Eleven also pass
+the tail limit. Programs 14, 16, 20 and 39 still reach
+1.120–1.320 dB tail error in blocks starting at 2,150 ms
+or later.
+Metal46 percussion pads 7, 8 and 11 retain their passes with
+and without master effects. Its pad 11 has 0.032 dB note,
+0.226 dB tail and 0.042 dB band error with factory effects.
+
 ### Drum and percussion velocity coverage beyond the three anchors
 
 Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
