@@ -140,9 +140,9 @@ Board::Board(const BootOptions &options)
                      .bytes = std::vector<std::byte>(scratchpad_size)}},
       pll_divider_register_{
           .address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
+      sic_mask_register_{.address = sic_interrupt_mask, .width = MemoryWidth::word},
       registers_{
           Register{.address = pll_control, .width = MemoryWidth::halfword, .value = pll_ctl_reset},
-          Register{.address = sic_interrupt_mask, .width = MemoryWidth::word},
           Register{.address = sic_assignment0,
                    .width = MemoryWidth::word,
                    .value = sic_assignment0_reset},
@@ -246,6 +246,9 @@ Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) 
   if (address == pll_divider_register_.address && width == pll_divider_register_.width) {
     return &pll_divider_register_;
   }
+  if (address == sic_mask_register_.address && width == sic_mask_register_.width) {
+    return &sic_mask_register_;
+  }
   for (auto &reg : registers_) {
     if (reg.address == address && reg.width == width) { return &reg; }
   }
@@ -324,7 +327,7 @@ std::uint32_t Board::peripheral_interrupts() const noexcept {
 }
 
 void Board::forward_peripheral_interrupts() {
-  const auto mask = find_register(sic_interrupt_mask, MemoryWidth::word)->value;
+  const auto mask = sic_mask_register_.value;
   const auto active = peripheral_interrupts() & mask;
   auto newly_active = active & ~forwarded_interrupts_;
   forwarded_interrupts_ = active;

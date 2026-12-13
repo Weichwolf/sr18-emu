@@ -13173,6 +13173,8 @@ On the same image, the complete Rock01 factory grid contains
 47 targets within the RMS, band and tail limits. The misses
 include 12 RMS, 2 band and 28 tail failures, with some strikes
 failing more than one measure.
+Metal has 20 passes on its 81-target grid. It has 30 RMS and
+58 tail failures, with no band failures.
 
 ### Note Off controls for the Rock01 and Metal decays
 
@@ -13233,8 +13235,14 @@ the measured onset differs by 0.014 ms from the shorter ROM
 with the same Decay setting. Capture all 61 assignments of LO
 over 21 factory programs in four fresh batches with 5,100 ms
 windows and 250 ms note lengths. All 61 clips are usable at
-44,100 Hz with zero XRuns and zero lost MIDI events. The full
-firmware replay of these sessions remains in progress.
+44,100 Hz with zero XRuns and zero lost MIDI events. All 61 replay
+and can be scored. Rock01 passes at all three velocities. Metal
+percussion pad 12 passes at velocity 112 with a 0.663 dB maximum
+tail error. Each of the 48 cases with Decay 0 misses the RMS and
+tail limits. Nine further cases with Decay 99 miss both limits.
+All 61 cases meet the frequency-band limit. The new sample extends
+the source decay, and the factory controls still need measured
+corrections for the remaining assignments.
 
 For the two bass loops that free space for LO, replay each
 assignment with 1,300 ms holds and the master effects bypassed.
@@ -13261,11 +13269,20 @@ endpoints. At velocities 48 and 80 the maximum factory band
 error falls from 3.663 to 0.017 dB and both tail errors are below
 0.047 dB. The measured onset moves about 5.35 ms earlier on the
 same two clips. Relative timing still needs independent
-calibration. Record Et at velocity 112 still misses the tail
-limit. The B613N043 reduction used for space changes sustained
-pitch by at most 0.001 cent and stays below −96 dBFS against the
-stereo version. Both versions miss the hardware pitch limit in
-the second held interval by measuring about 0.63 cent high.
+calibration.
+
+Build the upper layer Et from an independent set of twelve
+velocity-112 dry strikes. At 22,050 Hz it packs 10,604 stereo
+frames with common zero endpoints. On the same 600 ms Rock01
+factory replay, its RMS, band and tail errors are 0.054, 0.093
+and 0.447 dB. The onset moves 5.197 ms earlier on that clip.
+ROM `6c845d0e` contains both refits of index 119. Replays in
+the other kits that use these layers and relative onset
+calibration are still needed. The B613N043 reduction used for
+space changes sustained pitch by at most 0.001 cent and stays
+below −96 dBFS against the stereo version. Both versions miss
+the hardware pitch limit in the second held interval by
+measuring about 0.63 cent high.
 
 ### Combined Rock01 core replay
 
@@ -13301,3 +13318,20 @@ instructions against 105.950 billion, a 0.14% reduction. The
 trial medians are 1.636–1.641 ms against 1.642–1.654 ms. Its
 p99 range is 2.623–3.005 ms against 2.580–2.712 ms. Leave this
 trial outside the production core pending a larger live gain.
+
+### System interrupt mask lookup during dense playback
+
+Keep the system interrupt mask in a dedicated board register
+alongside the PLL divider. Firmware reads and writes use the
+same MMIO address and width. Peripheral interrupt forwarding
+reads the register value directly.
+
+Pin four warm Rock01 runs to CPU 1 in A/B/B/A order with the
+stock replays suspended. All four runs reproduce the same
+guest progress and stereo PCM over 5,512 periods, with zero
+new native compilations. The controls retire 105.950 billion
+host instructions and the new path retires 105.467 billion,
+a reduction of 0.456%. The median time goes from 1.669–1.673 ms
+to 1.649–1.655 ms. The p99 ranges overlap at 2.495–2.589 ms for
+the control and 2.414–2.579 ms for the new path. The runs still
+exceed the 1.451 ms deadline in 5,289–5,291 periods.

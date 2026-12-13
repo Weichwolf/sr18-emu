@@ -128,9 +128,10 @@ private:
                     std::uint32_t address,
                     std::uint32_t value);
 
-  static constexpr std::size_t register_count = 20;
+  static constexpr std::size_t register_count = 19;
   std::array<Region, 5> memory_;
   Register pll_divider_register_;
+  Register sic_mask_register_;
   std::array<Register, register_count> registers_;
   SoundRom sound_rom_;
   std::array<std::uint16_t, 3> gpio_flags_{};
