@@ -8524,3 +8524,28 @@ have no clipped or unpaired samples. JACK reported memory lock
 and initial scheduling warnings. Four restoration checks found
 64 frames, four routes and gains 28/28. This comparison does
 not cover stock effects or live latency.
+
+### Independent comparison of nine gain-resolved drum pads
+
+Freeze `c308984e` and record each pad once at velocities 48, 80
+and 112 with effects bypassed. All 27 recordings are distinct from
+each other, the reconstruction inputs and the development probes.
+At 44.1 kHz and 512 frames there were no XRuns, lost MIDI events,
+clipped strikes or unfinished tails. The firmware renders contain
+no clipping or unpaired words.
+
+24 of 27 pass all three offline limits. All note RMS errors are
+within 0.298 dB. Widening the alignment search from ±6 to ±10 ms
+leaves the same three failures.
+
+| Program | Drum pad | Index | Velocity | Failed measurement | Absolute error |
+| --- | --- | --- | --- | --- | --- |
+| 18 | 7 | 256 | 48 | Dominant octave, second 60 ms | 19.202 dB |
+| 29 | 6 | 226 | 112 | Tail, 100–150 ms | 4.656 dB |
+| 47 | 4 | 226 | 48 | Dominant octave, second 60 ms | 10.873 dB |
+
+For program 29 the hardware tail is about −84.5 dBFS on both
+channels and the firmware tail is −79.9 dBFS. Keep all three
+failures open. The index comparisons establish which candidate
+preserves the factory gain. They cannot establish fidelity of the
+reconstructed PCM or qualify stock processing and live timing.

@@ -15,6 +15,22 @@ from sample_capture import RATE, acquisition, sound_message, write_plan
 
 
 class PadIndexTest(unittest.TestCase):
+    def test_gain_winner_requires_a_repeatable_original_and_one_separated_rival(self):
+        from pad_index_probe import gain_winner
+
+        a = dict(index=227, attack=.995, gain_db=-.05, original_sha256="a", edited_sha256="b")
+        b = dict(index=229, attack=.999, gain_db=.5, original_sha256="c", edited_sha256="d")
+        self.assertEqual(gain_winner([b, a], .995, .05), 227)
+        for field, value in (("attack", .994), ("gain_db", -.49), ("gain_db", float("inf"))):
+            self.assertIsNone(gain_winner([a, b | {field: value}], 1, 0))
+        self.assertIsNone(gain_winner([a, b], 1, .051))
+        self.assertIsNone(gain_winner([a, b], .994, 0))
+        self.assertIsNone(gain_winner([a | {"gain_db": .051}, b], 1, 0))
+        for duplicate in ({"index": 227}, {"edited_sha256": "a"}):
+            with self.assertRaises(ValueError):
+                gain_winner([a, b | duplicate], 1, 0)
+
+
     def test_repeated_dry_votes_reject_ambiguity_and_missing_evidence(self):
         rows = [(412, "a"), (412, "b"), (424, "c"), (424, "d")]
         scores = [.995, .999, .92, .93]
@@ -29,7 +45,7 @@ class PadIndexTest(unittest.TestCase):
     def test_identification_requires_the_edited_strike_to_confirm_the_requested_index(self):
         import numpy as np
 
-        def record(folder, events, meta, indices):
+        def record(folder, events, meta, indices, *, scale=1, marker=0):
             write_plan(folder, events, meta, 10, 0, meta.get("program_change_channels", []))
             frames = meta["seconds"] * RATE
             (folder / "capture.log").write_text(
@@ -39,7 +55,9 @@ class PadIndexTest(unittest.TestCase):
             for take, index in zip(meta["takes"], indices, strict=True):
                 start = 6 * (take["midi_frame"] + 800)
                 samples = np.random.default_rng(index).integers(-300000, 300000, 3000)
-                samples[0] += take["repeat"]
+                if take["repeat"] == 2:
+                    samples *= scale
+                samples[0] += take["repeat"] + marker
                 burst = b"".join(int(sample).to_bytes(3, "little", signed=True) * 2 for sample in samples)
                 pcm[start:start + len(burst)] = burst
             with wave.open(str(folder / "octa-5-6-raw.wav"), "wb") as raw:
@@ -57,6 +75,21 @@ class PadIndexTest(unittest.TestCase):
             self.assertEqual(original["identified_index"], 412)
             failed, = compare(record(root / "unchanged", *probe, [412, 412]), reference)
             self.assertIsNone(failed["identified_index"])
+
+            from pad_index_probe import resolve_gain
+
+            rival = plan({(11, "percussion", 6): 412}, 127)
+            first = record(root / "first", *probe, [412, 412])
+            second = record(root / "second", *rival, [412, 412], scale=2, marker=20)
+            winner, = resolve_gain(first, second)
+            self.assertEqual(winner["index"], 424)
+            self.assertAlmostEqual(winner["probes"][1]["gain_db"], 6.0206, places=3)
+            with self.assertRaisesRegex(ValueError, "different substitutions"):
+                resolve_gain(first, first)
+            changed = plan({(11, "percussion", 6): 412}, 112)
+            wrong = record(root / "other", *changed, [412, 412], scale=2, marker=21)
+            with self.assertRaisesRegex(ValueError, "velocities"):
+                resolve_gain(first, wrong)
 
     def test_intersection_uses_every_index_and_every_repeat(self):
         def take(velocity, indices):
