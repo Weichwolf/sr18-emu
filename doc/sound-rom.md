@@ -7656,3 +7656,34 @@ direct mappings and 288 shared PCM targets. The latter do
 not disambiguate original IDs. The routing grid does not
 establish playback fidelity, intermediate velocity boundaries
 or the original binary contents of the missing ROM.
+
+### Isolating compressor makeup gain (#502)
+
+The image in #500 has no factory effect banks. Its stock and
+bypassed replays in the [switch experiment](qualification.md#master-effect-switches-502)
+produce identical SPORT output. Hardware measurements give
+makeup gains of 9 dB in 42 and 8 dB in 45, 63 and 65 on the
+tested pads. Verify the values with property 25 before
+building the following diagnostic image.
+
+Use two paired EQ/compressor records named GAIN8 and GAIN9
+in that order. Write the values below as integer properties
+in increasing ID order with `sample_capture.property_message`.
+
+| Table | IDs | Values |
+| --- | --- | --- |
+| EQ | 26–36 | 1, 100, 0, 500, 0, 1, 2500, 0, 1, 8000, 0 |
+| Compressor | 20–25 | 1, 0, 5, 100, 1, 8 or 9 |
+
+Set the combined program EQ/compressor selector to 2 in 42
+and 1 in 45, 63 and 65. Set mix EQ to 1 on drum pad 10 in
+42 and 65 and drum pad 11 in 45 and 63. Use flat EQ and
+unity ratio to isolate the measured makeup gain. Frequencies,
+threshold and time constants are test settings. The factory
+bands, gain reduction and reverb remain to be reconstructed.
+
+The local test image has SHA-256
+`6d00c3ed62fad0e679cb0cc4c12273d9c0b6f8405d2df4d5940dedd1d6745bc9`
+and 328 bytes free. Verify all packed sample records, all
+multisample definitions and all 8,100 target selections
+against #500. The full bypass SPORT trace remains identical.
