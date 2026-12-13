@@ -37,10 +37,49 @@ difference between the attack-aligned gate and the scheduled length
 ranged from −1.427 to +1.549 ms, measured at the −6 dB release crossing.
 On the third repeat, the phase-based estimate left 0.465 ms RMS error
 and the software-echo estimate left 0.502 ms, compared with 0.488 ms for
-a fixed offset. A physical DIN return and an independent audio-path
-calibration are still needed to assign the residual. The same 85-second
-probe and a repeat at 64 frames logged 10 and 8 xruns, respectively.
-The timing analysis uses the intact 512-frame capture.
+a fixed offset. The same 85-second probe and a repeat at 64 frames
+logged 10 and 8 xruns, respectively. Use the intact 512-frame
+capture for this software-echo analysis.
+
+### Physical MIDI return at 44,100 Hz
+
+The v1.02 setup property directory identifies Clock In, Clock Out and
+MIDI THRU as properties 57, 58 and 59. The THRU setter at `0xb508`
+writes `0x42eed6`. In an emulator UART trace, the test controller
+messages return only while property 59 is enabled. On the physical
+unit the OCTA-CAPTURE sequencer port receives all three test values
+while enabled. The same controller has no returned messages before
+enabling THRU or after restoring the initial Off state.
+
+With the physical return armed, record a separate 32-note probe of
+bass index 621, MIDI note 52 and velocity 80. Use two passes of the
+16 combinations of Note On and Note Off positions. Each pass uses
+positions 0, 16, 32 and 48 modulo 64. The recording uses a 512-frame
+period and contains 64 ordered MIDI return edges, with zero XRuns or
+lost MIDI events. All 32 audio takes are usable. The final controller
+probe confirms the restored THRU state and JACK returns to 64 frames.
+
+From each scheduled Note On, the median return delay is 38.628 ms
+and the median audio onset delay is 38.944 ms. The audio onset
+minus the physical return has a median of 0.341 ms and ranges from
+−0.079 to 0.446 ms. Fit a constant Gate offset on the first pass and
+test it on the second. Its RMS error is 0.864 ms. Accounting for the
+observed MIDI return gives 0.549 ms RMS and a worst absolute error
+of 1.656 ms. The DIN timestamps include both directions of the
+interface and the firmware echo. This measures the observed delay
+on the shared JACK timeline. Separate one-way and audio-path
+calibration remains necessary for the timing gate.
+
+Replay the same 32 events offline through firmware 1.02 and
+`74611541`. The median onset at the digital output is 2.453 ms
+from the scheduled start of the MIDI packet. Fit one relative
+offset from the first 16 takes, then apply it to both edges in
+the other 16. The emulator is 36.489 ms earlier at the fitted
+onset. On the second pass, all 16 onset errors are at most
+0.544 ms. Only four release errors and four gate-length errors
+are within 1 ms. The respective worst errors are 3.140 and
+3.434 ms. Release uses the −6 dB crossing in both signals.
+These timings cover this bass sound and offline PCM output.
 
 ## Sample capture
 
@@ -13510,6 +13549,29 @@ The 37,666 stereo frames in `8c71d15e` fit and preserve all
 are the only changed records. Stock replays for both trials
 use the same schedule and takes as the original Metal46 batch.
 
+The JB extension by itself reduces the worst stock tail error
+on drum pad 7 from 18.959 to 10.723 dB at velocity 112. The
+largest discrepancy moves from the 1,050–1,100 ms block to
+the 1,300–1,350 ms block. The level and band limits still pass
+and the measured onset is identical in the two replays.
+
+The next gate probe compares 150 and 3,950 ms at velocity 80
+with all master effects bypassed. It covers Metal46 drum pads
+5 and 12, percussion pads 1–5 and 10, and Rock01 drum pad 10.
+The 18 independent takes at 44,100 Hz have zero XRuns and lost
+MIDI events. All eight pairs with an audible second block
+after the short Note Off agree within 0.173 dB over the tail.
+On Metal46 percussion pad 1, both gates match and the measured
+second block is already below −96 dBFS on both channels.
+
+On `b9f7a25f`, seven Metal46 slots with measured sustained
+playback go from Decay 0 to 99. Rock01 drum pad 10 already
+uses 99. The only changed ROM bytes are the seven Decay
+fields. Keep the default on Metal46 percussion pad 1 until
+a gate comparison resolves an audible tail. The firmware
+replays still need to pass both gate lengths and the stock
+effects cases.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
@@ -13599,3 +13661,12 @@ peaks at 543,596–543,684 KiB, about 5.4 MiB lower. All runs
 retire 105.467 billion host instructions when rounded to three
 decimal places. Wall times vary on the shared host, and the
 64-frame deadline remains open.
+
+An additional trial skips the watched-range stores when both
+the previous and next native entries have an empty SDRAM
+instruction window. DMA writes into instruction RAM still use
+the separate instruction-RAM invalidation path. Four warmed
+runs reproduce the same 5,512 PCM periods and guest progress.
+The two controls retire 105.467 billion host instructions and
+the trial retires 105.603 billion, about 0.129% higher. The
+branch adds work to this firmware workload.
