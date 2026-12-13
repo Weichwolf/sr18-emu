@@ -4227,6 +4227,15 @@ unresolved repeatability remains pending. Analog captures are compared using the
 limits above. The emulator's own offline and live digital PCM must agree bit for
 bit under equivalent inputs and a measured fixed transport offset.
 
+Use `stock_replay.py score --audible-transients` for short strikes.
+When either of the two 60 ms reference windows is below −80 dBFS in both
+channels, find the hardware transient in 5 ms blocks. Split its audible
+extent into two windows when at least four blocks are audible. Score the
+same frames from the emulator and keep the original 1.5 dB limit. If two
+audible windows cannot be formed, the spectrum remains unresolved. The
+report records the window bounds and the fixed-window band error for
+comparison with earlier runs.
+
 ## Live qualification
 
 An offline replay ran firmware 1.02 with the same two pad strikes in one
@@ -7119,6 +7128,15 @@ The original passes 11/51 and the short trial passes 0/51.
 Reject the trial. Keep the 99/100 single-strike result and the
 independent spectral failures. Do not add noise to the samples
 to match the analog capture background.
+
+Re-score 45 archived, distinct effects-bypassed takes available
+with both renders. Select two spectra within each measured audible
+transient using `--audible-transients`. For each take the base
+and short trial give the same audible-window band error, at most
+0.370 dB. Both pass all three limits on these 45 takes. The fixed
+windows still pass the band limit on ten base takes and zero
+short-trial takes. The re-score preserves note level, tail level
+and onset results. It covers the audible part of these dry strikes.
 
 ## High velocities on drum 401
 
@@ -13985,6 +14003,39 @@ result and passes ten of thirteen archival strikes, up from nine on
 their take hashes and onset offsets. Drum pad 2 and percussion pads 1
 and 5 still exceed the tail limit. The other full schedules and the
 independent comparisons for the two mono encodings remain pending.
+
+#### Metal46 drum pad 2 reverb
+
+The native stereo record EG for sound 97 already passed the
+effects-bypassed velocity-112 comparison. Compare the archived
+bypass take with the factory strike and its firmware replay with
+only the pad send set to zero. In the first 60 ms, before the
+73 ms predelay expires, the factory-to-bypass octave gains agree
+between hardware and firmware within 0.21 dB. The factory replay's
+largest tail error is 6.061 dB on the left at 1,200–1,250 ms.
+With send zero the firmware signal is below −125 dBFS by 750 ms.
+The stock reverb return is therefore responsible for the late excess.
+
+At send 23 the largest error is 3.453 dB, now with too little
+reverb in the right channel at 800–850 ms. A second diagnostic
+changes the R40 input level to −4 dB and feedback from 83 to 82,
+keeping the measured pad send at 32. Its worst error is 3.839 dB
+in the same block. Test the latter change with the original kit 40
+send probe and its separately recorded sound 191 strike. The stock
+R40 control passes with 0.192 dB maximum tail error. The edited
+network rises to 6.237 dB, so keep the original shared preset.
+
+#### Stereo storage for the two short percussion records
+
+For dry indices 550 and 566, the last above-threshold 5 ms block
+ends by 34.921 ms across velocities 48, 80 and 112. In `6783fc55`,
+restore stereo for both. Retain the prior 1,800-frame Po selection
+at 40,103 Hz and cut Q4 at a common crossing after 2,115 frames
+at 38,453 Hz. The first 1,796 and 2,114 frames respectively match
+both previously packed stereo channels byte for byte. All 8,100
+assignments remain the same and the image uses 2,346 fewer sample
+bytes than `90052434`. The independent stock comparisons of these
+two shorter stereo records are pending.
 
 ### Combined Rock01 core replay
 
