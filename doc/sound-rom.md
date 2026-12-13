@@ -7407,3 +7407,100 @@ All packed sample records match #488. Only the twelve targeted
 entries change in the 100-program coverage grid. There are 7,719
 mapped entries, 288 with shared PCM and 93 without explicit
 assignments (31 pads).
+
+### Measuring cumulative controls on percussion pads (#492)
+
+Use `tools/pad_controls.py FOLDER PROGRAM LAYER PAD TUNE` to
+generate a temporary six-strike MIDI sequence. Use
+`--gate-ms 1450 --window-ms 3000` for 465. The defaults for
+464 and 466 are 650 and 1,600 ms. After capture, repeat the
+command with `--analyze PATH_TO_LOADER`. Supply the same timing
+options to reproduce older sequences, for example
+`--window-ms 1700` for the short strokes in #490.
+
+At velocity 112 the first strike plays the preset with effects
+bypassed. Apply one more temporary edit before each subsequent
+strike. First set level 72 and pan 50 together, then the proposed
+tune, attack 0, decay 0 and filter 99. Allow 200 ms after pad
+selection and another 200 ms after its edit. The last program
+change restores preset 00. Regenerate the events and plan and
+check each extraction against the raw stereo frames, the strike
+metadata and its hash.
+
+Fit the first two strikes using the 1.02 level and pan tables.
+Require both 20 ms windows to agree within 0.12 dB. Use the
+full fractional alignment grid for the normalized stereo signals.
+On program 47 percussion pad 12 a local search gives only 0.807
+correlation in the first window. The full search finds a shift
+of 40.5625 frames, correlations above 0.9986 in both channels
+and windows, and a single fit at level 80 and pan 24. The
+remaining four adjacent comparisons report how the strike
+changes with each edit. They cannot establish a unique factory
+control code when different settings produce the same sound.
+
+For program 99 percussion pad 11, setting filter 99 changes the
+centered, retuned attack by +2.192 dB. Test codes 35, 45, 55,
+65, 75, 85, 95 and 99 against the original at velocity 112.
+The gain crosses zero between 75 (−1.6235 dB) and 85 (+0.1409 dB).
+Use `tools/pad_filter.py` with its short windows to compare codes
+83–85 to the preset at all three velocities. Code 84 alone
+passes, with RMS errors 0.00655, 0.01701 and 0.00670 dB or less
+at 48, 80 and 112. Both neighbors exceed 0.159 dB throughout.
+
+Use these percussion assignments in the bypass plan based on
+#490. Start with attack 0 and decay 99.
+
+| Program | Pad | Sound | Level | Pan | Tune | Filter |
+| --- | --- | --- | --- | --- | --- | --- |
+| 04 | 11 | 466 | 99 | 39 | 0 | 99 |
+| 41 | 11 | 466 | 99 | 73 | 0 | 99 |
+| 47 | 12 | 464 | 80 | 24 | 0 | 99 |
+| 78 | 11 | 466 | 99 | 39 | 0 | 99 |
+| 89 | 12 | 464 | 98 | 20 | 0 | 99 |
+| 90 | 11 | 466 | 99 | 39 | 0 | 99 |
+| 99 | 11 | 466 | 99 | 50 | +2 | 84 |
+| 99 | 12 | 465 | 97 | 32 | 0 | 99 |
+
+Image SHA-256
+`ae0c59389039c83304e0f3a2b5d6818503291ced110c3527b412641e0105f4a8`.
+All sample records match #490. The grid differs only in these
+24 assignments. Of 8,100 targets, 7,743 are mapped, 288 use
+shared PCM and 69 lack an explicit assignment (23 pads).
+
+### Extending the shared mono record Ni for sound 465 (#492)
+
+The 63,361 frames at 40,103 Hz end after 1.580 seconds. Capture
+eight dry drum strikes at velocity 112, level 99, tune 0, decay
+0, gate 2,400 ms and window 3,300 ms. Use the calibrated gain
+from #488 (−0.85469225 dB). Select the reference with the most
+aligned strikes at correlation ≥0.999, breaking ties by capture
+order. Average repeats 4, 1, 3, 5, 7 and 8 in that order. Keep
+the gain and full waveform checks in `average_anchor`.
+
+A full replacement at 34,500 Hz and 2,000 ms left 798 bytes free
+but changed the attack too much. Discard that trial. Fit the same
+six repeats at 40,103 Hz, still using 2,000 ms. In successive
+2,000-frame windows between 34,000 and 62,000 the highest
+correlation within ±300 frames consistently places the new
+source five frames later. Apply `splice_tail` to the two mono
+PCM16 arrays converted to floats. Use offset 5, start 58,000,
+stop 62,000 and end 69,300. Round to nearest even and keep
+through the last zero. Both endpoints are zero, the first
+58,000 samples match the previous Ni and the resulting WAV
+has 69,296 frames and SHA-256
+`a37dab8b61964c2e8edf7ccccba856e96c958a21cd345b7463985b6d334770da`.
+
+The image SHA-256 is
+`9fb4d3e3d5bb34c56061a41a9790af80bbe0ff2529f378df9a7d4819758b189f`.
+The 32 MiB bank has 204 bytes left. Only Ni changes in the
+sample inventory. All 8,100 coverage targets remain identical
+to the eight-assignment image above.
+
+### Release settings on the six uses of Ni (#492)
+
+With the longer sample, change decay 0 to 99 on drum pad 10 of
+program 30 and percussion pad 12 of programs 35, 62 and 90.
+Leave program 85 at 69 and 99 at 99. These four decay bytes are
+the only differences from the splice image. The coverage grid
+is unchanged. Final image SHA-256
+`99ba012ec9ac3d6eec3b0c8b48ed3d2d2da87f8e75f9c86b110192699666c069`.

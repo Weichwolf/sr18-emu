@@ -9056,3 +9056,90 @@ sensitivity 28. JACK emitted memory locking and scheduling warnings.
 The capture receipts show zero XRuns and dropped MIDI events. Both
 restorations checked 64 frames, four routes and sensitivities 28/28.
 Stock effects, live timing and the full preset grid remain open.
+
+### Paired checks on percussion sounds 464–466 (#492)
+
+Use the same-kit substitution schedule on eight pads at 112, 80
+and 48. Use a 1,050 ms gate and a 2,450 ms window. At 112 and 80
+all sixteen pairs pass. At 48 two pairs on pad 11 fail. Program
+04 gives 0.99154 correlation and +0.0894 dB. On 99 the onset bins
+start at frames 1,232 and 2,200 of their respective extractions.
+The difference exceeds the ±6 ms search interval and the resulting
+correlation is 0.05111. Retain both failed measurements. Schedule
+two new pairs per affected pad at 48 with a 650 ms gate and a
+1,650 ms window, requiring both pairs to pass independently.
+
+For program 90 pad 11 the archived tune estimate of −3 has an
+attack score of only 0.1511. Changing the centered strike to −3
+on the unit produces a correlation of 0.15007 and gain change of
++0.847 dB. Compare the three new original strikes to the dry
+reference for sound 466. Tune 0 ranks first at each velocity.
+After normalizing each stereo channel separately, the original
+strikes also match program 04 with attack correlations above
+0.9984 at all three velocities.
+A second control sequence at tune 0 gives 0.99811 attack correlation
+and −0.0326 dB gain change. Both sequences recover level 99 and
+pan 39. On programs 04 and 78 some later cumulative edits cross
+the onset threshold at different times. Their low correlations
+do not establish alternate decay or filter settings.
+
+For program 99 pad 11 both repeated low pairs pass with attack
+correlations above 0.9997 and absolute gain changes below 0.019 dB.
+For 04 the first repeat exceeds the gain limit at +0.10712 dB,
+while the second passes at −0.00368 dB. To check whether position
+in the recording matters, place a known sound (464 on program 02
+percussion pad 12) ahead of 04 in two additional schedules. Keep
+the same gate, window and velocity.
+Both control pairs exceed 0.99996 correlation. The two following
+pairs on 04 give 0.998707 and 0.999634, with gain changes −0.0314
+and −0.00277 dB. These runs corroborate ID 466. They do not
+identify the cause of the earlier deviations.
+
+Freeze the eight assignments and capture all 24 bypass cases
+independently. For 464 and 466 use a 650 ms gate with 1,750 ms
+windows. For 465 use a 1,450 ms gate with 3,200 ms windows.
+All six cases of 464 and fifteen of 466 pass the three level
+checks. On program 99 percussion pad 12 the 48 and 80 strikes
+pass. At 112 the 50 ms window starting at 1,600 ms gives
+−79.32 dBFS on the left hardware channel and −141.80 dBFS in
+the calibrated render. The packed source has already ended.
+
+With the full replacement at 34,500 Hz the release error at
+112 falls below 0.518 dB on the same hardware recording, but
+all three strikes fail. The note RMS errors exceed 0.88 dB
+and dominant octave errors exceed 1.68 dB. Treat this replay
+as development evidence. Retain the original attack and splice
+the longer source as described in the [Ni reconstruction](sound-rom.md#extending-the-shared-mono-record-ni-for-sound-465-492).
+Test the result with 18 new strikes across all six uses, at
+the same three velocities, gate and window as the first 465 run.
+Include drum pad 10 on program 30 and percussion pad 12 on
+programs 35, 62, 85, 90 and 99.
+
+All three new program 99 cases pass, but program 30 at 112
+loses its tail after Note Off. The worst error is 63.96 dB at
+1,500 ms. Shorten the gate to 250 ms for six diagnostic strikes
+at 112 (windows of 2,450 ms). All four programs with decay 0
+lose audible tails. Programs 85 and 99 pass with maximum tail
+errors below 0.613 dB. Change only those four decay bytes.
+
+Record 18 independent short-gate strikes at 48, 80 and 112 on
+all six pads with the revised settings. Replay the previous
+long-gate schedule on the same image, keeping the 18 long-gate
+recordings as development cases. Replay the 21 original cases
+on 464 and 466 and compare output bytes to the original renders.
+
+The output for 464 and 466 is byte-identical. The 18 new
+short-gate cases pass, with maximum note RMS, 50 ms tail and
+dominant octave errors of 0.413, 0.545 and 0.629 dB. Across the
+57 cases including the development replays those maxima are
+0.413, 0.606 and 0.631 dB. The ±6 and ±10 ms searches agree.
+Apply inverted polarity and +12 dB in floating point as before.
+
+All 213 extracted strikes across these eight sessions have
+distinct hashes. Capture at 44,100 Hz and 512 frames, effects
+bypassed, OCTA-CAPTURE inputs 5/6 at sensitivity 28. JACK
+reported memory locking and scheduling warnings. Capture logs
+report zero XRuns and dropped MIDI events. After each session,
+verify 64 frames, four routes and sensitivities 28/28. These
+offline level comparisons leave live timing and stock effects
+open.
