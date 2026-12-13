@@ -13825,3 +13825,20 @@ runs reproduce the same 5,512 PCM periods and guest progress.
 The two controls retire 105.467 billion host instructions and
 the trial retires 105.603 billion, about 0.129% higher. The
 branch adds work to this firmware workload.
+
+### Check both hardware-loop bottoms together
+
+In a local Blackfin AOT trial, compare both loop-bottom
+registers against the guarded instruction span in two lanes.
+Use the existing per-loop counter checks when a bottom falls
+inside the span. On the cold Rock01 replay and all four warm
+runs, the candidate reproduces the same PCM and guest state.
+
+Pin the warm A/B/B/A comparison to CPU 1 while the local stock
+replays are suspended. All four runs cover 5,512 periods at
+44,100 Hz and compile zero new blocks. The control retires
+105.467 billion host instructions and the trial retires
+105.805 billion, an increase of 0.32%. Median period times are
+1.653–1.658 ms for the control and 1.678–1.702 ms for the trial.
+Keep the existing guard. The 1.451 ms period deadline remains
+open on the dense workload.
