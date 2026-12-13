@@ -10054,3 +10054,18 @@ After capture the 64-frame period, four audio routes and
 input sensitivities 28/28 were verified. JACK clients warned
 that they could not lock memory. These recordings do not
 qualify live execution at 64 frames.
+
+On the 120 ms set the frozen image passes 17/51 strikes.
+All 51 pass note RMS and dominant bands. The median worst
+block error is 8.666 dB. In 06, 14, 19, 20, 48, 50, 66, 71,
+74 and 93, the physical pad passes the gate comparison but
+the firmware cuts the note short. Change only drum pad 1
+decay from 0 to 99 in those programs. Repack and verify
+identical sample records and 8,100 selections. SHA-256 is
+`1e19ce6d500a6b114228488a327824d0168fa384180dc8dbd0b37806d457f15f`.
+
+Using identical schedules and captures, the revised image
+passes 24/51. All 51 still pass note and dominant-band limits.
+The median worst block error is 2.059 dB. All ten edited
+programs improve, with 14, 50 and 66 still exceeding 1 dB.
+The revised image used these hardware results for tuning.
