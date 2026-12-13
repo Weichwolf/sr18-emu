@@ -7730,3 +7730,46 @@ of the eight affected records. Only the seven soft selections
 in programs 25, 26, 39, 41, 71, 75 and 76 change sample name
 among the 8,100 grid targets. All other retained PCM records
 outside the five replacements remain byte-identical.
+
+### Estimating factory EQ bands (#506)
+
+Use `tools/pad_eq.py ACTIVE NEUTRAL BAND` with the extracted
+manifests from #502. ACTIVE has reverb and compressor off.
+In NEUTRAL also set just the indicated gain property to zero.
+The tool checks both schedules, the raw audio and the selected
+strikes. It fits a single biquad to the stereo power ratio on
+a 0.5 Hz FFT grid, grouping 4 Hz bins for property 28 and
+40 Hz bins for the other bands. Reduce the weight of bins with
+little energy in the neutral reference. Gain estimates below
+0.5 dB in magnitude leave center and Q unresolved.
+
+| Program | Low shelf 28 | Peak 30 | Peak 33 | High shelf 36 |
+| --- | --- | --- | --- | --- |
+| 42 | 78 / 8.13 | 5598 / 3.00 | 8495 / 4.00 | 11105 / 2.99 |
+| 45 | 201 / 2.77 | — | — | 9691 / 3.98 |
+| 63 | 70 / 4.39 | — | 5496 / 6.01 | 10075 / 11.94 |
+| 65 | 76 / 5.06 | — | 5498 / 6.00 | 10086 / 11.95 |
+
+Pairs give estimated Hz and dB. The active peaks have effective
+Q near 1 and the high shelves near 1.42. The low shelves vary
+even between 63 and 65. Check the low end again using pads with
+more bass energy. A spectral fit alone cannot identify raw
+property values or the settings of a disabled band.
+
+Start from #504 and replace the paired EQ and compressor
+records. Encode the following candidate EQ properties with
+`property_message` in ascending order from 26 to 36. Use
+matching compressor records with the #502 unity ratio and
+makeup gains 9, 8 and 8 dB in that order.
+
+| Selector | Record | Programs | Properties |
+| --- | --- | --- | --- |
+| 1 | EQ42 | 42 | 1, 75, 9, 5600, 3, 1, 8500, 4, 1, 11100, 3 |
+| 2 | EQ45 | 45 | 1, 200, 3, 500, 0, 1, 2500, 0, 1, 9700, 4 |
+| 3 | EQ63 | 63, 65 | 1, 70, 6, 500, 0, 1, 5500, 6, 1, 10080, 12 |
+
+The test image has 10,878 bytes free and SHA-256
+`4a4c8439e29e083c136e048d36250bf3b975c8f4ad80c0cd0ecd824e26e0694d`.
+Verify all PCM records, multisample definitions and 8,100
+target selections against #504. The four tested pads retain
+their EQ routing. Reverb and compressor dynamics remain open.
