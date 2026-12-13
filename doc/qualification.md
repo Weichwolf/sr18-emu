@@ -12846,3 +12846,52 @@ same PCM and guest counters and compile zero new blocks.
 Choose C for its lower median and retired instruction count. The p99
 in this small run is higher than the control, and all three orders
 still miss most dense deadlines.
+
+### Stack register sets and the dual MAC
+
+The Blackfin stack trial combines the aligned contiguous RAM
+accesses of a register-set save or restore. Watched writes and
+cross-window accesses still take the per-word path. Compare four
+warm Rock01 runs in A B B A order on CPU 1 with the same SR-18
+memory map and the cold-cache and stock jobs paused. All four
+digital renders and guest progress records match, with no new
+AOT compilations during the run.
+
+| Run | Render median (ms) | Render p99 (ms) | Periods above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Control 1 | 1.887 | 3.115 | 5,312 |
+| Stack trial 1 | 1.807 | 3.151 | 5,307 |
+| Stack trial 2 | 1.811 | 2.984 | 5,294 |
+| Control 2 | 1.912 | 3.362 | 5,315 |
+
+The trial also produces the same ten-second SPORT trace,
+`f7a6f81c41fd45e62088feea11b69c7f2bf2daf75db77cc187bc8f617cfaf823`.
+The change improves throughput but still misses the live budget.
+See [Blackfin PR 239](https://github.com/Weichwolf/blackfin/pull/239).
+
+At `0xffa0be38`, the mixer multiplies the same signed 16-bit
+operand by the low unsigned and high signed halves of a sample
+difference. At `0xffa0be40`–`0xffa0be48`, it shifts the mixed
+product, adds it to the other accumulator and writes the result
+back. Later in the same loop, `0xffa0be78`–`0xffa0beba`
+reads and updates shared output words. Preserve that order when
+evaluating any reorganization across voices.
+
+A local LLVM trial widens the signed or unsigned halves to 32-bit
+lanes and generates a single x86 `vpmulld` for the two products
+at a mixed dual MAC. It applies the fractional shift and
+accumulator rules separately afterward. The accumulator suite
+and short reference kernels pass. The full Blackfin FFT benchmark
+reproduces all output words. Over two A/B pairs, median host cycles
+per guest instruction fall from 3.677 to 3.431. This measures
+paired products within one instruction. Firmware audio and live
+period timings still need a separate comparison.
+
+### Stock Metal check after the decay trial
+
+At velocity 80 in kit 46, changing the measured tom decays passes
+the note and band limits on both pads. The largest block errors are
+21.669 dB on pad 8 and 15.889 dB on pad 9. Before the decay
+change and sample trimming, the corresponding Metal comparison
+reported 36.052 and 35.281 dB. The dry and bypass improvements
+therefore leave an audible stock effects discrepancy.
