@@ -14636,9 +14636,14 @@ maximum projected error is 11.28 dB at 16,200 Hz and
 fitted storage rates to make room. The complete bank leaves
 402 bytes free and preserves all 8,100 standard selections.
 Those ten records affect 83 anchor selections in 29
-programs. Capture those selections at the factory settings
-to compare `3e3c472a` and `ad06ae93`. Neither the LW change
-nor the program 35 Decay edit affects these strikes.
+programs. Record those selections at the factory settings.
+Five pad 12 strikes still decay at the end of their
+3,100 ms windows. Retake them in 5,650 ms windows. Verify all
+83 keys against their original PCM and exact MIDI schedule,
+with zero XRuns and no dropped MIDI events at 44.1 kHz and
+512 frames. Use these takes to compare `3e3c472a` and
+`ad06ae93`. The LW and program 35 changes fall outside
+these keys. The stock replays are pending.
 
 With the wider LW, all fifteen stock strikes pass the note
 and dominant-band limits at velocity 80. Eleven also pass
