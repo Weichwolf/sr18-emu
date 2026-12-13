@@ -10643,3 +10643,64 @@ to the bank builder and both firmware replay commands for a
 second comparison with the gate still disabled in the ROM.
 These measurements use a fixed sound and send. Factory kit
 qualification requires independent strikes with stock settings.
+
+With the measured filters, the same 21 network-replay cases
+passed 17 note, 18 band and 14 tail checks. The 14 passing
+all three include every case outside the gated set. The
+seven remaining tail failures are 11, 12, 13, 25, 39, 82
+and 95. The score reproduced every per-take measurement
+using the second build and independently generated MIDI.
+
+### Reverb gate timing
+
+Record `gate-hold120`, `gate-times`, `gate-attack83` and
+`gate-threshold40` with the default program lists. The first
+two sessions each cover seven kits. The third isolates three
+slower attacks and the last changes only the threshold in the
+seven gated kits with the same EQ and compressor bypasses.
+These four sessions yielded 24 usable strikes, no XRuns
+and no lost MIDI events. Follow with `gate-threshold60`,
+`gate-candidate` and `gate-replay` on the seven kits. These
+21 strikes also completed with no XRuns or dropped events.
+Use the same dry, gate-disabled and stock send manifests as
+the filter experiment.
+
+```sh
+python3 tools/reverb_gate.py DRY GATE_OFF HOLD120 TIMES ATTACK83 \
+    THRESHOLD40 THRESHOLD60 CANDIDATE REPLAY SEND{0..9}
+```
+
+Subtract the aligned dry recording and compare stereo energy
+in 44-frame windows. For exponential decays, extrapolate the
+falling slope back to unity gain. Subtract the closure time
+of the 120 ms control from the stock closure time and add
+120 ms. This gives 8 ms for 12, 25 and 82, and 116 ms for
+13 and 95. Replaying these holds and the estimated attack
+and release times moved the fitted closure by at most 0.07 ms.
+The two sharp closures on 11 and 39 have approximately 1 ms
+resolution. A hold of 85 ms matched both original edges,
+although differencing the 120 ms control gave 81 ms on 39.
+The edge alone cannot establish the exact release setting.
+On 12, 25 and 82 the 83 ms attack trial reproduced the
+estimated original attack within 0.31 ms. The 84 ms trial
+differed by over 1 ms on each.
+
+Changing the threshold to −40 dB advanced the closure by
+12–125 ms. At −60 dB it moved later by 0.93–108 ms.
+Test −43 dB on 11 and 39, and −58 dB on the other five.
+Only 82 moved by more than one analysis window, closing
+14.13 ms early. Change 82 to −59 dB and repeat all seven.
+
+| Program | Threshold (dB) | Attack (ms) | Hold (ms) | Release (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 11, 39 | −43 | 0 | 85 | 0 |
+| 12, 25 | −58 | 83 | 8 | 123 |
+| 13, 95 | −58 | 0 | 116 | 122 |
+| 82 | −59 | 83 | 8 | 123 |
+
+The five fitted closures moved by less than 0.08 ms on
+the independent repeat. Both sharp edges fell in the same
+44-frame windows. These settings reproduce the closure for
+sound 191 at velocity 112 on hardware. Several thresholds
+can give the same last crossing. Other sounds and velocities
+are needed to establish uniqueness.

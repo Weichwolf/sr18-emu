@@ -8268,3 +8268,18 @@ the estimates to integer Hz and treat zero as bypass. Reject
 duplicate, incomplete or unresolved measurements. Two builds
 with the measured filters gave identical bytes and SHA-256
 `639cec1cb22d90c72e778fc6deada768909a29acb3c1733ae6ac90aee9fb5f47`.
+
+With measured filters, `--gates hardware` selects the seven
+gate records tested on the device. `--gates detector` keeps
+their times and changes only their thresholds to investigate
+the internal level of the reconstructed sample bank. The
+diagnostic thresholds are estimates from the last detector
+crossings at 0xffa09e52. At −40 dB the firmware stored 327
+in the enabled gate's threshold word. The external replay
+gain correction is applied after this stage. Use the same
+options for both `reverb_bank.py` and `reverb_firmware.py`.
+
+| Gate profile | Repeated ROM SHA-256 |
+| --- | --- |
+| hardware | `11294ca9f4d1606f911a4ff751e08229dff6c5fb283b513c45fe58192254238b` |
+| detector | `8e6a52ac54a3fd539d1562528e94aa355e92c8a23ae890f6ecd6e70d3c1dc0de` |

@@ -27,6 +27,15 @@ REVERB_MODES["ten-predelay"] = {10: 10, 20: 0, 26: 0}
 REVERB_MODES["open-network"] = {3: 0, 5: 0, 15: 0, 20: 0, 26: 0}
 REVERB_MODES["open-network-long"] = REVERB_MODES["open-network"]
 REVERB_MODES["gate-off-long"] = {15: 0, 20: 0, 26: 0}
+REVERB_MODES["gate-hold120"] = {18: 120, 20: 0, 26: 0}
+GATE_TIMES = {11: (0, 85, 0), 39: (0, 85, 0), 13: (0, 116, 122), 95: (0, 116, 122),
+              12: (84, 8, 123), 25: (84, 8, 123), 82: (84, 8, 123)}
+REVERB_MODES["gate-times"] = {20: 0, 26: 0}
+REVERB_MODES["gate-attack83"] = {17: 83, 20: 0, 26: 0}
+REVERB_MODES["gate-threshold40"] = {16: -40, 20: 0, 26: 0}
+REVERB_MODES["gate-threshold60"] = {16: -60, 20: 0, 26: 0}
+REVERB_MODES["gate-candidate"] = {20: 0, 26: 0}
+REVERB_MODES["gate-replay"] = {20: 0, 26: 0}
 REVERB_MODES["early-minus12"] = {12: -12, 20: 0, 26: 0}
 REVERB_MODES["early-minus90"] = {12: -90, 20: 0, 26: 0}
 REVERB_MODES.update({f"ungated-minus{db}": {12: -db, 15: 0, 20: 0, 26: 0} for db in (12, 90)})
@@ -48,6 +57,14 @@ REVERB_MODES["network-replay"] = REVERB_MODES["send"]
 REVERB_PAD = DRY_PAD_PROPERTIES | {49: 99}
 
 
+def gate_properties(program, first_trial=False):
+    attack, hold, release = GATE_TIMES[program]
+    threshold = -43 if program in (11, 39) else -58
+    if program == 82 and not first_trial:
+        threshold = -59
+    return {17: 83 if attack else 0, 18: hold, 19: release, 16: threshold}
+
+
 def acquisition(programs, mode):
     """Change a volatile pad after each kit reload. Keep the original program gain."""
     reverb = mode in REVERB_MODES
@@ -64,6 +81,12 @@ def acquisition(programs, mode):
         raise ValueError("no measured network for requested program")
     for row in meta["takes"]:
         properties = edits
+        if mode in ("gate-times", "gate-candidate", "gate-replay"):
+            if row["program"] not in GATE_TIMES:
+                raise ValueError("no measured gate for requested program")
+            properties = dict(zip((17, 18, 19), GATE_TIMES[row["program"]], strict=True)) | edits
+            if mode in ("gate-candidate", "gate-replay"):
+                properties.update(gate_properties(row["program"], mode == "gate-candidate"))
         if mode == "network-replay":
             values = NETWORK_PROBES[row["program"]]
             properties = dict(zip((7, 8, 9, 13, 14), values, strict=True)) | edits
@@ -362,6 +385,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.command == "plan":
         default = sorted(NETWORK_PROBES) if args.mode in ("network-replay", "open-network-long") else range(100)
+        if args.mode in ("gate-times", "gate-hold120", "gate-threshold40", "gate-threshold60", "gate-candidate", "gate-replay"):
+            default = sorted(GATE_TIMES)
+        elif args.mode == "gate-attack83":
+            default = [12, 25, 82]
         events, meta = acquisition(args.program or default, args.mode)
         write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
     elif args.command == "inputs":

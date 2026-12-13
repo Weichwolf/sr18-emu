@@ -9,7 +9,7 @@ from pathlib import Path
 
 from capture_audio import file_hash
 from effect_directory import decode_record, directory
-from kit_effects import NETWORK_PROBES
+from kit_effects import GATE_TIMES, NETWORK_PROBES, gate_properties
 from preset_coverage import VELOCITIES
 from program_coverage import build_coverage, sample_records
 from sample_capture import SYSEX_HEADER, property_message
@@ -44,17 +44,30 @@ def cutoffs(path):
     return result
 
 
-def parameters(program, filters=None):
+# Diagnostic thresholds estimated at the detector input on the current sample bank.
+DETECTOR_DB = {11: -56, 12: -71, 13: -70, 25: -73, 39: -55, 82: -72, 95: -71}
+
+
+def parameters(program, filters=None, gates=None):
     feedback, damping, width, combs, stages = NETWORK_PROBES[program]
     delay, count, level = EARLY[program]
     hp, lp = filters[program] if filters is not None else (0, 0)
+    gate = [0, -90, 0, 0, 0]
+    if gates is not None:
+        if filters is None or gates not in ("hardware", "detector"):
+            raise ValueError("expected measured filters and a known gate profile")
+        if program in GATE_TIMES:
+            fields = gate_properties(program)
+            if gates == "detector":
+                fields[16] = DETECTOR_DB[program]
+            gate = [1, *(fields[i] for i in range(16, 20))]
     return [1, 0, int(hp > 0), hp or 50, int(lp > 0), lp or 20000,
             feedback, damping, width, delay, count,
-            -90 if level is None else level, combs, stages, 0, -90, 0, 0, 0]
+            -90 if level is None else level, combs, stages, *gate]
 
 
-def packet(program, filters=None):
-    values = parameters(program, filters)
+def packet(program, filters=None, gates=None):
+    values = parameters(program, filters, gates)
     # The ROM holds a single SysEx packet. The capture encoder handles
     # up to 11 properties per invocation.
     first = property_message(dict(enumerate(values[:11], 1)))
@@ -62,7 +75,7 @@ def packet(program, filters=None):
     return first[:-1] + second[len(SYSEX_HEADER):]
 
 
-def prepare(source, output, filters=None):
+def prepare(source, output, filters=None, gates=None):
     plan = deepcopy(source)
     kits = plan["programs"]["drum_percussion"]
     tables = plan.setdefault("effect_presets", {})
@@ -73,20 +86,20 @@ def prepare(source, output, filters=None):
     records = []
     for program in sorted(NETWORK_PROBES):
         path = output / f"rev{program:02}.syx"
-        path.write_bytes(packet(program, filters))
+        path.write_bytes(packet(program, filters, gates))
         records.append(dict(name=f"R{program:02}", record=str(path.resolve())))
         kits[program]["header"]["reverb_preset"] = len(records)
     tables["reverb"] = records
     return plan
 
 
-def build_bank(firmware, baseline, output, filters=None):
+def build_bank(firmware, baseline, output, filters=None, gates=None):
     entries = directory(firmware.read_bytes())["reverb"]
     source = json.loads((baseline / "rom-plan.json").read_text())
     previous = (baseline / "pads.rom").read_bytes()
     coverage = json.loads((baseline / "coverage.json").read_text())
     output.mkdir(parents=True, exist_ok=False)
-    plan = prepare(source, output, filters)
+    plan = prepare(source, output, filters, gates)
     image, inventory, report = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     if sample_records(image, inventory) != sample_records(previous, inspect(previous)):
         raise ValueError("changed sample headers or PCM")
@@ -98,7 +111,7 @@ def build_bank(firmware, baseline, output, filters=None):
         data = bytes.fromhex(preset["sysex_hex"])
         if programs[program]["reverb_preset"] != preset["preset_index"]:
             raise ValueError("wrong reverb selector")
-        if list(decode_record(data, entries).values()) != parameters(program, filters):
+        if list(decode_record(data, entries).values()) != parameters(program, filters, gates):
             raise ValueError("wrong reverb parameters")
     for table in (plan["samples"], *plan["programs"].values(), *plan["effect_presets"].values()):
         for spec in table:
@@ -116,5 +129,6 @@ if __name__ == "__main__":
     for name in ("firmware", "baseline", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--filters", type=Path, help="Measured reverb_filters.py report")
+    parser.add_argument("--gates", choices=("hardware", "detector"))
     args = parser.parse_args()
-    print(build_bank(args.firmware, args.baseline, args.output, cutoffs(args.filters) if args.filters else None))
+    print(build_bank(args.firmware, args.baseline, args.output, cutoffs(args.filters) if args.filters else None, args.gates))

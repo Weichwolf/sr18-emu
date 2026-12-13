@@ -13,13 +13,13 @@ from sound_rom import inspect
 from stock_replay import read, schedule, score, summarize
 
 
-def check_bank(image, filters=None):
+def check_bank(image, filters=None, gates=None):
     inventory = inspect(image)
     programs = inventory["program_tables"]["drum_percussion"]["programs"]
     presets = inventory["effect_tables"]["reverb"]["presets"]
     for program in EARLY:
         index = programs[program]["reverb_preset"]
-        if not 1 <= index <= len(presets) or bytes.fromhex(presets[index - 1]["sysex_hex"]) != packet(program, filters):
+        if not 1 <= index <= len(presets) or bytes.fromhex(presets[index - 1]["sysex_hex"]) != packet(program, filters, gates):
             raise ValueError(f"unexpected network record for program {program}")
 
 
@@ -34,8 +34,8 @@ def session(path, mode):
     return wire, stop, takes
 
 
-def run(action, path, mode, rom, output, filters=None):
-    check_bank(rom.read_bytes(), filters)
+def run(action, path, mode, rom, output, filters=None, gates=None):
+    check_bank(rom.read_bytes(), filters, gates)
     wire, stop, takes = session(path, mode)
     events = output / "events.txt"
     case = output / "cases.json"
@@ -62,7 +62,8 @@ if __name__ == "__main__":
     for name in ("manifest", "rom", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--filters", type=Path, help="Measured reverb_filters.py report")
+    parser.add_argument("--gates", choices=("hardware", "detector"))
     args = parser.parse_args()
     report = run(args.action, args.manifest, args.mode, args.rom, args.output,
-                 cutoffs(args.filters) if args.filters else None)
+                 cutoffs(args.filters) if args.filters else None, args.gates)
     print(json.dumps(report, allow_nan=False, indent=2))
