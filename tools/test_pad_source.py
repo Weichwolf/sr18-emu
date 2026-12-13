@@ -14,6 +14,37 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_anchor_response_preserves_phase_and_blends_on_capture_grid(self):
+        import numpy as np
+        from pad_source import RATE, shape_anchor
+
+        time = np.arange(RATE) / RATE
+        audio = np.column_stack([np.sin(2 * np.pi * f * time) for f in (1000, 15000)])
+        boost = 20 * np.log10(2)
+        shaped = shape_anchor(audio, response=[[0, 0], [8000, 0], [12000, boost], [22050, boost]],
+                              tail_response=[[0, 0], [22050, 0]], blend_ms=[250, 750])
+        target = audio.copy()
+        target[:, 1] *= 2 - np.clip((time - .25) / .5, 0, 1)
+        np.testing.assert_allclose(shaped[1000:-1000], target[1000:-1000], atol=1e-6)
+        ramp = shape_anchor(audio, blend_ms=[250, 750], tail_gain_db=-boost)
+        np.testing.assert_allclose(ramp, audio * 2**(-np.clip((time - .25) / .5, 0, 1)[:, None]))
+        np.testing.assert_array_equal(shape_anchor(audio), audio)
+
+    def test_invalid_anchor_responses(self):
+        import numpy as np
+        from pad_source import shape_anchor
+
+        audio = np.zeros((4410, 2))
+        for points in ([], [[0, 0], [0, 2], [22050, 1]], [[1, 0], [22050, 2]],
+                       [[0, 0], [22050, np.nan]], [[0, 0], [22051, 2]], [[0, 0], [22050, 100]]):
+            with self.assertRaises(ValueError):
+                shape_anchor(audio, response=points)
+        for interval in (None, [1], [30, 30], [30, 20], [-1, 99], [0, 101]):
+            with self.assertRaises(ValueError):
+                shape_anchor(audio, blend_ms=interval, tail_gain_db=-1)
+        with self.assertRaises(ValueError):
+            shape_anchor(audio, tail_response=[[0, 0], [22050, 0]])
+
     def test_calibrated_gain_checks_every_strike_and_schedule(self):
         from pad_source import calibrated_anchor_gain
         from sample_capture import acquisition
