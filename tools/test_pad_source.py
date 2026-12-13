@@ -120,6 +120,21 @@ class PadSourceTest(unittest.TestCase):
                 pcm = average_anchor(manifest, hashes, 32000, 0, 150, stereo=stereo)
                 expected = fit_anchor(manifest, takes[0], 32000, 0, stereo, 150)
                 np.testing.assert_allclose(pcm, expected, atol=1)
+            filtered = average_anchor(manifest, hashes, 32000, 0, 150, stereo=True, highpass_hz=20)
+            with self.assertRaisesRegex(ValueError, "high-pass"):
+                average_anchor(manifest, hashes, 32000, 0, 150, highpass_hz=0)
+            for take, delay in zip(takes, (0, 13)):
+                path = root / take["file"]
+                audio = np.roll(signal, delay, axis=0)
+                audio += np.array([1600, -2400], dtype="<i4")
+                with wave.open(str(path), "wb") as wav:
+                    wav.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                    wav.writeframes(audio.view("u1").reshape(-1, 4)[:, :3].tobytes())
+                take["sha256"] = file_hash(path)
+            save()
+            hashes = [t["sha256"] for t in takes]
+            corrected = average_anchor(manifest, hashes, 32000, 0, 150, stereo=True, highpass_hz=20)
+            np.testing.assert_array_equal(corrected, filtered)
             with self.assertRaisesRegex(ValueError, "distinct"):
                 average_anchor(manifest, hashes[:1] * 2, 32000, 0, 150)
             with self.assertRaisesRegex(ValueError, "held note"):

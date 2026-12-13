@@ -9503,3 +9503,60 @@ were usable with zero XRuns or lost MIDI at 44.1 kHz and 512
 frames. After each batch JACK returned to 64 frames with four
 routes and sensitivities 28/28. The offline measurements leave
 FACTORY-KITS, AUDIO and LIVE open.
+
+#### Amplified tail retest (#504)
+
+Replay the same ten MIDI schedules on #502 and the
+[longer diagnostic sources](sound-rom.md#extending-amplified-tails-504).
+Use independent stereo strikes at velocities 48, 80 and 112
+for both comparisons. Apply the same polarity inversion and
+12 dB calibration to both offline renders. Check the note RMS,
+worst audible 50 ms block and dominant octave against the
+0.5, 1 and 1.5 dB limits. Repeat alignment at ±6 and ±10 ms.
+
+With reverb off, EQ gains zero and compressor gain active,
+use the four pads from #502, a 250 ms gate and 3,600 ms
+window. The previous bank passes four of twelve on the new
+captures. All twelve pass after extending the sources.
+Maximum errors are 0.257, 0.949 and 0.598 dB respectively.
+The closest result is the right channel of program 63 at
+velocity 112, 1,600 ms into the tail. This leaves little
+margin for the factory EQ.
+
+For bypass, test each affected pad at all three velocities.
+Use these gates and analysis windows in milliseconds.
+
+| Indices | Gate | Window | Strikes |
+| --- | --- | --- | --- |
+| 359, 373, 390 | 650 | 3300 | 21 |
+| 351, 391 | 2250 | 3800 | 18 |
+| 371, 376 | 1200 | 3100 | 45 |
+
+Both banks pass only two of 21 on 359, 373 and 390.
+The firmware output becomes silent while the hardware
+still has audible energy. Sharing the louder PCM on 359
+also raises the absolute note error at velocity 48 in
+71, 75 and 76 from 0.459–0.481 to 0.643–0.664 dB.
+Revisit the duration and level of these sources before
+accepting the substitutions.
+
+Both banks pass 17 of 18 on 351 and 391. At velocity 48
+in program 48 the detected onset difference is about 78 ms
+instead of the roughly 34 ms measured on the other strikes.
+The new source gives first-window correlation 0.219 and
+1.722 dB tail error at ±6 ms. As a diagnostic, center the
+hardware search 34 ms after the firmware onset relative
+to MIDI. Correlation rises to 0.978 and tail error falls
+to 0.241 dB. Keep the original failure in the count until
+the onset detector is independently validated.
+
+On 371 and 376 the previous image passes 44 of 45 strikes.
+The longer sources also recover program 00 at velocity 112,
+passing all 45 strikes with
+maximum errors of 0.286, 0.501 and 0.140 dB. Overall the
+diagnostic image passes 64 of 84 bypass strikes with either
+alignment range. All 96 validation strikes and 40 new dry
+strikes were usable at 44.1 kHz and 512 frames with zero
+XRuns and zero lost MIDI events. JACK returned to 64 frames
+with four routes and sensitivities 28/28. The offline tests
+leave stock processing, AUDIO and LIVE open.

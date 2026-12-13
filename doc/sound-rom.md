@@ -7687,3 +7687,46 @@ The local test image has SHA-256
 and 328 bytes free. Verify all packed sample records, all
 multisample definitions and all 8,100 target selections
 against #500. The full bypass SPORT trace remains identical.
+
+### Extending amplified tails (#504)
+
+Start with the #502 diagnostic image. Record ten dry strikes
+per row on kit 00 drum pad 1, MIDI channel 10, note 36, level
+99, centered, at sensitivities 28/28. Reuse the #498 dry
+series for 391. The indices in the last column count from
+zero and put the alignment reference first.
+
+| PCM | Index | Velocity | Gate/window ms | Anchor ms | Hz | Channels | Repeats |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kx | 351 | 48 | 2400/3500 | 1700 | 34200 | 1 | 2,1,3,4,6,7,8,9 |
+| Ky | 351 | 80 | 2600/3700 | 1870 | 34450 | 1 | 8,1,2,3,4,5,6,7,9 |
+| Kz | 351 | 112 | 3600/4700 | 2940 | 16200 | 1 | 0–9 |
+| Ld | 371/376 | 112 | 3200/4300 | 2360 | 33000 | 2 | 0,1,2,3,5,6,7,8,9 |
+| M3 | 391 | 112 | 2600/3500 | 2080 | 34400 | 2 | 5,2,3,4,6,7,8 |
+
+Use `pad_source.py --anchor-ms` with the indicated duration,
+`--average-with` for each additional digest and
+`--highpass-hz 20`. Subtract each channel's pre-roll mean
+before zero padding and zero-phase filtering to keep DC at
+the recording boundary from producing a false transient.
+Filter the complete take before the fractional shift and
+crop. Keep the attack, gain and waveform consistency tests.
+Use the firmware level table except for Ld, which uses
+−0.7946922515622092 dB including the prior 0.06 dB correction.
+Increase the plan source gain by 0.21 dB for Kz and 0.18 dB
+for M3 to compensate for measured level differences.
+
+To fit the longer sources, use LG, LZ and M2 for velocity 48
+of 359, 373 and 390 respectively and remove LF, LY and M1.
+Earlier normalized dry comparisons with velocities 80 and
+112 give correlations of at least 0.9971 across the first
+two windows and level differences up to 0.0202 dB. Check
+these substitutions separately on the device.
+
+The packed diagnostic image has SHA-256
+`1040bacfe979c2e7e88bee8b62ddadd7b52555c346323a7891c75cfce9579c77`
+and 11,010 bytes free. Verify zero endpoints on all channels
+of the eight affected records. Only the seven soft selections
+in programs 25, 26, 39, 41, 71, 75 and 76 change sample name
+among the 8,100 grid targets. All other retained PCM records
+outside the five replacements remain byte-identical.

@@ -234,7 +234,7 @@ def trim_anchor_preroll(pcm):
     return pcm[zeros[-1]:]
 
 
-def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False):
+def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, highpass_hz=None):
     """Average phase-aligned dry repeats before fitting a single one-shot."""
     if len(set(digests)) != len(digests) or len(digests) < 2 or duration_ms <= 0:
         raise ValueError("expected distinct repeats and a positive anchor duration")
@@ -263,6 +263,11 @@ def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False):
         audio = np.asarray(stereo_pcm(raw), dtype=float).T / FULL_SCALE
         if not stereo:
             audio = audio.mean(axis=1, keepdims=True)
+        if highpass_hz is not None:
+            # Remove the baseline before zero padding so the recording edge
+            # cannot turn a DC offset into an artificial low-frequency attack.
+            audio -= audio[:PRE_ROLL].mean(axis=0)
+            audio = remove_rumble(audio, highpass_hz)
         phase = np.exp(-2j * np.pi * np.fft.rfftfreq(len(audio)) * shift[0])
         shifted = np.fft.irfft(np.fft.rfft(audio, axis=0) * phase[:, None], len(audio), axis=0)
         clips.append(shifted[start:start + frames])
@@ -390,10 +395,10 @@ def main():
                                                   level_table(args.anchor_firmware.read_bytes()))
         if args.average_with:
             if not args.anchor_ms or args.compensate or any(v is not None for v in (
-                    args.highpass_hz, args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
-                parser.error("--average-with requires --anchor-ms without filtering, compensation or splicing")
+                    args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
+                parser.error("--average-with requires --anchor-ms without compensation or splicing")
             pcm = average_anchor(args.manifest, [args.digest, *args.average_with], args.rate,
-                                 args.gain_db, args.anchor_ms, stereo=args.stereo)
+                                 args.gain_db, args.anchor_ms, stereo=args.stereo, highpass_hz=args.highpass_hz)
             if args.trim_preroll:
                 pcm = trim_anchor_preroll(pcm)
         elif args.tail_source:
