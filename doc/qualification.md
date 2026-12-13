@@ -4027,6 +4027,35 @@ The exported flash image matches the input byte for byte.
 Playback of the hardware's Factory preset sequences remains
 an independent comparison.
 
+The PRESET/USER contact is row 0, column 0. In firmware 1.02
+the panel dispatch entry for key 1 reaches `0x1793e` and calls
+the bank toggle at `0x9424`. To verify recall, boot the flash
+containing `TIMING` as User 00 with the Preset pattern table
+empty. Press the contact at core cycle 600,000,000 and release
+it at 628,000,000. Send MIDI Start, 80 clocks at 120 BPM and
+Stop, with the first clock completing at cycle 900,128,000.
+Use the same MIDI sequence with `TIMING` in Preset 00 and
+blank User flash, leaving the panel in the Preset bank.
+
+The two runs produce the same 410,366 timestamped SPORT0
+words through core cycle 1,900,000,000. The first nonzero
+word is at cycle 900,344,420. The trace SHA-256 is
+`739fcd136bb31046baaefa933a6d8993d6217259ce8c12a1cf89e82fc4365d72`.
+Selecting User 00 with blank flash produces 205,183 silent
+stereo frames under the same schedule. All three runs return
+Start, 80 Clock bytes and Stop. Exporting the flash after
+User playback reproduces the input byte for byte.
+
+Repeat the User-bank test with the 78 pages for Alesis's
+`World 2` and the reconstructed kit bank, leaving the
+Preset pattern table empty. The 205,183-frame run contains
+189,552 nonzero primary words and returns the same transport
+and clock messages. Blank User flash with the same ROM and
+panel and MIDI sequence produces entirely silent frames.
+The seeded flash is byte-identical after playback. This
+exercises a manufacturer-supplied User pattern through the
+original sequencer and the current reconstructed kits.
+
 The local ALSA sequencer receiver recorded all 59,017 bytes of the Alesis
 Trigger I/O backup from a temporary local MIDI source. The received file
 matched the original byte for byte, including all 678 data packets and the
@@ -10918,6 +10947,23 @@ These timings cover offline trace conversion only. The block
 reader checks cadence across buffer boundaries and validates
 both unsigned slots before narrowing. Mixed slot counts and
 irregular input use the scalar reader with row diagnostics.
+
+On the Metal46 independent dry replay with six strikes, the
+direct WAV export and rendering the 65,075,029-byte SPORT
+trace both produce the same 1,586,605 stereo frames at
+44,100 Hz. The 24-bit WAV SHA-256 is
+`8011d2f83fbb9666de13ed953bf149af0b64305a832039cd593cc950a4de7595`.
+The direct export took 45.65 seconds of process CPU time.
+The trace took 32.18 seconds, followed by 2.54 seconds for
+conversion and the render receipt. The stock audit continues
+to use the trace and its cadence and clipping checks.
+
+On the 410,366-word `TIMING` replay, replacing stream
+insertion with one decimal encoding and one write per row
+preserved the full text SHA-256. Two alternating measurements
+per executable used 4.74 and 4.79 seconds of process CPU time
+with stream insertion and 4.69 and 4.86 seconds with the
+alternative. The existing writer is retained.
 
 ### Measuring individual pad sends
 
