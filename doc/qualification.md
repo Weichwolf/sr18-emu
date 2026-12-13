@@ -14890,6 +14890,14 @@ Trial `900a9248` changes only the body PCM and leaves
 still passes. Velocity 112 retains the extended signal
 and still misses the tail limit by 0.565 dB.
 
+Across the full 18-strike factory holdout, the shorter
+control passes ten strikes, the 3,890 ms split passes
+eight, and the 3,804.9 ms split passes nine. The final
+trim restores the program 14 velocity-48 pass. Program
+26 at velocity 48 still exceeds the 1 dB limit by
+0.041 dB in the 2,400 ms block. The shorter control and
+the 3,890 ms split each pass all 18 bypassed strikes.
+
 ### Gate checks for 103 factory pads
 
 Use the earlier whole-grid replay to select factory pads
@@ -14978,6 +14986,9 @@ The three refits affect 29 factory strikes. Trial `ea85a16c`
 also incorporates the 63 Decay settings under evaluation.
 All 29 independent factory takes are usable at 44.1 kHz
 and 512 frames, with zero XRuns and no dropped MIDI events.
+The same 18 strikes pass at both storage rates. The other
+eleven miss the tail limit, while all 29 pass the note and
+dominant-band limits.
 
 ### Check existing captures for further factory gates
 
@@ -15052,6 +15063,62 @@ Combine the 54 measured settings and the nine supported by
 the archive in trial `73a59702`. All 63 changes from
 `89dc9284` are Decay bytes. The packed PCM and all 8,100
 standard velocity selections compare exactly.
+
+### Metal46 bass with factory reverb
+
+The 650 ms stock notes on keys 43, 52 and 60 have much
+longer audible tails than the matched bypassed notes.
+Hold decay at 71 and compare temporary release codes on
+key 52. Release 20 reproduces the factory bypass tail
+within 0.091 dB. Releases 32–60 exceed 27 dB of error
+in at least one audible tail block.
+
+Repeat the three keys with only reverb disabled and
+compare them to fresh stock strikes. The note RMS differs
+by at most 0.100 dB, and the stock tail is up to 41.567 dB
+louder in a comparison block. The long tail therefore
+requires a nonzero bass reverb send. Coarse send edits
+from 0 through 99 reduce the stock reference error from
+38.283 dB at send 0 to 1.474 dB at send 45. In a fresh
+sweep from 45 to 50, send 48 gives the closest match at
+0.199 dB maximum tail error. The adjacent values give
+0.472 and 0.511 dB. Trial `0ce9ccca` sets the Metal46
+bass send to 48. The packed comparison isolates the
+change to that one byte. On the separate three-key stock
+capture at velocity 80, all three firmware strikes meet
+the note, tail and dominant-band limits. With send 0,
+all three exceed the tail limit. The largest tail error
+falls from 141.267 to 0.441 dB.
+
+### Indexed sounds outside the factory kit grid
+
+The packed bank `ea85a16c` includes all 583 playable drum
+and percussion indices and all 50 bass request indices.
+The factory programs use 557 of those pad indices and 49
+bass indices. Record the remaining 26 pad indices at
+velocities 48, 80 and 112. Check bass request 634 at the
+same velocities on keys 43, 52 and 60. All 87 fresh takes
+are usable at 44.1 kHz and 512 frames with zero XRuns or
+dropped MIDI events.
+
+At velocities 48 and 80 firmware replay meets all three
+limits on 25 of the 26 pad indices. At velocity 80, index
+580 exceeds the tail limit by 4.018 dB in the block
+beginning at 1,050 ms, before Note Off. Its note RMS and
+dominant-band errors are 0.004 and 0.281 dB. Six repeats
+recorded at a higher preamp
+sensitivity support a longer tail. Fit record `QR` at its
+existing 4,450 Hz rate and crossfade into the measured
+decay. The splice correlates above 0.9998 and keeps the
+first 4,117 packed frames. The trial `0a2f55ea` adds
+1,704 bytes and stores 1,296.6 ms ending at zero. Reserve
+three separate 44.1 kHz captures to compare the change.
+All three velocities still miss the tail limit on the
+extended record. The largest tail error in each is
+5.045–5.175 dB and occurs in the 1,050 ms block. A further
+trial stores `QR` at 12.511 dB higher PCM amplitude
+and compensates with layer level 69. The same three
+strikes still exceed 5 dB of error in that block.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
