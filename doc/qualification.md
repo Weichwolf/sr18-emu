@@ -11481,3 +11481,105 @@ Investigate 17 key 60 at attack (4.755 dB), 40 key 60 at 1,000 ms
 (6.674 dB) and 46 key 43 at 800 ms (3.785 dB). Full factory effects,
 other velocities, complete tails and independent holdouts still
 require separate comparisons.
+
+#### Bass 587 attack and continuous bass velocities (#516)
+
+Record a separate program 17 bypass strike on key 60 at velocity
+80 with a 1,500 ms gate. Keep it separate from three new bypass
+sessions on 17, 40 and 46. These each use keys 43, 52 and 60 at
+velocities 64 and 96 with a 1,200 ms gate and 3,200 ms window.
+All 19 recordings completed without clipping, unfinished tails,
+XRuns or MIDI loss at 44.1 kHz and 512 frames.
+
+```sh
+python3 tools/bass_attack_bank.py BASE SOURCE_MANIFEST NEW.wav ATTACK --name B587N060
+python3 tools/bass_ranges.py ATTACK RANGES
+```
+
+Start from `238c7ee8`. Align both channels of training take
+`c21d7229` together before averaging at 39,568 Hz. Fit stored frames
+400–899 against the mono source. The offset is 63 frames and the
+gain is 0.672429. Preserve frames 0–7, blend back to the original
+from frame 400 and keep the original loop. In ROM `c0ae3cb3`
+only 1,104 bytes in frames 8–892 changed. Rebuilding the older
+stereo sample with the default command still reproduces `05dbe6b5`.
+
+The initial program 17 replay had no measurable attack for any of
+the six new inputs. Its layer selectors matched only 48, 80 and
+112. Join three identical layers on the same isolated key into
+one covering 1–127. Compare each packed control byte independently
+of the plan, including the unknown byte after the sample name.
+Skip overlapping keys, different tunings, different samples and
+existing ranges. This expanded 75 keys across 25 bass multisamples
+and retained all 8,100 original assignments. The inferred range
+outside the tested velocities still needs hardware verification.
+
+The two builds of ROM
+`95716b9093c1cc31ecc62a4c82248802ca41c47cbc57f5753d34e4171c32da73`
+matched. Replay the three new schedules on firmware 1.02. Each
+comparison uses both velocities on all three notes.
+
+| Program | Passes | Worst note RMS dB | Worst 50 ms block dB | Worst dominant band dB |
+| --- | ---: | ---: | ---: | ---: |
+| 17 | 6/6 | 0.149 | 0.309 | 0.061 |
+| 40 | 2/6 | 0.248 | 7.145 | 0.082 |
+| 46 | 6/6 | 0.035 | 0.449 | 0.024 |
+
+At the original bypass velocity 80, program 17 key 60 now has
+0.167 dB note RMS, 0.215 dB worst block and 0.070 dB band error.
+Program 40 key 60 and 46 key 43 still miss by 6.674 and 3.785 dB
+respectively on the shorter 650 ms gate. Retain these failures
+alongside the long-gate results.
+
+On the preceding `238c7ee8` bank the complete stock MIDI batches for
+05, 40 and 22 at velocity 112 passed 19/25, 9/26 and 5/26 selected
+strikes respectively. Bass passed all three on 05, only key 43 on
+40 and keys 52 and 60 on 22. Keep stock effects separate from
+the bypass results.
+
+#### Delayed level change in program 40 (#516)
+
+The earlier B601N052 loop began at frame 13,653 at 43,380 Hz,
+about 315 ms into the sample. Both keys 52 and 60 replay this
+sample. Record index 601 dry at velocity 80 with a ten-second
+gate and 1,600 ms release window for each of keys 52, 60 and 43.
+All three 44,100 Hz recordings completed without XRuns, dropped
+MIDI, clipping or unfinished tails at 512 frames. Restore 64 frames.
+The first nine seconds show a change from approximately −41 to
+−49 dBFS on each key. It begins earliest on 60, then on 52,
+then on 43. Preserve the separate key 43 sample in this experiment.
+
+```sh
+python3 tools/bass_long_loop.py RANGES DRY_52_MANIFEST NEW.wav OUTPUT
+```
+
+The first 12,000 interpolated frames of the previous PCM match
+the key 52 take at correlation 0.99999 and a gain of 14.12 dB.
+On the nine-second held signal, search for a repeat up to 5,000
+frames using the last four seconds. The 4,278.563-frame period
+gives 132 stable windows starting at frame 101,430 (2.30 s),
+with minimum correlation 0.9985 and maximum level drift 0.0331 dB.
+Search 18,500–19,900 Hz to fit the longer prefix in the available
+ROM space. The resulting mono record at 19,688 Hz contains 47,059
+frames after phase matching, with loop entry 45,149. Sample start,
+loop entry and last frame are exactly zero.
+
+The new image has SHA-256
+`bc204318ddafe3342b5cd9db4298b988d6148c7621d203a36e546b3d6a7a7149`.
+All other PCM records and the 8,100 target assignments match.
+This correction used only the new dry key 52 take for PCM.
+The earlier bypass comparisons motivated the change, so the
+following rechecks remain development measurements.
+
+| Program 40 replay | Bass passes | Worst 52 block dB | Worst 60 block dB |
+| --- | ---: | ---: | ---: |
+| Bypass 64 and 96, 1,200 ms gate | 6/6 | 0.192 | 0.140 |
+| Bypass 80, 650 ms gate | 3/3 | 0.173 | 0.123 |
+| Stock 112, full batch | 3/3 | 0.275 | 0.418 |
+
+In the stock batch the 52 and 60 block errors were previously
+2.789 and 4.783 dB. The batch improved from 9/26 to 11/26
+selected strikes. Remaining failures involve the other layers.
+The long dry 43 recording also shows a delayed transition.
+The present comparisons do not establish long-note agreement
+on that key or the pitch limit across the keyboard.

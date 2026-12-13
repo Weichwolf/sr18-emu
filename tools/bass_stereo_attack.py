@@ -50,8 +50,8 @@ def splice(pcm, source):
     return result, offset, float(gain)
 
 
-def recover(dry, manifest, output):
-    take, = [s for s in read(manifest)["samples"] if s["program"] == 90 and s["layer"] == "bass"
+def bypass_attack(manifest, program):
+    take, = [s for s in read(manifest)["samples"] if s["program"] == program and s["layer"] == "bass"
              and s["note"] == 60 and s["velocity"] == 80]
     session(manifest, [take], profile="preset-bypass")
     if take["midi_frame"] not in bypass_frames((manifest.parents[1] / "events.txt").read_bytes()):
@@ -62,6 +62,11 @@ def recover(dry, manifest, output):
     if onset < 110:
         raise ValueError("insufficient pre-roll")
     audio = np.asarray(stereo_pcm(raw), dtype=float).T[onset-110:onset+8820] / FULL_SCALE
+    return audio, take["sha256"]
+
+
+def recover(dry, manifest, output):
+    audio, digest = bypass_attack(manifest, 90)
     with wave.open(str(dry), "rb") as clip:
         if clip.getparams()[:4] != (2, 2, 32048, 156142):
             raise ValueError("unexpected dry sample format")
@@ -70,7 +75,7 @@ def recover(dry, manifest, output):
     with output.open("xb") as stream, wave.open(stream, "wb") as clip:
         clip.setparams((2, 2, 32048, len(result), "NONE", "not compressed"))
         clip.writeframes(result.tobytes())
-    return dict(dry=file_hash(dry), source=take["sha256"], gain=gain, offset=offset, sha256=file_hash(output))
+    return dict(dry=file_hash(dry), source=digest, gain=gain, offset=offset, sha256=file_hash(output))
 
 
 if __name__ == "__main__":
