@@ -12626,3 +12626,90 @@ the packed originals after the first zeroed frame. Image
 retains seven passes and gains seven on the same 16 strikes.
 Index 292 at velocities 42 and 79 still exceeds the 1 dB limit
 (1.061 and 1.107 dB). A fresh holdout is needed for acceptance.
+
+### Velocity-dependent pitch in Metal
+
+The Metal floor tom uses multisample 300. Measure dry notes at
+44.1 kHz with a 200 ms gate and an 850 ms observation window.
+Use the 300 strikes from the first Rock and Metal velocity survey,
+then add 46, 49, 51, 76, 78, 81, 113, 115 and 116. Record all
+15 velocities from 97 through 111 to measure the sample transition.
+All 33 strikes used here were usable with no clipped peaks or
+unfinished tails.
+
+With firmware 1.02, the note initializer at `0x1b58e` sends the
+velocity and slot depth to `0xffa12476`. The helper multiplies
+the two inputs, divides by 127 and multiplies the quotient by 10.
+The initializer adds this contribution to the existing pitch
+before calling the fixed-point step calculator. Compare both
+60 ms windows of each dry strike after applying this pitch shift.
+Use the velocity ratios to check the gain independently.
+
+Run `tools/drum_velocity_pitch.py BASELINE OUTPUT REFERENCE SURVEY EDGE
+--index 300 --max-depth 15` with the previous common-crossing bank
+(`9f24cba0`). Depth 10 is the only tested value matching the
+survey with the measured sample transition. The two low references
+match after applying their relative pitch shift. The switch to the
+high reference lies between 99 and 100.
+
+| Velocity | Sample | Constant tuning (cents) | Modulation depth |
+| --- | --- | ---: | ---: |
+| 1–63 | JO | −30 | 10 |
+| 64–99 | JP | −60 | 10 |
+| 100–127 | JQ | −80 | 10 |
+
+The split at 64 retains both lower anchor recordings around their
+midpoint. The measured physical transition is at 100. Offset each
+record by its own anchor contribution, so the stored PCM plays at its
+original tuning at 48, 80 and 112. The rebuilt image
+`cb4e1536bf03c2378032ad025bbddc04878515df89c26fcfccac8d71a5276171`
+matches the baseline outside the three layer slots. The anchor
+selections across all 100 programs remain identical. This fills 372
+velocity selections on pad 9 of Metal, Rock15 and Rock16.
+
+Replay nine newly recorded strikes at velocities 27, 48, 63, 64,
+80, 99, 100, 112 and 125. Use a 200 ms gate and reject hashes
+from the survey. Before trimming, all nine meet the note and band
+limits and fail the first 50 ms block after note-off. The largest
+block difference is 23.155 dB.
+
+Use `drum_trim_bank.pack` in common-crossing mode to remove 24,
+24 and 19 frames from JO, JP and JQ. The three trimmed one-shots
+start and end at zero. Check the sample planes and all anchor
+assignments. The resulting image is
+`8cbe786d02b7944c33f93afbd6071fbcae206ea13d910720e43fce22d357930a`.
+On the same nine strikes all levels, bands and blocks pass.
+The maximum errors are 0.228, 0.020 and 0.969 dB respectively.
+Use fresh recordings for acceptance of the trimmed bank.
+
+### Dense Rock01 timing without JACK scheduling
+
+Replay the first eight seconds of the Rock01 MIDI excerpt through
+the firmware with JACK packet timing and the live PCM converter.
+Run each 64-frame period against a separate cycle deadline. Compare
+the original implementation with local trials that reuse the next
+memory DMA transfer deadline and optimize the system clock divisor.
+Count elapsed render times without JACK callbacks or output routing.
+The laptop also ran stock replays and two AOT cache builds, so this
+experiment gives no isolated host timing.
+
+| Build | Render median (ms) | Render p99 (ms) | Periods above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Original | 2.232 | 4.205 | 5,343 |
+| Reuse DMA deadline | 2.325 | 4.413 | 5,342 |
+| Optimize clock division | 2.322 | 4.431 | 5,359 |
+
+All 5,512 measured periods match in guest PC, cycles, instruction
+count and interrupt state. The full PCM is byte-identical, SHA-256
+`f1405779c614257e55c1ba6c3cdab850dae27151c44322b920e0c97959e59449`.
+The first configuration compiled five extra blocks. Neither trial
+reduces missed deadlines appreciably. The underruns under load
+have a compute bottleneck even without JACK scheduling in this run.
+
+Repeat the control and DMA deadline runs on CPU 1 after pausing
+the eight stock and AOT jobs. Both runs use warm caches and compile
+zero blocks. The PCM digest remains identical. The control has a
+1.893 ms median and 3.838 ms p99 with 5,294 late periods. The DMA
+trial has a 1.948 ms median and 3.949 ms p99 with 5,338 late periods.
+This comparison confirms that this DMA change does not solve the
+compute bottleneck. Keep the existing implementation.
