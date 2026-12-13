@@ -112,6 +112,13 @@ class PadFilterTest(unittest.TestCase):
                 result = analyze(root, events, meta)
                 self.assertEqual(result["matching_codes"], [36])
                 self.assertEqual(result["compatible_depths"], [99])
+                self.assertEqual(result["rms_window_ms"], 50)
+                audio[RATE * 4 // 100:] = 0
+                self.assertEqual(analyze(root, events, meta)["matching_codes"], [])
+                short = analyze(root, events, meta, short=True)
+                self.assertEqual(short["rms_window_ms"], 10)
+                self.assertEqual(short["matching_codes"], [36])
+                self.assertEqual(short["compatible_depths"], [99])
                 samples[1]["sha256"] = samples[0]["sha256"]
                 path.write_text(json.dumps(manifest))
                 with self.assertRaisesRegex(ValueError, "repeated"):

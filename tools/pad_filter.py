@@ -66,7 +66,7 @@ def matches(score):
     return score["attack"] >= .995 and score["rms_error_db"] is not None and score["rms_error_db"] < .03
 
 
-def analyze(folder, events, meta):
+def analyze(folder, events, meta, *, short=False):
     path = folder / "extracted/manifest.json"
     manifest = json.loads(path.read_bytes())
     validate_manifest(path, manifest)
@@ -100,17 +100,18 @@ def analyze(folder, events, meta):
         for code, clip in group.items():
             if code is None:
                 continue
-            score = compare(group[None], clip)
+            score = compare(group[None], clip, short=short)
             if matches(score):
                 fits.add(code)
             item = dict(code=code, velocity=velocity, factory=score)
             if field == "46" and 99 in group and code != 99:
-                item["open"] = compare(group[99], clip)
+                item["open"] = compare(group[99], clip, short=short)
                 if item["open"]["rms_error_db"] is not None:
                     depths = {d for d in depths if (effective_filter(code, velocity, d) == 99) == matches(item["open"])}
             scores.append(item)
         candidates.intersection_update(fits)
-    result = dict(manifest_sha256=file_hash(path), matching_codes=sorted(candidates), scores=scores)
+    result = dict(manifest_sha256=file_hash(path), matching_codes=sorted(candidates), scores=scores,
+                  rms_window_ms=10 if short else 50)
     if field == "46":
         result["compatible_depths"] = sorted(depths)
     else:
@@ -130,6 +131,7 @@ if __name__ == "__main__":
     parser.add_argument("--bass-note", type=int, help="MIDI key for a bass pad sweep on channel 1")
     parser.add_argument("--velocity", action="append", type=int)
     parser.add_argument("--window-ms", type=int, default=3350)
+    parser.add_argument("--short", action="store_true", help="Analyze fast decays in ten 10 ms windows")
     args = parser.parse_args()
     try:
         events, meta = plan(args.program, args.layer, args.pad, args.codes, args.velocity or [48, 80],
@@ -137,6 +139,6 @@ if __name__ == "__main__":
         if args.action == "plan":
             write_plan(args.folder, events, meta, 10, 0, meta["program_change_channels"])
         else:
-            print(json.dumps(analyze(args.folder, events, meta), indent=2, allow_nan=False))
+            print(json.dumps(analyze(args.folder, events, meta, short=args.short), indent=2, allow_nan=False))
     except (OSError, ValueError, KeyError, wave.Error) as error:
         parser.exit(1, f"{error}\n")

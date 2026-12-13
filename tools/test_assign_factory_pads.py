@@ -114,14 +114,17 @@ class AssignFactoryPadsTest(unittest.TestCase):
                 sample.update(wave_fixture(root, f"{i}.wav", 22050, 1, 2, bytes(16)), frames=[0, 8])
             drum = dict(program=0, layer="drum", pad=1, note=36, index=1,
                         controls=dict(level=72, pan=50, tune=0))
-            percussion = dict(drum, layer="percussion", note=60, controls=dict(drum["controls"], decay=81))
+            percussion = dict(drum, layer="percussion", note=60, controls=dict(drum["controls"], decay=81, filter_frequency=36))
             rows = [drum, percussion]
             result = extend(original, rows)
             edits = result["programs"]["drum_percussion"][0]["pads"]
             self.assertEqual([(e["slot"], e["decay"]) for e in edits], [(1, 99), (13, 81)])
+            self.assertEqual([e["filter_frequency"] for e in edits], [99, 36])
             self.assertNotIn("pads", original["programs"]["drum_percussion"][0])
             before, after = [build_coverage(p, root, [0], VELOCITIES, True) for p in (original, result)]
             verify(before, after, rows)
+            packed = after[1]["program_tables"]["drum_percussion"]["programs"][0]["pads"]
+            self.assertEqual([packed[i]["filter_frequency"] for i in (0, 12)], [99, 36])
             with self.assertRaisesRegex(ValueError, "unexpected mapping"):
                 verify(before, after, [drum])
             with self.assertRaisesRegex(ValueError, "incomplete"):
@@ -130,6 +133,9 @@ class AssignFactoryPadsTest(unittest.TestCase):
                 extend(result, [drum])
             for update in (dict(program=-1), dict(pad=0), dict(note=60), dict(layer="bass"), dict(index=2),
                            dict(controls=dict(level=72, pan=50)), dict(controls=dict(drum["controls"], pan=True)),
+                           dict(controls=dict(drum["controls"], filter_frequency=-1)),
+                           dict(controls=dict(drum["controls"], filter_frequency=100)),
+                           dict(controls=dict(drum["controls"], filter_frequency=False)),
                            dict(controls=dict(drum["controls"], attack=1))):
                 with self.assertRaises(ValueError):
                     extend(original, [drum | update])
