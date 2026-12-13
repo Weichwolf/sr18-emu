@@ -40,7 +40,7 @@ def pan_ratios(gains, dry_level, dry_pan):
     return scale / baseline
 
 
-def fit_pair(dry, observed, ratios, tolerance, *, short_attack=False):
+def fit_pair(dry, observed, ratios, tolerance, *, short_attack=False, exhaustive=False):
     width = RATE // 50 if short_attack else WINDOW
 
     def attack_rms(signal):
@@ -55,7 +55,7 @@ def fit_pair(dry, observed, ratios, tolerance, *, short_attack=False):
         return signal * np.divide(active, rms, out=np.zeros_like(rms), where=rms > 0)
 
     reference = ReferenceAudio([normalized(dry, dry_rms)])
-    shift, *_ = reference.compare(normalized(observed, observed_rms), fractional=True)
+    shift, *_ = reference.compare(normalized(observed, observed_rms), fractional=True, exhaustive=exhaustive)
     original = ReferenceAudio([dry])
     original.prepare_subframes()
     start = np.rint((shift + ALIGNMENT) * PHASES).astype(int)
