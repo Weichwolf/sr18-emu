@@ -10836,3 +10836,51 @@ ranged from 6,335.054 to 6,335.061 frames. Of 240 sends, 168
 were 32 and one was zero (07 drum pad 2). For 00, percussion
 pads 5, 6 and 11 measured 36, 38 and 53. All other pads on
 that kit measured 32.
+
+Programs 10–19 supplied another 240 resolved pad levels.
+Two attempts on 11 had one and two XRuns respectively.
+Exclude both. The third recording had zero XRuns, zero
+dropped MIDI events and all 24 strikes usable. Across 00–19
+eight sends were zero and 335 were 32. The 480 assignments
+changed 472 bytes of the full reverb image, yielding SHA-256
+`a20b2b9396fff56abef126668dd4ea1e7f147275d097869865645d7c7904853c`.
+
+### Checking the send measurements on stock program 03
+
+Use the velocity-112 stock gap session for 03. Preserve the
+factory sounds, effect records and levels on the physical
+device. Insert three seconds after kit selection to write
+only the 24 measured sends using volatile pad selection and
+property 49. Extend drum pad 10 from 2.6 to 5 seconds. Its
+original tail was incomplete. Compare the selected original
+takes to their new recordings at unity gain.
+
+```sh
+python3 tools/pad_send_replay.py plan STOCK ORIGINAL SENDS SESSION --extend-drum 10
+# Record the generated events and extract the new takes.
+python3 tools/pad_send_replay.py compare STOCK ORIGINAL SENDS SESSION --extend-drum 10
+```
+
+The physical replay captured 2,866,500 frames and 120 MIDI
+events with no XRuns or lost events. All 27 takes were usable.
+All 26 with eligible original references (11 drum, 12 percussion,
+three bass) passed the three audio screens. The maximum errors
+were 0.00292 dB note RMS, 0.939 dB decay and 0.132 dB band.
+The bass notes are controls. The extended drum pad 10 remains
+outside the paired comparison.
+
+Separately, run the unedited factory MIDI with firmware 1.02
+on the combined EQ/decay image `c22fabe4` and the image with
+reverb records plus measured 00–03 sends `a6797cbb`.
+Verify identical MIDI bytes, note cycles and original clip
+hashes. Recompute the scores from both output WAVs.
+
+| Image | Note RMS | Dominant band | Decay | All three |
+| --- | ---: | ---: | ---: | ---: |
+| Combined | 21/26 | 26/26 | 8/26 | 6/26 |
+| Reverb and sends | 22/26 | 26/26 | 11/26 | 9/26 |
+
+The median worst decay error fell from 101.26 to 12.32 dB
+on drums and from 38.08 to 1.34 dB on percussion. Drum pad 4
+regressed from 6.21 to 6.55 dB. These are tuning comparisons
+and leave the independent factory audio qualification open.

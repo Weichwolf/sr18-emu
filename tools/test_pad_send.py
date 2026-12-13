@@ -55,3 +55,22 @@ class PadSendTest(unittest.TestCase):
         samples.pop()
         with self.assertRaisesRegex(ValueError, "incomplete"):
             assignments(report)
+
+    def test_only_send_is_edited_before_replaying_factory_notes(self):
+        from pad_send_replay import prepare
+        from sample_capture import RATE, pad_selection
+        plan = dict(programs=[3], profile="stock", program_change_channels=[10, 1], seconds=7,
+                    takes=[dict(layer="drum", pad=10, midi_frame=RATE, note_off_frame=2 * RATE,
+                                window_frames=2 * RATE)])
+        events = [(0, 2, 201, 3), (RATE, 3, 153, 49, 112), (2 * RATE, 3, 137, 49, 0),
+                  (4 * RATE, 2, 201, 0)]
+        result, meta = prepare(plan, events, {(3, slot): slot for slot in range(1, 25)}, 10)
+        self.assertEqual(len(result), 52)
+        for slot in range(24):
+            selection = pad_selection("drum" if slot < 12 else "percussion", slot % 12 + 1)
+            self.assertEqual(result[1 + 2 * slot][2:], tuple(property_message(selection)))
+            self.assertEqual(result[2 + 2 * slot][2:], tuple(property_message({49: slot + 1})))
+        self.assertEqual(result[-3], (4 * RATE, 3, 153, 49, 112))
+        self.assertEqual(result[-2], (5 * RATE, 3, 137, 49, 0))
+        self.assertEqual(result[-1][0], 7 * RATE + round(2.4 * RATE))
+        self.assertEqual(meta["takes"][0]["window_frames"], round(4.4 * RATE))
