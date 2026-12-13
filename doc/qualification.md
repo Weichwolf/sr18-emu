@@ -10992,3 +10992,34 @@ use unity gain. For the firmware comparison run `reverb_firmware.py`
 with the first capture, the reference bank with measured filters and
 `--gates hardware`. Keep diagnostic threshold trials separate. Replaying
 the second MIDI stream would overwrite the ROM thresholds.
+
+### Moving gain ahead of the gate detector
+
+Use the reference-only hardware gate image `11294ca9` with measured
+filters. Add 13 dB to the source gain of GP, the only layer of
+MD000191. Rebuild and verify that every byte outside the two PCM
+planes is unchanged. Replay the same 21-program `network-replay`
+schedule on `e2eecad3`. Divide the usual comparison gain by
+10^(13/20), retaining polarity. This models a change in internal
+signal level while preserving the nominal output level.
+
+The 5,158,705-frame render had no clipped samples or unpaired words.
+Recompute the scores from the checked WAV and original hardware
+clips. All 21 passed note RMS and band limits. All seven gated
+references still exceeded the 1 dB decay limit.
+
+| Program | Original note (dB) | Trial note (dB) | Original decay (dB) | Trial decay (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| 11 | 3.421 | 0.328 | 35.081 | 31.051 |
+| 12 | 1.057 | 0.165 | 11.447 | 1.091 |
+| 13 | 0.547 | 0.111 | 11.445 | 1.022 |
+| 25 | 1.995 | 0.361 | 12.577 | 2.619 |
+| 39 | 1.148 | 0.107 | 49.559 | 11.042 |
+| 82 | 1.761 | 0.233 | 13.836 | 1.788 |
+| 95 | 0.799 | 0.143 | 13.800 | 1.651 |
+
+The trial cannot be applied uniformly. For each packed sample, take
+the largest absolute PCM16 value across all channel planes in
+`5b688368`. GP peaks at −19.06 dBFS. Of 982 records, 145 would
+exceed full scale at +13 dB, including 142 drum or percussion
+records and three bass records. Keep the calibrated bank unchanged.
