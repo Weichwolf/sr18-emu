@@ -13979,9 +13979,12 @@ kits with the same measured attack offsets as before.
 | Metal46 | 0.062 | 0.473 | 0.633 |
 | 82 | 0.363 | 0.939 | 0.589 |
 
-Compare the complete schedules and the other velocities before
-selecting the combined bank. The two new mono encodings also
-require their own independent factory replays.
+The complete Metal46 velocity-112 schedule repeats the drum pad 10
+result and passes ten of thirteen archival strikes, up from nine on
+`3870358e`. The other twelve score records are identical, including
+their take hashes and onset offsets. Drum pad 2 and percussion pads 1
+and 5 still exceed the tail limit. The other full schedules and the
+independent comparisons for the two mono encodings remain pending.
 
 ### Combined Rock01 core replay
 
