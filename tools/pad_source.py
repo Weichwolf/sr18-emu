@@ -6,6 +6,7 @@ import argparse
 from fractions import Fraction
 import json
 import math
+from numbers import Real
 from pathlib import Path
 import wave
 
@@ -234,7 +235,47 @@ def trim_anchor_preroll(pcm):
     return pcm[zeros[-1]:]
 
 
-def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, highpass_hz=None):
+def shape_anchor(audio, *, response=None, tail_response=None, blend_ms=None, tail_gain_db=0):
+    """Apply linked zero-phase spectral corrections to the aligned mean before PCM fitting."""
+    if (not isinstance(tail_gain_db, Real) or isinstance(tail_gain_db, bool)
+            or not math.isfinite(tail_gain_db) or abs(tail_gain_db) > 60
+            or (blend_ms is not None) != (tail_response is not None or tail_gain_db != 0)):
+        raise ValueError("expected blend interval for a tail response or gain change")
+    if blend_ms is not None:
+        if (not isinstance(blend_ms, (list, tuple)) or len(blend_ms) != 2
+                or any(type(t) not in (int, float) for t in blend_ms)):
+            raise ValueError("expected two blend times in ms")
+        start, stop = blend_ms
+        if not 0 <= start < stop <= len(audio) * 1000 / RATE:
+            raise ValueError("expected increasing blend times inside the anchor")
+        mix = np.clip((np.arange(len(audio)) / RATE - start / 1000) / ((stop - start) / 1000), 0, 1)
+        mix = mix[:, None]
+
+    if response is not None or tail_response is not None:
+        size = 1 << (len(audio) + RATE - 1).bit_length()
+        frequencies = np.fft.rfftfreq(size, 1 / RATE)
+        spectrum = np.fft.rfft(audio, size, axis=0)
+
+        def filtered(points):
+            curve = np.asarray(points)
+            if (curve.ndim != 2 or curve.shape[1] != 2 or len(curve) < 2
+                    or curve.dtype.kind not in "iuf" or not np.isfinite(curve).all()
+                    or np.any(np.abs(curve[:, 1].astype(float)) > 60)
+                    or curve[0, 0] != 0 or curve[-1, 0] != RATE / 2 or np.any(np.diff(curve[:, 0]) <= 0)):
+                raise ValueError("expected increasing Hz/dB points from DC through Nyquist")
+            db = np.interp(frequencies, curve[:, 0], curve[:, 1])
+            return np.fft.irfft(spectrum * 10**(db[:, None] / 20), size, axis=0)[:len(audio)]
+
+        if response is not None:
+            audio = filtered(response)
+        if tail_response is not None:
+            audio = (1 - mix) * audio + mix * filtered(tail_response)
+    if tail_gain_db:
+        audio = audio * 10**(tail_gain_db * mix / 20)
+    return audio
+
+
+def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, highpass_hz=None, shaping=None):
     """Average phase-aligned dry repeats before fitting a single one-shot."""
     if len(set(digests)) != len(digests) or len(digests) < 2 or duration_ms <= 0:
         raise ValueError("expected distinct repeats and a positive anchor duration")
@@ -274,6 +315,11 @@ def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, h
     mean = np.mean(clips, axis=0)
     if any(not np.corrcoef(mean.ravel(), clip.ravel())[0, 1] >= 0.999 for clip in clips):
         raise ValueError("inconsistent waveforms across aligned repeats")
+    if shaping is not None:
+        if not isinstance(shaping, dict) or not shaping or shaping.keys() - {
+                "response", "tail_response", "blend_ms", "tail_gain_db"}:
+            raise ValueError("invalid anchor shaping settings")
+        mean = shape_anchor(mean, **shaping)
     return encode_anchor(mean, rate, gain_db, stereo=stereo)
 
 
@@ -362,6 +408,8 @@ def main():
                       help="Repeat for separate channel gains starting at 0 ms. Requires --stereo.")
     parser.add_argument("--stereo", action="store_true", help="Fit left and right separately")
     parser.add_argument("--highpass-hz", type=int, help="Optional −6 dB frequency for low-frequency noise removal")
+    parser.add_argument("--anchor-shaping", type=Path, metavar="JSON",
+                        help="Apply linked Hz/dB curves and tail gain to averaged audio before fitting")
     parser.add_argument("--compensate", action="store_true", help="Correct local interpolation loss by up to 2 dB")
     parser.add_argument("--tail-dc-ms", type=int, help="Start removing local DC drift at this position in ms")
     parser.add_argument("--preserve-attack", type=Path, metavar="WAV",
@@ -380,6 +428,8 @@ def main():
                         help="Signed tail offset, crossfade bounds and exclusive end on the stored grid")
     parser.add_argument("--tail-cutoff-hz", type=float, help="Remove frequencies through this bin on the tail")
     args = parser.parse_args()
+    if args.anchor_shaping and not args.average_with:
+        parser.error("--anchor-shaping requires --average-with")
     if args.trim_preroll and not args.average_with:
         parser.error("--trim-preroll requires --average-with")
     if args.stereo_gain_point and not args.stereo:
@@ -397,8 +447,12 @@ def main():
             if not args.anchor_ms or args.compensate or any(v is not None for v in (
                     args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
                 parser.error("--average-with requires --anchor-ms without compensation or splicing")
+            shaping = json.loads(args.anchor_shaping.read_text()) if args.anchor_shaping else None
+            if args.anchor_shaping and not isinstance(shaping, dict):
+                parser.error("--anchor-shaping requires a JSON object")
             pcm = average_anchor(args.manifest, [args.digest, *args.average_with], args.rate,
-                                 args.gain_db, args.anchor_ms, stereo=args.stereo, highpass_hz=args.highpass_hz)
+                                 args.gain_db, args.anchor_ms, stereo=args.stereo, highpass_hz=args.highpass_hz,
+                                 shaping=shaping)
             if args.trim_preroll:
                 pcm = trim_anchor_preroll(pcm)
         elif args.tail_source:

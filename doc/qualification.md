@@ -9616,3 +9616,52 @@ MIDI events at 44.1 kHz and 512 frames. After each batch
 JACK returned to 64 frames with four routes and sensitivities
 28/28. These offline diagnostics leave FACTORY-KITS, AUDIO
 and LIVE open.
+
+#### Source precision and spectral correction (#508)
+
+Reserve the #506 stock strikes for development. Build the
+[revised 351 and 391 sources](sound-rom.md#preserving-detail-under-the-factory-high-shelf-508)
+before capturing fresh references. Compare #506 and #508
+on the same schedules at velocities 48, 80 and 112. Require
+disjoint clip hashes from the dry repeats and previous
+validation recordings. Use the same calibration, 50 ms
+blocks and dominant octave tests as in #506. Repeat the
+fractional alignment at ±6 and ±10 ms.
+
+Use drum pad 10 in 42 and 65 and drum pad 11 in 45 and 63
+for two sets of twelve strikes, each with a 250 ms gate and
+3,600 ms window. Keep 45 as an unchanged control. For flat
+EQ use the #504 profile with compressor makeup gain active.
+For stock reload each program without any parameter edits.
+
+| Profile | Bank | Pass | Max note dB | Max tail dB | Max octave dB |
+| --- | --- | --- | --- | --- | --- |
+| Flat EQ | #506 | 12/12 | 0.257 | 0.915 | 0.602 |
+| Flat EQ | #508 | 12/12 | 0.176 | 0.504 | 0.539 |
+| Stock | #506 | 6/12 | 0.679 | 3.755 | 1.506 |
+| Stock | #508 | 12/12 | 0.451 | 0.781 | 1.267 |
+
+The stock results cover one pad in each of four programs.
+Residual spectral differences remain. For example at 112
+on 63 the first 300 ms still lack about 2.4 dB in the
+17–19 kHz band. On 65 at 112 the first 60 ms minimum
+channel correlation is only 0.840. Passing the three level
+tests does not establish waveform identity.
+
+For bypass, include all six pads using these sources. Test
+351 on drum pad 10 of 35, 42, 48 and 65, and 391 on drum
+pad 11 of 40 and 63. Use a 2,250 ms gate and 3,800 ms window.
+
+Both images pass all 18 bypass strikes at either alignment
+range. The revised sources have maximum errors of 0.182,
+0.492 and 0.540 dB. As a separate onset check, center
+the ±6 ms search three 512-frame periods after hardware
+Note On and 1 ms after the firmware event. Subtract each
+pre-roll mean and high-pass at 20 Hz for the alignment
+search. Both images again pass all 18. The previous late
+onset in 48 at velocity 48 did not recur on this recording.
+
+All 42 captures were usable with zero XRuns and lost MIDI
+events at 44.1 kHz and 512 frames. JACK returned to 64 frames
+with four routes and sensitivities 28/28. The measurements
+are offline and leave LIVE, FACTORY-KITS and AUDIO open.

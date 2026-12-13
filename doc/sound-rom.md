@@ -7773,3 +7773,53 @@ The test image has 10,878 bytes free and SHA-256
 Verify all PCM records, multisample definitions and 8,100
 target selections against #504. The four tested pads retain
 their EQ routing. Reverb and compressor dynamics remain open.
+
+### Preserving detail under the factory high shelf (#508)
+
+Use the same dry repeats, order, anchor durations, 20 Hz
+high-pass and channel layouts as in #504. In #506 the
+17–19 kHz energy in the first 300 ms of program 63 at
+velocity 112 is about 4.5 dB low with stock processing
+and 4.6 dB low in bypass. Under the high shelf, energy
+between 11 and 15 kHz is about 14 dB high at 1,950–2,050
+ms. Correct the onset and late noise separately.
+
+Apply `pad_source.py --anchor-shaping FILE` to the aligned
+floating-point mean before fitting the playback grid.
+The JSON object can specify `response` and `tail_response`
+as ordered [Hz, dB] pairs from DC to Nyquist. Interpolate
+dB linearly in Hz. Apply the same real FFT multiplier to
+both channels with at least one second of zero padding.
+Crossfade the two filtered signals linearly over `blend_ms`.
+For a gain ramp only, interpolate `tail_gain_db` from zero
+over the same interval. Times are relative to the start of
+the anchor, including the lead-in.
+
+* Kx and Ky use `{"response":[[0,0],[8500,0],[11000,0.25],[13000,0.7],[15000,1.8],[16500,2.4],[22050,2.4]]}`.
+* M3 uses the same response with two additional fields,
+  `"tail_response":[[0,0],[5000,0],[7500,-30],[22050,-30]]`
+  and `"blend_ms":[650,1300]`. Applying this attenuation
+  to Kx and Ky also removed audible energy at 950 ms.
+* Kz uses only `{"tail_gain_db":-0.3,"blend_ms":[1500,2100]}`.
+
+Recover PCM precision by attenuating the layer in firmware
+and increasing the gain before quantization. Add the prior
+source gain, the correction below and 20 log10(32766 / G)
+to the calibrated dry gain. G is the firmware level table
+entry at the new layer level. Pass the result as `--gain-db`
+and reset the ROM plan source gain to zero to avoid rounding
+twice.
+
+| Record | Level | G | Correction dB | Final gain dB |
+| --- | --- | --- | --- | --- |
+| Kx | 48 | 3044 | −0.04 | 21.903839461036334 |
+| Ky | 48 | 3044 | −0.04 | 17.466864468709208 |
+| Kz | 70 | 8100 | +0.15 | 6.763496339542157 |
+| M3 | 48 | 3044 | −0.12 | 14.644303755144447 |
+
+Verify that only these four packed sample records and their
+layer levels change relative to #506. Both endpoints on each
+plane remain zero. All 8,100 grid targets, effects and program
+records are unchanged. The image still has 10,878 bytes free
+and SHA-256
+`2615b59faa60a4b877eefa1060a037b2a16a713f6f9fbe05b14d7653090c2aaf`.
