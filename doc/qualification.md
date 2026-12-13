@@ -14105,6 +14105,37 @@ errors are 0.012 and 0.008 dB. The take hash and measured
 attack offset carry over. The separate I9 layer at velocity
 112 still reaches 1.723 dB tail error with the current Decay.
 
+Record index 264 directly with the dry pad controls at 44.1 kHz
+and 512 JACK frames. All 14 coarse sweep strikes are usable. The
+attack uses I8 through at least velocity 104 and I9 from at least
+112. Resolve the boundary in a second capture at sensitivity
+index 56 with two strikes per velocity. A velocity-111 take still
+has an active tail at 2,250 ms, so repeat both 111 and 112 with a
+3,100 ms window. The three capture receipts have zero XRuns and
+zero dropped MIDI events. Restore both inputs to sensitivity 28.
+
+For all 40 selected strikes the two takes agree on the assignment.
+The weakest matching attack correlation is 0.99864 and gain
+residuals stay within 0.056 dB. `bbd880bd` assigns I8 at velocities
+1–110 and I9 at 111–127. Only the layers of index 264 change.
+All PCM records, program controls and other multisample layers
+reproduce their previous contents. The original 14 coarse strikes
+serve as an independent firmware replay of the new mapping. All
+14 pass with note, tail and band errors at most 0.249, 0.407 and
+0.022 dB, respectively. This comparison uses the full decay
+under the dry controls. The factory effects and short gate have
+a separate holdout.
+
+Record Metal46 percussion pad 5 with stock effects, the shared
+kit reload and a 250 ms gate. All seven takes at velocities 8,
+48, 80, 110, 111, 112 and 127 are usable with zero XRuns and
+zero dropped MIDI events. Replay the unchanged capture schedule
+on `bbd880bd`. The four I8 strikes pass all three audio limits.
+The three I9 strikes pass note RMS and dominant band. Their tail
+errors reach 1.806, 1.934 and 1.996 dB. All three excesses are
+on the left channel at 1,150–1,200 ms. Keep the measured layer
+boundary and examine the late signal on that upper layer.
+
 ### Drum and percussion velocity coverage beyond the three anchors
 
 Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
@@ -14221,6 +14252,19 @@ original dense sweep through velocity 20. Each comparison at
 usable attack or complete comparison window at the original
 capture gain. Keep the verified mapping at 13–127 pending
 repeatable low-velocity captures.
+
+Repeat velocities 1–13, 20 and 48 twice at sensitivity index 56.
+Relative to the earlier two-window velocity-48 response, the
+gain increase is 13.592 dB left and 13.581 dB right. The standard
+onset detector accepts all 18 strikes from velocity 7 upward and
+misses both strikes at each of velocities 1–6. The raw clips still
+carry repeatable signal. A 250–3,900 Hz comparison in a 55–190 ms
+window after the transmitted Note On gives minimum correlation
+0.882 at velocity 1 and at least 0.960 from 2–6 against the
+velocity-6 reference. The largest gain residual after scaling
+by the velocity ratio is 0.541 dB at velocity 1. This locates
+low-velocity signal while leaving calibrated onset and firmware
+acceptance open for those strikes.
 
 #### Kick 6 changes layer at velocity 101
 
