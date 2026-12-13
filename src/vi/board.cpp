@@ -22,6 +22,7 @@
 #include <limits>
 #include <optional>
 #include <ostream>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -175,7 +176,9 @@ Board::Board(const BootOptions &options)
       midi_out_(options.midi_out),
       sport_output_(options.sport_output) {
   ram_.reserve(memory_.size());
-  for (auto &region : memory_) {
+  for (auto &region : memory_ | std::views::reverse) {
+    // Firmware initializes SP in the scratchpad. Probe it before the other
+    // disjoint RAM windows on native loads and stores.
     if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
   }
 }

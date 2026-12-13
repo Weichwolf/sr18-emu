@@ -12746,3 +12746,103 @@ state and PCM match the preceding diagnostic for all four runs.
 The shorter SPORT replay suggests a throughput improvement, but
 the dense workload has comparable missed deadlines and a higher
 p99. Keep this experiment outside the core branch.
+
+### Two pitch depths in the Metal middle tom
+
+Use multisample 268 on the trimmed floor tom bank (`8cbe786d`).
+Combine the first nine-velocity dry survey with the nine follow-up
+strikes at 46, 49, 51, 76, 78, 81, 113, 115 and 116. Add
+14, 38, 55, 67, 79, 83, 87, 101, 108 and 123. All 28 takes
+use a 200 ms gate and an 850 ms observation window.
+
+Run `drum_velocity_pitch.py BASELINE OUTPUT REFERENCE SURVEY EDGE
+--index 268 --max-depth 15 --shared-upper`. Both high anchors
+match the same waveform after gain normalization. Fit separate depths
+for the low sample and the upper pair. The depth is 10 below
+velocity 80 and zero from 80 through 127. Keep both upper anchor
+slots and divide their interval at the midpoint, velocity 96.
+This produces SHA-256
+`dec0df264e800ac3825dc4c564fe8484a7a7730c3eb1e00e610db471cae62fb1`.
+The 100 stock kits retain all original anchor selections. In
+Metal, Rock15 and Rock16, pad 8 gains 372 playable velocities
+across the three pads.
+
+Shorten records IG and IH using `drum_trim_bank.pack` in
+common-crossing mode. Remove 41 and 19 frames respectively.
+The resulting image
+`156f55b3f8d3fe895f7b4d34a56c5ad28d828e8eceec257bd70bcfb05a23e4c0`
+passes all eleven fresh 250 ms strikes. At 600 ms, eight strikes
+pass and three have a block error over 1 dB just after note-off.
+The latter are 1.140 dB at 61, 1.020 dB at 81 and 1.277 dB at 96.
+The recordings cover velocity 79 and 80 on both gates, and all
+22 notes meet the level and band limits.
+
+### Rock01 native-code profile
+
+Sample user cycles at 999 Hz on a ten-second offline Rock01 run.
+Record the loaded native code address and ELF text size together
+with the guest entry point. Omit the first 3.5 seconds of host
+samples. Of 10,096 remaining samples, 5,919 resolve to generated
+Blackfin code. The time-weighted shares include 3.90% in the
+block at `0x1338e`, 3.20% at `0xffa0bdec`, 2.86% at
+`0xffa095b0`, 2.81% at `0xffa09786` and 2.30% at
+`0xffa0947e`. These blocks include sample interpolation,
+fixed-point arithmetic, indirect dispatch and stack traffic.
+
+Extending preparation past calls preserved all SPORT words on the
+ten-second replay. In two alternating warm pairs the median
+retired host instruction count increased from 108.77 to 110.46
+billion and median user cycles rose from 49.91 to 52.15 billion.
+The trial increases the cost of this workload.
+
+### Factory decay evidence on the Metal and Rock toms
+
+Use the bypass stock controls for Metal, Rock15 and Rock16,
+multisamples 268 and 300 on pads 8 and 9. With a 250 ms gate,
+Metal's pad 9 has about −40.5 dBFS on the right from
+300 to 350 ms with effects bypassed, and −28.2 dBFS with
+the factory settings. The packed kit used decay 0.
+
+Use `pad_gate_bank.py plan` with `--indices 268 300
+--programs 46 68 69 --velocity 80`. All six pairs at 150
+and 800 ms agree after the early release. The largest block
+difference is 0.226 dB. Test decay 99 with the existing build
+action on these six pads. The image
+`b87491c0f44b9bbb298037804884c9fe5090c41448da6d97d6b5dd98443a2b64`
+differs from the previous image only at the six measured decay
+fields. The firmware replay with effects bypassed passes all six
+floor tom strikes across the two gate lengths. Its maximum block
+error is 0.329 dB. The middle tom passes level and band checks,
+with block errors of 1.084–5.062 dB. Factory effects still need
+a separate comparison on this image.
+
+### Visit the SR-18 stack window first
+
+Firmware writes the stack pointer to `0xffb00a74` at startup.
+The scratchpad, L1 data SRAM and SDRAM are disjoint. Supply them
+to Blackfin in that order so the generated memory path reaches
+the stack after the first bounds check. Nothing in native code
+generation depends on the order. The matched region still must
+cover the complete access, and mapped write watches still apply.
+
+With firmware 1.02 and the warm Rock01 cache, compare SDRAM first
+against scratchpad first with SDRAM second, then scratchpad first
+with L1 data SRAM second. The two repeats per layout on the
+ten-second SPORT replay have identical traces. Median retired
+host instructions are 108.77, 105.24 and 104.88 billion.
+Host cycles vary with the concurrent work and host temperature.
+
+Pause the stock and cold-cache jobs. Use the eight-second dense
+PCM replay on CPU 1 in the order A B C C B A, where C is the
+scratchpad, L1 data SRAM, SDRAM order. All six runs reproduce the
+same PCM and guest counters and compile zero new blocks.
+
+| Order | Render median range (ms) | Render p99 range (ms) | Periods above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| SDRAM first | 1.860–1.884 | 3.199–3.295 | 5,306–5,320 |
+| Scratchpad, SDRAM, L1 data SRAM | 1.750–1.758 | 3.263–3.321 | 5,294–5,300 |
+| Scratchpad, L1 data SRAM, SDRAM | 1.746–1.747 | 3.380–3.384 | 5,292–5,293 |
+
+Choose C for its lower median and retired instruction count. The p99
+in this small run is higher than the control, and all three orders
+still miss most dense deadlines.
