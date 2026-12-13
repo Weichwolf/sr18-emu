@@ -9437,3 +9437,69 @@ hardware tails are complete. The 162 distinct hardware strikes
 including the paired runs have no XRuns or dropped MIDI events
 at 44.1 kHz and 512 frames. JACK returned to 64 frames, four
 routes and both input sensitivities at 28. LIVE remains open.
+
+### Master effect switches (#502)
+
+Use `tools/pad_effects.py plan` with `--pad 42 drum 10`,
+`--pad 45 drum 11`, `--pad 63 drum 11` and `--pad 65 drum 10`.
+Use velocity 112, a 250 ms gate and a 3,600 ms window. First
+capture stock. Repeat with all three effects disabled, then
+disable reverb, compressor and EQ individually. Finally disable
+each of the three possible pairs and repeat stock. Repeat
+`--disable` for each affected switch. A kit reload before every
+probe retains the same settling time even without a switch edit.
+
+Run `tools/pad_effects.py compare` on the nine extracted manifests
+in this order. Check each strike against the recorded MIDI schedule
+and raw audio. All 36 strikes are distinct. The repeated stock
+attacks correlate at 0.99943 or better with gain changes below
+0.001 dB. The table gives measured stereo attack changes in dB
+relative to stock over the first 60 ms.
+
+| Disabled | 42 | 45 | 63 | 65 |
+| --- | ---: | ---: | ---: | ---: |
+| All | −12.054 | −10.409 | −16.891 | −11.286 |
+| Reverb | −0.019 | −0.001 | −0.001 | +0.001 |
+| Compressor | −8.957 | −8.001 | −7.996 | −7.999 |
+| EQ | −11.943 | −10.417 | −16.888 | −11.286 |
+| Reverb and compressor | −9.016 | −8.002 | −7.996 | −7.997 |
+| Reverb and EQ | −12.061 | −10.424 | −16.912 | −11.289 |
+| Compressor and EQ | −11.946 | −10.411 | −16.894 | −11.289 |
+
+Replay the same nine schedules with firmware 1.02 and image
+`5c5d366f`. The emulator has the same timestamped SPORT trace
+and rendered WAV for every setting. Stock note RMS errors of
+13.005, 9.993, 16.087 and 11.732 dB reproduce the earlier
+discrepancy even after matching the program selection sequence.
+
+With reverb off, setting property 25 to zero reduces hardware
+attack levels by 9.001, 8.002, 7.996 and 8.003 dB respectively.
+Writing 9, 8, 8 and 8 instead reproduces the original attacks
+within 0.0012 dB and with at least 0.99986 correlation. This
+measures the makeup term on these strikes. It cannot determine
+the dynamics at other input levels. With reverb and compressor
+off, clearing EQ gains 28, 30, 33 and 36 together reproduces
+full bypass within 0.0044 dB. Clearing them individually shows
+that 30 changes the attack of 42 by −1.91 dB, 33 changes 65 by
+−3.10 dB and 36 changes 63 by −5.90 dB.
+
+#### Isolated makeup gain test
+
+With the [diagnostic effect records](sound-rom.md#isolating-compressor-makeup-gain-502),
+stock note RMS errors fall to 4.007, 1.994, 8.088 and 3.733 dB
+respectively. All still exceed the limit. For a separate test
+disable reverb and set the four EQ gains to zero on both paths,
+leaving compressor enable and gain untouched. Capture fresh
+strikes at 48, 80 and 112 with the same gate and window. All
+twelve pass note RMS and dominant octave limits with maximum
+errors of 0.339 and 0.378 dB. Four pass the tail limit. All
+six 351 tails and the loudest 376 and 391 tails fail. For
+example, the left channel of 65 at velocity 112 still reaches
+−77.01 dBFS at 2,250 ms after Note On while the emulator is
+already silent there. Repeat after revising the sources.
+
+All 76 distinct hardware strikes including the parameter probes
+were usable with zero XRuns or lost MIDI at 44.1 kHz and 512
+frames. After each batch JACK returned to 64 frames with four
+routes and sensitivities 28/28. The offline measurements leave
+FACTORY-KITS, AUDIO and LIVE open.
