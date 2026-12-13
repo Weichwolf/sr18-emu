@@ -10441,3 +10441,88 @@ the measurement failed to distinguish a setting.
 | 85 | — | — |
 | 95 | 1 | — |
 | 97 | 2 | -23 |
+
+#### Reverb delay network (#516)
+
+Use the early level pair as a measurement of the signal
+entering the comb bank. Subtract the aligned −90 dB take
+from the −12 dB take. For the late output, subtract the
+time-aligned dry clip from the −90 dB take. Normalize both
+paths by the same per-channel early norm.
+
+```sh
+python3 tools/reverb_network.py DRY --factory SEND... \
+    --zero ZERO_A ZERO_B --reference REF_A REF_B --quiet QUIET_A QUIET_B
+```
+
+The inputs are the same extracted manifests as for the
+early reflection measurement. Rank the 40 combinations of
+one to eight comb delays and zero to four all-pass stages
+using the first returns before any comb feeds back. Use a
+common stereo lag and fit mid and side gains independently.
+For the best combination, fit the [feedback and damping
+coefficients](sound-rom.md#comb-feedback-and-stereo-width-516)
+by least squares. Evaluate the first twelve returns on a
+32,768-point grid to avoid folding later echoes into the
+attack. The longer comparison spans [1100, 12000) capture
+frames after the estimated arrival of the predelayed signal.
+
+Require a first-return correlation of at least 0.95 and
+a lead of 0.003 over the next combination. Also require
+correlation of at least 0.99 on the longer interval and
+a fitted mid gain within 0.05 of unity. Keep feedback,
+damping and width estimates continuous. They are diagnostic
+values and may differ from the integer controls.
+
+Repeat with `--profile ungated` using `ungated-minus12` and
+`ungated-minus90` as reference and quiet respectively. The
+additional edit clears property 15. For a positive control
+on kits 00, 01, 10, 12, 20 and 32 use `--profile network`
+and the corresponding `network-minus12` and `network-minus90`
+plans. These also set feedback 45, damping 60, width 70,
+five combs and two all-pass stages. Neither test changes
+the dry, send or timing inputs.
+
+The table reports candidate comb / all-pass counts for
+each measured program. A dash indicates no second recording.
+An open entry failed at least one measurement criterion.
+
+| Kit | Factory gate | Gate disabled |
+| --- | ---: | ---: |
+| 00 | 7 / 4 | 7 / 4 |
+| 01 | 6 / 3 | — |
+| 03 | 4 / 2 | — |
+| 05 | 2 / 4 | — |
+| 08 | 3 / 4 | — |
+| 10 | 8 / 3 | 8 / 3 |
+| 11 | open | 8 / 3 |
+| 12 | open | 8 / 3 |
+| 13 | 4 / 3 | 4 / 3 |
+| 14 | 8 / 4 | 8 / 4 |
+| 17 | 7 / 4 | 7 / 4 |
+| 20 | open | open |
+| 25 | open | 8 / 3 |
+| 27 | 8 / 2 | 8 / 2 |
+| 30 | 8 / 0 | — |
+| 32 | open | open |
+| 39 | 8 / 3 | 8 / 3 |
+| 40 | 8 / 3 | — |
+| 82 | open | 8 / 3 |
+| 85 | open | open |
+| 95 | 4 / 3 | 4 / 3 |
+| 97 | 3 / 4 | 3 / 4 |
+
+The four additional sessions yielded 44 usable takes at
+44.1 kHz, period 512, preamps 28/28 with no XRuns or MIDI
+drops. All 403 reverb probe clips are distinct from one
+another and the stock comparison. Verify the original four
+routes, both sensitivities and period 64 after each pair.
+
+All six positive controls recover five combs and two
+all-pass stages. Their longer correlations exceed 0.9984.
+The largest absolute error in width is below 0.10 points.
+Feedback and damping are underestimated by up to 2.46 and
+1.48 points respectively. Avoid rounding the continuous fit
+into a ROM record without further verification. Disabling
+the gate resolves four additional count pairs. The nine
+programs with two qualifying estimates agree on both counts.

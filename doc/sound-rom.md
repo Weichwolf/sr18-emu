@@ -8204,3 +8204,28 @@ signal to both channels. The eight left comb lengths at
 441, 341 and 225. The corresponding right lengths are
 23 frames longer in both banks. These are allocated delay
 lengths. The active counts depend on properties 13 and 14.
+
+#### Comb feedback and stereo width (#516)
+
+The setters write feedback (property 7) to `0x42ee01` and
+damping (property 8) to `0x42ee00`. Setup loads them in
+reverse order at `0xffa0ab20`–`0xffa0ab24`. The loops at
+`0xffa0ac2a` and `0xffa0ac40` populate the coefficient
+pairs at offsets 8 and 12 within each 16-byte comb record.
+For the left channel see `0xffa0a4f8`–`0xffa0a56a`.
+Ignoring fixed-point rounding and saturation, the recurrence
+for delayed sample d and input x is
+
+```text
+a = 0.005 + 0.993 * damping / 100
+b = 0.4 + 0.5999 * feedback / 100
+state = d + a * (previous_state - d)
+write = x + b * state
+output += d
+```
+
+The nonzero comb count divides the input gain at
+`0xffa0ae6c`–`0xffa0aeb8`. Width (property 9) at
+`0x42ee02` gives the same-side weight 0.5 + width/200
+and complementary crossfeed. The sum of the stereo signals
+is invariant to width and the difference scales by width/100.

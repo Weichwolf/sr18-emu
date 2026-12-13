@@ -26,6 +26,9 @@ REVERB_MODES["zero-predelay"] = {10: 0, 20: 0, 26: 0}
 REVERB_MODES["ten-predelay"] = {10: 10, 20: 0, 26: 0}
 REVERB_MODES["early-minus12"] = {12: -12, 20: 0, 26: 0}
 REVERB_MODES["early-minus90"] = {12: -90, 20: 0, 26: 0}
+REVERB_MODES.update({f"ungated-minus{db}": {12: -db, 15: 0, 20: 0, 26: 0} for db in (12, 90)})
+REVERB_MODES.update({f"network-minus{db}": {7: 45, 8: 60, 9: 70, 12: -db, 13: 5, 14: 2,
+                                          15: 0, 20: 0, 26: 0} for db in (12, 90)})
 REVERB_MODES.update({f"early-count{n}": {11: n, 12: -12, 20: 0, 26: 0} for n in range(3)})
 REVERB_PAD = DRY_PAD_PROPERTIES | {49: 99}
 
