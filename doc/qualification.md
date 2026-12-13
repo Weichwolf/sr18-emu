@@ -8701,3 +8701,40 @@ All four restoration checks found 64 frames, four routes and gains
 28/28. These measurements cover bypassed kicks on the two programs.
 The 254 packed selections are a structural check, with independent
 audio comparisons at 18 velocities per pad.
+
+### Drum pad 4 in programs 17 and 31
+
+Freeze `86cfa2c3`. Reload programs 17 and 31 with master effects
+bypassed and record pad 4 at velocities 48, 64, 80, 96, 112 and
+127. The 12 comparison recordings are distinct from one another,
+the 85 filter and decay sweep takes, the earlier sound substitutions
+and control diagnostics, and the ROM plan sources.
+
+All six strikes in program 17 pass the three offline limits. In
+program 31 the first four pass. The left channel is too quiet in
+the 150–200 ms window at 112 and 127 by 3.227 and 3.265 dB.
+At 127 the note RMS error also reaches 1.108 dB and first-window
+minimum correlation falls to 0.908. Dominant octave error is
+below 0.851 dB across all 12 strikes. Both alignment searches
+give the same failures.
+
+The two pads use different samples. Program 17 uses 497, while
+program 31 uses 176. The latter currently selects one 5,681-frame
+mono recording at 34,200 Hz, about 166 ms long, for the full
+velocity range. Eight program pads reference this index.
+
+Probe 176 directly at level 72, centered, at velocities 48, 80,
+96 and 112–127. Record two dry strikes per velocity with a 300 ms
+gate and 950 ms window. Compare every attack with both 80 and both
+127 strikes. At all measured velocities through 124, both repeats
+match the 80 group above 0.9991 correlation. At 125–127 they match
+the 127 group above 0.9993. Cross-group correlation stays below
+0.911. The hard switch begins at 125. This establishes a separate
+waveform problem from the short tail already present at 112.
+Keep both errors open for a new ROM and fresh comparison takes.
+
+All 135 hardware strikes have complete tails and no clipping,
+XRuns or lost MIDI at 44.1 kHz with 512 frames. Firmware renders
+have no clipped or unpaired samples. JACK reported scheduling and
+memory locking warnings. Four restoration checks found 64 frames,
+four routes and preamps at 28/28.

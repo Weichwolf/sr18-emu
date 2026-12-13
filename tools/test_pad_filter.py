@@ -78,6 +78,12 @@ class PadFilterTest(unittest.TestCase):
                 plan(12, "drum", 11, codes)
 
     def test_filter_measurement_requires_unmodified_events_and_independent_takes(self):
+        self.check_measurement("filter", 46)
+
+    def test_decay_sweep_is_independent_of_filter_depth(self):
+        self.check_measurement("decay", 44)
+
+    def check_measurement(self, parameter, field):
         import json
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -88,7 +94,8 @@ class PadFilterTest(unittest.TestCase):
         from pad_filter import analyze, plan
         from sample_capture import write_plan
 
-        events, meta = plan(12, "drum", 11, [35, 36, 37, 59, 60, 99], [80])
+        events, meta = plan(12, "drum", 11, [35, 36, 37, 59, 60, 99], [80], parameter=parameter)
+        self.assertEqual(meta["takes"][1]["edit"], {field: 35})
         with TemporaryDirectory() as directory:
             root = Path(directory) / "sweep"
             write_plan(root, events, meta, 10, 0, meta["program_change_channels"])
@@ -105,20 +112,25 @@ class PadFilterTest(unittest.TestCase):
             audio = np.random.default_rng(12).normal(0, 0.01, (FRAMES, 2))
 
             def load(path, row, clip_frames):
-                code = row["edit"].get("46", 36)
+                code = row["edit"].get(str(field), 36)
                 return audio * min(code + 39, 99), 0
 
             with patch("pad_filter.load_attack", side_effect=load):
                 result = analyze(root, events, meta)
                 self.assertEqual(result["matching_codes"], [36])
-                self.assertEqual(result["compatible_depths"], [99])
+                if parameter == "filter":
+                    self.assertEqual(result["compatible_depths"], [99])
+                else:
+                    self.assertEqual(result["parameter"], "decay")
+                    self.assertEqual(result["selected_decay"], 36)
+                    self.assertNotIn("compatible_depths", result)
                 self.assertEqual(result["rms_window_ms"], 50)
                 audio[RATE * 4 // 100:] = 0
                 self.assertEqual(analyze(root, events, meta)["matching_codes"], [])
                 short = analyze(root, events, meta, short=True)
                 self.assertEqual(short["rms_window_ms"], 10)
                 self.assertEqual(short["matching_codes"], [36])
-                self.assertEqual(short["compatible_depths"], [99])
+                self.assertEqual(short.get("compatible_depths"), result.get("compatible_depths"))
                 samples[1]["sha256"] = samples[0]["sha256"]
                 path.write_text(json.dumps(manifest))
                 with self.assertRaisesRegex(ValueError, "repeated"):
