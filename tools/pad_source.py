@@ -171,6 +171,57 @@ def dry_take(manifest_path, digest):
     return manifest, take
 
 
+def anchor_gain_db(manifest, take, gains):
+    """Translate the dry level 72, velocity 80 calibration to this indexed drum strike."""
+    from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties
+
+    layer, velocity = take["layer"], take["velocity"]
+    level = manifest["pad_properties"].get("40")
+    if (manifest["profile"] != "dry" or layer not in ("drum", "percussion")
+            or type(level) is not int or not 1 <= level <= 99
+            or type(velocity) is not int or not 1 <= velocity <= 127):
+        raise ValueError("expected a dry drum strike with audible level and velocity")
+    controls = {str(k): v for k, v in dry_pad_properties(layer).items()}
+    controls["40"] = level
+    if (manifest["pad_properties"] != controls
+            or manifest["effect_properties"] != {str(k): v for k, v in DRY_EFFECT_PROPERTIES.items()}):
+        raise ValueError("expected centered dry controls without transposition")
+    inputs = manifest.get("preamp", [])
+    if (len(inputs) != 2 or any(channel["sensitivity_index"] != 28 or channel["phase_inverted"]
+                                or channel["low_cut"] or channel["compressor"]["enabled"]
+                                for channel in inputs)):
+        raise ValueError("expected calibrated OCTA-CAPTURE inputs at 28 without processing")
+    return (13.464995931538521 + 20 * math.log10(80 / velocity)
+            - 20 * math.log10(gains[level] / gains[72]))
+
+
+def calibrated_anchor_gain(path, digests, gains):
+    """Verify the level and velocity of each selected strike against the MIDI schedule."""
+    from bass_velocity import indexed_events
+    from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties, property_message, sound_message
+
+    manifest, first = dry_take(path, digests[0])
+    gain = anchor_gain_db(manifest, first, gains)
+    schedule = path.parents[1] / "events.txt"
+    if file_hash(schedule) != manifest["events_sha256"]:
+        raise ValueError("changed dry capture schedule")
+    events = indexed_events(schedule)
+    settings = dry_pad_properties(first["layer"])
+    settings[40] = manifest["pad_properties"]["40"]
+    controls = [sound_message(first["layer"], first["pad"], first["requested_multisample_index"]),
+                property_message(settings), property_message(DRY_EFFECT_PROPERTIES)]
+    for digest in digests:
+        _, take = dry_take(path, digest)
+        if take["velocity"] != first["velocity"]:
+            raise ValueError("inconsistent dry strike velocity")
+        channel = take["channel"] - 1
+        on = take["midi_frame"], bytes((0x90 + channel, take["note"], take["velocity"]))
+        off = take["note_off_frame"], bytes((0x80 + channel, take["note"], 0))
+        if events.get(on) != controls or events.get(off) != controls:
+            raise ValueError("dry strike does not match the calibrated MIDI schedule")
+    return gain
+
+
 def trim_anchor_preroll(pcm):
     """Start at the last shared zero before either channel exceeds −60 dB relative to peak."""
     amplitude = np.max(np.abs(pcm.astype(np.float64)), axis=1)
@@ -294,7 +345,10 @@ def main():
     length = parser.add_mutually_exclusive_group(required=True)
     length.add_argument("--frames", type=int, help="Stored frames per channel before alignment")
     length.add_argument("--anchor-ms", type=int, help="Refit an anchor using this many ms including lead-in")
-    parser.add_argument("--gain-db", type=float, required=True)
+    calibration = parser.add_mutually_exclusive_group(required=True)
+    calibration.add_argument("--gain-db", type=float)
+    calibration.add_argument("--anchor-firmware", type=Path,
+                             help="Derive gain from dry drum level and velocity using the v1.02 loader")
     gain = parser.add_mutually_exclusive_group()
     gain.add_argument("--gain-point", type=float, nargs=2, action="append", metavar=("MS", "DB"),
                       help="Repeat for linked gain after fitting. Start at 0 ms and hold the last gain.")
@@ -327,6 +381,13 @@ def main():
         parser.error("--stereo-gain-point requires --stereo")
     points = args.stereo_gain_point or args.gain_point
     try:
+        if args.anchor_firmware:
+            from fit_kit_levels import level_table
+
+            if not args.average_with:
+                parser.error("--anchor-firmware requires --average-with")
+            args.gain_db = calibrated_anchor_gain(args.manifest, [args.digest, *args.average_with],
+                                                  level_table(args.anchor_firmware.read_bytes()))
         if args.average_with:
             if not args.anchor_ms or args.compensate or any(v is not None for v in (
                     args.highpass_hz, args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):

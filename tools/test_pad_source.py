@@ -14,6 +14,68 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_calibrated_gain_checks_every_strike_and_schedule(self):
+        from pad_source import calibrated_anchor_gain
+        from sample_capture import acquisition
+
+        events, manifest = acquisition([369], "drum", 1, 10, 36, 0, [80], 1250, 400,
+                                       profile="dry", repeats=2)
+        channel = dict(sensitivity_index=28, phase_inverted=False, low_cut=False,
+                       compressor=dict(enabled=False))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "extracted" / "manifest.json"
+            path.parent.mkdir()
+            schedule = Path(folder) / "events.txt"
+            schedule.write_text("".join(" ".join(map(str, e)) + "\n" for e in events))
+            manifest.update(octa_inputs=[5, 6], channels=2, pcm_bits=24, xruns=0,
+                            dropped_midi_events=0, preamp=[channel, channel],
+                            events_sha256=file_hash(schedule),
+                            samples=[dict(t, usable=True, sha256=str(i))
+                                     for i, t in enumerate(manifest["takes"])])
+
+            def gain():
+                path.write_text(json.dumps(manifest))
+                return calibrated_anchor_gain(path, ["0", "1"], list(range(100)))
+
+            self.assertAlmostEqual(gain(), 13.464995931538521)
+            manifest["samples"][1]["velocity"] = 48
+            with self.assertRaisesRegex(ValueError, "velocity"):
+                gain()
+            manifest["samples"][1]["velocity"] = 80
+            manifest["pad_properties"]["40"] = 99
+            with self.assertRaisesRegex(ValueError, "MIDI schedule"):
+                gain()
+            schedule.write_text("")
+            with self.assertRaisesRegex(ValueError, "changed dry"):
+                gain()
+
+    def test_anchor_gain_uses_firmware_level_and_velocity_at_calibrated_inputs(self):
+        from pad_source import anchor_gain_db
+        from sample_capture import DRY_EFFECT_PROPERTIES, dry_pad_properties
+
+        take = dict(layer="drum", velocity=80)
+        channel = dict(sensitivity_index=28, phase_inverted=False, low_cut=False,
+                       compressor=dict(enabled=False))
+        manifest = dict(profile="dry", preamp=[channel, channel],
+                        pad_properties={str(k): v for k, v in dry_pad_properties("drum").items()},
+                        effect_properties={str(k): v for k, v in DRY_EFFECT_PROPERTIES.items()})
+        gains = list(range(99)) + [144]
+        reference = anchor_gain_db(manifest, take, gains)
+        self.assertAlmostEqual(reference, 13.464995931538521)
+        manifest["pad_properties"]["40"] = 99
+        self.assertAlmostEqual(anchor_gain_db(manifest, take, gains), reference - 6.020599913)
+        self.assertAlmostEqual(anchor_gain_db(manifest, take | dict(velocity=40), gains), reference)
+        for prop, value in (("40", 0), ("41", 51), ("42", -1), ("46", 72)):
+            altered = manifest | dict(pad_properties=manifest["pad_properties"] | {prop: value})
+            with self.assertRaises(ValueError):
+                anchor_gain_db(altered, take, gains)
+        for change in (dict(velocity=0), dict(layer="bass")):
+            with self.assertRaises(ValueError):
+                anchor_gain_db(manifest, take | change, gains)
+        channel["sensitivity_index"] = 27
+        with self.assertRaises(ValueError):
+            anchor_gain_db(manifest, take, gains)
+
     def test_trim_keeps_both_channels_in_phase_and_preserves_quiet_attack(self):
         import numpy as np
         from pad_source import trim_anchor_preroll

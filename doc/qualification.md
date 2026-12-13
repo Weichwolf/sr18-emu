@@ -8944,3 +8944,75 @@ clipping, zero XRuns and zero dropped MIDI events at 44.1 kHz and
 JACK reported scheduling and memory locking warnings. Four restoration
 checks found 64 frames, four routes and preamps at 28/28. These
 captures do not establish live performance.
+
+### Longer hardware tails and sharing across velocities (#488)
+
+Measure 360 and 388 at velocity 48 with three dry strikes per
+sound. All nine pairings exceed 0.9991 attack correlation.
+The mean gain of 388 relative to 360 is −7.00396 dB. Level 84
+relative to 99 gives −7.00358 dB in the firmware table. Reuse
+LH for 388 at 48 only. The other two tested velocities retain
+their own records. In the initial run all nine comparisons of 388
+passed. In the second run program 32 at 48 had an anomalous
+first-window correlation of 0.199 with an onset delta of −11.0 ms,
+compared with 0.947 and −32.9 ms previously. Retain the failed
+result in the run history.
+
+An initial mono fit for 377 lost the stereo image and failed all
+nine comparisons across programs 00, 45 and 73. Discard it. With
+Le and Lf in stereo at 29 and 22 kHz, all three program 00 tails
+pass. The note errors at 80 and 112 on 45 and 73 reach 0.509–0.513 dB.
+Replay the same nine hardware cases with the Lf fit at 25 kHz.
+All nine pass, with note errors below 0.288 dB on the changed
+layer. Treat these as development comparisons.
+
+Sharing the previous velocity 80 recordings across the three
+anchors of 369 and 387 exposed truncated tails at 80 and 112,
+where the sample selection itself had not changed. Refit those
+two stereo records before the next independent comparison.
+
+For 369 and 387 compare the archived velocity 80 strike to 48
+and 112. For 380 compare 80 to 48 only. For those pairings, early
+correlations exceed 0.99929 and late correlations exceed 0.99883.
+After velocity normalization the absolute gain differences are
+below 0.0044 dB. Use only the selected, verified archive entries.
+
+The mono trial passed 33 of 42 strikes. The next trial passed
+40 of 63 with the four 377 note errors, one 388 outlier and
+18 tail failures across 369 and 387. After refitting the two
+long records and adding 380, test 22 pads with 66 fresh strikes.
+The 66 comparisons pass in 55 cases. All nine cases for 377 and
+all 24 for 462 now pass, with maximum tail errors of 0.739 and
+0.317 dB respectively. The outlier on 388 did not recur. In five
+cases on 369 and six on 387 the firmware render drops to near
+silence after Note Off at 1,450 ms. The worst windows start
+1,500–1,950 ms after onset. Program 00 uses decay 99 and passes
+for 369. The six affected pads use decay 0. Change only those six
+bytes to 99 and replay the 21 development strikes on 369 and 387.
+All 21 pass. Maximum tail error falls to 0.732 dB.
+
+Record 18 fresh strikes at 48, 80 and 112 on the six changed
+pads. All 18 pass at both ±6 and ±10 ms alignment search ranges.
+Maximum note RMS, tail window and dominant octave errors are
+0.446, 0.733 and 1.088 dB respectively. The minimum first-window
+correlations are 0.9561 for 369 and 0.9247 for 387. The searches
+use the same recordings. Across the 60 diagnostic strikes, nine
+selected archive entries and four comparison sets (42, 63, 66,
+18), all 258 capture hashes are distinct.
+
+Use stock pad settings with effects bypassed for these comparisons.
+Apply the measured inverted polarity and +12 dB in floating point.
+Record at 44,100 Hz with 512 frames. JACK issued memory locking
+and scheduling warnings. The capture receipts report zero XRuns
+and dropped MIDI events. Verify 64 frames, four routes and input
+sensitivities 28/28 after each of the seven sessions. These offline
+level measurements leave timing, stock effects and live acceptance
+open.
+
+Replay the same MIDI schedules for the unchanged 48 strikes on
+the corrected image. Verify identical audio bytes for the five
+complete renders and the first 16 seconds of the mixed 369 run,
+including all three program 00 strikes. Combining these 48 cases
+with the 18 new ones gives 66/66 within the three level limits at
+both search ranges. Maximum errors are 0.482 dB for note RMS,
+0.949 dB for tail windows and 1.144 dB for dominant octaves.
