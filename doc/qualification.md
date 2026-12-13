@@ -14025,7 +14025,7 @@ send probe and its separately recorded sound 191 strike. The stock
 R40 control passes with 0.192 dB maximum tail error. The edited
 network rises to 6.237 dB, so keep the original shared preset.
 
-#### Stereo storage for the two short percussion records
+#### Channel format for the two short percussion records
 
 For dry indices 550 and 566, the last above-threshold 5 ms block
 ends by 34.921 ms across velocities 48, 80 and 112. In `6783fc55`,
@@ -14094,6 +14094,83 @@ zero endpoints in all 1,191 channel planes and phase-matched zero
 crossings on all 81 loop planes. Use this image for the next
 round of verification. The two records cover 81 targets across
 the three stock velocities, including the two tested here.
+
+#### Metal46 percussion pad 5 at velocity 48
+
+Use the same archived factory strike and complete MIDI prefix
+from the `74611541` stock run. The combined bank uses Decay 99
+and the extended I8 record for index 264. At velocity 48 the
+tail error falls from 15.793 to 0.187 dB. The note and band
+errors are 0.012 and 0.008 dB. The take hash and measured
+attack offset carry over. The separate I9 layer at velocity
+112 still reaches 1.723 dB tail error with the current Decay.
+
+### Drum and percussion velocity coverage beyond the three anchors
+
+Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
+to enumerate velocities 1–127 for each drum and percussion pad
+and for the three bass notes in the stock grid. `25f3501f`
+has 252,778 packed selections and 90,122 missing layers across
+342,900 targets. The gaps are 62,124 drum, 22,940 percussion
+and 5,058 bass targets. Rock01 has 1,488 gaps and Metal46 has
+744. Of the 557 drum and percussion indices assigned to factory
+pads, 224 have only the three anchor velocities. These are
+ROM routing counts. Their audio acceptance uses independent
+hardware takes.
+
+#### Cymbal 360 in Rock01 and fourteen other kits
+
+The archived dense dry sweep and the depth-20 start model give
+three groups that share the start position of a stored anchor.
+Using the original controls and gate, compare velocities 45–50,
+77–82, and 111–114 to their respective anchors 48, 80 and 112.
+All 16 physical strikes have correlation above 0.9989 in both
+60 ms windows. Their gains follow the velocity ratios within
+0.0017 dB. `c22f4ab6` expands only the three velocity bounds and
+preserves all PCM and existing anchor mappings byte for byte.
+
+In a compact offline fixture with the same drum selection,
+dry controls and 250 ms gates, all sixteen strikes play. Each
+note and dominant-band error meets its limit. The 45–50 group
+also meets the tail limit, with a maximum error of 0.616 dB.
+The other two groups retain an error in the first post-release
+block. Their largest tail errors exceed 19 dB, including at
+the original 80 and 112 anchors.
+
+Fit the measured start model into the complete ROM in `85d5336d`.
+Use the two earlier interpolation fits at 31,940 Hz. Their stereo
+side levels peak below −96 dBFS in 10 ms windows before the plan
+gain, so test their mono means. Cut both at zero crossings near
+2.67 s. Use depth 20, with the lower source at velocities 13–110
+and the upper source at 111–127. The 15 factory pads gain 1,680
+packed velocity selections. Velocities 1–12 remain open.
+
+Replace the level-84 alias of LH in index 388 with the new lower
+sample at the same measured level. Add 1,041 zero frames to Lx and
+86 to Ly, corresponding to the depth-20 starts at 80 and 112.
+Every packed PCM value after the calculated starts matches the
+previous records. The full image retains 11,704 free bytes and
+preserves all program bytes and effect parameters. All 1,190 PCM
+planes have zero endpoints and all 81 loop planes retain their
+phase-matched crossings.
+
+Replay nine independent, dry 3.2 s holds of index 360 across
+velocities 48, 68, 80, 105, 110, 111, 114, 115 and 127. All
+meet the note, tail and dominant-band limits. The respective
+maxima are 0.261, 0.437 and 0.254 dB. The separate dry index 388
+hold at velocity 48 gives 0.035, 0.182 and 0.125 dB respectively.
+Verify the affected stock kits with their original program,
+gate and effect state before carrying this packing forward.
+
+The first stock comparison uses Rock01 drum pad 11 at velocity
+48 from the archived gap schedule. With `85d5336d`, the note and
+band errors are 10.046 and 8.412 dB. The largest tail discrepancy
+is 130.047 dB at 1,350–1,400 ms, when hardware is still audible
+and the rendered signal is effectively silent. The `74611541`
+schedule on the identical hardware take also fails all three
+checks. This keeps the dry source fit open for stock qualification.
+The effect startup state and note-off response require separate
+comparisons in this kit.
 
 ### Combined Rock01 core replay
 

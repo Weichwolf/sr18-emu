@@ -414,6 +414,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path, help="Sound ROM build plan")
     parser.add_argument("--zero-crossings", action="store_true", help="Use the aligned ROM build")
+    parser.add_argument("--all-velocities", action="store_true",
+                        help="Audit all MIDI velocities 1–127 instead of the three stock anchors")
     parser.add_argument("--rate-baseline", type=Path,
                         help="Verify that only playback rates differ from this ROM and list affected mappings")
     parser.add_argument("--envelope-baseline", type=Path, metavar="ROM",
@@ -424,7 +426,8 @@ def main():
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
-        report = program_coverage(plan, args.plan.parent, range(100), VELOCITIES,
+        velocities = range(1, 128) if args.all_velocities else VELOCITIES
+        report = program_coverage(plan, args.plan.parent, range(100), velocities,
                                   align_pcm=args.zero_crossings,
                                   rate_baseline=args.rate_baseline.read_bytes() if args.rate_baseline else None,
                                   sample_baseline=args.sample_baseline,
