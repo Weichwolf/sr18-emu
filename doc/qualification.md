@@ -11901,3 +11901,59 @@ record moves the worst pad 9 block to 900 ms, with an error of
 alone cannot explain the remaining discrepancy. Keep the 705 ms
 build experimental. Rebuilding OI from the original 112 probe
 with the velocity-aware selection reproduces `4be1f2a5` exactly.
+
+#### Isolating the quiet percussion tail with matched effect settings
+
+Use image `05b84749` and firmware 1.02. Play percussion pad 9
+(note 65) in programs 03, 59 and 80 at velocity 48, with a
+250 ms gate and 1,800 ms window. All three use OH at this
+velocity. Record all eight switch combinations, starting with
+stock, then repeat stock. Use `pad_effect_replay.py prepare ROM
+OUTPUT FOLDERS...`, render each generated case and run the same
+command with `score`. The report pairs strikes differing by
+one switch and compares the two hardware stock takes at unity
+gain. The largest hardware repeat error is 0.109 dB or less.
+
+Worst absolute stereo decay block error in dB against hardware
+
+| Disabled | 03 | 59 | 80 |
+| --- | ---: | ---: | ---: |
+| None | 0.237 | 7.123 | 9.839 |
+| Reverb | 0.142 | 0.033 | 17.398 |
+| Compressor and EQ | 0.074 | 0.037 | 0.183 |
+| All | 0.055 | 0.067 | 0.112 |
+| Compressor | 0.073 | 3.605 | 0.136 |
+| EQ | 0.206 | 0.065 | 0.185 |
+| Reverb and compressor | 0.077 | 0.042 | 0.067 |
+| Reverb and EQ | 0.161 | 0.056 | 0.144 |
+| Restored stock | 0.167 | 7.108 | 10.181 |
+
+All 27 pass note and band limits. With reverb disabled, program
+80 reaches −79.06 dBFS on the right at 950–1,000 ms where the
+hardware measures −96.46 dBFS. All 12 EQ-off comparisons pass.
+
+Use the reverb-off session as REFERENCE for
+`pad_effect_controls.py plan ROM FIRMWARE REFERENCE OUTPUT FOLDERS...`.
+Supply five folders in the order below. After recording, run
+`prepare`, render and run `score` with the same arguments.
+
+| Reverb off, additional change | 03 | 59 | 80 |
+| --- | ---: | ---: | ---: |
+| Zero only the low gain | 0.068 | 0.094 | 0.078 |
+| Zero all gains except low | 0.192 | 0.025 | 12.843 |
+| Write decoded EQ | 0.197 | 0.032 | 17.901 |
+| Write decoded compressor | 0.232 | 0.044 | 17.647 |
+| Write both | 0.245 | 0.039 | 14.544 |
+
+Writing the decoded settings on hardware changes the measured
+decay blocks by at most 0.174 dB against REFERENCE. Zeroing
+the low gain changes them by up to 2.093 dB. Keep the factory
+gain. A separate OH rebuild with a 15 Hz high-pass increases
+stock errors to 0.319, 8.119 and 11.289 dB. Discard that trial.
+The low band exposes the discrepancy. Its cause remains open.
+
+All 42 clips have distinct hashes disjoint from the baseline
+and bank source sets. Each of the 14 hardware runs captured
+485,100 frames at 44.1 kHz, 512 frames per period and preamps
+28/28 with zero XRuns or lost MIDI events. These are diagnostic
+runs. Live qualification at 64 frames remains separate.
