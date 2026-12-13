@@ -13901,6 +13901,39 @@ the other 24 strikes retains its previous pass or fail result,
 with no scored level changing by 0.06 dB or more. Drum pad 10
 still has 18.917 dB tail error at velocity 112.
 
+For drum pad 10, align the repeated dry index 342 strikes to the
+packed Kh record with a common delay of 1.1125 frames at 16,200 Hz.
+Blend the measured decay between 1.60 and 1.78 s, with both
+endpoints at zero. Two trials retain all 8,100 assignments and
+change only Kh. Use identical firmware, factory MIDI schedules
+through the pad's scoring window, and independent hardware takes.
+
+| Trial | Stored frames per channel | Velocity | Note RMS error (dB) | Maximum tail error (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| `2c94a80a`, 14,800 Hz | 34,040 | 80 | 1.234 | 2.276 |
+| `2c94a80a`, 14,800 Hz | 34,040 | 112 | 1.235 | 2.342 |
+| `30bf316a`, 16,200 Hz | 34,167 | 80 | 0.340 | 0.999 |
+| `30bf316a`, 16,200 Hz | 34,167 | 112 | 0.341 | 8.524 |
+
+The longer 14,800 Hz trial keeps the final scored block within
+0.116 dB at velocity 112. Its peak discrepancy is now at 350–400 ms.
+The 16,200 Hz trial keeps the first 25,920 frames of both PCM
+planes byte-identical. It passes the velocity-80 strike and loses
+the 2,100–2,150 ms block at velocity 112.
+
+Recover 4,304 bytes by shortening the digitally zero ends of six
+unlooped records. Each keeps eight zero frames after its last
+nonzero frame, and the retained PCM and playback rates match the
+previous packed image exactly. Use the space to store Kh at 16,200 Hz
+with 35,218 frames in `a23d89e5`. At velocity 112 the independent
+Metal46 strike now has 0.341 dB note, 0.523 dB band and 1.037 dB
+maximum tail error. The largest discrepancy returns to the right
+channel at 350–400 ms. At velocity 80 the strike passes with
+0.340 dB note, 0.524 dB band and 0.999 dB tail error. The same
+multisample is also assigned to drum pad 10 in program 82.
+That program and the presets using the shortened records still
+need verification with this image.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
