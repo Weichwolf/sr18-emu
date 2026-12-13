@@ -14835,7 +14835,21 @@ on a common playback timeline. The body retains the
 `a3e478be`. It keeps the 48 standard LW assignments
 and leaves 1,504 bytes free in the complete bank.
 Record independent stock and bypass comparisons in
-programs 14, 16, 20, 26, 39 and 46.
+programs 14, 16, 20, 26, 39 and 46. The 18 factory
+strikes and 18 bypassed strikes cover velocities 48, 80
+and 112. All 36 are usable at 44.1 kHz and 512 frames,
+with zero XRuns and no dropped MIDI events.
+
+Replay program 14 first. Both images meet its note and
+dominant-band limits at all three velocities. The split
+layer reduces the tail error at velocity 112 from
+37.529 to 1.565 dB. At velocity 48, it raises the error
+from 0.294 to 17.108 dB in the right channel at 3,850 ms.
+The firmware reaches −79.94 dBFS in that block and the
+reference reaches −97.04 dBFS. Velocity 80 passes on both
+images. Keep the split image as a trial while checking its
+late stereo balance against the other stock and bypassed
+strikes.
 
 ### Gate checks for 103 factory pads
 
@@ -14865,8 +14879,11 @@ Decay bytes account for every difference. Record separate
 stock takes with 250 ms gates, using velocities 80 and
 112. Five independent schedules cover the 103 pads.
 All 103 stock strikes are usable, with zero XRuns and
-no dropped MIDI events. The first 25-strike comparison
-improves from zero to sixteen passes.
+no dropped MIDI events. The first three comparisons
+cover 53 strikes. The number within all three limits
+rises from zero to 34, and note RMS failures fall from
+four to three. The other 19 strikes still miss the tail
+limit.
 
 ### Extending four short factory records
 
@@ -14896,6 +14913,56 @@ selections. Two independent stock schedules cover the 22
 anchor strikes affected by the tails and the 22 affected
 by the rate changes. All 44 takes are usable at 44.1 kHz
 and 512 frames, with zero XRuns and no dropped MIDI.
+
+On the 22 strikes affected by the longer tails, eleven
+meet all three limits, compared with zero on `89dc9284`.
+Note and dominant-band failure counts each remain at one.
+Program 39 drum pad 1 at velocity 80 improves from
+187.867 to 0.533 dB of tail error. Program 59 drum pad 2
+still differs by more than 5 dB at 350 ms on all three
+velocities. The failures at 350 ms predate the extensions.
+
+### Check existing captures for further factory gates
+
+Search existing bypassed recordings for distinct short
+and held takes with the same factory program, pad, note,
+velocity and JACK period. The baseline pads still use
+Decay 0. Verify the original stereo capture, extracted
+clips, preamp settings and MIDI schedule for 79 pairs
+from 51 sessions. The physical records support a sustained
+tail after the earlier Note Off on nine more pads.
+
+The supported pads are drum pad 9 in program 00, drum
+pads 3 and 9 in program 02, drum pad 1 in program 13,
+percussion pad 1 in program 29, drum pad 7 in programs
+41 and 42, and drum pads 7 and 8 in program 48. Set the
+nine Decay bytes to 99 in trial `3f96fe3c` on baseline
+`89dc9284`. A byte comparison and the ROM coverage report
+verify the unchanged PCM and standard velocity selections.
+
+Record fresh bypassed pairs with 150 and 900 ms gates at
+velocity 80, then factory strikes at velocity 112. All
+27 takes are usable at 44.1 kHz and 512 frames, with zero
+XRuns and no dropped MIDI events.
+
+### Gate checks for the next 54 factory pads
+
+Use the remaining stock tail failures to select 54 pads
+across 15 programs, prioritizing the Rock and Metal kits.
+Record 150 and 900 ms gates at velocity 112 with factory
+effects bypassed. All 108 takes are usable at 44.1 kHz and
+512 frames, with zero XRuns and no dropped MIDI events.
+
+Fifty-two pairs retain audible signal after the early
+Note Off and meet the sustained-tail criteria. Across
+those pairs the maximum note, tail and dominant-band
+errors round up to 0.002, 0.314 and 0.012 dB. Drum pad 4 of
+program 63 and drum pad 3 of program 64 both fall below
+−80 dBFS in the post-gate check window. Retain their
+current values pending an earlier Note Off comparison.
+Build `4f644610` from `89dc9284` with just the 52 measured
+Decay bytes and verify all packed PCM and standard velocity
+selections.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
