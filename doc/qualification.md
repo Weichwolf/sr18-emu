@@ -12283,6 +12283,16 @@ The remaining 16 failures include all three velocities on
 programs 17, 22, 57 and 63. The other four miss decay only,
 on 47 at 80 and 112 and on 03 and 26 at 112.
 
+The blended attack on `88341f90` passes 23, 23 and 18 at
+velocities 48, 80 and 112. Compare all 90 hashes and the
+individual scores with `cff07898`. The two banks agree on
+62 passes and 14 failures. Two strikes improve and twelve
+regress. Band failures fall from twelve to zero. Note failures
+fall from twelve to three, all on program 47 with 0.769–0.776 dB
+of error. Decay failures rise from 16 to 26. Retain the 800 ms
+27,800 Hz O9 as the stronger overall candidate. Neither bank
+qualifies on all stock uses.
+
 #### Velocity tuning on index 427
 
 Record the dry drum at every velocity on pad 1, note 36,
