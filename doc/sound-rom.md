@@ -7934,3 +7934,47 @@ other retained PCM records. Only the 18 selections on 373
 and 387 change sample name across the 8,100 targets.
 The image has 3,764 bytes free and SHA-256
 `d6b2b3e004229540a47e060ded4f7e41a08c05a085ea6a7c936c403bfe630150`.
+
+### Tuned drum tails and the 380 velocity split (#514)
+
+Starting with image `d6b2b3e0`, record two dry repeats per ID
+and velocity at level 72, gate 4,000 ms and window 5,100 ms.
+Compare full stereo recordings with `pad_pair.py`. Use 48,
+64, 80, 96 and 112 for 380/390, 48, 80 and 112 for 371/372
+and 112 and 127 for 364/378. The 380/390 pair diverges at
+112. Across the other comparisons the maximum absolute gain
+difference is under 0.014 dB and the maximum block difference
+is under 0.132 dB.
+
+Run `pad_split.py REFERENCE SWEEP` on the extracted 380/390
+pair manifest and an independent dry manifest at level 72,
+330 ms gate and 1,150 ms window. Record one strike per ID at
+32, 48, 64, 72, every velocity from 80 through 112, then
+116, 120, 124 and 127. Compare both 60 ms windows against both
+repeats of each ID at 112. Require a unique match after
+velocity gain correction. All 41 observations on 390 select
+390. On 380 the last match to 390 is 106 and the first match
+to 380 is 107. The reconstructed ranges extend through
+unmeasured gaps and below 32 by inference.
+
+Use `assign_ranges` to select Lk through 106 and Ll from 107
+on 380 and M2 throughout 390. Use `share_anchors` at 0 dB to
+replace Lk with M2 on 380, LX with Ld on 372 and Lh with LO
+on 378. Set all M2 layers to level 48. Set program 62 drum
+pad 11 decay to 99. Preserve all other program controls.
+
+Rebuild stereo M2 from ten dry 390 recordings on kit 00,
+drum pad 1, channel 10 note 36, velocity 112, level 99,
+4,100 ms gate and 5,200 ms window. Use sensitivities 28/28
+and average all ten in capture order with `pad_source.py`,
+`--anchor-ms 3740 --rate 42000 --highpass-hz 20 --stereo
+--gain-db 14.584303755144447`. Keep ROM source gain at 0 dB.
+The 42 kHz source rate is a fit for tuned playback, independent
+of the 44.1 kHz recording and output rate. The resulting
+157,077 frames have zero endpoints on both channels.
+
+Rebuild with aligned PCM. Only M2 changes among retained
+samples. Six of 8,100 selections change name, two on 380,
+three on 372 and one on 378. There are 7,812 direct mappings,
+288 shared and 102,720 bytes free. Image SHA-256 is
+`11e9f424b9c81eab606ffc4aa680396eedcb7cee67a6ddc7356da19896ee7755`.
