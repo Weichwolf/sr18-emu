@@ -13168,6 +13168,43 @@ a 0.278 dB tail error, down from 2.327 dB on the prior bank.
 These comparisons cover drum pad 8 at both velocities in each
 of the three kits.
 
+### Note Off controls for the Rock01 and Metal decays
+
+Capture independent 150 and 850 ms MIDI gates at velocity 80 with
+the master effects bypassed. Use 3,750 ms windows to retain the
+quiet cymbal decay. Keep the capture gain and stereo phase settings
+identical. All 18 strikes are usable at 44,100 Hz with zero XRuns
+and zero lost MIDI events.
+
+The loudness of the hardware decay is independent of the earlier
+Note Off on all nine pads in this test. The largest paired 50 ms
+error is 0.149 dB. For Rock01 drum pad 12, the right channel is
+−52.04 dBFS in the second block after the short Note Off for both
+gates. The stock firmware replay on image `3363ce52`, using a
+250 ms gate, matches the first 200 ms closely, then falls more
+than 25 dB below the hardware in the right channel at 300 ms.
+The sample directory gives record LO 55,318 frames per channel at
+18,650 Hz. It contains measurable signal beyond two seconds.
+
+| Kit | Drum pads with matching hardware decays |
+| --- | --- |
+| 02 | 12 |
+| Metal 46 | 3, 7, 10 |
+| Rock01 54 | 3, 6, 12 |
+| Kit 57 | 12 |
+| Kit 82 | 10 |
+
+For an indexed dry probe, `pad_tail.py` reconstructs the exact MIDI
+schedule from the recorded window and hold lengths. Longer held
+notes extend the comparison before Note Off while retaining the
+95 ms allowance for the attack offset and alignment.
+With a 5,100 ms window and a 4,200 ms hold, the right channel of
+index 364 still has a repeatable tail at 3,300 ms. The two
+independent six-strike means measure −82.80 and −82.75 dBFS in
+that block with a correlation of 0.991. The packed record ends
+at about 2,966 ms. This sample needs a longer dry reconstruction
+in addition to the factory decay setting.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the

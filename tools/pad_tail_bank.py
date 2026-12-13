@@ -219,8 +219,8 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
         raise ValueError("a decay fade requires a preserved prefix")
     if blend_ms is not None and (not extend_anchor or rate != PLAYER_RATE):
         raise ValueError("blend requires a dry anchor at the player rate")
-    if not 1 <= duration_ms <= 2500 or not 1 <= rate <= 44100:
-        raise ValueError("expected a positive rate and a duration within the dry gate")
+    if duration_ms < 1 or not 1 <= rate <= 44100:
+        raise ValueError("expected a positive duration and rate from 1 to 44,100 Hz")
     if extend_anchor:
         _, take = dry_take(manifest, extend_anchor)
         gain = calibrated_anchor_gain(manifest, [extend_anchor], level_table(firmware.read_bytes()))
@@ -257,7 +257,7 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
             prefix = np.frombuffer(source.readframes(last - first), "<i2").reshape(-1, channels)
         if len(prefix) != record["frames_per_channel"]:
             raise ValueError("stored WAV length differs from the packed record")
-        anchor = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], 2405,
+        anchor = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], probe["analysis_ms"],
                                 stereo=channels == 2, refine=True)
         pcm, details = extend_decay(prefix, anchor, rate, duration_ms, fade_ms=fade_ms)
         if fade_ms is not None:
