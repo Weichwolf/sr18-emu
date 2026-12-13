@@ -6959,3 +6959,37 @@ Image `12509f929b77fc0581084d49c15897fd21ee78e578fb4cb79f5cce2ee1b4ae5d`
 retains every packed sample record from `c308984e`. The only coverage
 changes are these 15 selections. Of 8,100 targets, 7,653 are direct,
 288 share PCM and 159 remain open across 53 pads.
+
+### One continuous velocity range for drum 226
+
+The earlier H4 and H5 records both ended around 117 ms. Replace
+them with one longer mono H5. A dry sweep at level 72 covers every
+velocity from 1 to 127 on drum pad 1 of program 00. Velocities
+3–127 have usable attacks. Relative to a separate velocity 127
+strike, correlation is at least 0.99735 and gain follows
+20 log10(velocity / 127) within 0.018 dB. The first two attacks
+were below the detector threshold. Repeat 1, 2, 3, 4 and 8 five
+times each at pad level 99. All 25 attacks are usable and match
+the same reference with correlation above 0.9978. Set a single
+key 64 layer to cover velocities 1–127 at level 99.
+
+Use twelve independent stereo strikes at velocity 127 and level 72,
+350 ms gate, 1,200 ms capture window. The local manifest SHA-256 is
+`5a4e140984ad231ee17d860a35c6104f1325c371dca6ea8eba748fb3c84505ea`.
+Use the first WAV digest as the positional digest of `pad_source.py`
+and supply the remaining eleven in order with repeated
+`--average-with SHA256` arguments. Set `--rate 43403 --anchor-ms 200
+--gain-db 9.450721252258255`. Align repeats to the first strike
+at fractional sample resolution before averaging. Each must have
+attack correlation at least 0.999 and absolute gain change at most
+0.02 dB. Each aligned interval must correlate with the mean by at
+least 0.999. The measured minimum is 0.99925.
+
+The resulting 8,680-frame mono WAV has SHA-256
+`130bc12256b497df6815db9b27df82818f6407e38445e621e2bbc57833158ae9`.
+Retain the H5 plan gain of −5.200579569706381 dB. The local image
+`75628cc23219f09ab5b6a5f6e83feed56522d1d4541b3661d0f6f95e911c97d5`
+has 998 records and 1,564 bytes free. All other packed sample
+records are unchanged. Compare the coverage grid by sample name
+after the directory renumbering. Only index 226 changes source,
+with no change to the 7,653 direct or 288 shared selections.
