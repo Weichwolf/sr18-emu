@@ -13616,6 +13616,24 @@ Preserve the stock effects on a separate replay of the original
 Metal46 schedules to test whether the corrected gates improve
 those factory comparisons.
 
+For Metal46 percussion pad 3, compare a 6,500 ms indexed dry
+strike of sound 352 with the independent effects-bypassed kit
+strike at velocity 80. Align both from their attacks. The two
+channels correlate at 0.969 and 0.959 in the 2,250–2,300 ms
+block, where the kit's left channel is still above −80 dBFS.
+
+Extend the L0 record from 35,884 to 43,333 frames at 16,200 Hz,
+ending on a zero crossing. The first 32,968 packed frames and
+all 8,100 assignments match the control. With the longer sample,
+the short and held gate replays reduce the maximum tail error
+from 75.407 and 75.627 dB to 0.968 and 0.967 dB. Both still
+measure 0.570 dB note RMS error against a 0.500 dB limit.
+Raise the program's pad level from 70 to 71 in `44065589`. At
+velocity 80, both bypassed gate replays then pass the note, tail
+and band limits. Their maximum errors are 0.197, 0.596 and
+0.566 dB. The stock comparison at all three velocities and
+the remaining percussion tails are pending.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
