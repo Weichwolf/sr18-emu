@@ -10704,3 +10704,44 @@ the independent repeat. Both sharp edges fell in the same
 sound 191 at velocity 112 on hardware. Several thresholds
 can give the same last crossing. Other sounds and velocities
 are needed to establish uniqueness.
+
+### Stereo reverb assignments for all 100 programs
+
+Use the same 100 dry and 100 send captures. Add three
+independent control sessions using `gate-off-long` for 11
+and 52, `gate-short` for 11 and 52 and `reverb-on` for 85.
+All five takes completed with zero XRuns and no lost events.
+
+```sh
+python3 tools/reverb_assignment.py DRY OPEN_11_52 SHORT_11_52 ON_85 SEND{0..9}
+```
+
+Compare the first 32,768 frames of each aligned strike.
+Find a common fractional shift on the two dry channels.
+Use the dry-subtracted return for the second fit. Require
+correlation of at least 0.999 per channel on dry and wet,
+relative gain error within 0.1 dB per channel and a change
+in alignment of at most one frame. Test every reference
+and reject ambiguous matches.
+
+Of 79 programs outside the reference set, 77 matched uniquely.
+The minimum return correlation was 0.99951. The largest
+relative level and timing differences were 0.00427 dB
+and 0.927 frames. The highest runner-up score across the
+weaker stereo channels was 0.99842. These assignments agree
+with the late-window groups above.
+
+- With the gate off, 52 and 11 agree above 0.99993 on both
+  channels. With the same explicit gate settings, each
+  reproduces its own factory return above 0.99994. The gate
+  closes around 210 ms on 52 and 213 ms on 11. Assign both
+  to the same record.
+- Enabling reverb on 85 increased the isolated return by
+  49.08 and 47.26 dB. Its only match was 00, above 0.99994
+  on both channels. Keep a disabled copy of 00 for 85.
+
+For firmware replay use `send` with `reverb_firmware.py`,
+the measured filters, `--gates hardware` and the full ROM.
+Each survey session must contain one complete decade of
+program numbers. These strikes use a common broadband sound
+and explicit send. They cannot qualify the stock pad sends.

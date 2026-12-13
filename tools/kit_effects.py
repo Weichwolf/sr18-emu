@@ -36,6 +36,8 @@ REVERB_MODES["gate-threshold40"] = {16: -40, 20: 0, 26: 0}
 REVERB_MODES["gate-threshold60"] = {16: -60, 20: 0, 26: 0}
 REVERB_MODES["gate-candidate"] = {20: 0, 26: 0}
 REVERB_MODES["gate-replay"] = {20: 0, 26: 0}
+REVERB_MODES["reverb-on"] = {1: 1, 20: 0, 26: 0}
+REVERB_MODES["gate-short"] = {16: -43, 17: 0, 18: 85, 19: 0, 20: 0, 26: 0}
 REVERB_MODES["early-minus12"] = {12: -12, 20: 0, 26: 0}
 REVERB_MODES["early-minus90"] = {12: -90, 20: 0, 26: 0}
 REVERB_MODES.update({f"ungated-minus{db}": {12: -db, 15: 0, 20: 0, 26: 0} for db in (12, 90)})

@@ -8,24 +8,29 @@ from pathlib import Path
 
 from capture_audio import file_hash
 from kit_effects import load
-from reverb_bank import EARLY, cutoffs, packet
+from reverb_bank import EARLY, assignments, cutoffs, packet
 from sound_rom import inspect
 from stock_replay import read, schedule, score, summarize
 
 
-def check_bank(image, filters=None, gates=None):
+def check_bank(image, filters=None, gates=None, all_kits=False):
     inventory = inspect(image)
     programs = inventory["program_tables"]["drum_percussion"]["programs"]
     presets = inventory["effect_tables"]["reverb"]["presets"]
-    for program in EARLY:
+    for program, reference in assignments(all_kits).items():
         index = programs[program]["reverb_preset"]
-        if not 1 <= index <= len(presets) or bytes.fromhex(presets[index - 1]["sysex_hex"]) != packet(program, filters, gates):
+        expected = packet(reference, filters, gates)
+        if not 1 <= index <= len(presets) or bytes.fromhex(presets[index - 1]["sysex_hex"]) != expected:
             raise ValueError(f"unexpected network record for program {program}")
 
 
 def session(path, mode):
     manifest = load(path, mode)
-    if [t["program"] for t in manifest["samples"]] != sorted(EARLY):
+    programs = [t["program"] for t in manifest["samples"]]
+    if mode == "send":
+        if programs not in [list(range(i, i + 10)) for i in range(0, 100, 10)]:
+            raise ValueError("expected a complete ten-program survey group")
+    elif programs != sorted(EARLY):
         raise ValueError("expected all measured programs in order")
     folder = path.parents[1]
     wire, starts, stop = schedule((folder / "events.txt").read_bytes(), read(folder / "capture-plan.json")["seconds"])
@@ -35,7 +40,9 @@ def session(path, mode):
 
 
 def run(action, path, mode, rom, output, filters=None, gates=None):
-    check_bank(rom.read_bytes(), filters, gates)
+    if mode == "send" and (filters is None or gates is None):
+        raise ValueError("send survey requires filters and gates")
+    check_bank(rom.read_bytes(), filters, gates, all_kits=mode == "send")
     wire, stop, takes = session(path, mode)
     events = output / "events.txt"
     case = output / "cases.json"
@@ -58,7 +65,7 @@ def run(action, path, mode, rom, output, filters=None, gates=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("prepare", "score"))
-    parser.add_argument("mode", choices=("network-replay", "open-network-long"))
+    parser.add_argument("mode", choices=("network-replay", "open-network-long", "send"))
     for name in ("manifest", "rom", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--filters", type=Path, help="Measured reverb_filters.py report")

@@ -8283,3 +8283,13 @@ options for both `reverb_bank.py` and `reverb_firmware.py`.
 | --- | --- |
 | hardware | `11294ca9f4d1606f911a4ff751e08229dff6c5fb283b513c45fe58192254238b` |
 | detector | `8e6a52ac54a3fd539d1562528e94aa355e92c8a23ae890f6ecd6e70d3c1dc0de` |
+
+The `--all-kits` option maps all drum/percussion program
+headers to 22 records using the assignments verified by
+`reverb_assignment.py`. The selector order is local to this
+image. Program 85 has the same fields as 00 except for its
+disabled reverb switch. The builder verifies all selectors,
+the canonical effect packets, all 8,100 pad assignments,
+sample headers and both PCM planes. Two builds with
+`--filters filters.json --gates hardware --all-kits` produced
+SHA-256 `5b688368958e5b9f9832463931e88558d136c6ef53bf1358bde8197b188b7185`.

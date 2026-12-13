@@ -27,6 +27,26 @@ EARLY = {
 }
 
 
+# Reference programs by MIDI program number. The disabled copy on 85
+# retains the parameters that become audible when reverb is enabled.
+KIT_REVERB = (
+     0,  1,  1,  3,  1,  5,  3,  5,  8,  1,
+    10, 11, 12, 13, 14,  1, 12, 17, 14,  3,
+    20,  5, 14, 10, 17, 25, 12, 27,  1, 27,
+    30, 13, 32,  1,  5,  0,  3, 17, 30, 39,
+    40, 12,  1, 13,  1,  3, 40, 13, 10,  0,
+    17,  0, 11, 13,  1,  1,  5, 10,  1, 17,
+     3,  3,  3, 10,  0, 10,  1,  1, 10, 14,
+    17,  5,  5, 14,  3, 20,  5,  0, 17, 30,
+    40, 13, 82, 30, 30, 85, 13, 39, 17, 14,
+    14, 40, 30, 10,  1, 95, 20, 97,  1,  3,
+)
+
+
+def assignments(all_kits):
+    return dict(enumerate(KIT_REVERB)) if all_kits else {p: p for p in EARLY}
+
+
 def cutoffs(path):
     """Require a resolved filter pair per measured kit, with zero denoting bypass."""
     rows = json.loads(path.read_text())
@@ -49,6 +69,8 @@ DETECTOR_DB = {11: -56, 12: -71, 13: -70, 25: -73, 39: -55, 82: -72, 95: -71}
 
 
 def parameters(program, filters=None, gates=None):
+    if program == 85:
+        return [0, *parameters(0, filters, gates)[1:]]
     feedback, damping, width, combs, stages = NETWORK_PROBES[program]
     delay, count, level = EARLY[program]
     hp, lp = filters[program] if filters is not None else (0, 0)
@@ -75,31 +97,37 @@ def packet(program, filters=None, gates=None):
     return first[:-1] + second[len(SYSEX_HEADER):]
 
 
-def prepare(source, output, filters=None, gates=None):
+def prepare(source, output, filters=None, gates=None, all_kits=False):
     plan = deepcopy(source)
     kits = plan["programs"]["drum_percussion"]
     tables = plan.setdefault("effect_presets", {})
     if tables.get("reverb") or any(k.get("header", {}).get("reverb_preset") for k in kits):
         raise ValueError("expected a baseline without reverb assignments")
-    if any(kits[p]["header"]["midi_program_number"] != p for p in NETWORK_PROBES):
+    mapping = assignments(all_kits)
+    if all_kits and (filters is None or gates is None):
+        raise ValueError("full assignments require measured filters and gates")
+    if len(kits) != 100 or any(kits[p]["header"]["midi_program_number"] != p for p in mapping):
         raise ValueError("unexpected MIDI program order")
     records = []
-    for program in sorted(NETWORK_PROBES):
+    selectors = {}
+    for program in sorted(set(mapping.values())):
         path = output / f"rev{program:02}.syx"
         path.write_bytes(packet(program, filters, gates))
         records.append(dict(name=f"R{program:02}", record=str(path.resolve())))
-        kits[program]["header"]["reverb_preset"] = len(records)
+        selectors[program] = len(records)
+    for kit, program in mapping.items():
+        kits[kit]["header"]["reverb_preset"] = selectors[program]
     tables["reverb"] = records
     return plan
 
 
-def build_bank(firmware, baseline, output, filters=None, gates=None):
+def build_bank(firmware, baseline, output, filters=None, gates=None, all_kits=False):
     entries = directory(firmware.read_bytes())["reverb"]
     source = json.loads((baseline / "rom-plan.json").read_text())
     previous = (baseline / "pads.rom").read_bytes()
     coverage = json.loads((baseline / "coverage.json").read_text())
     output.mkdir(parents=True, exist_ok=False)
-    plan = prepare(source, output, filters, gates)
+    plan = prepare(source, output, filters, gates, all_kits)
     image, inventory, report = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     if sample_records(image, inventory) != sample_records(previous, inspect(previous)):
         raise ValueError("changed sample headers or PCM")
@@ -107,9 +135,11 @@ def build_bank(firmware, baseline, output, filters=None, gates=None):
         raise ValueError("changed pad assignments")
     programs = inventory["program_tables"]["drum_percussion"]["programs"]
     presets = inventory["effect_tables"]["reverb"]["presets"]
-    for program, preset in zip(sorted(NETWORK_PROBES), presets, strict=True):
+    mapping = assignments(all_kits)
+    for program, preset in zip(sorted(set(mapping.values())), presets, strict=True):
         data = bytes.fromhex(preset["sysex_hex"])
-        if programs[program]["reverb_preset"] != preset["preset_index"]:
+        if any(programs[k]["reverb_preset"] != preset["preset_index"]
+               for k, reference in mapping.items() if reference == program):
             raise ValueError("wrong reverb selector")
         if list(decode_record(data, entries).values()) != parameters(program, filters, gates):
             raise ValueError("wrong reverb parameters")
@@ -130,5 +160,7 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument("--filters", type=Path, help="Measured reverb_filters.py report")
     parser.add_argument("--gates", choices=("hardware", "detector"))
+    parser.add_argument("--all-kits", action="store_true")
     args = parser.parse_args()
-    print(build_bank(args.firmware, args.baseline, args.output, cutoffs(args.filters) if args.filters else None, args.gates))
+    print(build_bank(args.firmware, args.baseline, args.output,
+                     cutoffs(args.filters) if args.filters else None, args.gates, args.all_kits))
