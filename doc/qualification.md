@@ -10038,3 +10038,19 @@ earlier Note Off. The maximum note RMS difference is below
 1 dB. In program 28 the right channel from 420 to 470 ms
 measures −81.08 dBFS at 350 ms gate and −79.54 dBFS at
 120 ms gate. Keep this as a failure under the same limit.
+
+The two new hardware sets each contain 51 independent strikes
+in three sessions. The second set changes both velocity to
+80 and gate to 650 ms. Do not use that set to isolate the
+effect of gate alone. Both sets retain the same 2,300 ms
+windows, disabled reverb and the hash of the frozen image
+`4718603f`. All 102 clips match their original stereo frames,
+with distinct digests disjoint from the 51 development strikes,
+the 18 dry anchors and the 8,100 stock clips. No clip has a
+missing attack, clipping or an unfinished tail. Each of the
+six sessions recorded 2,601,900 frames at 44.1 kHz and a
+512-frame period with zero XRuns and zero lost MIDI events.
+After capture the 64-frame period, four audio routes and
+input sensitivities 28/28 were verified. JACK clients warned
+that they could not lock memory. These recordings do not
+qualify live execution at 64 frames.
