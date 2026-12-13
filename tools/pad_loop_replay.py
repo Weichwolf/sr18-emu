@@ -48,7 +48,7 @@ def verify_loop_targets(bank, digest, name, channels, takes):
                            and p["key_low"] <= note <= p["key_high"]
                            and p["velocity_low"] <= velocity <= p["velocity_high"]]
                 if record["index"] in indices:
-                    if len(indices) != 1:
+                    if set(indices) != {record["index"]}:
                         raise ValueError("expected an isolated loop")
                     targets.append((kit["midi_program_number"], "bass", None, note, velocity))
     mapped = [key(r) for r in coverage["targets"] if r["layer"] == "bass"

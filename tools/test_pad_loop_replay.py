@@ -45,6 +45,13 @@ class LoopReplayTests(unittest.TestCase):
             for invalid in (rows[:-1], rows + rows[:1]):
                 with self.assertRaisesRegex(ValueError, "every standard"):
                     verify_loop_targets(*args, invalid)
+            image["multisamples"][0]["layers"].append(dict(layer))
+            for row in rows:
+                row["sample_indices"].append(55)
+            self.assertEqual(verify_loop_targets(*args, rows), bank / "pads.rom")
+            image["multisamples"][0]["layers"].append(dict(layer, sample_index=56))
+            with self.assertRaisesRegex(ValueError, "isolated loop"):
+                verify_loop_targets(*args, rows)
             record["loop_index"] = None
             with self.assertRaisesRegex(ValueError, "loop format"):
                 verify_loop_targets(*args, rows)
