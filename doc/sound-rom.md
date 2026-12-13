@@ -7312,3 +7312,70 @@ Check all 8,100 targets against #484. Only the 15 selections above
 change. All packed sample records remain byte-identical. See the
 [hardware comparisons](qualification.md#searching-the-dry-archive-and-testing-kit-12-486)
 for unresolved tails on 377 and 462.
+
+### Recovering quiet tails at higher pad levels (#488)
+
+For calibrated indexed drum strikes, `tools/pad_source.py` accepts
+`--anchor-firmware` with a local 1.02 loader instead of an explicit
+gain when averaging repeated strikes. Require the usual dry settings,
+center pan, zero tuning, bypassed effects and both OCTA-CAPTURE inputs
+at sensitivity 28 without inversion, low cut or compression.
+
+Let g be the firmware level table, v the MIDI velocity and p the pad
+level from the capture manifest. The fitted WAV gain in dB is
+
+```text
+13.464995931538521 + 20 log10(80 / v) − 20 log10(g[p] / g[72])
+```
+
+Raising the level from 72 to 99 allows another 11.39712747 dB
+above the input noise floor. Apply this adjustment before PCM16
+quantization and retain the prior plan gain. Use a separate fit
+per waveform. This scaling does not predict where the SR-18
+switches samples.
+
+The level 72 repeats of 462 at 48 and 377 at 48 failed the
+consistency checks across the aligned samples. Keep those recordings
+out of the fits. At the higher level use six aligned strikes per
+record for Nd, Le and Lf. Ne uses eight level 72 strikes. Retain
+Nf at 112. Keep Le and Lf stereo throughout, including during
+resampling and alignment. Reproduce the following WAVs with
+`--average-with` once per additional digest, `--anchor-firmware`,
+`--rate`, `--anchor-ms` and `--stereo` for both 377 records.
+
+| Record | Sound | Velocity | Level | Stored Hz | Source ms | Frames per channel |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nd | 462 | 48 | 99 | 30,000 | 245 | 7,350 |
+| Ne | 462 | 80 | 72 | 31,600 | 285 | 9,006 |
+| Le | 377 | 48 | 99 | 29,000 | 1,750 | 50,751 |
+| Lf | 377 | 112 | 99 | 25,000 | 3,500 | 87,500 |
+| LV | 369 | 112 | 99 | 20,500 | 2,250 | 46,123 |
+| Lv | 387 | 112 | 99 | 22,000 | 2,250 | 49,500 |
+
+LV and Lv each use five stereo repeats. Check the schedule hash
+and the selected sound, pad settings and effects at both Note On
+and Note Off for every repeat before computing the calibrated gain.
+All six generated WAVs reproduce byte for byte. Check both endpoints
+for zero in each packed channel. The stored rates describe the fits.
+The hardware recordings and output comparisons use 44,100 Hz.
+
+For the velocity 48 slots, remove LU, Lj, Lu and Lw and use LV
+(369), Lk (380), Lv (387) and LH (388) respectively. Use level 99
+for the first three and 84 for LH. Keep the separate velocity 112
+record for 380. Across 100 programs at 48, 80 and 112 this changes
+the selected names for 4, 1, 3 and 3 strikes respectively. All
+other sample selections match #486. The only retained records
+with changed audio are the six above.
+
+The 32 MiB image contains 993 records and has 12,074 bytes free.
+The assignment counts remain 7,707 mapped, 288 shared PCM and
+105 without an explicit assignment (35 pads).
+
+The image with the six rebuilt WAVs has SHA-256
+`c5080e14f7f36ac751c2e06a7d9d9ac3b887ff323af977ba0c25dae342febfb9`.
+For sound 369 set drum pad 10 to decay 99 in programs 15, 45 and
+73. For 387 use decay 99 on drum pad 12 in programs 15 and 16
+and drum pad 11 in program 49. These six bytes change from 0 to
+99. Program 00 already used 99. The resulting SHA-256 is
+`e0f7662b24afa8fc834747c3dca3ecf9c687d4ea5133585e96023f8250329eb1`.
+These are fitted settings for the reconstructed bank.
