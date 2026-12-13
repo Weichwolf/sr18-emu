@@ -442,8 +442,8 @@ void Board::advance_mdma() {
                                   board.observe_instruction_write(width, address);
                                   return true;
                                 }};
-  mdma_.advance(clock, access);
-  forward_peripheral_interrupts();
+  // Only completion and error events can add an interrupt during a transfer.
+  if (mdma_.advance(clock, access)) { forward_peripheral_interrupts(); }
 }
 
 void Board::advance_audio() {

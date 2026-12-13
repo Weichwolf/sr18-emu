@@ -104,14 +104,20 @@ bool gather_and_scatter() {
       dma.read(source1 + irq_status, halfword) != fetching_and_running) {
     return false;
   }
-  dma.advance(start, access);
+  if (dma.advance(start, access)) { return false; }
   auto *const gathered = memory.values.begin() + Memory::index(gathered_samples);
   if (*gathered != 0 || dma.interrupts() != 0) { return false; }
+  const auto fetch = dma.deadline(start);
+  if (!fetch || dma.advance(clock(*fetch), access)) { return false; }
+  const auto first_beat = dma.deadline(start);
+  if (!first_beat || dma.advance(clock(*first_beat), access) || *gathered != expected.front() ||
+      dma.interrupts() != 0) {
+    return false;
+  }
   const auto end = clock(after_gather);
-  dma.advance(end, access);
   constexpr auto descriptor_bytes = 16U;
-  if (!std::equal(expected.begin(), expected.end(), gathered) || dma.deadline(end) ||
-      dma.read(source1 + descriptor, word) != address + descriptor_bytes ||
+  if (!dma.advance(end, access) || !std::equal(expected.begin(), expected.end(), gathered) ||
+      dma.deadline(end) || dma.read(source1 + descriptor, word) != address + descriptor_bytes ||
       dma.read(destination0 + irq_status, halfword) != 0U ||
       dma.read(destination1 + irq_status, halfword) != done || dma.interrupts() != stream1_sic ||
       !dma.write(destination1 + irq_status, halfword, done, end) || dma.interrupts() != 0) {
@@ -135,8 +141,8 @@ bool gather_and_scatter() {
     return false;
   }
   const auto finish = clock(after_scatter);
-  dma.advance(finish, access);
-  return memory.values[Memory::index(first_scattered_sample)] == expected.front() &&
+  return dma.advance(finish, access) &&
+         memory.values[Memory::index(first_scattered_sample)] == expected.front() &&
          std::equal(expected.begin() + 1,
                     expected.end(),
                     memory.values.begin() + Memory::index(next_scattered_samples)) &&
@@ -158,8 +164,8 @@ bool reject_misaligned_source() {
   }
   constexpr auto after_transfer = 100U;
   const auto end = clock(after_transfer);
-  dma.advance(end, access);
-  return !dma.deadline(end) && dma.read(source1 + irq_status, halfword) == error &&
+  return dma.advance(end, access) && !dma.deadline(end) &&
+         dma.read(source1 + irq_status, halfword) == error &&
          dma.read(destination1 + irq_status, halfword) == 0U && dma.interrupts() == error_sic &&
          dma.write(source1 + irq_status, halfword, error, end) && dma.interrupts() == 0U;
 }

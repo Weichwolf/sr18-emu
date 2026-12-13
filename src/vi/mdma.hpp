@@ -20,7 +20,8 @@ public:
              blackfin::MemoryWidth width,
              std::uint32_t value,
              PeripheralClock clock) noexcept;
-  void advance(PeripheralClock clock, const blackfin::Io &memory) noexcept;
+  // Returns true when a completed transfer or an error can assert an interrupt.
+  [[nodiscard]] bool advance(PeripheralClock clock, const blackfin::Io &memory) noexcept;
   [[nodiscard]] std::optional<std::uint64_t> deadline(PeripheralClock clock) const noexcept;
   [[nodiscard]] std::uint32_t interrupts() const noexcept;
 
@@ -45,7 +46,7 @@ private:
     void start(bool destination) noexcept;
     void load_work() noexcept;
     bool fetch(const blackfin::Io &memory, bool destination) noexcept;
-    void consume() noexcept;
+    bool consume() noexcept;
     void stop() noexcept;
     void fail() noexcept;
     [[nodiscard]] blackfin::MemoryWidth width() const noexcept;
@@ -56,7 +57,7 @@ private:
     std::optional<std::uint64_t> next_cycle;
 
     void configure(Side side, std::uint16_t value, PeripheralClock clock) noexcept;
-    void step(const blackfin::Io &memory, std::uint64_t cycle) noexcept;
+    bool step(const blackfin::Io &memory, std::uint64_t cycle) noexcept;
     void stop() noexcept;
   };
 

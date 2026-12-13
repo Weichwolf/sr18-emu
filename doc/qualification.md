@@ -13710,6 +13710,14 @@ Preserve the stock effects on a separate replay of the original
 Metal46 schedules to test whether the corrected gates improve
 those factory comparisons.
 
+The first complete factory replay with the seven Decay edits
+uses the same 13 velocity-80 takes as the original bank.
+Drum pad 5 improves from 6.401 to 0.234 dB maximum tail error
+and passes the note, tail and band limits. Percussion pad 10
+improves from 23.899 to 13.096 dB in the tail and from
+1.322 to 0.647 dB note RMS error. Six of the 13 takes pass
+all three limits, compared with five in the original bank.
+
 For Metal46 percussion pad 3, compare a 6,500 ms indexed dry
 strike of sound 352 with the independent effects-bypassed kit
 strike at velocity 80. Align both from their attacks. The two
@@ -13908,3 +13916,19 @@ replays are suspended. All four runs cover 5,512 periods at
 1.653–1.658 ms for the control and 1.678–1.702 ms for the trial.
 Keep the existing guard. The 1.451 ms period deadline remains
 open on the dense workload.
+
+### Memory DMA interrupt forwarding
+
+Check the board interrupt controller after an MDMA transfer
+beat can raise a completion or error interrupt. An ordinary
+word transfer or successful descriptor fetch leaves the
+interrupt status on the existing path. Register writes still
+forward status changes, including clearing latched DMA flags.
+
+In a warm A/B/B/A replay on CPU 1, all 5,512 Rock01 periods
+produce the same PCM and guest progress with zero new AOT
+compilations. Retired host instructions fall from 105.467 to
+104.134 billion per run, a reduction of 1.26%. Median times
+overlap at 1.629–1.650 ms for the control and 1.634–1.641 ms
+with the change. The warm replay still misses the 1.451 ms
+period deadline in 5,289 periods with the change.
