@@ -15390,6 +15390,54 @@ ends at a zero crossing and passes that strike with a
 strikes also pass. The largest note, tail and band
 errors round up to 0.149, 0.362 and 0.469 dB.
 
+The complete 81-strike Metal46 replay on `282bd11c`
+passes 71. Three strikes exceed the note RMS limit and
+seven exceed the audible tail limit. All pass the
+dominant-octave check. With effects bypassed, compare
+the factory levels of drum pads 4 and 6 with neighboring
+explicit property-40 settings. The matches at codes 67
+and 47 differ by less than 0.003 dB RMS. The adjacent
+settings differ by at least 0.36 dB.
+
+Repeat drum pad 2 and percussion pad 1 at velocities 80
+and 112, with both compressor and EQ bypassed, with
+both compressor and reverb bypassed, and with all
+effects bypassed. The three schedules pass two, two and
+four of four strikes respectively. All twelve pass the
+note and dominant-octave limits. For drum pad 2 with
+reverb alone, the left channel is about 6.1 dB too loud
+at 300–350 ms at both velocities. In the estimated
+reverb return from 250–300 ms at velocity 112, dry
+waveform subtraction yields about 5.6 dB of excess on
+both channels. Its correlations with the hardware return
+are 0.973 left and 0.960 right.
+
+On the physical SR-18, repeat both pads in a reverb-only
+schedule with the factory send and explicit sends of
+32, 25, 23, 20 and 0. All 14 strikes are usable at
+44.1 kHz and 512 frames. At 32 the whole-note comparison
+to factory differs by less than 0.001 dB and the worst
+audible block by less than 0.14 dB on both pads. At 25
+the isolated reverb return drops by about 3.54 dB on
+both pads in the 250–350 ms window. This confirms the
+same physical send code of 32 on both pads.
+
+### Compressor ratio control on programs 03, 46 and 54
+
+At 44.1 kHz and 512 frames, record 24 hardware strikes
+with the factory compressor and 24 with property 24 set
+to unity. Both runs keep factory EQ and bypass reverb.
+All strikes are usable with zero XRuns and no dropped
+MIDI events. Across the 15 drum pairs, including the
+Rock01 pads 4 and 6, whole-note RMS differs by less than
+0.001 dB and the worst audible 50 ms block differs by
+less than 0.29 dB. Across the nine bass pairs, whole-note
+RMS differs by less than 0.005 dB. At the lowest bass
+level on programs 03 and 46, the first block after
+release differs by 2.52 and 3.75 dB respectively.
+That observation applies to the first release block
+in these two pairs and calls for repeat takes.
+
 ### Rock01 remaining pad tails
 
 Record the eight remaining target strikes first with
@@ -15430,6 +15478,29 @@ strikes pass. All three short-decay strikes pass. On
 Rock01, velocities 48 and 80 pass, and at velocity 112
 the 750–800 ms portion of the preceding decay still
 falls short. The pulse remains a diagnostic layer.
+
+A separate trial, `89dfb37f`, splices the measured
+stereo decay into a single 32,400 Hz record with a
+zero endpoint at 1,235 ms. It also fits the two index-317
+records at lower storage rates to recover ROM space.
+On the same nine independent index-205 strikes, the
+continuous decay reduces the largest tail error from
+46.171 to 1.713 dB. All nine exceed the 0.5 dB note
+limit with the lower storage rate. The three independent
+index-317 strikes in program 23 pass the note and band
+checks on both images and all three still miss the tail
+limit. Keep the continuous decay as a local trial.
+
+At the original storage rate of 38,800 Hz, preserve
+the first 580 ms of `Gg` byte for byte and splice the
+same longer stereo capture. For this isolated test,
+temporarily shorten `M2`, which is unused by the
+programs in the test schedule. In `25e7de9e`, all nine
+note and dominant-octave comparisons pass again. Four
+strikes also pass the tail check. For the other five,
+the maximum tail errors lie between 1.47 and 13.81 dB.
+The largest excess occurs on program 03 drum pad 5
+at velocity 112, in the 1,150–1,200 ms block.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
