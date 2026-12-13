@@ -12721,3 +12721,28 @@ zero blocks. The PCM digest remains identical. The control has a
 trial has a 1.948 ms median and 3.949 ms p99 with 5,338 late periods.
 This comparison confirms that this DMA change does not solve the
 compute bottleneck. Keep the existing implementation.
+
+Try invariant RAM window descriptors for a single Blackfin native
+entry. The mapping can still change between entries. The contents
+of guest RAM and timed register views remain mutable. On the
+ten-second SPORT replay, 2,143 of 3,465 objects change and total
+ELF size increases by 303,712 bytes. Alternate four warm runs on
+CPU 3. All traces match byte for byte. Median user cycles fall
+from 52.74 to 49.93 billion while host instructions increase from
+108.77 to 109.62 billion.
+
+On the eight-second dense PCM replay, pause the stock and AOT
+jobs and alternate control, trial, trial, control on CPU 1.
+Every run loads its warm cache without compilation. The guest
+state and PCM match the preceding diagnostic for all four runs.
+
+| Run | Render median (ms) | Render p99 (ms) | Periods above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Control 1 | 1.871 | 3.010 | 5,297 |
+| Trial 1 | 1.850 | 3.385 | 5,298 |
+| Trial 2 | 1.875 | 3.413 | 5,295 |
+| Control 2 | 1.879 | 2.963 | 5,294 |
+
+The shorter SPORT replay suggests a throughput improvement, but
+the dense workload has comparable missed deadlines and a higher
+p99. Keep this experiment outside the core branch.
