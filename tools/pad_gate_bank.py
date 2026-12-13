@@ -19,29 +19,38 @@ from stock_multisample import inventory
 from stock_replay import key, read, score, session, summarize
 
 
-def schedule(programs, selected, velocity=112, held_ms=800):
+def schedule(programs, selected, velocity=112, held_ms=800, window_ms=None):
+    window = held_ms + 850 if window_ms is None else window_ms
     return acquisition(programs, dict(drum=10, percussion=10, bass=1), range(1, 13), [],
-                       [velocity], 1, held_ms + 850, 650, 0, ["drum", "percussion"], bypass_effects=True,
+                       [velocity], 1, window, 650, 0, ["drum", "percussion"], bypass_effects=True,
                        mapped=selected, pad_gate_ms=(150, held_ms), restore_first=True)
 
 
 def measurements(selected, folders, velocity=112, held_ms=800):
-    groups = defaultdict(list)
+    groups = {}
     for folder in folders:
         path = folder / "extracted" / "manifest.json"
         samples = read(path)["samples"]
+        captured = read(folder / "capture-plan.json")
         programs = sorted({r["program"] for r in samples})
-        events, plan = schedule(programs, selected, velocity, held_ms)
+        window_frames, = {take["window_frames"] for take in captured["takes"]}
+        window_ms = (1000 * window_frames + RATE - 1) // RATE
+        events, plan = schedule(programs, selected, velocity, held_ms, window_ms)
         actual = [tuple(map(int, line.split())) for line in (folder / "events.txt").read_text().splitlines()]
-        if actual != events or read(folder / "capture-plan.json") != json.loads(json.dumps(plan)):
+        if actual != events or captured != json.loads(json.dumps(plan)):
             raise ValueError("unexpected pad gate schedule")
+        pairs = defaultdict(list)
         for row in samples:
-            groups[key(row)].append((row["note_off_frame"] - row["midi_frame"], path, row))
+            pairs[key(row)].append((row["note_off_frame"] - row["midi_frame"], path, row))
+        for target, pair in pairs.items():
+            if [gate for gate, _, _ in pair] != [g * RATE // 1000 for g in (150, held_ms)]:
+                raise ValueError("expected one short and one held note")
+            if all(row.get("usable") is True for _, _, row in pair):
+                if target in groups:
+                    raise ValueError("duplicate usable hardware pad")
+                groups[target] = pair
     if groups.keys() != {k for k in selected if k[-1] == velocity}:
         raise ValueError("incomplete pad gate survey")
-    for pair in groups.values():
-        if [gate for gate, _, _ in pair] != [g * RATE // 1000 for g in (150, held_ms)]:
-            raise ValueError("expected one short and one held note")
     verify(groups.values())
     return [compare(*pair) for pair in groups.values()]
 
@@ -143,10 +152,16 @@ def paired_results(rows, short, held):
 def replay(action, bank, folders, output, rows, held_ms=800):
     """Score short and held notes separately since they share factory keys."""
     digest = read(bank / "coverage.json")["rom_sha256"]
+    receipts = {row[field] for row in rows for field in ("short_sha256", "long_sha256")}
+    if len(receipts) != 2 * len(rows):
+        raise ValueError("changed short or held recordings")
     groups = {gate: [] for gate in (150, held_ms)}
     for folder in folders:
         path = folder / "extracted" / "manifest.json"
-        wire, stop, takes = session(path, read(path)["samples"], profile="preset-bypass")
+        selected = [row for row in read(path)["samples"] if row["sha256"] in receipts]
+        if not selected:
+            continue
+        wire, stop, takes = session(path, selected, profile="preset-bypass")
         directory = output / folder.name
         case = dict(rom=str((bank / "pads.rom").resolve()), sha256=digest, stop_cycle=stop)
         if action == "prepare":
@@ -181,6 +196,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path)
     parser.add_argument("--velocity", type=int, choices=VELOCITIES, default=112)
     parser.add_argument("--held-ms", type=int, choices=(800, 900), default=800)
+    parser.add_argument("--window-ms", type=int, help="Capture duration per strike for the plan action")
     args = parser.parse_args()
     selected = set().union(*(inventory(args.bank, i)[0] for i in args.indices))
     selected = {k for k in selected if k[0] in args.programs}
@@ -189,7 +205,8 @@ if __name__ == "__main__":
     if args.action == "plan":
         if len(args.folders) != 1:
             parser.error("expected one new capture folder")
-        events, plan = schedule(sorted({k[0] for k in selected}), selected, args.velocity, args.held_ms)
+        events, plan = schedule(sorted({k[0] for k in selected}), selected, args.velocity, args.held_ms,
+                                args.window_ms)
         write_plan(args.folders[0], events, plan, 10, 0, plan["program_change_channels"])
     else:
         if not args.output:
