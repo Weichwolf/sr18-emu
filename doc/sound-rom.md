@@ -47,6 +47,25 @@ and an `events` list. An event has a `tick` and four bytes in `payload_hex`.
 The builder writes the record length and preserves the other header bytes.
 The inventory reports the raw header and the track and event fields.
 
+The importer at `0x909e` indexes the twelve part and variation pairs
+at `0xff8078a4`. The order is drum A, B, Fill A, Fill B, then percussion
+A, bass A, percussion B, Fill A, Fill B, and bass B, Fill A, Fill B.
+The User `World 2` backup groups its four drum tracks, four percussion
+tracks and four bass tracks consecutively. Convert the tagged User
+timing words to plain ticks and reorder the tracks before using them
+in this Preset record.
+
+As a conversion probe, use the `World 2` header's 109 BPM, 4/4 and
+four bars, and the program selections observed in firmware after
+loading its User flash record. Those resolve to reconstructed drum
+kit `KIT00` and bass program `BASS26` in this run. With the same
+external MIDI clock, the User record and converted Preset have
+identical timestamped SPORT0 words through the first 125.5 ms
+after the first clock byte. Their next differing word is at core
+cycle 950,332,004, next to the tick-23 percussion event. Over the
+205,183-frame run, 10,866 primary words differ. Keep the converted
+record as a diagnostic fixture until the difference is resolved.
+
 With a built 114-byte diagnostic pattern, firmware 1.02 accepted MIDI Start
 and 120 BPM MIDI Clock. Its three authored notes at ticks 0, 96 and 192
 produced SPORT0 audio frames 500.06 and 499.88 ms apart. This matches the
