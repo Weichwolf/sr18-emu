@@ -163,10 +163,10 @@ def attack_spectrum(reference, playback):
     return dict(frames=frames, edges_hz=list(edges), firmware_minus_hardware_db=differences)
 
 
-def screen(hw, emu, gate, *, spectrum=False, aligned_pair=None):
+def screen(hw, emu, gate, *, spectrum=False, aligned_pair=None, audible_transients=False):
     """Screen levels, tail and dominant bands only. Preserve the uncorrected timing delta."""
     return _compare_audio(hw, emu, gate, GAIN, "hardware", "firmware", spectrum=spectrum,
-                          aligned_pair=aligned_pair)
+                          aligned_pair=aligned_pair, audible_transients=audible_transients)
 
 
 def screen_gates(long_take, short_take, short_gate):
@@ -180,7 +180,7 @@ def screen_gate_settings(factory, replay, gate):
 
 
 def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, spectrum=False,
-                   aligned_pair=None):
+                   aligned_pair=None, audible_transients=False):
     if len(hw) != len(emu):
         raise ValueError("incomplete comparison window")
     clips, onsets = [], []
@@ -200,7 +200,8 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
         return dict(unresolved="window", reason="aligned recording ends before release")
     if aligned_pair is not None:
         aligned_pair.update(hardware=reference[:count], firmware=playback[:count], gate=gate)
-    errors = pad_strike_errors(reference[:count], playback[:count], gate)
+    errors = pad_strike_errors(reference[:count], playback[:count], gate,
+                               audible_transients=audible_transients)
     note = [v for v in errors["note_db"] if v is not None]
     blocks = [(v, block["start_frame"], block["end_frame"], ch) for block in errors["blocks"]
               for ch, v in enumerate(block["error_db"]) if v is not None]
@@ -219,12 +220,19 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
                   band_db=max(max(w["error_db"]) for w in errors["octaves"]),
                   attack=float(attack[0]), second=None if np.isnan(second[0]) else float(second[0]),
                   raw_delta_ms=1000 * (offset - onsets[0]) / RATE, frames=count)
+    if audible_transients:
+        result["fixed_band_db"] = result.pop("band_db")
+        result["spectral_windows"] = errors["spectral_windows"]
+        if errors["audible_octaves"]:
+            result["band_db"] = max(max(w["error_db"]) for w in errors["audible_octaves"])
+        else:
+            result.update(unresolved="spectrum", reason="not enough audible reference audio for two spectra")
     if spectrum:
         result["attack_spectrum"] = attack_spectrum(reference, playback)
     return result
 
 
-def score(path, takes, directory, stop, *, spectrum=False, pairs=None):
+def score(path, takes, directory, stop, *, spectrum=False, pairs=None, audible_transients=False):
     render = read(directory / "render.json")
     wav = directory / "audio.wav"
     expected = dict(core_rate_hz=CORE_RATE, sample_rate_hz=RATE, first_word_cycle=FIRST_WORD,
@@ -248,7 +256,7 @@ def score(path, takes, directory, stop, *, spectrum=False, pairs=None):
             if pairs is not None:
                 pair = pairs[t["sha256"]] = {}
             row.update(screen(hw, audio.readframes(count), t["note_off_frame"] - t["midi_frame"],
-                              spectrum=spectrum, aligned_pair=pair))
+                              spectrum=spectrum, aligned_pair=pair, audible_transients=audible_transients))
             results.append(row)
     return results
 
@@ -303,6 +311,8 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--prior-program", type=int, help="Diagnostic only. Preselect a drum kit on channel 10")
     parser.add_argument("--sessions", nargs="+", help="Replay selected complete capture directories by name")
+    parser.add_argument("--audible-transients", action="store_true",
+                        help="Use audible spectral windows for short strikes and retain the fixed-window score")
     parser.add_argument("--rom", type=Path, help="Save or verify ROM and stop cycle in cases.json")
     args = parser.parse_args()
     if args.sessions and not args.rom:
@@ -329,9 +339,11 @@ def main():
         else:
             if events.read_text() != wire:
                 raise ValueError(f"changed firmware MIDI sequence in {directory}")
-            rows.extend(score(path, takes, directory, stop))
+            rows.extend(score(path, takes, directory, stop, audible_transients=args.audible_transients))
     if args.mode == "score":
         report = dict(**summarize(rows), prior_program=args.prior_program, rows=rows)
+        if args.audible_transients:
+            report["audible_transients"] = True
         if args.rom:
             report.update(rom_sha256=digest, sessions=[p.parents[1].name for p in sessions])
         print(json.dumps(report, indent=2, allow_nan=False))
