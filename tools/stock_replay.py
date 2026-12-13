@@ -3,7 +3,7 @@
 """Replay complete stock MIDI schedules and screen selected hardware takes against SPORT."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import wave
@@ -261,11 +261,18 @@ def score(path, takes, directory, stop, *, spectrum=False, pairs=None, audible_t
     return results
 
 
-def summarize(rows):
-    """Keep unmeasurable and missing strikes in the denominator."""
-    required = set(targets(range(100), VELOCITIES))
+def summarize(rows, *, expected=None):
+    """Count missing and unmeasurable strikes in the standard grid or a planned holdout."""
+    planned = targets(range(100), VELOCITIES) if expected is None else list(expected)
+    required = set(planned)
+    if (not planned or len(required) != len(planned)
+            or any(type(program) is not int or not 0 <= program < 100
+                   or type(velocity) is not int or not 1 <= velocity <= 127
+                   for program, _, _, _, velocity in required)):
+        raise ValueError("expected unique factory-program targets with valid velocities")
+    missing = Counter(target[0] for target in required)
     seen = set()
-    programs = [dict(program=p, missing=len(required) // 100, unresolved=0, measured=0, within_limits=0,
+    programs = [dict(program=p, missing=missing[p], unresolved=0, measured=0, within_limits=0,
                      note_failures=0, tail_failures=0, band_failures=0) for p in range(100)]
     for row in rows:
         identity = key(row)

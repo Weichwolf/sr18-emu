@@ -143,3 +143,21 @@ class StockReplayTest(unittest.TestCase):
         for invalid in ([good, good], [good | dict(band_db=float("nan"))]):
             with self.assertRaises(ValueError):
                 summarize(invalid)
+
+    def test_planned_off_anchor_holdout_counts_missing_targets(self):
+        measured = (22, "drum", 10, 49, 87)
+        unresolved = (22, "drum", 10, 49, 89)
+        missing = (76, "drum", 11, 51, 64)
+        row = dict(zip(FIELDS, measured, strict=True), sha256="recording1",
+                   note_db=.1, tail_db=.2, band_db=.3)
+        other = dict(zip(FIELDS, unresolved, strict=True), sha256="recording2",
+                     unresolved="hardware")
+        report = summarize([row, other], expected=[measured, unresolved, missing])
+        self.assertEqual(report["totals"], dict(missing=1, unresolved=1, measured=1,
+                                               within_limits=1, note_failures=0,
+                                               tail_failures=0, band_failures=0))
+        self.assertEqual(report["programs"][76]["missing"], 1)
+        with self.assertRaises(ValueError):
+            summarize([row], expected=[missing])
+        with self.assertRaises(ValueError):
+            summarize([row], expected=[measured, measured])
