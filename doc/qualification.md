@@ -11350,3 +11350,55 @@ failures but 12 tail failures and only 18 passes. Averaging 12
 aligned independent dry strikes with a 5 Hz high-pass filter
 (`9eb137cc`) yielded 20 passes and 10 tail failures. All three
 missed program 47 at pitch −1. Keep the rate change experimental.
+
+#### Reconstructing the stereo attack of B600N060
+
+Use the earlier program 90 bypass recording as training data. Keep it
+separate from the 8,100 stock targets and the new program 81 recordings.
+The program 81 bypass peaks at velocities 48, 80 and 112 are 0.0491,
+0.0819 and 0.1145 of full scale after the analysis high-pass. Their
+proportionality and the agreement of the explicit and factory controls
+motivated a source correction with the envelope held fixed.
+
+```sh
+python3 tools/bass_attack_bank.py TRIAL PROGRAM_90_MANIFEST NEW.wav OUTPUT
+```
+
+The tool verifies the bypass MIDI events and original capture frames.
+Resample both channels together to 32,048 Hz. Find the shared delay
+and positive least-squares gain over stored frames 500–999 and check
+correlation separately on each channel. Blend from the original
+between frames 8 and 32 and back to it between frames 500 and 799.
+The first frame, loop, release material, all other samples and all
+8,100 target assignments remain unchanged. The independent byte
+comparison limits any differences to the first 800 frames per channel.
+
+Training take `6c59d64a` gave a 61-frame offset and gain 1.337615.
+Repacking WAV `44ef3273` yielded ROM SHA-256
+`05dbe6b52a66db813711aeb02f8c151dc98d535d52187012e500ce0e5c035935`.
+Replaying the program 81 schedules through firmware 1.02 gave these
+upper bounds on absolute differences for key 60 across the three velocities.
+
+| Effects | Previous note RMS (dB) | Note RMS (dB) | Tail (dB) | Band (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| Bypass | 3.277 | 0.095 | 0.387 | 0.022 |
+| Factory | 4.265 | 0.178 | 0.273 | 0.025 |
+
+All 18 bass strikes across the two schedules passed the three level
+and spectrum checks. The original program 81 results guided the source
+investigation, so reserve fresh strikes for the final holdout.
+
+Recheck the complete stock MIDI batches at velocity 112 against
+`7d17ee6e` with the same schedules and stop cycles. The combined
+envelope and attack edits brought all six bass strikes within the
+three limits. The selected program 63 batch improved from 7/25
+to 10/25 and program 81 from 4/27 to 7/27. All 35 remaining
+failures involve tail levels. These counts exclude retry sessions.
+
+#### Independent common gate offset results
+
+The previously prepared −13 dB trial `3f1fd32b` passed 3/7 for
+191 at velocity 48, 0/7 for 142 at 80 and 3/7 for 1 at 112.
+The total stays at 6/21. Program 39 on 191 crossed −60 dBFS at
+214.06 ms, closer to 236.67 ms on hardware, but its worst tail
+error rose from 31.52 to 43.03 dB. Keep the offset experimental.
