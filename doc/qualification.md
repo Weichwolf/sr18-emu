@@ -14034,8 +14034,27 @@ at 40,103 Hz and cut Q4 at a common crossing after 2,115 frames
 at 38,453 Hz. The first 1,796 and 2,114 frames respectively match
 both previously packed stereo channels byte for byte. All 8,100
 assignments remain the same and the image uses 2,346 fewer sample
-bytes than `90052434`. The independent stock comparisons of these
-two shorter stereo records are pending.
+bytes than `90052434`.
+
+Replay the same factory MIDI prefix through both complete scoring
+windows for program 27 percussion pads 6 and 11 at velocity 112.
+The two hardware takes and their MIDI timings are identical for
+the long stereo `3870358e` control and the short stereo `6783fc55`
+trial. Both retain the two standard 60 ms spectral windows.
+
+| Pad | Note RMS error, long / short (dB) | Maximum tail error, long / short (dB) | Dominant band error, long / short (dB) |
+| --- | ---: | ---: | ---: |
+| 6 (Po) | 0.0273 / 0.0273 | 6.0486 / 6.0488 | 6.0408 / 6.0370 |
+| 11 (Q4) | 0.3621 / 0.3620 | 6.4868 / 6.4326 | 6.4644 / 6.4391 |
+
+Keep the short stereo records for further factory comparisons.
+Both encodings still exceed the tail and band limits in program 27.
+On pad 6 with the short encoding, the 0–40 ms level error is 0.007 dB
+in both channels. From 60 to 150 ms the emulator is 6.036–6.040 dB
+louder, with correlation above 0.999 on both channels. The archived
+sound 191 send probes in programs 27 and 29 use the identical R27
+record and give a maximum tail error of 0.128 dB. Preserve the
+shared network while isolating the percussion pad sends.
 
 ### Combined Rock01 core replay
 
