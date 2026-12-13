@@ -14581,9 +14581,59 @@ signal across three high-sensitivity dry takes per layer.
 It retains the storage rates, frame counts, zero endpoints
 and all standard selections from `ad06ae93`. The first
 56,144 PCM frames of Ku and 42,720 of Kv are byte-identical.
-Only the late signal is refitted. The stock and bypass
-comparisons against the same independent recordings are
-pending.
+Only the late signal is refitted. All twelve bypassed
+strikes still pass. The stock tail errors fall on all
+twelve strikes, with five passing all limits. Program 22
+at velocity 112 goes from 1.032 to 0.750 dB tail error.
+The largest remaining stock tail error is 2.282 dB, rounded
+up, on program 74 at velocity 80. The same twelve stock
+strikes meet the note and dominant-band limits.
+
+#### Extend the index 359 tail within its storage budget
+
+Compare gates of 150 and 900 ms at velocity 112 on program
+76 drum pad 11 with the master effects bypassed. The two
+hardware tails agree within 0.171 dB. The packed pad already
+uses Decay 99. In a separate stock strike, the right-channel
+RMS remains at −76.81 dBFS from 2,550 to 2,600 ms and reaches
+−80.52 dBFS from 2,650 to 2,700 ms. With master effects
+bypassed, the same blocks measure −86.05 and −89.53 dBFS.
+The existing 37,750 Hz LG record contains 98,149 frames,
+about 2.60 seconds.
+
+Capture three dry strikes each at velocity 80 and 112 at
+pad level 97 and sensitivity 60. The stereo channels
+correlate above 0.99995 when aligned. Refit the original
+43,403 Hz attack at 33,260 Hz and phase-align the newly
+recorded mono decay from 2,090 to 2,280 ms. The overlap
+correlation is 0.99891. The resulting 98,117-frame record
+keeps both zero endpoints and extends playback to about
+2.95 seconds. The full `787482d3` trial changes only LG,
+preserves all 8,100 standard selections and leaves 466
+bytes free. Freeze it before recording nine independent
+stock strikes covering the three velocities in programs
+71, 75 and 76. All nine are usable. The stock effects,
+gate tests and new dry recordings use 44.1 kHz and 512
+frames with zero XRuns or dropped MIDI events.
+
+The 37,750 Hz control passes eight of the nine stock
+strikes. Program 76 at velocity 112 misses the tail limit
+with 3.365 dB error. The 33,260 Hz trial reduces that
+tail error to 0.349 dB, and all nine tails pass. The three
+strikes in program 71 now have note RMS errors of
+0.812–0.830 dB. Reject the lower storage rate.
+
+Keep LG at 37,750 Hz and extend its established waveform
+from 98,149 to 111,361 frames, retaining the first
+78,898 PCM frames verbatim. The new decay aligns with
+correlation 0.99862 and ends at zero. This adds 26,424
+bytes. Refit E6 from 22,050 to 15,900 Hz to save 29,520
+bytes. The resulting full image `adeac101` changes only
+LG and E6, preserves all program bytes and all 8,100
+standard selections, and leaves 3,498 bytes free. Compare
+the nine LG strikes again. The fifteen affected E6 strikes
+in programs 57, 59, 61, 63 and 67 are all usable, with zero
+XRuns and no dropped MIDI. Both E6 replays are pending.
 
 #### Index 370 across its factory assignments
 
@@ -14653,6 +14703,20 @@ or later.
 Metal46 percussion pads 7, 8 and 11 retain their passes with
 and without master effects. Its pad 11 has 0.032 dB note,
 0.226 dB tail and 0.042 dB band error with factory effects.
+
+Record one strike at each of velocities 80 and 112 on the
+assignments in programs 14, 16, 20, 26, 39, 46 and 76.
+Repeat with the master effects bypassed. All 28 are usable
+with no XRuns or dropped MIDI at 44.1 kHz and 512 frames.
+All fourteen
+bypassed strikes pass. Of the twelve stock LW strikes,
+six pass, and all twelve meet the note and dominant-band
+limits. The largest tail error is 2.303 dB in program 16
+at velocity 112. The six failing LW blocks are quieter
+in firmware with the factory effects enabled. Both
+Metal46 stock strikes still pass. The stock LG strike
+in program 76 at velocity 112 remains open before
+replaying the extended LG.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
