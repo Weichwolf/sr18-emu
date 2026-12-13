@@ -106,6 +106,26 @@ def encode(audio, rate, count, gain_db):
     return pcm.astype("<i2")
 
 
+def apply_gain_curve(pcm, rate, points):
+    """Interpolate linked or independent stereo gains in dB before rounding."""
+    data = np.asarray(points, dtype=float)
+    if data.ndim != 2 or not len(data) or data.shape[1] not in (2, 3):
+        raise ValueError("expected time and one or two gains per point")
+    if data.shape[1] == 3 and pcm.shape[1] != 2:
+        raise ValueError("independent gains require stereo PCM")
+    times, gains = data[:, 0], data[:, 1:]
+    if (not np.isfinite(times).all() or not np.isfinite(gains).all()
+            or times[0] != 0 or np.any(np.diff(times) <= 0) or times[-1] * rate >= len(pcm) * 1000):
+        raise ValueError("expected increasing gain points within the sample starting at 0 ms")
+    frames_ms = np.arange(len(pcm)) * 1000 / rate
+    curve = np.column_stack([np.interp(frames_ms, times, channel) for channel in gains.T])
+    with np.errstate(over="ignore", invalid="ignore"):
+        adjusted = np.rint(pcm * 10 ** (curve / 20))
+    if not np.isfinite(adjusted).all() or np.any((adjusted < -32768) | (adjusted > 32767)):
+        raise ValueError("gain curve would clip")
+    return adjusted.astype("<i2")
+
+
 def splice_attack(dry, preset, *, fit, offsets, start, fade, stop):
     """Align two PCM16 sources after the transient and replace [start, stop).
 
@@ -175,8 +195,10 @@ def read_held(manifest_path, take, first, frames):
         return np.array(stereo_pcm(raw), dtype=float).T / FULL_SCALE
 
 
-def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db):
+def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db, *, gain_points=None):
     """Fit one source. The ROM builder applies the final zero crossings."""
+    if gain_points is not None and period is not None:
+        raise ValueError("gain points require a one-shot bass sample")
     take, onset = indexed_source(manifest_path, digest)
     first = onset - RATE // 1000
     if lead <= 0 or first < PRE_ROLL:
@@ -191,7 +213,10 @@ def prepare(manifest_path, digest, lead, period, minimum, maximum, gain_db):
     count = prefix + length
     frames = lead + round(period or 0) + 80
     audio = read_held(manifest_path, take, first, frames)
-    return encode(audio, rate, count, gain_db), rate, prefix if length else None
+    pcm = encode(audio, rate, count, gain_db)
+    if gain_points is not None:
+        pcm = apply_gain_curve(pcm[:, None], rate, gain_points)[:, 0]
+    return pcm, rate, prefix if length else None
 
 
 def main():
@@ -204,9 +229,11 @@ def main():
     parser.add_argument("--minimum", type=int, default=43000)
     parser.add_argument("--maximum", type=int, default=PLAYER_RATE)
     parser.add_argument("--gain-db", type=float, required=True)
+    parser.add_argument("--gain-point", type=float, nargs=2, action="append", metavar=("MS", "DB"),
+                        help="Repeat for a one-shot gain curve in stored time beginning at 0 ms")
     args = parser.parse_args()
     pcm, rate, loop = prepare(args.manifest, args.digest, args.lead, args.period,
-                              args.minimum, args.maximum, args.gain_db)
+                              args.minimum, args.maximum, args.gain_db, gain_points=args.gain_point)
     with args.output.open("xb") as stream, wave.open(stream, "wb") as output:
         output.setparams((1, 2, rate, 0, "NONE", "uncompressed"))
         output.writeframes(pcm.tobytes())

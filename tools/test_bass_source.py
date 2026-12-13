@@ -7,6 +7,23 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required by the sample fitter")
 class BassSourceTest(unittest.TestCase):
+    def test_bass_one_shot_gain_uses_stored_rate_and_preserves_zeros(self):
+        import numpy as np
+        from unittest.mock import patch
+        from bass_source import PRE_ROLL, prepare
+
+        args = (None, "digest", 4410, None, 10000, 10000, 0)
+        source = np.array([0, 100, -100, 100, 0], dtype="<i2")
+        with (patch("bass_source.indexed_source", return_value=({}, PRE_ROLL + 100)),
+              patch("bass_source.read_held"), patch("bass_source.encode", return_value=source)):
+            pcm, rate, loop = prepare(*args, gain_points=[(0, 0), (.2, -20)])
+            self.assertEqual(rate, 10000)
+            self.assertIsNone(loop)
+            np.testing.assert_array_equal(pcm, [0, 32, -10, 10, 0])
+            np.testing.assert_array_equal(prepare(*args)[0], source)
+        with self.assertRaisesRegex(ValueError, "one-shot"):
+            prepare(None, "digest", 4410, 440., 10000, 10000, 0, gain_points=[(0, 1)])
+
     def test_strongest_partial_can_track_the_same_harmonic_across_keys(self):
         import numpy as np
         from bass_period import RATE, strongest_partial
