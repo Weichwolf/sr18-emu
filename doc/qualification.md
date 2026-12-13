@@ -13168,6 +13168,12 @@ a 0.278 dB tail error, down from 2.327 dB on the prior bank.
 These comparisons cover drum pad 8 at both velocities in each
 of the three kits.
 
+On the same image, the complete Rock01 factory grid contains
+81 measured targets across velocities 48, 80 and 112. It has
+47 targets within the RMS, band and tail limits. The misses
+include 12 RMS, 2 band and 28 tail failures, with some strikes
+failing more than one measure.
+
 ### Note Off controls for the Rock01 and Metal decays
 
 Capture independent 150 and 850 ms MIDI gates at velocity 80 with
@@ -13220,8 +13226,13 @@ their attack correlation is 0.99995 and maximum block difference
 is 0.115 dB. At velocity 48 the attack correlation is 0.083.
 The extended LO trial (`dd974993`) keeps the shared reference
 for 378 restricted to velocity 112 and extends the stereo record
-to 74,974 frames. Its factory replay and the two bass loop
-reductions used to fit the ROM remain under test.
+to 74,974 frames. The independent 600 ms Rock01 factory notes
+pass at all three standard velocities. The maximum RMS, band
+and tail errors are 0.272, 0.051 and 0.410 dB. At velocity 112
+the measured onset differs by 0.014 ms from the shorter ROM
+with the same Decay setting. The other assignments of LO and
+the two bass loop reductions used to fit the ROM remain under
+test.
 
 The lower layer of Rock01's drum pad 3 uses index 119 record Es.
 Refit it from the twelve clean velocity-80 dry strikes at
