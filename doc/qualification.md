@@ -8659,3 +8659,45 @@ All 130 hardware takes in these two sessions had complete tails
 with no clipping, XRuns or lost MIDI at 44.1 kHz and 512 frames.
 JACK emitted memory lock and scheduling warnings. Both restoration
 checks confirmed 64 frames, four audio routes and gains 28/28.
+
+### Continuous kick layers in programs 01 and 06
+
+The dry sweep for indices 112 and 115 contains 222 strikes at
+velocities 1–111. At level 72 the attack detector missed velocity 1
+on both indices. Index 112 at 57 failed the tail check. Replace
+the latter with two strikes in 1,400 ms windows. For velocities
+1–4 use two new strikes at level 99 on each index and repeat 8 as
+a control. Across the retained evidence, every velocity through
+111 matches both repeats of its selected layer at correlation
+above 0.997. No rival layer exceeds 0.664. The earlier sweep
+covers 112–127. These tests measure source selection on hardware.
+
+On the first packed trial record program 01 pad 3 (115) and program
+06 pad 3 (112), master effects bypassed. Test each at 16, 32, 48,
+64, 80, 96, 99, 100, 101, 102, 108, 111, 112, 113, 114, 120 and
+127. Of 34 comparisons, 31 pass. Program 06 at 96, 99 and 100
+is 1.80–1.82 dB too quiet at 150–200 ms. Two 220 ms trials at
+9,900 Hz, using 115 at 80 or 112 at 100, bring these three tail
+errors below 0.32 dB on the development takes. Use a 200 ms
+interval for the next trial to retain a higher sample rate.
+
+Freeze `7e770615` before recording either program again. Include
+velocity 8 in addition to the previous 17 velocities. Use a 400 ms
+gate and 1,250 ms capture window. On program 01 at 100 the final
+bin was still above the isolation threshold. Exclude the whole
+program 01 run and repeat with 1,600 ms windows. Keep the firmware
+image and comparison limits unchanged. In program 06 the three
+previous tail errors at 96, 99 and 100 are now all below 0.262 dB.
+
+All 36 independent strikes pass at both ±6 and ±10 ms alignment
+search widths. Maximum note RMS, audible tail and dominant octave
+errors are 0.29789, 0.40900 and 0.04502 dB respectively. All final
+takes are distinct from the development sets, initial comparison,
+excluded run and source recordings. They have complete tails and
+no clipping. No render clipped or ended with an unpaired word.
+Hardware captures at 44.1 kHz and 512 frames reported no XRuns
+or lost MIDI. JACK reported memory lock and scheduling warnings.
+All four restoration checks found 64 frames, four routes and gains
+28/28. These measurements cover bypassed kicks on the two programs.
+The 254 packed selections are a structural check, with independent
+audio comparisons at 18 velocities per pad.

@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from drum_velocity import audition, expand, verify, verify_audition
+from drum_velocity import assign_ranges, audition, expand, verify, verify_audition
 from program_coverage import VELOCITIES, build_coverage
 from test_build_sound_rom import plan_fixture
 
@@ -17,6 +17,42 @@ def voice():
 
 
 class DrumVelocityTest(unittest.TestCase):
+    def test_measured_ranges_cover_every_velocity_and_keep_each_voice_separate(self):
+        plan = dict(multisamples=[voice(), voice(), voice()],
+                    samples=[dict(name=n) for n in ("AMONO", "MID", "A", "B")])
+        original = deepcopy(plan)
+        shared = [(1, "AMONO"), (101, "MID")]
+        trial = assign_ranges(plan, {0: shared + [(113, "A")], 1: shared + [(113, "B")]})
+        self.assertEqual(plan, original)
+        self.assertEqual(trial["samples"], plan["samples"])
+        self.assertEqual(trial["multisamples"][2], plan["multisamples"][2])
+        for index, hard in enumerate(("A", "B")):
+            layers = trial["multisamples"][index]["layers"]
+            for velocity in range(1, 128):
+                active = [r for r in layers if r["velocity"][0] <= velocity <= r["velocity"][1]]
+                expected = "AMONO" if velocity <= 100 else "MID" if velocity <= 112 else hard
+                self.assertEqual([r["sample"] for r in active], [expected])
+                self.assertEqual(active[0]["root"], 64)
+        for starts in ([], [2], [True], [1, 1], [1, 3, 2], [1, 128]):
+            with self.assertRaisesRegex(ValueError, "velocity"):
+                assign_ranges(plan, {0: [(v, "A") for v in starts]})
+        with self.assertRaisesRegex(ValueError, "unknown"):
+            assign_ranges(plan, {1: [(1, "UNKNOWN")]})
+        with self.assertRaisesRegex(ValueError, "fixed drum"):
+            assign_ranges(trial, {0: shared})
+
+    def test_measured_switches_survive_packing(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan.update(programs={}, compact=True, overlap_empty_slots=True)
+            plan["multisamples"].insert(1, voice())
+            trial = assign_ranges(plan, {1: [(1, "AMONO"), (101, "ZSTEREO"), (113, "AMONO")]})
+            _, inventory, _ = build_coverage(trial, root, [], VELOCITIES, False)
+            layers = inventory["multisamples"][1]["layers"]
+            self.assertEqual([(r["velocity_low"], r["velocity_high"], r["name"]) for r in layers if r["name"]],
+                             [(1, 100, "AMONO"), (101, 112, "ZSTEREO"), (113, 127, "AMONO")])
+
     def test_expand_only_identical_fixed_drum_anchors(self):
         drum = voice()
         skip = [dict(drum, kind="bass"), dict(drum, layers=[]), dict(drum, velocity_to_start=1),

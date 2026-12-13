@@ -7029,3 +7029,56 @@ Image `df88b679ef61bde3efaba88f6d99936730883790b5105edd1bccb1c389d0c6fc`
 keeps every sample record from `75628cc2`. Only the 12 new grid
 selections change. There are 7,665 direct and 288 shared selections,
 with 147 open targets across 49 pads.
+
+### Velocity switches on kicks 112 and 115
+
+Starting with `df88b679`, play both indices separately on program 00,
+drum pad 1, MIDI channel 10, note 36. Use dry controls, level 72
+and tune 0. Sweep velocities 1–111 with a 300 ms gate and 650 ms
+capture window. Compare the first 60 ms with both prior dry repeats
+of the same index at 80, 112 and 127 using fractional alignment.
+Combine this sweep with the previous measurements at 112–127.
+
+Both indices use the same switch positions. Map key 64 at level 99
+with `drum_velocity.assign_ranges`. Each pair specifies the first
+velocity and the sample name. The next start sets the exclusive
+upper bound and the final layer includes 127.
+
+| Index | 1–100 | 101–112 | 113–127 |
+| --- | --- | --- | --- |
+| 112 | Ee | Ef | Ej |
+| 115 | Ee | Ef | Ek |
+
+Initially keep Ee and Ef from 112. Both indices had matching attacks at 48,
+80 and 112. Reuse the two former 115 record slots for separate
+hard strikes. For each index, use both velocity 127 repeats from
+the 72-strike dry sweep with `pad_source.py --average-with` at
+11,500 Hz, 240 ms and 9.450721252258255 dB. Retain the plan gain
+of −5.200579569706381 dB. Each new mono WAV has 2,761 frames.
+
+| Name | WAV SHA-256 |
+| --- | --- |
+| Ej | `7e9f674037882e62ad07f2d96c67c4a52eeea8cd73e231e529b03ea1c2fc7210` |
+| Ek | `4a4784a11155959cf43bd35b36930d36d2c5f95e9cdc1229c79ab99d2c10c5ed` |
+
+At velocities 48, 80 and 112 all four pairwise comparisons of
+the two indices at each velocity have attack correlation above
+0.99990 and absolute gain difference below 0.00113 dB. At velocity
+127 correlation falls below 0.954 and the gain difference is about
+0.951 dB. This supports sharing only the first two records.
+
+The first trial `1ac386c0` truncated the lower layer at about
+167 ms. Refit Ee from the two velocity 80 repeats of 115 in the
+same 72-strike dry sweep. Average before fitting, use 200 ms at
+10,850 Hz and 13.464995931538521 dB, then keep the previous plan
+gain. This stores 2,171 frames in place of 2,173. WAV SHA-256 is
+`f9e8ac960bc4fe304662bc7b8bf00a786ad652575548dce3192987c1d74ad818`.
+
+Image `7e77061568d7afdb5fe23cd64a6688ef7839188d26843c89382e5abfa70bdb68`
+has 34 bytes free. Relative to `df88b679`, only Ee, Ej and Ek
+change among the packed samples. Check both endpoints of all four
+records for zero. Read back the packed layers and require exactly
+one correct sample at key 64 for each of 254 index/velocity pairs.
+Other active multisample layers and unrelated preset targets remain
+unchanged. Continuous coverage on these two pads adds 248 selections
+outside the three-velocity grid.
