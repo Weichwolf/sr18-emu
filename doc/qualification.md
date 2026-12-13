@@ -13421,6 +13421,47 @@ and replay both peak near 1,019 Hz on the left and 1,099 Hz on
 the right in that block. These spectra localize the excess to
 low-frequency content in the EQ-enabled replay.
 
+#### Rim sample endpoints after the dry repeat check
+
+The two independent groups of dry Es strikes still correlate
+above 0.993 in the 200–250 ms window. In the 250–300 ms window
+their correlations fall to 0.096 and 0.045, and both groups
+measure below −103 dBFS. End Es at the common zero crossing
+at 250 ms. This keeps the first 6,500 frames of each channel
+byte for byte and yields a 6,501-frame record at 26,000 Hz.
+
+For comparison, extend Et to the common crossing at 540 ms
+from the original dry mean. The 11,908-frame trial preserves
+the first 10,603 frames of both channels at 22,050 Hz. After
+extension only one of six program 68 stock takes passes,
+compared with four without the extension. With reverb bypassed
+the three Et takes move from 3/3 passes to 0/3. Keep the earlier
+Et record while evaluating that program's tail.
+
+In the same combined experiment, program 09 with the shorter
+Es changes from 0/6 to 6/6 factory passes. The worst tail
+error falls from 1.924 to 0.770 dB. With only reverb disabled,
+the result changes from 0/3 to 3/3 passes, with a maximum tail
+error of 0.345 dB. Both Es variants pass all six dry strikes.
+The Es-only bank `74611541` changes just that record. Both
+packed channels have exact zero endpoints, and all 8,100
+standard assignments match `02d50d9a`.
+
+An independent stock session uses 900 ms holds and four
+MIDI positions within the capture period. It covers velocities
+48, 64, 80 and 96 on all four Es assignments and velocity 112
+controls on programs 09 and 68. All 18 recordings are usable
+at 44,100 Hz with no XRuns, clipping or lost MIDI events.
+Their hashes are disjoint from the dry sources and the earlier
+stock and effects probes.
+
+The shorter Es passes all 16 strikes with maximum note, band
+and tail errors of 0.024, 0.025 and 0.746 dB. The original Es
+passes 15. On program 09 at velocity 48, the tail error falls
+from 1.614 to 0.746 dB. Both banks pass the program 68 control
+and miss the tail limit on the program 09 control at velocity
+112. The earlier result on that kit's upper layer was 0.990 dB.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
