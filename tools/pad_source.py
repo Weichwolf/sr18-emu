@@ -351,7 +351,7 @@ def aligned_repeats(path, digests, duration_ms, *, stereo=False, highpass_hz=Non
 
 
 def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, highpass_hz=None,
-                   shaping=None, refine=False):
+                   shaping=None, refine=False, compensate=False):
     """Average phase-aligned dry repeats before fitting a single one-shot."""
     _, mean = aligned_repeats(path, digests, duration_ms, stereo=stereo, highpass_hz=highpass_hz, refine=refine)
 
@@ -360,7 +360,8 @@ def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, h
                 "response", "tail_response", "blend_ms", "tail_gain_db"}:
             raise ValueError("invalid anchor shaping settings")
         mean = shape_anchor(mean, **shaping)
-    return encode_anchor(mean, rate, gain_db, stereo=stereo)
+    pcm = encode_anchor(mean, rate, gain_db, stereo=stereo)
+    return compensate_envelope(mean, pcm, rate, gain_db) if compensate else pcm
 
 
 def fit_anchor(path, take, rate, gain_db, stereo, duration_ms):
@@ -488,15 +489,15 @@ def main():
             args.gain_db = calibrated_anchor_gain(args.manifest, [args.digest, *args.average_with],
                                                   level_table(args.anchor_firmware.read_bytes()))
         if args.average_with:
-            if not args.anchor_ms or args.compensate or any(v is not None for v in (
+            if not args.anchor_ms or any(v is not None for v in (
                     args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
-                parser.error("--average-with requires --anchor-ms without compensation or splicing")
+                parser.error("--average-with requires --anchor-ms without splicing")
             shaping = json.loads(args.anchor_shaping.read_text()) if args.anchor_shaping else None
             if args.anchor_shaping and not isinstance(shaping, dict):
                 parser.error("--anchor-shaping requires a JSON object")
             pcm = average_anchor(args.manifest, [args.digest, *args.average_with], args.rate,
                                  args.gain_db, args.anchor_ms, stereo=args.stereo, highpass_hz=args.highpass_hz,
-                                 shaping=shaping, refine=args.refine_delay)
+                                 shaping=shaping, refine=args.refine_delay, compensate=args.compensate)
             if args.trim_preroll:
                 pcm = trim_anchor_preroll(pcm)
         elif args.tail_source:

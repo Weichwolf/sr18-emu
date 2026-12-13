@@ -11148,3 +11148,34 @@ repeatability screen only. Keep all windows when fitting endpoints.
 On 205, both channels fall below 0.18 similarity in the window
 starting at 1,050 ms and exceed 0.87 in the next two windows.
 The late component is present across independent groups of strikes.
+
+### Shared multisample replay (#516)
+
+Use `tools/stock_multisample.py plan BANK 483 V48 V80 V112` with three
+fresh capture directories. The decoded drum and percussion programs
+and the coverage report must agree on every occurrence. Record and
+extract the three stock sessions, then use the same arguments with
+`prepare`, render each generated schedule and use `score`. This checks
+all occurrences together so a change to a shared sound can be tested
+outside the program that first exposed the error.
+
+Index 483 occurs on 30 pads across 28 programs. Three fresh 74-second
+sessions at 44.1 kHz yielded 90 distinct takes outside the original
+8,100, with no XRuns or lost events. At velocity 112, the original
+send100 bank passed 0/30. Setting the 28 zero decay values to 99 passed
+2/30. Extending only O9 from 480 to 800 ms at 27,800 Hz on top of that
+change passed 23/30. All seven misses exceeded the tail limit. Programs
+17, 22, 57 and 63 also missed level and spectrum with EQ 63. These
+diagnostic edits do not establish the original decay settings.
+
+For index 205, applying `--compensate` to the aligned mean of twelve
+stereo repeats before trimming reduced program 03 drum pad 5 level
+error from 0.57 to 0.09 dB at velocity 112. Pad 6 still missed decay
+by 2.48 dB. The same 26-event session passed 11 cases versus 10 before
+compensation. The 35 kHz rate here is internal to the sample bank.
+
+The detector gate experiment (ROM prefix `d0676774`, sound 191, send
+99, velocity 112) retained all 82 ungated passes. Eight of 18 gated
+programs passed, up from zero with the hardware threshold values.
+The other ten failed decay only. This probe uses the fitting velocity
+and cannot establish performance on independent sounds.
