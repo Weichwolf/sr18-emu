@@ -13288,9 +13288,7 @@ note RMS errors at 67 and 70 are 0.515 and 0.517 dB. The 38,400 Hz
 version passes all four independent stock clips, with maximum
 note RMS of 0.162 dB, band error of 0.019 dB and tail error of
 0.259 dB. On those same clips the measured onset differs by at
-most 0.015 ms from the 18,650 Hz replay. The remaining LO
-assignments and all 153 assignments of B600N060 need independent
-replay. Split the long bass survey
+most 0.015 ms from the 18,650 Hz replay. Split the long bass survey
 into capture batches and supply the later batches to
 `pad_loop_replay.py` with `--additional-folder`. The verifier
 checks the full union against both ROMs.
@@ -13301,14 +13299,14 @@ bypassed batches with 1,300 ms holds and 2,900 ms capture
 windows. Program 78 at velocity 48 needed a fresh 6,500 ms
 window. Its replacement retains the same hold time. The seven
 sessions use 44,100 Hz and have zero XRuns and lost MIDI events.
-The validated union has a resolved hardware partial in both
-held intervals of every take. The stereo and mono firmware
-replays remain in progress.
+The validated union includes each assignment exactly once
+and uses the longer replacement for program 78 at velocity 48.
 
-The first and fourth LO batches pass all 25 stock assignments
-in their union. This includes Metal46, Rock01 and velocities
-48, 80 and 112 in programs 67, 70 and 77. In those nine takes
-the largest note RMS and tail errors are 0.164 and 0.261 dB.
+All 61 standard LO assignments in 21 kits pass the stock audio
+limits on `c1fd3c0d`. The union of the four independent batches
+matches the complete set of targets that use the packed record,
+including the velocity-112 alias of Metal46. The maximum note,
+band and tail errors are 0.167, 0.188 and 0.325 dB.
 
 The held pitch report can switch between two almost equally
 loud partials. In program 94 at velocity 48, the late hardware
@@ -13316,13 +13314,19 @@ window has peaks near 259.793 and 263.400 Hz, separated by
 0.0024 dB in level. The two probes of the same bass record
 retain both peaks. Comparing only the loudest peak can give
 an apparent error of about 24 cents as their ordering changes.
-Use `pad_loop_replay.py --co-dominant-db 0.01` to include both
-peaks in the comparison. Match in frequency order and mark
-unequal peak counts as unresolved. The pitch limit is unchanged.
-All 18 assignments in programs 94–99 pass the audio limits
-with both banks. The maximum held pitch errors against
-hardware are 0.027 cent for stereo and 0.021 cent for mono.
-Repacking changes the measured pitch by at most 0.007 cent.
+At four other velocity-48 targets these peaks differ by
+0.0106–0.0122 dB in hardware. Use `pad_loop_replay.py
+--co-dominant-db 0.02` for the complete survey. Match in
+frequency order and mark unequal peak counts as unresolved.
+The pitch limit is unchanged.
+
+All 153 assignments pass the bypassed audio limits with both
+banks. The mono bank has maximum note, band and tail errors of
+0.093, 0.024 and 0.598 dB. Both banks match all 459 held peaks
+against hardware. The maximum held pitch error is 0.030 cent
+for the stereo bank and 0.024 cent for the mono bank. Repacking
+changes the measured pitch by at most 0.007 cent and the held
+stereo-to-mono residual stays below −89.5 dBFS.
 
 For the two bass loops that free space for LO, replay each
 assignment with 1,300 ms holds and the master effects bypassed.
@@ -13372,6 +13376,29 @@ excluded following reported manual activity at capture start.
 Both replacement runs use the original MIDI schedules at
 44,100 Hz and contain 24 usable takes in total, with zero
 XRuns and lost MIDI events.
+All six bass takes pass the audio and held pitch limits in
+both banks. The maximum error for the mono version is 0.1941 dB
+for note level, 0.1971 dB for bands, 0.5000 dB for the tail and
+0.0295 cent for held pitch. The held stereo-to-mono residual
+is below −88.8 dBFS.
+
+The stock rim comparison passes 16 of 18 takes with the
+combined bank and 10 of 18 with the previous bank. Rock01's
+three rim strikes and both control pads pass with the new bank.
+The remaining failures are in the 250–300 ms block at velocity
+48 in program 09 and the 500–550 ms block at velocity 112 in
+program 68. In those two takes the maximum tail errors are
+1.6195 and 1.5485 dB. Both pass note and band limits.
+
+Repeat each of these two rim strikes six times with the
+stock settings and six times with all master effects bypassed.
+All 24 new takes are usable with no XRuns or lost MIDI events.
+In stock, program 09 misses the tail limit on all six strikes
+and program 68 misses on two. The ranges are 1.630–1.923 dB
+and 0.403–1.436 dB. With the master effects bypassed, all
+twelve pass the audio limits and the maximum tail error is
+0.162 dB. The remaining stock discrepancy depends on master
+effect processing for these two assignments.
 
 ### Combined Rock01 core replay
 
