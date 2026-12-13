@@ -45,9 +45,9 @@ def compare(factory, edited, *, short=False):
     return dict(attack=float(attack[0]), bins=count, rms_error_db=error)
 
 
-def select(scores):
+def select(scores, velocities=VELOCITIES):
     winners = set()
-    for velocity in VELOCITIES:
+    for velocity in velocities:
         rows = [row for row in scores if row["velocity"] == velocity]
         if len(rows) < 2 or any(row["rms_error_db"] is None for row in rows):
             return None

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Measure SR-18 attack, pad filter frequency and multisample velocity depth."""
+"""Measure SR-18 attack, decay, pad filter frequency and multisample velocity depth."""
 
 import argparse
 import json
@@ -8,10 +8,12 @@ from pathlib import Path
 import wave
 
 from capture_audio import file_hash, validate_manifest
-from compare_pad_decay import FRAMES, compare
+from compare_pad_decay import FRAMES, compare, select as select_decay
 from match_preset_audio import load_attack
 from preset_capture import acquisition
 from sample_capture import RATE, pad_selection, property_message, write_plan
+
+PARAMETERS = {"attack": 43, "decay": 44, "filter": 46}
 
 
 def effective_filter(code, velocity, depth):
@@ -23,9 +25,9 @@ def effective_filter(code, velocity, depth):
 
 def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350, *, bass_note=None,
          parameter="filter"):
-    if parameter not in ("filter", "attack"):
-        raise ValueError("expected filter or attack")
-    field = 46 if parameter == "filter" else 43
+    if parameter not in PARAMETERS:
+        raise ValueError("expected filter, attack or decay")
+    field = PARAMETERS[parameter]
     if layer == "bass":
         if pad != 1 or type(bass_note) is not int or not 0 <= bass_note <= 127:
             raise ValueError("select bass pad 1 and specify a MIDI note in 0–127")
@@ -81,8 +83,8 @@ def analyze(folder, events, meta, *, short=False):
             or any(manifest[k] != expected[k] for k in ("profile", "effect_properties", "program_change_channels"))):
         raise ValueError("capture differs from requested pad sweep")
     fields = {key for take in expected["takes"] for key in take["edit"]}
-    if fields not in ({"43"}, {"46"}):
-        raise ValueError("expected a single attack or filter sweep")
+    if len(fields) != 1 or not fields.issubset(map(str, PARAMETERS.values())):
+        raise ValueError("expected a single attack, decay or filter sweep")
     field, = fields
     clips = {}
     seen = set()
@@ -115,7 +117,10 @@ def analyze(folder, events, meta, *, short=False):
     if field == "46":
         result["compatible_depths"] = sorted(depths)
     else:
-        result["parameter"] = "attack"
+        result["parameter"] = "attack" if field == "43" else "decay"
+        if field == "44":
+            rows = [dict(velocity=t["velocity"], decay=t["code"], **t["factory"]) for t in scores]
+            result["selected_decay"] = select_decay(rows, velocities=clips)
     return result
 
 
@@ -126,7 +131,7 @@ if __name__ == "__main__":
     parser.add_argument("program", type=int)
     parser.add_argument("pad", type=int)
     parser.add_argument("codes", nargs="+", type=int)
-    parser.add_argument("--parameter", choices=("filter", "attack"), default="filter")
+    parser.add_argument("--parameter", choices=tuple(PARAMETERS), default="filter")
     parser.add_argument("--layer", choices=("drum", "percussion", "bass"), default="drum")
     parser.add_argument("--bass-note", type=int, help="MIDI key for a bass pad sweep on channel 1")
     parser.add_argument("--velocity", action="append", type=int)

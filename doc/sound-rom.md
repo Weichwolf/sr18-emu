@@ -7082,3 +7082,43 @@ one correct sample at key 64 for each of 254 index/velocity pairs.
 Other active multisample layers and unrelated preset targets remain
 unchanged. Continuous coverage on these two pads adds 248 selections
 outside the three-velocity grid.
+
+### Separate filter and decay measurements on drum pad 4
+
+Start with the same-kit index comparisons at 127 on programs 17
+and 31. Use the earlier temporary level 72 and centered pan strikes
+to fit level and pan. Probe filter and decay separately with
+`tools/pad_filter.py`. Each sweep reloads the original program,
+bypasses master effects and changes one property on the selected
+pad. Use a 900 ms gate and a 1,650 ms window. Screen at velocity
+112, then repeat the closest settings at 48, 80 and 112.
+
+For filter, compare ten 10 ms windows with `--short`. For decay,
+use `--parameter decay` and inspect `selected_decay`. It requires
+the same best code at every requested velocity, attack correlation
+at least 0.995 and an RMS error below both 0.03 dB and one quarter
+of the next error. A list of matching codes alone can be ambiguous.
+
+For program 17 probe filter 77–79 and decay 75–79. Filter 78
+matches within 0.0053 dB. On decay the 10 ms windows leave three
+matches and fail the separation test at velocity 48. The standard
+50 ms windows separate decay 77 at all three velocities, with
+maximum error below 0.0031 dB. The closest rival at any velocity
+has at least 0.028 dB error.
+
+For program 31 probe filter 72–74 and decay 98–99. The standard
+decay windows have too few active bins at 48. The 10 ms windows
+select 99 at all three velocities with at most 0.0083 dB error
+against at least 0.439 dB for 98. Use 99 for this constant envelope.
+The measurement does not distinguish every equivalent hold setting.
+
+| Program | Drum pad | Index | Level | Pan | Tune | Attack | Decay | Filter |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 17 | 4 | 497 | 99 | 41 | 0 | 0 | 77 | 78 |
+| 31 | 4 | 176 | 91 | 23 | 0 | 0 | 99 | 73 |
+
+Read back both records in local image
+`86cfa2c3f7dfb0b36faa2d4aeccb3814ee7910650b158c49d2a1c3bbb99e17e8`.
+All packed sample records match `7e770615`. Only six grid targets
+change, giving 7,671 direct and 288 shared selections. There are
+141 open targets across 47 pads.

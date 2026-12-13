@@ -23,6 +23,17 @@ class DecayTest(unittest.TestCase):
         for error in (.08, .001):
             self.assertIsNone(select([*scores[:3], scores[3] | dict(rms_error_db=error)]))
 
+    def test_decay_selection_checks_all_requested_velocities(self):
+        from compare_pad_decay import select
+
+        velocities = (48, 80, 112)
+        rows = [dict(velocity=v, decay=c, attack=.999, rms_error_db=error)
+                for v in velocities for c, error in ((76, .025), (77, .003), (78, .021))]
+        self.assertEqual(select(rows, velocities), 77)
+        self.assertIsNone(select(rows[:-3], velocities))
+        rows[-1]["rms_error_db"] = .0005
+        self.assertIsNone(select(rows, velocities))
+
     def test_short_fractional_comparison_of_a_fast_strike(self):
         import numpy as np
         from compare_pad_decay import FRAMES, compare
