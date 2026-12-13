@@ -13491,6 +13491,25 @@ about 19 dB below hardware. Both slots already use Decay 99.
 The indexed archive has audible dry signal through 1,300 ms
 for 292 and 2,150 ms for 342 at this velocity.
 
+Record twelve new dry strikes at velocity 112 for each index.
+Use 2,000 and 2,750 ms holds for indices 292 and 342. All 24
+takes are usable at 44,100 Hz with zero XRuns or lost MIDI
+events. In the 1,400–1,450 ms window for 292, both independent
+means measure about −89 dBFS and correlate above 0.968. For
+342, both means agree on −89.0 dBFS on the left and −93.3 dBFS
+on the right at 2,300–2,350 ms, with correlation above 0.923.
+
+Extend JB at 4,450 Hz with the matched dry mean. The new
+6,444-frame mono record in `2cd7fb9b` preserves the first
+4,367 frames of the packed source. The overlap correlation is
+0.99918. Refit Kh independently at its previous 16,200 Hz.
+Its earlier source fit did not meet the overlap threshold for
+a splice. The 22,050 Hz trial exceeds the 32 MiB ROM capacity.
+The 37,666 stereo frames in `8c71d15e` fit and preserve all
+8,100 assignments. JB and Kh have exact zero endpoints and
+are the only changed records. Stock replays for both trials
+use the same schedule and takes as the original Metal46 batch.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
