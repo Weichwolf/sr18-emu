@@ -43,6 +43,10 @@ capture for this software-echo analysis.
 
 ### Physical MIDI return at 44,100 Hz
 
+The 32-note hardware timing run is provisional while the operator's
+report of front-panel activity at the start of a recording is matched
+to its session. The recording supplies no PCM for the sample bank.
+
 The v1.02 setup property directory identifies Clock In, Clock Out and
 MIDI THRU as properties 57, 58 and 59. The THRU setter at `0xb508`
 writes `0x42eed6`. In an emulator UART trace, the test controller
