@@ -13462,6 +13462,35 @@ from 1.614 to 0.746 dB. Both banks pass the program 68 control
 and miss the tail limit on the program 09 control at velocity
 112. The earlier result on that kit's upper layer was 0.990 dB.
 
+Test two shorter Et extensions from the same dry mean. The
+502.676 ms common zero yields 11,085 stored frames, and the
+510 ms trial yields 11,247. Both preserve the previous attack
+and the first 10,603 packed frames in each channel. Each
+passes only one of six stock strikes at velocity 112 in
+program 68. With reverb bypassed, the largest tail errors
+are 1.226 and 1.139 dB, respectively, compared with 0.887 dB
+for the original Et. Use `74611541` for the broad stock replay.
+
+#### Factory replay for the selected bank
+
+Run the original firmware across all 313 complete MIDI
+schedules from the 8,100-target hardware archive. Score the
+selected takes from each schedule and keep every unmeasured
+target in the report denominator. Start with the schedules
+containing presets 46 and 54. Bind each result to the hashes
+of the executable, loader, ROM, extracted take and continuous
+hardware capture. Retain the SPORT and WAV hashes with the
+scores so each render can be reproduced independently.
+
+The first Metal46 schedule measures 13 targets at velocity
+112. All 13 pass note RMS and band limits, and seven pass the
+tail limit. The largest discrepancies are on drum pad 7
+(index 292, record JB) and drum pad 10 (index 342, record Kh).
+At 1,050 ms and 2,050 ms respectively, the firmware tail is
+about 19 dB below hardware. Both slots already use Decay 99.
+The indexed archive has audible dry signal through 1,300 ms
+for 292 and 2,150 ms for 342 at this velocity.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
@@ -13535,3 +13564,19 @@ instructions by 1.73% and 1.91%. Other workloads were active
 on the host during timing. More than 5,300 periods exceed
 1.451 ms in each trial. Use an isolated comparison of wall
 time and memory use before selecting a larger limit.
+
+### Store the verified bytes of each native block
+
+Allocate the byte snapshot when a cache slot receives a
+prepared block. Keep only the decoded source span in that
+snapshot. Cache hits and RAM-write invalidation still compare
+the same byte range whenever the bank version needs checking.
+
+Compare four warm runs in A/B/B/A order at the 96-instruction
+limit. All 5,512 dense Rock01 periods have identical PCM and
+guest progress and compile zero new blocks. The inline controls
+peak at 548,880–549,500 KiB RSS. The per-span allocation
+peaks at 543,596–543,684 KiB, about 5.4 MiB lower. All runs
+retire 105.467 billion host instructions when rounded to three
+decimal places. Wall times vary on the shared host, and the
+64-frame deadline remains open.
