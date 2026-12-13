@@ -171,6 +171,18 @@ def dry_take(manifest_path, digest):
     return manifest, take
 
 
+def trim_anchor_preroll(pcm):
+    """Start at the last shared zero before either channel exceeds −60 dB relative to peak."""
+    amplitude = np.max(np.abs(pcm.astype(np.float64)), axis=1)
+    active = np.flatnonzero(amplitude > amplitude.max() * .001)
+    if not active.size:
+        raise ValueError("silent anchor")
+    zeros = np.flatnonzero(amplitude[:active[0]] == 0)
+    if not zeros.size:
+        raise ValueError("no common zero before the attack")
+    return pcm[zeros[-1]:]
+
+
 def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False):
     """Average phase-aligned dry repeats before fitting a single one-shot."""
     if len(set(digests)) != len(digests) or len(digests) < 2 or duration_ms <= 0:
@@ -295,6 +307,8 @@ def main():
     parser.add_argument("--tail-dc-ms", type=int, help="Start removing local DC drift at this position in ms")
     parser.add_argument("--preserve-attack", type=Path, metavar="WAV",
                         help="Require the first 120 ms to match this earlier PCM fit exactly")
+    parser.add_argument("--trim-preroll", action="store_true",
+                        help="Trim an averaged anchor at a shared zero before the −60 dB attack threshold")
     join = parser.add_mutually_exclusive_group()
     join.add_argument("--average-with", action="append", metavar="SHA256",
                       help="Align and average another dry repeat in this manifest (repeatable)")
@@ -307,6 +321,8 @@ def main():
                         help="Signed tail offset, crossfade bounds and exclusive end on the stored grid")
     parser.add_argument("--tail-cutoff-hz", type=float, help="Remove frequencies through this bin on the tail")
     args = parser.parse_args()
+    if args.trim_preroll and not args.average_with:
+        parser.error("--trim-preroll requires --average-with")
     if args.stereo_gain_point and not args.stereo:
         parser.error("--stereo-gain-point requires --stereo")
     points = args.stereo_gain_point or args.gain_point
@@ -317,6 +333,8 @@ def main():
                 parser.error("--average-with requires --anchor-ms without filtering, compensation or splicing")
             pcm = average_anchor(args.manifest, [args.digest, *args.average_with], args.rate,
                                  args.gain_db, args.anchor_ms, stereo=args.stereo)
+            if args.trim_preroll:
+                pcm = trim_anchor_preroll(pcm)
         elif args.tail_source:
             if not (args.anchor_ms and args.tail_anchor_ms and args.splice_frames):
                 parser.error("--tail-source requires --anchor-ms, --tail-anchor-ms and --splice-frames")

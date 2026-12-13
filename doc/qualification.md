@@ -8831,3 +8831,51 @@ All have complete tails, no clipping, zero XRuns and zero lost MIDI
 events at 44.1 kHz with 512 frames. JACK emitted scheduling and
 memory locking warnings. Three restoration checks found 64 frames,
 four routes and preamps at 28/28.
+
+### Filtered drums and percussion pad 11 in kit 38 (#484)
+
+The weak dry match for sound 514 in #482 depends on the analysis
+window. During the nine-step edit run at velocity 80, the detector
+chose frame 2,244 for the unedited strike but 3,300 after writing
+tune +10. This 24 ms difference exceeds the ±6 ms alignment range.
+With windows relative to MIDI, the earlier level 72 dry references
+at 48 and 80 correlate at 0.964 and 0.974 with the corresponding
+unedited strikes. Treat that comparison only as a diagnostic.
+
+Repeat at the independently fitted level 99, pan 61 and tune +10
+with attack and decay set to 0, filter 99 and effects bypassed.
+The original onset detector now gives correlation above 0.9992
+and gain differences below 0.004 dB at 48, 80 and 112. This
+confirms a working set of controls. It does not establish a unique
+factory filter byte where velocity modulation saturates the filter.
+
+Compare offline renders with independent effects-bypassed hardware
+takes at 48, 80 and 112. Apply the measured polarity inversion and
++12 dB gain. The initial image passes eight of twelve comparisons.
+Kit 92 pad 4 exceeds the 0.5 dB note limit at every velocity, with
+a maximum error of 0.595 dB. Kit 95 pad 4 at 48 has a second-window
+dominant octave error of 2.700 dB.
+
+Refit both 223 and 253 using ten independent dry repeats each at
+112. Include kit 92 pad 5, which also uses 223. Nine of fifteen new
+comparisons pass. On pad 5 note errors stay below 0.016 dB. On
+pad 4 with decay 32 the first window is about 0.53 dB too quiet.
+The attempted 120 ms refit of 253 makes all three note errors
+exceed 0.61 dB. Discard that refit.
+
+With the original 253 and trimmed 223, record another fifteen
+strikes on the five pads. Both ±6 ms and ±10 ms searches give
+14 passes. Maximum note and audible tail errors across all fifteen
+are 0.340 and 0.398 dB. In kit 92 the largest note errors are
+0.092 dB on pad 4 and 0.019 dB on pad 5. In kit 95 at velocity
+48 the 60–120 ms dominant octave error is 17.169 dB. The hardware
+window measures −88.67 and −92.11 dBFS, the calibrated render
+−89.60 and −94.16 dBFS. The spectral test remains failed even
+though both channels are below the RMS activity threshold.
+
+Check hashes across all 146 distinct takes. All have complete
+tails, no clipping, zero XRuns and zero lost MIDI events at
+44.1 kHz and 512 frames. Firmware renders have no clipped or
+unpaired samples. JACK emitted memory locking and scheduling
+warnings. Six restoration checks found 64 frames, four routes
+and preamps at 28/28. Live qualification remains open.

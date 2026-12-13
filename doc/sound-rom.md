@@ -7203,3 +7203,65 @@ Every pair must match the same index on the same pad with attack
 correlation at least 0.995 and gain error at most 0.05 dB. This
 checks the candidate against the hardware. Controls and playback
 still need separate measurements.
+
+### Isolating adjacent factory filter codes (#484)
+
+Use `tools/pad_filter.py` with a 900 ms gate, 1,650 ms window and
+`--short` for drum pad 4. The `selected_filter` field requires
+velocities 48, 80 and 112. At each recorded velocity require a
+single matching code, correlation at least 0.995 and RMS error
+below 0.03 dB. Test the adjacent codes in range and require their
+errors to exceed four times the matching error. Reject duplicated
+observations of a code at the same velocity and conflicting winners.
+
+| Program | Codes tested | Winner | Largest matching error (dB) | Smallest adjacent error (dB) |
+| --- | --- | --- | --- | --- |
+| 16 | 63–65 | 64 | 0.0088 | 0.1672 |
+| 95 | 70–72 | 71 | 0.0164 | 0.1177 |
+| 92 | 58–60 | 59 | 0.0069 | 0.1185 |
+
+Corroborate indices 220, 253 and 223 respectively by combining
+the velocity 112 substitutions from #482 with new pairs at 48
+and 80. The nine paired attacks all correlate above 0.9991 and
+have less than 0.008 dB absolute gain difference.
+
+On drum pad 4 in kit 92, probe decay 30, 45, 55, 65, 75, 85,
+95 and 99 at velocity 112, then 31–34 at 48, 80 and 112.
+With ten 10 ms windows, code 32 has at most 0.010 dB error.
+The nearest alternatives have at least 0.151 dB error. The 50 ms
+windows yield too few active measurements on this short sound.
+
+| Program | Layer | Pad | Sound | Level | Pan | Tune | Filter | Decay |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16 | Drum | 4 | 220 | 73 | 33 | 0 | 64 | 99 |
+| 95 | Drum | 4 | 253 | 74 | 34 | −3 | 71 | 99 |
+| 92 | Drum | 4 | 223 | 85 | 23 | 0 | 59 | 32 |
+| 38 | Percussion | 11 | 514 | 99 | 61 | +10 | 99 | 99 |
+
+Use attack 0 and retain decay 99 as the working full-length value
+outside program 92. Compare the grid against #482 after packing
+`1fc76639111d435551b76ecea9b89096fa8af49441c5d6138962fd6e93698497`.
+Only these twelve selections change. Sample records are unchanged.
+There are 7,692 direct selections, 288 shared and 120 unassigned.
+
+### Remove recorded lead-in before the envelope starts on 223
+
+The initial 165 ms average of ten dry strikes at velocity 112
+contains nearly silent lead-in. Use `tools/pad_source.py` with
+the first extracted digest, nine additional `--average-with`
+digests, `--anchor-ms 165 --rate 43403 --gain-db 10.542435217973761
+--trim-preroll`. The gain is the velocity 80 calibration plus
+20 log10(80/112). Retain the existing plan gain. Capture and host
+output remain at 44,100 Hz.
+
+Find the first frame exceeding 0.001 of the peak magnitude on either
+channel. Start at the last exact common zero before that frame.
+The first active frame is 239 and the cut is at 232, removing
+5.35 ms from the front. Gz now has 6,929 frames and zero endpoints.
+The CLI reproduced the fitted WAV byte for byte with SHA-256
+`54d50010e17f33260ab656db156f63137c2351d369219baa9e01dbd7d1be5564`.
+
+Only Gz changes from the first image in #484. Retain the existing
+30,000 Hz Hj record for 253. All 8,100 grid entries are unchanged.
+Repacking yields the same final image with 5,726 bytes free and
+SHA-256 `e734a51b07b8be372bd6a086f7aa185e3af6e2078abd06dda8a7616efecdbce8`.
