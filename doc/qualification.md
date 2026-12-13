@@ -9974,6 +9974,22 @@ images. Verify the ROM and executable hashes in the run log
 before comparing. The SPORT trace alone cannot identify the
 input ROM.
 
+For direct WAV scoring, use `--wav-out DIRECTORY/audio.wav`
+and save the emulator's combined output to
+`DIRECTORY/emulator.log`. Pass `--native-wav` to
+`stock_replay.py score`. The log supplies the first SPORT0
+cycle, number of words, PCM frame count, clipped sample
+count and reached cycle. Scoring checks all five against
+the prepared run and the WAV header. The MIDI schedule and
+the comparison metrics use the same paths as trace scoring.
+
+On the program 32 bass probe and the nine-strike Rock01
+holdout, the direct WAV and decoded SPORT versions have
+identical file hashes and strike scores. The WAVs use 4.0
+and 8.7 MB respectively. The corresponding SPORT traces
+use 27.3 and 75.2 MB. CPU time is comparable on these two
+sessions, including trace decoding.
+
 Use `stock_replay.py score STOCK DIRECTORY` to compare the
 selected strikes to OCTA-CAPTURE 5/6. Verify original raw
 samples, extracted clips, MIDI selection, period, sensitivities
@@ -15188,6 +15204,11 @@ nine meet the note and dominant-band limits. Four tail
 errors remain, with the largest at key 52, velocity 112
 (8.456 dB). The control passes three strikes. The
 single-threshold adjustment is provisional.
+Program 41 also passes five strikes from nine, compared
+with one for the control. The remaining errors include
+all three velocities at key 43, which is about 1.06 dB
+too loud in the first 50 ms. Key 52 at velocity 48 has
+a 1.140 dB release error.
 
 ### Rock01 percussion and factory EQ
 
@@ -15343,6 +15364,40 @@ and extends `LR` and `JD` farther. The alignment uses
 the band shared by the source and packed PCM. The four
 joined records end at zero, with the same standard
 selection grid as the first trial.
+
+Record four independent stock strikes on the amended
+pads. Drum pad 12 and percussion pads 7 and 10 pass on
+`646eca45`, with maximum tail errors of 0.663, 0.391
+and 0.678 dB respectively. The control passes zero of
+four. The drum pad 11 recording still has measurable
+right-channel energy in the block ending at 4,150 ms.
+The original PCM in this trial ends near 3,910 ms.
+Encode the longer hardware source, preserving stereo, at
+14,400 Hz for 4,445 ms. The new `Ll` record in `282bd11c`
+ends at a zero crossing and passes that strike with a
+0.362 dB maximum tail error. Keep the extended-velocity
+and independent gate checks separate from that trial.
+
+### Rock01 remaining pad tails
+
+Record the eight remaining target strikes first with
+reverb off and then with all master effects bypassed.
+One strike passes with reverb off and six pass with all
+master effects off. Percussion pad 10 exceeds the tail
+limit at both velocities even in the dry run.
+
+Record 21 high-sensitivity dry strikes for seven
+index/velocity combinations. All are usable at 44.1 kHz
+and 512 frames. In `9a397b4a`, extend `IL`, `OQ` and `OR`
+at their existing rates. Fit longer samples for `LT` and
+`N2` at 12,100 Hz and 15,100 Hz to fit the ROM window.
+The five edits add 748 bytes in total. They end at zero
+and all 8,100 standard selections compare exactly. Keep
+`Fv` and `Gg` while their new dry captures are investigated.
+The first independent stock replay passes four of five
+strikes. Drum pad 10 at velocity 112 still has a 1.148 dB
+tail error near 2,750 ms. The other four tail errors are
+at most 0.227 dB.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 

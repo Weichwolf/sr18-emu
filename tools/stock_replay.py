@@ -6,6 +6,7 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import re
 import wave
 
 import numpy as np
@@ -252,8 +253,28 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
     return result
 
 
-def score(path, takes, directory, stop, *, spectrum=False, pairs=None, audible_transients=False):
-    render = read(directory / "render.json")
+def native_wav_receipt(directory, stop):
+    """Read the emulator's SPORT0 counts for a completed direct WAV render."""
+    output = (directory / "emulator.log").read_text()
+    reports = re.findall(r"^WAV render: first SPORT0 word cycle (\d+); words (\d+); frames (\d+); "
+                         r"clipped samples (\d+)$", output, re.MULTILINE)
+    stops = re.findall(r"^Reached cycle (\d+) at 0x[\da-f]+$", output, re.MULTILINE)
+    if len(reports) != 1 or len(stops) != 1 or int(stops[0]) < stop:
+        raise ValueError("incomplete or ambiguous direct WAV render")
+    first, words, frames, clipped = map(int, reports[0])
+    native, unpaired = divmod(words, 2)
+    if (first != FIRST_WORD or unpaired or clipped or native != (stop - first + FRAME_CYCLES - 1) // FRAME_CYCLES
+            or frames <= 0 or abs(frames * CORE_RATE - native * FRAME_CYCLES * RATE) >= CORE_RATE):
+        raise ValueError("inconsistent direct WAV render counts")
+    return dict(core_rate_hz=CORE_RATE, sample_rate_hz=RATE, first_word_cycle=first,
+                native_frame_cycles=FRAME_CYCLES, native_frames=native, unpaired_final_words=unpaired,
+                clipped_samples=clipped, resampler="best", frames=frames, gain_db=0, swap_channels=False,
+                invert=False, wav_sha256=file_hash(directory / "audio.wav"))
+
+
+def score(path, takes, directory, stop, *, spectrum=False, pairs=None, audible_transients=False,
+          native_wav=False):
+    render = native_wav_receipt(directory, stop) if native_wav else read(directory / "render.json")
     wav = directory / "audio.wav"
     expected = dict(core_rate_hz=CORE_RATE, sample_rate_hz=RATE, first_word_cycle=FIRST_WORD,
                     native_frame_cycles=FRAME_CYCLES, unpaired_final_words=0, clipped_samples=0,
@@ -340,6 +361,8 @@ def main():
     parser.add_argument("--sessions", nargs="+", help="Replay selected complete capture directories by name")
     parser.add_argument("--audible-transients", action="store_true",
                         help="Use audible spectral windows for short strikes and retain the fixed-window score")
+    parser.add_argument("--native-wav", action="store_true",
+                        help="Score --wav-out audio.wav using the rendering log in emulator.log")
     parser.add_argument("--rom", type=Path, help="Save or verify ROM and stop cycle in cases.json")
     args = parser.parse_args()
     if args.sessions and not args.rom:
@@ -366,7 +389,8 @@ def main():
         else:
             if events.read_text() != wire:
                 raise ValueError(f"changed firmware MIDI sequence in {directory}")
-            rows.extend(score(path, takes, directory, stop, audible_transients=args.audible_transients))
+            rows.extend(score(path, takes, directory, stop, audible_transients=args.audible_transients,
+                              native_wav=args.native_wav))
     if args.mode == "score":
         report = dict(**summarize(rows), prior_program=args.prior_program, rows=rows)
         if args.audible_transients:

@@ -199,8 +199,15 @@ std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std
   options.sport_output = wav->input();
   auto result = sr18::run_application(loader, options);
   const auto status = wav->finish();
-  if (result && requested_stop(result->stop) && !status) {
-    return std::unexpected(std::format("{} ({})", status.error(), wav_path));
+  if (result && requested_stop(result->stop)) {
+    if (!status) { return std::unexpected(std::format("{} ({})", status.error(), wav_path)); }
+    const auto stats = wav->stats();
+    std::cerr << std::format(
+        "WAV render: first SPORT0 word cycle {}; words {}; frames {}; clipped samples {}\n",
+        stats.first_word_cycle,
+        stats.sport_words,
+        stats.frames,
+        stats.clipped_samples);
   }
   return result;
 #else

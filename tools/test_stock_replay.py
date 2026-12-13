@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
 
 from stock_replay import (BYTE_CYCLES, CORE_RATE, FIELDS, FIRST_WORD, FRAME_CYCLES, GAIN, PRE_ROLL,
-                          RATE, VELOCITIES, attack_spectrum, grouped, schedule, screen, screen_gate_settings,
-                          schedules, summarize, targets)
+                          RATE, VELOCITIES, attack_spectrum, grouped, native_wav_receipt, schedule, screen,
+                          screen_gate_settings, schedules, summarize, targets)
 
 
 def pcm(signal):
@@ -16,6 +17,30 @@ def pcm(signal):
 
 
 class StockReplayTest(unittest.TestCase):
+    def test_direct_wav_rejects_incomplete_cadence_and_clipping(self):
+        native_frames = 15625
+        stop = FIRST_WORD + (native_frames - 1) * FRAME_CYCLES + 6912
+        ending = f"Reached cycle {stop} at 0xffa00000\n"
+        valid = (f"WAV render: first SPORT0 word cycle {FIRST_WORD}; words 31250; "
+                 "frames 15876; clipped samples 0\n")
+        with TemporaryDirectory() as temp:
+            case = Path(temp)
+            (case / "audio.wav").write_bytes(b"PCM fixture")
+            log = case / "emulator.log"
+            log.write_text(valid + ending)
+            report = native_wav_receipt(case, stop)
+            self.assertEqual(report["native_frames"], native_frames)
+            self.assertEqual(report["frames"], 15876)
+            for bad in (valid, ending, valid + valid + ending,
+                        valid.replace("31250", "31249") + ending,
+                        valid.replace("15876", "15875") + ending,
+                        valid.replace("samples 0", "samples 1") + ending,
+                        valid.replace(str(FIRST_WORD), str(FIRST_WORD + 1)) + ending,
+                        valid + ending.replace(str(stop), str(stop - 1))):
+                log.write_text(bad)
+                with self.assertRaises(ValueError):
+                    native_wav_receipt(case, stop)
+
     def test_subset_uses_whole_stock_sessions(self):
         first = Path("stock/a/extracted/manifest.json")
         second = Path("stock/b/extracted/manifest.json")
