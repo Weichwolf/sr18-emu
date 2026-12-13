@@ -7265,3 +7265,50 @@ Only Gz changes from the first image in #484. Retain the existing
 30,000 Hz Hj record for 253. All 8,100 grid entries are unchanged.
 Repacking yields the same final image with 5,726 bytes free and
 SHA-256 `e734a51b07b8be372bd6a086f7aa185e3af6e2078abd06dda8a7616efecdbce8`.
+
+### Bracketing filters for three longer drum voices (#486)
+
+At velocity 112, reload the original kit with effects bypassed.
+Probe filter codes 35, 45, 55, 65, 75, 85, 95 and 99. Measure the
+signed change in attack gain relative to the factory strike using
+fractional alignment. The single-velocity report now includes
+`suggested_filter_codes`. Interpolate the zero crossing between
+neighboring measurements and include one code on either side of
+the rounded estimate. Withhold the suggestion for a missing,
+nonmonotonic or saturated response, or a bracket already one code
+wide. These suggestions only choose the next recording.
+
+Use a 900 ms gate and windows of 2,000 ms for kit 12 and 2,800 ms
+for 00 and 98. Reload each program and compare all three proposed
+settings against the original at velocities 48, 80 and 112. With
+ten 10 ms windows, the largest matching RMS error is below 0.015 dB
+and the smallest adjacent error exceeds 0.106 dB.
+
+| Kit | Drum pad | Index | Gain at 65 / 75 (dB) | Filter | Level | Pan | Tune |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 00 | 12 | 377 | −1.01 / +0.21 | 73 | 89 | 59 | +1 |
+| 12 | 6 | 247 | −0.86 / +0.73 | 70 | 95 | 42 | −2 |
+| 98 | 4 | 462 | −1.35 / +0.50 | 72 | 92 | 23 | 0 |
+
+Combine the original 112 substitutions in #482 with independent
+48 and 80 pairs. All nine attack correlations exceed 0.9995 and
+absolute gain differences stay below 0.012 dB. Use the level and pan
+measurements from #482 with attack 0 and working decay 99. The
+image `01f794568380e6fd2f1713f48911b77caca05eca68b511f551b521458b71364c`
+retains the sample records from #484. Only these nine grid entries
+change, leaving 7,701 direct, 288 shared and 111 unassigned.
+
+In program 12 also measure drum pads 4 and 5 with the same coarse
+codes, a 900 ms gate and 1,650 ms window. For pad 4 test 65–67
+and select 66. For pad 5 test 71–73 and select 72. Maximum matching
+error is below 0.014 dB and every adjacent error exceeds 0.166 dB.
+Set pad 4 to 224 at tune −2 and pad 5 to 252 at tune −4. Both
+use level 95, pan 42, attack 0 and working decay 99.
+
+Final local image
+`187b391b2e20ab0b7c30f3183de4372027bcef54b53261a69d30c4f79a4bd297`
+has 7,707 direct, 288 shared and 105 unassigned grid entries.
+Check all 8,100 targets against #484. Only the 15 selections above
+change. All packed sample records remain byte-identical. See the
+[hardware comparisons](qualification.md#searching-the-dry-archive-and-testing-kit-12-486)
+for unresolved tails on 377 and 462.

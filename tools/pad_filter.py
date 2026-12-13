@@ -4,6 +4,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import wave
 
@@ -66,6 +67,28 @@ def plan(program, layer, pad, codes, velocities=(48, 80), window_ms=3350, *, bas
 
 def matches(score):
     return score["attack"] >= .995 and score["rms_error_db"] is not None and score["rms_error_db"] < .03
+
+
+def suggest_filter_codes(gains):
+    """Bracket the factory attack gain in a single coarse sweep for a follow-up recording."""
+    points = sorted(gains.items())
+    if any(gain is None or not math.isfinite(gain) for _, gain in points):
+        return []
+    # Leave room for measurement noise on either side of zero. A plateau
+    # at the open filter cannot distinguish the underlying factory codes.
+    if sum(abs(gain) < .03 for _, gain in points) > 1:
+        return []
+    if any(lo >= hi for (_, lo), (_, hi) in zip(points, points[1:])):
+        return []
+    bracket = next(((a, b, lo, hi) for (a, lo), (b, hi) in zip(points, points[1:])
+                    if lo <= 0 < hi), None)
+    if bracket is None:
+        return []
+    a, b, lo, hi = bracket
+    if hi - lo < .06 or b - a <= 1:
+        return []
+    estimate = round(a - lo * (b - a) / (hi - lo))
+    return list(range(max(0, estimate - 1), min(100, estimate + 2)))
 
 
 def select_filter(scores):
@@ -146,6 +169,9 @@ def analyze(folder, events, meta, *, short=False):
     if field == "46":
         result["compatible_depths"] = sorted(depths)
         result["selected_filter"] = select_filter(scores)
+        if len(clips) == 1:
+            result["suggested_filter_codes"] = suggest_filter_codes(
+                {row["code"]: row["factory"]["attack_gain_db"] for row in scores})
     else:
         result["parameter"] = "attack" if field == "43" else "decay"
         if field == "44":

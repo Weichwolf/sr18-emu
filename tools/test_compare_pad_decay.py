@@ -50,7 +50,9 @@ class DecayTest(unittest.TestCase):
         score = compare(original, shifted, short=True)
         self.assertGreaterEqual(score["bins"], 4)
         self.assertLess(score["rms_error_db"], 0.01)
-        self.assertGreater(compare(original, shifted * 0.9, short=True)["rms_error_db"], 0.9)
+        quieter = compare(original, shifted * 0.9, short=True)
+        self.assertGreater(quieter["rms_error_db"], 0.9)
+        self.assertAlmostEqual(quieter["attack_gain_db"], 20 * np.log10(.9), places=2)
 
     def test_long_stereo_comparison(self):
         import numpy as np

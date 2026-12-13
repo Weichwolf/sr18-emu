@@ -7,6 +7,17 @@ import unittest
 
 @unittest.skipUnless(find_spec("numpy"), "NumPy is required for filter comparisons")
 class PadFilterTest(unittest.TestCase):
+    def test_coarse_sweep_suggests_neighbors_only_for_a_clear_bracket(self):
+        from pad_filter import suggest_filter_codes
+
+        self.assertEqual(suggest_filter_codes({75: .73, 65: -.86, 85: 1.83}), [69, 70, 71])
+        self.assertEqual(suggest_filter_codes({65: -1.01, 75: .21}), [72, 73, 74])
+        for gains in ({}, {65: .1, 75: .2}, {65: -.1, 75: None}, {65: -.1, 75: float("nan")},
+                      {65: -.01, 75: .02, 85: .025}, {65: -.2, 75: .1, 85: -.1},
+                      {65: -.1, 66: .1}, {65: -.04, 75: .01}):
+            with self.subTest(gains=gains):
+                self.assertEqual(suggest_filter_codes(gains), [])
+
     def test_filter_requires_distinct_adjacent_codes_at_each_velocity(self):
         from pad_filter import select_filter
 
