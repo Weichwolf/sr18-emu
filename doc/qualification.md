@@ -9292,3 +9292,57 @@ complete. The 138 distinct hardware strikes including development
 captures have zero XRuns or lost MIDI at 44.1 kHz and 512 frames.
 JACK returned to 64 frames with four routes and input sensitivities
 28/28. This offline comparison leaves LIVE and full-kit audio open.
+
+### Single-candidate substitutions across six programs (#498)
+
+Screen the dry factory attacks against indexed sounds 1–583.
+Align the MIDI-relative windows for the capture period, rank
+all indices, refine the first 15 with fractional alignment and
+keep candidates above 0.90 correlation in any available standard
+velocity. Use this screen only to propose an index. A matching
+replacement cannot prove that every other sound is distinct.
+
+Run `pad_index_probe.py corroborate --shared-onset` on the nine
+manifests from the following three groups at 48, 80 and 112.
+For each pair, play the factory pad, replace just its index and
+play again with effects bypassed. Require verified MIDI schedules,
+matching preamps, distinct strike hashes across the entire set,
+one proposed index per pad and all three velocities. Every pair
+must meet the 0.995 correlation and 0.05 dB absolute gain limits.
+
+| Program | Pad | Index | Gate/window ms | Min correlation | Max absolute dB |
+| --- | --- | ---: | --- | ---: | ---: |
+| 14 | drum 5 | 182 | 550/1500 | 0.99981 | 0.00104 |
+| 40 | percussion 5 | 511 | 550/1500 | 0.99984 | 0.00342 |
+| 14 | drum 11 | 389 | 1550/3100 | 0.99906 | 0.01795 |
+| 40 | drum 11 | 391 | 1550/3100 | 0.99983 | 0.00388 |
+| 63 | drum 11 | 391 | 1550/3100 | 0.99761 | 0.05074 |
+| 52 | drum 11 | 389 | 2750/4600 | 0.99689 | 0.04752 |
+| 69 | drum 6 | 192 | 2750/4600 | 0.99963 | 0.00205 |
+| 83 | drum 8 | 539 | 2750/4600 | 0.99930 | 0.01762 |
+
+Leave program 63 unresolved. At 48 the gain change exceeds
+the limit even though the waveform matches. In development
+renders of program 40 the original 416 ms stereo source for
+391 ends before the hardware signal. At velocity 112 the
+1,150 ms window still measures −78.75 and −77.34 dBFS.
+
+Test the [repacked sources](sound-rom.md#stereo-tail-for-sound-391-and-shared-source-for-355-498)
+with the same timing groups for the seven new assignments.
+Include drum pad 12 in 06 and 69 and percussion pad 5 in 37
+with 650 ms gates and 3,500 ms windows. After the first
+27-strike comparison exposed the short 355 tail in program 69,
+exclude all 27 strikes from the final comparison. Check 30 fresh
+bypass strikes against offline firmware 1.02 with the calibrated
+board polarity and gain. With both ±6 and ±10 ms alignment,
+all 30 pass the three level limits. Maximum note RMS, tail and
+dominant octave errors are 0.27308, 0.95737 and 1.07577 dB.
+The largest tail error is close to the 1 dB limit. The first
+window correlation drops to 0.72641 on sound 389 in program
+52. Waveform fidelity needs further work even where levels pass.
+
+The 28 capture runs contain 183 distinct usable strikes, with
+zero XRuns and zero lost MIDI events at 44.1 kHz and 512 frames.
+All 30 final strikes have complete tails. JACK returned to 64
+frames with four routes and both input sensitivities at 28.
+These measurements leave LIVE and full factory-kit audio open.

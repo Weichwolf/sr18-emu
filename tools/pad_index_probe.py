@@ -259,6 +259,37 @@ def corroborate_index(candidates, probes):
     return None
 
 
+def corroborate_runs(paths, *, shared_onset=False):
+    """Check repeatability of one proposed index per pad. Does not exclude rivals."""
+    groups = defaultdict(list)
+    seen = set()
+    for path in paths:
+        manifest = verified_probe(path)
+        if not groups:
+            preamp = manifest["preamp"]
+        elif manifest["preamp"] != preamp:
+            raise ValueError("different substitution preamps")
+        for probe in paired_scores(path, manifest, shared_onset=shared_onset):
+            for field in ("original_sha256", "edited_sha256"):
+                digest = probe[field]
+                if digest in seen:
+                    raise ValueError("reused strike across comparisons")
+                seen.add(digest)
+            groups[probe["program"], probe["layer"], probe["pad"]].append(probe)
+    if not groups:
+        raise ValueError("empty substitution set")
+    results = []
+    for (program, layer, pad), probes in sorted(groups.items()):
+        candidates = {p["index"] for p in probes}
+        if len(candidates) != 1:
+            raise ValueError("multiple substitutions for a pad, use resolve-grid for rivals")
+        if {p["velocity"] for p in probes} != set(VELOCITIES):
+            raise ValueError(f"expected velocities 48, 80 and 112 for {program} {layer} {pad}")
+        results.append(dict(program=program, layer=layer, pad=pad,
+                            index=corroborate_index(candidates, probes), probes=probes))
+    return results
+
+
 def gain_winner(probes, repeat_attack, repeat_gain_db):
     """Separate two correlated attacks when only one preserves the factory gain."""
     if len(probes) != 2 or len({p["index"] for p in probes}) != 2:
@@ -423,6 +454,9 @@ def main():
     check.add_argument("--shared-onset", action="store_true",
                        help="Place both attack windows at the earlier MIDI-relative crossing in each pair")
     check.add_argument("--dry", type=Path, help="Compare both strikes against repeated indexed dry recordings")
+    single = commands.add_parser("corroborate", help="Check one proposed sound per pad at all standard velocities")
+    single.add_argument("manifests", type=Path, nargs="+")
+    single.add_argument("--shared-onset", action="store_true", help="Use the earlier onset for each pair")
     resolve = commands.add_parser("resolve-gain", help="Compare two candidate indices on the same factory pads")
     resolve.add_argument("first", type=Path)
     resolve.add_argument("second", type=Path)
@@ -433,7 +467,10 @@ def main():
                       help="All rival substitutions for one velocity. Repeat for 48, 80, 112 and any extra velocities.")
     args = parser.parse_args()
     try:
-        if args.command == "resolve-grid":
+        if args.command == "corroborate":
+            print(json.dumps(corroborate_runs(args.manifests, shared_onset=args.shared_onset),
+                             indent=2, allow_nan=False))
+        elif args.command == "resolve-grid":
             print(json.dumps(resolve_grid(args.runs), indent=2, allow_nan=False))
         elif args.command == "resolve-attacks":
             print(json.dumps(resolve_attacks(args.manifests), indent=2, allow_nan=False))

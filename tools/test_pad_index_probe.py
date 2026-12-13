@@ -185,7 +185,7 @@ class PadIndexTest(unittest.TestCase):
             failed, = compare(record(root / "unchanged", *probe, [412, 412]), reference)
             self.assertIsNone(failed["identified_index"])
 
-            from pad_index_probe import resolve_attacks, resolve_gain, resolve_grid
+            from pad_index_probe import corroborate_runs, resolve_attacks, resolve_gain, resolve_grid
 
             rival = plan({(11, "percussion", 6): 412}, 127)
             first = record(root / "first", *probe, [412, 412])
@@ -213,6 +213,15 @@ class PadIndexTest(unittest.TestCase):
                                         marker=v * 10 + index, scale=2 if index == 412 and v == 80 else 1))
                 groups.append(paths)
             self.assertEqual(resolve_grid(groups)[0]["index"], 424)
+            consistent, changed_gain = zip(*groups)
+            self.assertEqual(corroborate_runs(consistent, shared_onset=True)[0]["index"], 424)
+            self.assertIsNone(corroborate_runs(changed_gain)[0]["index"])
+            with self.assertRaisesRegex(ValueError, "velocities"):
+                corroborate_runs(consistent[:-1])
+            with self.assertRaisesRegex(ValueError, "reused strike"):
+                corroborate_runs(consistent + consistent[:1])
+            with self.assertRaisesRegex(ValueError, "multiple substitutions"):
+                corroborate_runs(consistent + changed_gain)
             with self.assertRaisesRegex(ValueError, "reused strike"):
                 resolve_grid(groups + groups[:1])
             with self.assertRaisesRegex(ValueError, "different substitutions"):
