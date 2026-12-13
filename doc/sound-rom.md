@@ -6912,3 +6912,50 @@ Local image `c308984e0b9c737df32141efa763e21fc8f3f57e1832e202c1f770e494e38b66`
 retains every packed sample record from `e06f5f4d`. Only the 27 targets
 for these nine pads change in the coverage grid. There are 7,638 direct
 and 288 shared selections, with 174 targets still open across 58 pads.
+
+### Short drum filter sweeps
+
+Five pads with a repeatable sound index changed gain substantially
+when property 46 was set to 99. Probe 0, 15, 30, 45, 60, 75, 90 and
+99 at velocity 112 to locate the factory setting by gain. Code 0
+had no detectable attack on any of the five pads. Use these coarse
+runs only for choosing the next three codes.
+
+Reload the kit with effects bypassed. Record the factory value and
+three adjacent settings at velocities 48, 80 and 112, with a 900 ms
+gate and 1,650 ms window. For example, after recording the plan for
+program 27, compare the 12 strikes as follows.
+
+```sh
+python3 tools/pad_filter.py compare "$folder" 27 4 72 73 74 \
+    --velocity 48 --velocity 80 --velocity 112 --window-ms 1650 --short
+```
+
+For this pad the default 50 ms windows give only two active channel
+measurements at velocity 48. The minimum is four. The short mode
+uses fractional alignment and ten 10 ms windows, keeping the same
+activity threshold, correlation floor of 0.995 and RMS error limit
+of 0.03 dB. Require one common match across all three velocities.
+Store the measured code as `controls.filter_frequency` in the input
+to `assign_factory_pads.extend`. An omitted filter still defaults to 99.
+
+| Program | Drum pad | Index | Level | Pan | Tune | Filter |
+| --- | --- | --- | --- | --- | --- | --- |
+| 27 | 4 | 227 | 87 | 23 | 0 | 73 |
+| 28 | 4 | 227 | 70 | 23 | 1 | 72 |
+| 29 | 10 | 226 | 99 | 50 | 0 | 56 |
+| 30 | 4 | 226 | 74 | 23 | 0 | 73 |
+| 86 | 4 | 227 | 89 | 23 | 0 | 40 |
+
+Across the 60 independent fine sweep strikes, the largest matching
+error was 0.00638 dB and all adjacent errors were at least 0.18729 dB.
+Use the paired gain indices above, level and pan from
+a temporary change to 72 and center, and the working envelope of
+attack 0 and decay 99. The sweeps identify the frequency setting
+on the hardware. They do not independently establish the velocity
+depth or the envelope bytes.
+
+Image `12509f929b77fc0581084d49c15897fd21ee78e578fb4cb79f5cce2ee1b4ae5d`
+retains every packed sample record from `c308984e`. The only coverage
+changes are these 15 selections. Of 8,100 targets, 7,653 are direct,
+288 share PCM and 159 remain open across 53 pads.

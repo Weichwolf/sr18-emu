@@ -8549,3 +8549,30 @@ channels and the firmware tail is −79.9 dBFS. Keep all three
 failures open. The index comparisons establish which candidate
 preserves the factory gain. They cannot establish fidelity of the
 reconstructed PCM or qualify stock processing and live timing.
+
+### Five filtered drum pads
+
+Freeze `12509f92` after the short filter sweeps. Record the five
+factory drum pads again at velocities 48, 80 and 112 with effects
+bypassed. All 15 WAVs are distinct and disjoint from the source
+samples, substitution runs, control diagnostics and filter sweeps.
+At 44.1 kHz and 512 frames all strikes have complete tails, with
+zero clipping, XRuns and MIDI drops. Firmware renders have no
+clipping or unpaired words. JACK reported memory locking warnings.
+After capture, verify 44.1 kHz at 64 frames, four routes and 28/28
+preamp settings.
+
+All 15 note RMS and dominant octave errors are within 0.236 and
+0.744 dB respectively. All nine strikes on index 227 also pass the
+tail limit. All six on index 226 exceed it at 100–150 ms. Widening
+the alignment search from ±6 to ±10 ms leaves the results unchanged.
+
+| Program | Drum pad | Excess tail at 48 | At 80 | At 112 |
+| --- | --- | --- | --- | --- |
+| 29 | 10 | 7.927 dB | 3.459 dB | 3.503 dB |
+| 30 | 4 | 7.905 dB | 3.321 dB | 3.501 dB |
+
+Program 29 pad 6 also had excess tail on this index in the preceding
+comparison. Check the shared source and its velocity layers before
+changing individual kit controls. Retain the failures for regression
+and use fresh strikes for any subsequent acceptance decision.

@@ -80,14 +80,16 @@ def extend(plan, candidates):
             raise ValueError(f"already edited program {program} slot {slot}")
         controls = row["controls"]
         if (not isinstance(controls, dict) or not {"level", "pan", "tune"} <= controls.keys()
-                or controls.keys() - {"level", "pan", "tune", "decay"}
+                or controls.keys() - {"level", "pan", "tune", "decay", "filter_frequency"}
                 or any(type(v) is not int for v in controls.values())
                 or not 1 <= controls["level"] <= 99 or not 0 <= controls["pan"] <= 100
-                or not -12 <= controls["tune"] <= 12 or not 0 <= controls.get("decay", 99) <= 99):
+                or not -12 <= controls["tune"] <= 12 or not 0 <= controls.get("decay", 99) <= 99
+                or not 0 <= controls.get("filter_frequency", 99) <= 99):
             raise ValueError("invalid bypass controls")
         edits.append(dict(slot=slot, multisample_name=voices[index]["name"], level=controls["level"],
                           pan=controls["pan"], tune=controls["tune"], decay=controls.get("decay", 99),
-                          attack=0, filter_frequency=99, output=0, mix_eq=0, effect_send=0))
+                          attack=0, filter_frequency=controls.get("filter_frequency", 99),
+                          output=0, mix_eq=0, effect_send=0))
     return result
 
 
