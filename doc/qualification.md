@@ -13675,6 +13675,24 @@ records and assignments of the other pads. The combined 32 MiB
 image requires a lower stored rate for LN. Recheck both gate
 lengths against the same hardware receipts in the combined image.
 
+For pad 5, undo the two-semitone kit transposition before
+comparing index 264 to its indexed dry take. The attacks
+correlate above 0.9999. Extend the 5,200 Hz record to 5,447
+frames with 4,064 packed frames unchanged. Remove the measured
+low-frequency drift from the added decay before choosing the
+ending zero crossing. Give index 264 a separate record so the
+existing low-velocity index 292 assignments retain their PCM.
+With the longer record the short and held gate tail errors
+drop from 5.746 and 5.728 dB to 0.059 and 0.095 dB, with
+note and band errors below 0.014 dB.
+
+Two combined trials fit the 32 MiB ROM. `9ce56e64` stores LN
+at 26,000 Hz and leaves 1,800 bytes free with the separate 264
+record. `03249756` stores LN at 29,200 Hz and leaves 778 bytes
+free by sharing the longer I8 between 264 and 292. The second
+trial also requires independent comparisons at the affected
+lower velocities of index 292.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
