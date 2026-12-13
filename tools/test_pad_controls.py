@@ -84,7 +84,11 @@ class ControlTest(unittest.TestCase):
             extract(folder)
             with patch("fit_kit_levels.level_table", return_value=[i * i for i in range(100)]):
                 result = analyze(folder, folder / "events.txt", events, meta)
+                shared = analyze(folder, folder / "events.txt", events, meta, shared_onset=True)
             self.assertEqual(result["mix"]["candidates"], [dict(level=72, pan=50)])
+            self.assertEqual(shared["mix"]["candidates"], result["mix"]["candidates"])
+            for row in [shared["mix"], *shared["changes"]]:
+                self.assertEqual(row["window_onset"], min(row["detected_onsets"]))
             for row, gain in zip(result["changes"], [-6.0206, 0, 6.0206, 0], strict=True):
                 self.assertAlmostEqual(row["gain_db"], gain, places=3)
                 self.assertIsNone(row["second"])

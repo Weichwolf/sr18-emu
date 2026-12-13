@@ -9143,3 +9143,95 @@ report zero XRuns and dropped MIDI events. After each session,
 verify 64 frames, four routes and sensitivities 28/28. These
 offline level comparisons leave live timing and stock effects
 open.
+
+### Comparing quiet strikes on percussion pad 11 (#494)
+
+Test sound 422 against the original assignments in programs
+19, 32, 34, 52, 93, 94 and 96. Use the same-kit substitution
+schedule at 112, 80 and 48, with effects bypassed, 450 ms gates
+and 1,350 ms windows. Aligning to each strike's own threshold
+crossing first gives four failures in 21 pairs. The crossings
+differ by more than the ±6 ms alignment range.
+
+| Program | Velocity | Factory crossing | Edited crossing | Independent correlation | Shared correlation |
+| --- | --- | --- | --- | --- | --- |
+| 32 | 80 | 2,684 | 2,288 | 0.09216 | 0.99979 |
+| 94 | 80 | 2,596 | 2,244 | 0.08729 | 0.99968 |
+| 32 | 48 | 2,420 | 2,860 | 0.08278 | 0.99982 |
+| 96 | 48 | 2,332 | 2,640 | 0.11662 | 0.99962 |
+
+Crossings are frames from the start of each extracted strike,
+including 441 frames of pre-roll. For pairs in one recording,
+`tools/pad_index_probe.py compare MANIFEST --shared-onset` starts
+both 60 ms attack windows at the earlier crossing relative to
+the scheduled note. Require both crossings to fall within the first
+window even after allowing for the alignment margin. Preserve both
+detections and the common start in the result. Compare on the
+same ±6 ms, 1/16-frame grid. Keep independent onset detection
+for the separate indexed dry references.
+
+Across all 21 pairs, the minimum attack correlation exceeds
+0.9994 and the largest absolute gain change is below 0.005 dB.
+The four cases above each align within two frames on the shared
+grid. This test compares recorded waveforms. Retain the original
+timing evidence for onset and live qualification.
+
+For programs 65, 71 and 72, record nine additional dry strikes
+at tune 0 with a 750 ms gate and 1,850 ms window. An initial
+threshold-based search misses the leader for 65 at 112 and
+cannot locate an attack on one archived reference at 48. Repeat
+the full search using the same fixed time origin for all three
+programs. Compare each strike against all 583 drum and percussion
+IDs at the same velocity. Set the center of the alignment margin
+to frame 2,156 in a 512-frame extraction, just ahead of the
+observed 2,244-frame crossings. For archived references advance
+the position by three times the excess JACK period over 512
+as in #486. Use the full fractional grid for every candidate.
+
+Sound 422 leads all nine searches. The minimum first-window
+correlation is 0.99865 and the strongest runner-up reaches only
+0.11208. Use these as candidate rankings. Collect separate
+substitution pairs with the same schedule as the first seven
+programs to check identity on the device.
+All nine additional substitution pairs pass with shared windows.
+The lowest attack correlation is 0.99782 on program 65 at 48,
+where the threshold crossings are 1,408 frames apart but the
+best shared-grid shift is only 18.25 frames. Gain changes stay
+below 0.018 dB in magnitude.
+
+Use `tools/pad_controls.py --analyze LOADER --shared-onset` on
+the six-strike sequences from #492. Compute a separate shared
+start for each adjacent pair. This keeps the normalized mix fit
+and each later control comparison independent of the other
+edits. For 94 and 96 the first tune-0 probes correlate below
+0.11 after the pitch change. Rank a new tune against the indexed
+recordings at 112 and 48 and test each proposed value in a new
+six-strike sequence. Setting +2 on 94 gives 0.99851 correlation
+and setting −4 on 96 gives 0.99951. The level and pan fits from
+the original and repeated sequences agree.
+For 71 and 72 the pitch ranking suggests +2 at all three
+velocities. Setting tune 0 on the centered strikes gives attack
+correlations 0.09937 and 0.10020. The new +2 sequences give
+0.99865 and 0.99866, with the same level and pan fits as before.
+
+Freeze the ten assignments and record two independent groups
+of 15 strikes at 48, 80 and 112. Use 650 ms gates and 1,650 ms
+windows. Compare with firmware 1.02, effects bypassed and board
+calibration of inverted polarity and +12 dB. Use independently
+detected onsets for hardware and emulator playback.
+All 30 cases meet the three offline level limits at both ±6
+and ±10 ms search ranges. Maximum errors are 0.383 dB for note
+RMS, 0.558 dB for the tail and 0.817 dB for dominant octave
+levels. Waveform similarity is lower on the transposed strikes.
+Minimum first-window correlation is 0.92433 on 72 at +2 versus
+0.98906 across the six programs at tune 0. The level checks
+alone cannot establish phase or timing equivalence.
+
+The four sessions yield 183 distinct strike hashes across 60
+substitution strikes, nine dry observations, 84 cumulative control
+strikes and 30 independent comparisons. Record at 44,100 Hz and
+512 frames on inputs 5/6 at sensitivity 28. JACK emitted memory
+locking and scheduling warnings. The capture receipts show zero
+XRuns and dropped MIDI events. Verify 64 frames, four routes
+and sensitivities 28/28 after every session. Stock effects and
+live qualification remain open.

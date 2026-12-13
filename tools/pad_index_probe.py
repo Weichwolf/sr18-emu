@@ -197,20 +197,23 @@ def identify_attack(rows, correlations, minimum=0.995):
     return dict(index=winner, references=dict(groups))
 
 
-def compare(path, dry=None):
+def compare(path, dry=None, *, shared_onset=False):
     """Measure paired attacks and report inaudible second windows explicitly."""
-    return paired_scores(path, verified_probe(path), dry)
+    return paired_scores(path, verified_probe(path), dry, shared_onset=shared_onset)
 
 
-def paired_scores(path, manifest, dry=None):
-    from match_preset_audio import ReferenceAudio, load_attack
+def paired_scores(path, manifest, dry=None, *, shared_onset=False):
+    from match_preset_audio import ReferenceAudio, load_attack, paired_attacks
 
     rows = manifest["samples"]
     pools = {}
     results = []
     for original, edited in zip(rows[::2], rows[1::2], strict=True):
-        source, _ = load_attack(path, original)
-        other, _ = load_attack(path, edited)
+        if shared_onset:
+            source, other, onsets = paired_attacks(path, original, edited)
+        else:
+            source, _ = load_attack(path, original)
+            other, _ = load_attack(path, edited)
         # A pitched attack can peak on a different cycle at whole-frame resolution.
         shift, early, late, gain = ReferenceAudio([source]).compare(other, exhaustive=True)
         results.append(dict(program=original["program"], layer=original["layer"], pad=original["pad"],
@@ -218,11 +221,18 @@ def paired_scores(path, manifest, dry=None):
                             original_sha256=original["sha256"], edited_sha256=edited["sha256"],
                             shift_frames=float(shift[0]), attack=float(early[0]), gain_db=float(gain[0]),
                             second=None if math.isnan(late[0]) else float(late[0])))
+        if shared_onset:
+            results[-1]["detected_onsets"] = onsets
+            results[-1]["window_onset"] = min(onsets)
         if dry is not None:
             velocity = original["velocity"]
             if velocity not in pools:
                 pools[velocity] = indexed_attacks(dry, velocity, manifest["preamp"])
             references, pool = pools[velocity]
+            if shared_onset:
+                # The indexed references were recorded in separate sessions.
+                source, _ = load_attack(path, original)
+                other, _ = load_attack(path, edited)
             for label, clip in (("factory", source), ("replacement", other)):
                 scores = pool.compare(clip, fractional=True)[1]
                 results[-1][label] = identify_attack(references, scores)
@@ -351,6 +361,8 @@ def main():
     create.add_argument("--window-ms", type=int, default=1200)
     check = commands.add_parser("compare")
     check.add_argument("manifest", type=Path)
+    check.add_argument("--shared-onset", action="store_true",
+                       help="Place both attack windows at the earlier MIDI-relative crossing in each pair")
     check.add_argument("--dry", type=Path, help="Compare both strikes against repeated indexed dry recordings")
     resolve = commands.add_parser("resolve-gain", help="Compare two candidate indices on the same factory pads")
     resolve.add_argument("first", type=Path)
@@ -364,7 +376,8 @@ def main():
         elif args.command == "resolve-gain":
             print(json.dumps(resolve_gain(args.first, args.second), indent=2, allow_nan=False))
         elif args.command == "compare":
-            print(json.dumps(compare(args.manifest, args.dry), indent=2, allow_nan=False))
+            scores = compare(args.manifest, args.dry, shared_onset=args.shared_onset)
+            print(json.dumps(scores, indent=2, allow_nan=False))
         else:
             if args.attacks:
                 report = json.loads(args.attacks.read_text())

@@ -59,19 +59,29 @@ def strikes(folder, events, meta):
     return path, rows
 
 
-def analyze(folder, firmware, events, meta):
+def analyze(folder, firmware, events, meta, *, shared_onset=False):
     from fit_kit_levels import level_table
     from fit_pad_mix import fit_pair, pan_ratios
-    from match_preset_audio import ReferenceAudio, load_attack
+    from match_preset_audio import ReferenceAudio, load_attack, paired_attacks
 
     path, rows = strikes(folder, events, meta)
-    clips = [load_attack(path, row)[0] for row in rows]
+    clips = [] if shared_onset else [load_attack(path, row)[0] for row in rows]
+
+    def adjacent(index):
+        if shared_onset:
+            x, y, onsets = paired_attacks(path, rows[index - 1], rows[index])
+            return x, y, dict(detected_onsets=onsets, window_onset=min(onsets))
+        return clips[index - 1], clips[index], {}
+
+    factory, centered, timing = adjacent(1)
     ratios = pan_ratios(level_table(firmware.read_bytes()), 72, 50)
-    mix = fit_pair(clips[1], clips[0], ratios, .12, short_attack=True, exhaustive=True)
+    mix = fit_pair(centered, factory, ratios, .12, short_attack=True, exhaustive=True)
+    mix.update(timing)
     changes = []
     for index in range(2, len(rows)):
-        shift, attack, second, gain = ReferenceAudio([clips[index - 1]]).compare(clips[index], exhaustive=True)
-        changes.append(dict(edit=rows[index]["edit"], shift_frames=float(shift[0]),
+        previous, current, timing = adjacent(index)
+        shift, attack, second, gain = ReferenceAudio([previous]).compare(current, exhaustive=True)
+        changes.append(dict(timing, edit=rows[index]["edit"], shift_frames=float(shift[0]),
                             attack=float(attack[0]), gain_db=float(gain[0]),
                             second=float(second[0]) if math.isfinite(second[0]) else None))
     return dict(mix=mix, changes=changes, strikes=[row["sha256"] for row in rows])
@@ -86,13 +96,18 @@ def main():
     parser.add_argument("tune", type=int)
     parser.add_argument("--gate-ms", type=int, default=650)
     parser.add_argument("--window-ms", type=int, default=1600)
+    parser.add_argument("--shared-onset", action="store_true",
+                        help="Compare each adjacent pair from the earlier MIDI-relative crossing.")
     parser.add_argument("--analyze", type=Path, metavar="FIRMWARE",
                         help="Check a completed capture and fit level and pan using the local loader.")
     args = parser.parse_args()
+    if args.shared_onset and not args.analyze:
+        parser.error("--shared-onset requires --analyze")
     try:
         events, meta = plan(args.program, args.layer, args.pad, args.tune, args.gate_ms, args.window_ms)
         if args.analyze:
-            print(json.dumps(analyze(args.folder, args.analyze, events, meta), indent=2, allow_nan=False))
+            result = analyze(args.folder, args.analyze, events, meta, shared_onset=args.shared_onset)
+            print(json.dumps(result, indent=2, allow_nan=False))
         else:
             write_plan(args.folder, events, meta, 10, 0, meta["program_change_channels"])
     except (OSError, ValueError, KeyError) as exc:

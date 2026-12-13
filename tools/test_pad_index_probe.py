@@ -38,6 +38,44 @@ class PadIndexTest(unittest.TestCase):
         self.assertGreater(row["second"], .9999)
         self.assertAlmostEqual(row["gain_db"], 0, places=3)
 
+    @unittest.skipUnless(find_spec("numpy"), "NumPy is required for audio comparisons")
+    def test_shared_onset_keeps_real_midi_relative_delays(self):
+        import numpy as np
+        from match_preset_audio import MissingAttack
+        from pad_index_probe import paired_scores
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            rng = np.random.default_rng(422)
+            noise = rng.integers(-100, 101, size=4000)
+
+            def hit(name, start, precursor=False):
+                pcm = np.zeros((10000, 2, 3), dtype=np.uint8)
+                pcm[start:start + len(noise), :, 2] = noise[:, None].astype(np.uint8)
+                if precursor:
+                    pcm[880:968, :, 2] = 3
+                with wave.open(str(path.parent / name), "wb") as raw:
+                    raw.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                    raw.writeframes(pcm.tobytes())
+                return dict(program=32, layer="percussion", pad=11, velocity=80, file=name,
+                            frames=len(pcm), sha256=file_hash(path.parent / name),
+                            requested_multisample_index=422)
+
+            first = hit("a.wav", 1320, True)
+            second = hit("b.wav", 1320)
+            pair = dict(samples=[first, second])
+            self.assertLess(paired_scores(path, pair)[0]["attack"], .995)
+            row, = paired_scores(path, pair, shared_onset=True)
+            self.assertEqual(row["detected_onsets"], (880, 1320))
+            self.assertEqual(row["window_onset"], 880)
+            self.assertEqual(row["shift_frames"], 0)
+            self.assertGreater(row["attack"], .999)
+            delayed = hit("c.wav", 1760)
+            row, = paired_scores(path, dict(samples=[second, delayed]), shared_onset=True)
+            self.assertLess(row["attack"], .995)
+            with self.assertRaises(MissingAttack):
+                paired_scores(path, dict(samples=[first, hit("d.wav", 4400)]), shared_onset=True)
+
     def test_single_gain_candidate_requires_independent_matching_pairs(self):
         from pad_index_probe import corroborate_index
 
