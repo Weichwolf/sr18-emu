@@ -12883,9 +12883,45 @@ at a mixed dual MAC. It applies the fractional shift and
 accumulator rules separately afterward. The accumulator suite
 and short reference kernels pass. The full Blackfin FFT benchmark
 reproduces all output words. Over two A/B pairs, median host cycles
-per guest instruction fall from 3.677 to 3.431. This measures
-paired products within one instruction. Firmware audio and live
-period timings still need a separate comparison.
+per guest instruction fall from 3.677 to 3.431. The ten-second
+firmware replay reproduces the same SPORT words. In the dense
+Rock01 replay all four runs have identical PCM and guest progress
+over 5,512 periods with zero new AOT compilations.
+
+| Run | Render median (ms) | Render p99 (ms) | Periods above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Control 1 | 1.926 | 3.022 | 5,304 |
+| Dual products 1 | 1.915 | 3.046 | 5,296 |
+| Dual products 2 | 1.924 | 3.113 | 5,310 |
+| Control 2 | 1.907 | 3.058 | 5,314 |
+
+In a separate mixed-MAC benchmark of 16 million iterations, keep
+the same final accumulator values while also vectorizing the
+40-bit accumulator updates. The two repeats use 442–456 million
+host user cycles, compared with 316–321 million for the control
+and 304–305 million for the product-only variant. Keep the
+existing Blackfin MAC lowering. The product-only gain in the FFT
+does not appear in the firmware replay, and vectorizing the
+accumulator updates raises the cost of the mixed-MAC benchmark.
+
+### RAM write notifications on Rock01
+
+A local trial explicitly opts out of mapped-write notifications
+only in ordinary scratchpad and L1 data SRAM. The SDRAM window
+retains notifications. Run two alternating A/B pairs with the
+same RAM order and compare the full PCM and guest progress. The
+5,512 periods match across all four runs with zero new AOT
+compilations, and the ten-second SPORT trace matches the control.
+
+| Run | Render median (ms) | Render p99 (ms) | Periods above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Control 1 | 1.758 | 3.421 | 5,294 |
+| Data RAM opt-out 1 | 1.714 | 2.991 | 5,296 |
+| Data RAM opt-out 2 | 1.708 | 2.793 | 5,295 |
+| Control 2 | 1.779 | 2.792 | 5,292 |
+
+The median improves by about 3%. Repeat the comparison with the
+merged stack optimization before changing the public memory API.
 
 ### Stock Metal check after the decay trial
 
@@ -12893,5 +12929,9 @@ At velocity 80 in kit 46, changing the measured tom decays passes
 the note and band limits on both pads. The largest block errors are
 21.669 dB on pad 8 and 15.889 dB on pad 9. Before the decay
 change and sample trimming, the corresponding Metal comparison
-reported 36.052 and 35.281 dB. The dry and bypass improvements
-therefore leave an audible stock effects discrepancy.
+reported 36.052 and 35.281 dB. From 200 to 950 ms, right-channel
+block levels agree to 0.1 dB with factory effects and with effects
+bypassed. At 1,350 ms with effects bypassed, the levels are
+−82.7 dBFS on hardware and −142.0 dBFS in the replay for pad 8,
+and −90.6 and −144.9 dBFS for pad 9. The early loss is already
+present with effects bypassed.
