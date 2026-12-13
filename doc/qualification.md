@@ -15157,6 +15157,36 @@ of all three pads. Their two stored sounds, `Mx` and `MO`,
 are mono fits at 7,700 and 10,800 Hz. EQ increases the
 contribution of the affected bands to the note RMS.
 
+Record three dry repeats at each of velocities 48, 80
+and 112 for indices 409 and 434. Fit `MO` at 19,300 Hz
+and `Mx` at 26,000 Hz with aligned zero endpoints. Trial
+`4f3fa6e9` packs these fits within the original ROM
+size by shortening only the quiet ends of 12 other
+one-shots. The removed frames have magnitudes of at
+most two PCM16 counts. All 8,100 standard selections
+still compare exactly. The shortened records need
+separate audio qualification.
+
+In a fresh nine-strike Rock01 holdout, all note and
+dominant-band metrics pass. The maximum note error is
+0.311 dB. The trial passes six strikes and the control
+passes zero. Pads 7 and 8 pass every comparison in the
+trial. Pad 5's
+150–200 ms block remains 1.562–1.636 dB low across the
+three velocities. In the EQ-only replay the largest
+deficit in this block is below 300 Hz.
+
+Refit `Mx` using an 8 Hz capture high-pass cutoff and
+the zero crossing near 265 ms. Its stock tail error at
+velocity 80 falls to 0.101 dB. All three pads pass with
+factory effects and again with EQ alone.
+
+Repeat the nine stock strikes on a new 44.1 kHz capture
+at 512 frames with the combined image `52193591`. There
+are zero XRuns and no dropped MIDI events. All nine
+pass. The maximum note, tail and band errors round up
+to 0.312, 0.328 and 0.055 dB.
+
 ### Indexed sounds outside the factory kit grid
 
 The packed bank `ea85a16c` includes all 583 playable drum
@@ -15204,6 +15234,33 @@ search. The pad strikes pass 70 of 78 comparisons. All
 indices still exceed the tail limit. The bass request
 passes three of nine comparisons. Every strike meets the
 note and dominant-band limits.
+
+Record 48 new dry strikes at higher preamp sensitivity
+to fit the eight remaining pad decays. Trial `77b23d61`
+extends `E3`, `IP`, `Ih`, `QO`, `QP`, `QQ` and `QT` at
+their existing PCM rates using a phase-matched join.
+Every replacement ends at zero and all 8,100 standard
+factory selections compare exactly. Replaying the 26
+previously held-out velocity-112 strikes raises the
+passing count from 18 to 24. Indices 107 and 279 still
+exceed the tail limit by 5.957 and 4.009 dB.
+
+Fit `EW` from the full stereo decay, matching gain in
+the shared band with the previous record. Extend `Ih`
+to 1,505 ms at the existing rate. All six independent
+strikes on these two indices pass at velocities 48, 80
+and 112 in `d36e3792`. The largest note, tail and band
+errors round up to 0.008, 0.258 and 0.318 dB.
+
+Combine the eight indexed refits and both Rock01 refits
+in `52193591`. To fit the 32 MiB window, reclaim 37,462
+bytes from the ends of 18 one-shots. Each retained PCM
+prefix is byte-identical and ends at a zero crossing.
+The discarded samples are at most two PCM16 counts in
+magnitude. The complete selection grid, program and
+effect data, and loops compare exactly to `2aba229d`.
+Queue factory replay of the affected sample selections
+against the complete hardware archive.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
