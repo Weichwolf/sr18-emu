@@ -13894,8 +13894,12 @@ Replay the unchanged MIDI prefixes through the complete scoring
 window for drum pad 7, using the same independent hardware takes.
 Maximum tail errors are 0.504 dB at velocity 80 and 0.850 dB at
 velocity 112. Both pass with note error at most 0.101 dB and band
-error at most 0.017 dB. Complete the same two schedules to check
-the other strikes with this image.
+error at most 0.017 dB. Complete both schedules and verify the
+same results for drum pad 7. Eight of 13 strikes pass at velocity
+80 and nine of 13 at velocity 112, for 17 of 26 overall. Each of
+the other 24 strikes retains its previous pass or fail result,
+with no scored level changing by 0.06 dB or more. Drum pad 10
+still has 18.917 dB tail error at velocity 112.
 
 ### Combined Rock01 core replay
 
