@@ -15058,6 +15058,11 @@ Take separate stock strikes on all 54 pads. Retake program
 first take reaches the end of the 2,850 ms window. All 54
 stock targets now have a usable take at 44.1 kHz and 512
 frames, with zero XRuns and no dropped MIDI events.
+In the 52-strike comparison for `4f644610`, seven strikes
+meet all three limits after the Decay changes, compared
+with zero on `89dc9284`. Note RMS failures fall from 19
+to five. All 52 meet the dominant-band limit on both
+images.
 
 Combine the 54 measured settings and the nine supported by
 the archive in trial `73a59702`. All 63 changes from
