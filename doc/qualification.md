@@ -14693,7 +14693,51 @@ Five pad 12 strikes still decay at the end of their
 with zero XRuns and no dropped MIDI events at 44.1 kHz and
 512 frames. Use these takes to compare `3e3c472a` and
 `ad06ae93`. The LW and program 35 changes fall outside
-these keys. The stock replays are pending.
+these keys.
+
+In the first 33 stock comparisons at the reduced rates,
+16 pass against 19 at the original rates. All three
+classification changes are LO strikes on program 25
+drum pad 12. The note error rises from 0.174–0.185 dB
+to 0.662–0.678 dB, and the largest error is in the first
+50 ms. The other fourteen failures already occur on the
+control. Six of their affected pads use Decay 0 in
+the ROM. Measure short and long physical gates on those
+pads before changing the envelope or interpreting the
+rate results.
+
+In the next 45 comparisons, 20 passes remain from the
+38 passes at the original rates. All eighteen new failures
+are also LO strikes, on drum pad 12 in programs 49, 52,
+57, 61, 67 and 70. Together with program 25, the 21
+new failures all use the factory EQ/compressor selector 3
+and their worst block is the first 50 ms. The five
+long-window retakes are pending.
+
+The 150 and 900 ms gates agree within 0.235 dB on
+program 03 drum pads 1 and 3, program 23 drum pad 8,
+and drum pad 1 in programs 30 and 39. These five pairs
+retain audible signal after the short Note Off and
+support Decay 99. On program 45 pad 5, the signal
+near the short Note Off is too quiet to establish that
+setting. Rebuild `9b28d1bf` with the five supported
+Decay bytes and verify the unchanged PCM and standard
+velocity selections. An independent stock holdout
+covers the five pads at all three standard velocities.
+All fifteen strikes are usable with no XRuns or dropped
+MIDI events at 44.1 kHz and 512 frames.
+
+Refit the full LO decay at 30,650 Hz and correct its
+attack response, fading the correction out between 120
+and 330 ms. On the native playback grid the first 50 ms
+at 11–13 kHz is 0.171 dB below the 38,400 Hz control,
+compared with 1.664 dB below at 29,950 Hz. In the
+15.2–17.5 kHz band, the excess falls from 5.501 to
+0.323 dB. Make room by refitting Kd and JT for the
+trial image `a736185a`. It retains all standard selections
+and leaves 120 bytes free. Compare fresh stock LO strikes
+in programs 04, 23, 25 and 49, and the two affected pads
+on program 11.
 
 With the wider LW, all fifteen stock strikes pass the note
 and dominant-band limits at velocity 80. Eleven also pass
@@ -14730,6 +14774,38 @@ and 5,058 bass targets. Rock01 has 1,488 gaps and Metal46 has
 pads, 224 have only the three anchor velocities. These are
 ROM routing counts. Their audio acceptance uses independent
 hardware takes.
+
+#### Indices 349 and 359 across MIDI velocities 1–127
+
+Sweep both indices dry at 44.1 kHz and 512 frames. The three
+sessions record 424 strikes with zero XRuns and no dropped
+MIDI. Compare the first two 60 ms windows to independent
+repeats at the standard velocities. On index 349, all
+usable repeats at 86 select Ku and all repeats at 87
+select Kv, with two-window correlations above 0.99969.
+Index 359 retains the same waveform across the sweep.
+
+At sensitivity 62, estimate the onset of the quietest
+strikes by fitting the first 50 ms to the velocity-8
+reference. Use that delay to compare the following 50 ms.
+The minimum second-window correlations across the five
+velocity-1 strikes round to 0.9933 on index 349 and
+0.9831 on index 359.
+The corresponding quiet-window correlations stay within
+0.085 in magnitude. The second-window gain differs from
+the linear velocity ratio by at most 0.292 dB at velocity 1.
+
+In `3c610755`, route index 349 to Ku at velocities 1–86
+and Kv at 87–127. Route index 359 to LG throughout 1–127.
+Verify the PCM, factory program bytes, effect records and
+8,100 standard selections against the coherent-tail
+baseline. The revised ranges add 868 mapped pad velocities
+across seven factory programs. Freeze this image for 25
+independent stock strikes at velocities 64, 86, 87, 96
+and 124 as applicable. All 25 are usable, with zero
+XRuns and no dropped MIDI events. Score against the keys
+in the holdout plan so that missing keys remain in its
+denominator.
 
 #### Cymbal 360 in Rock01 and fourteen other kits
 
