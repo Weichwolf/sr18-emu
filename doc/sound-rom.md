@@ -8102,3 +8102,48 @@ in 18 programs. All 8,100 sample selections are unchanged.
 The test image retains the three EQ profiles of the 51-kit
 control. Its SHA-256 is
 `4718603f07397a7ba0ffdba62be07df046de56027282506fb01dc9df69a93211`.
+
+#### Reading the v1.02 effect directories (#516)
+
+Run `python3 tools/effect_directory.py build/local/firmware/sr18-v1.02.ldr`
+to follow all 36 editor pages to their property IDs, firmware
+names and handler addresses. Append `--record reverb FILE.syx`
+to check an authored Alesis record against this order. Repeat
+the option with `compressor` and `eq` as needed. This checks
+the canonical integer encoding. The legacy format is separate.
+
+Read three pointers starting at `0x401d38`. Each editor holds
+its page array at +8 and its count at +12. Follow the page's
+widget pointer at +12 and the widget's descriptor pointer at
++4. The descriptor stores the handler at +0, name pointer at
++8 and ID at +12. The pointer chain matters because the 19
+reverb descriptors cross between two memory regions. IDs
+1–14 start at `0xff807e54` and 15–19 at `0x401870`, both with
+24-byte stride. IDs 20–25 start at `0x4018e8` and 26–36 at
+`0x401978`. The first compressor name pointer is at `0x4018f0`.
+
+The following ranges come from the property setters. Use 0/1
+for switches, which are stored as bytes. For unsigned fields
+a negative input may select the maximum. The record decoder
+reports the transmitted integer before any firmware clamp.
+
+| Reverb ID | Parameter | Input range | Handler |
+| --- | --- | --- | --- |
+| 1 | Enable | 0/1 | `0xc1ee` |
+| 2 | Input level | −90 to 0 dB | `0xc24c` |
+| 3, 5 | High-pass and low-pass enables | 0/1 | `0xc2b8`, `0xc382` |
+| 4, 6 | High-pass and low-pass frequency | 50–20,000 Hz | `0xc316`, `0xc3e0` |
+| 7–9 | Feedback, damping, width | 0–100 | `0xc44c`, `0xc4b2`, `0xc518` |
+| 10 | Predelay | 0–250 ms | `0xc57e` |
+| 11 | Early reflection count | 0–2 | `0xc5e4` |
+| 12 | Early level | −90 to 0 dB | `0xc648` |
+| 13, 14 | Comb and all-pass counts | 0–8 and 0–4 | `0xc6b4`, `0xc718` |
+| 15 | Gate enable | 0/1 | `0xc77c` |
+| 16 | Gate threshold | −90 to 0 dB | `0xc7da` |
+| 17–19 | Gate attack, hold, release | 0–2,000 ms | `0xc846`, `0xc8ac`, `0xc912` |
+
+The eleven EQ and eleven compressor records for `f11c6855`
+and the earlier authored reverb probe all decode in this
+order. The probe sends +30 for input and +10 for early
+level. Both setters clamp to 0 dB. None of these measurements
+identifies the original factory reverb settings.
