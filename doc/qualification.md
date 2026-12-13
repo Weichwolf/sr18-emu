@@ -10069,3 +10069,55 @@ passes 24/51. All 51 still pass note and dominant-band limits.
 The median worst block error is 2.059 dB. All ten edited
 programs improve, with 14, 50 and 66 still exceeding 1 dB.
 The revised image used these hardware results for tuning.
+
+Compare `4718603f` and `1e19ce6d` with the same nine hardware
+sessions, matching all 153 clip hashes and event streams.
+Each row below covers drum pad 1 on the same 51 programs,
+with reverb disabled. Both images pass all 153 note RMS and
+dominant-band checks. The medians cover the worst audible
+block on each strike.
+
+| Velocity | Gate (ms) | Passes before | Passes after | Median before (dB) | Median after (dB) |
+| --- | --- | --- | --- | --- | --- |
+| 112 | 120 | 17 | 24 | 8.666 | 2.059 |
+| 112 | 350 | 22 | 23 | 2.237 | 1.781 |
+| 80 | 650 | 25 | 25 | 1.200 | 1.200 |
+
+At 350 ms, 48 now passes. The error on 71 increases from
+0.159 to 0.571 dB and on 93 from 0.135 to 0.954 dB. Both
+remain within limits. At 650 ms the three rendered WAVs are
+byte-identical between images.
+
+For a separate stock trial start from `f11c6855`, take the
+ten sample extensions and 35 drum pad 1 decay changes of
+`1e19ce6d`, retaining all eleven EQ and makeup profiles.
+Check the 22 embedded packets against the firmware directory,
+the PCM records against `1e19ce6d`, and the 8,100 sample
+selections against `11e9f424`. The combined image has SHA-256
+`c22fabe4a7bdabd68a39888449b73e5f41eadea767bd4190beaf09dee68a9cc3`.
+
+#### Isolating the factory reverb (#516)
+
+Use `kit_effects.py plan DIRECTORY send` with programs 00, 02,
+03, 10, 42, 45, 63 and 81. Repeat with mode `muted` and
+another independent `send`. Each program reload sets drum pad 1
+to sound 191 at level 72, center pan, attack and decay zero,
+reverb send 99 and EQ routing zero. Disable EQ and compression
+and leave the factory reverb enable unchanged in `send`. Only
+`muted` clears property 1. Use velocity 112, 250 ms gate and
+4,300 ms capture windows. The original send batch failed the
+tail check on 42. Reject the batch and use the two complete
+send runs recorded after the muted series. The 24 accepted
+clips match the raw stereo frames. All three sessions used
+44,100 Hz, 512 frames, preamps 28/28 and had zero XRuns and
+lost MIDI events.
+
+Use `kit_effects.py reverb SEND MUTED REPEAT` on the extracted
+manifests. For each channel, subtract the muted attack level
+(0–50 ms) from each of three 50 ms send levels (300–450 ms).
+The muted tail stays below −94 dBFS. The largest change
+between the two send runs is 0.284 dB. Within 0.5 dB on all
+six relative measurements, 02 pairs with 42, 03 with 45 and
+10 with 63. Neither 00 nor 81 matches another program here.
+These comparisons describe late levels only. Equal levels
+cannot establish equal reverb parameters.

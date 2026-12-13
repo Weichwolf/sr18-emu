@@ -1,15 +1,90 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from kit_effects import MODES, PAD, acquisition, cluster
+from kit_effects import (MODES, PAD, REVERB_PAD, acquisition, cluster, group_reverb, reverb,
+                         reverb_survey)
 from match_preset_audio import CLIP_FRAMES
 from sample_capture import RATE, property_message, sound_message
 
 
 class KitEffectsTest(unittest.TestCase):
+    def test_group_reverb_ignores_only_mutually_inaudible_windows(self):
+        reference = np.array([[-70., -64.], [-74., -77.], [-80., -90.]])
+        other = reference.copy()
+        other[-1] = [-79.5, -98.]
+        changed = reference.copy()
+        changed[-1, 1] = -79.
+        quiet = reference - 30.
+        profiles = {4: (quiet, quiet), 2: (other, other), 1: (reference, reference),
+                    3: (changed, changed)}
+        self.assertEqual(group_reverb(profiles), dict(groups={1: [1, 2], 3: [3]}, unresolved=[4]))
+
+    def test_survey_requires_complete_and_distinct_matched_sessions(self):
+        def capture(mode, programs):
+            return dict(samples=[dict(program=p, sha256=f"{mode}-{p}") for p in programs],
+                        preamp=[28, 28], jack_period_frames=512)
+
+        runs = [capture("dry", range(100)), capture("send", range(50)), capture("send", range(50, 100))]
+
+        def levels(path, take):
+            values = np.full((9, 2), -95.)
+            values[0] = -35.
+            if path:
+                values[6:] = -55.
+            return values
+
+        with (patch("kit_effects.load", side_effect=lambda path, mode: runs[path]),
+              patch("kit_effects.reverb_levels", side_effect=levels)):
+            report = reverb_survey(0, [2, 1])
+            self.assertEqual(report["groups"], {0: list(range(100))})
+            self.assertEqual(report["rows"][0]["relative_db"], [[-20., -20.]] * 3)
+            with self.assertRaisesRegex(ValueError, "missing"):
+                reverb_survey(0, [2])
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                reverb_survey(0, [1, 1])
+            runs[1]["samples"][0]["sha256"] = "dry-0"
+            with self.assertRaisesRegex(ValueError, "reused"):
+                reverb_survey(0, [1, 2])
+            runs[1]["preamp"] = [27, 28]
+            with self.assertRaisesRegex(ValueError, "settings"):
+                reverb_survey(0, [1, 2])
+
+    def test_reverb_is_relative_to_the_muted_attack_on_each_channel(self):
+        runs = [dict(samples=[dict(program=3, sha256=str(i))], preamp=[28, 28], jack_period_frames=512)
+                for i in range(3)]
+        levels = np.full((3, 9, 2), -92.)
+        levels[1, 0] = [-35., -37.]
+        levels[0, 6:] = levels[2, 6:] = [-50., -48.]
+        levels[2, 8, 1] += .25
+        with (patch("kit_effects.load", side_effect=lambda path, mode: runs[path]),
+              patch("kit_effects.reverb_levels", side_effect=lambda path, take: levels[path])):
+            row, = reverb(0, 1, 2)
+            self.assertEqual(row["relative_db"], [[-15., -11.]] * 3)
+            self.assertEqual(row["repeat_error_db"], .25)
+            with self.assertRaisesRegex(ValueError, "reused"):
+                reverb(0, 1, 0)
+            levels[1, 6, 1] = -80.
+            with self.assertRaisesRegex(ValueError, "audible"):
+                reverb(0, 1, 2)
+
+    def test_reverb_probe_keeps_the_factory_setting_until_muted(self):
+        programs = [0, 2, 81]
+        active, first = acquisition(programs, "send")
+        muted, second = acquisition(programs, "muted")
+        self.assertEqual(first["pad_properties"], REVERB_PAD)
+        self.assertEqual(second["pad_properties"], REVERB_PAD)
+        self.assertEqual(REVERB_PAD[49], 99)
+        self.assertEqual(REVERB_PAD[50], 0)
+        self.assertTrue(all(t["window_frames"] == 43 * RATE // 10 for t in first["takes"]))
+        edits = tuple(property_message({20: 0, 26: 0}))
+        silence = property_message({1: 0, 20: 0, 26: 0})
+        self.assertEqual(sum(e[2:] == edits for e in active), len(programs))
+        self.assertEqual([(e[0], len(silence), *silence) if e[2:] == edits else e for e in active], muted)
+
     def test_only_master_edits_change_between_schedules(self):
         common = None
         for mode, settings in MODES.items():

@@ -6,6 +6,9 @@ import argparse
 import json
 import math
 from pathlib import Path
+import wave
+
+import numpy as np
 
 from capture_audio import capture_receipt
 from match_preset_audio import ReferenceAudio, load_attack
@@ -17,25 +20,30 @@ from sample_capture import DRY_PAD_PROPERTIES, RATE, property_message, sound_mes
 MODES = {"eq": {1: 0, 20: 0}, "chain": {1: 0}, "dry": {1: 0, 20: 0, 26: 0}}
 MODES.update({f"flat{band}": {1: 0, 20: 0, band: 0} for band in BANDS})
 PAD = DRY_PAD_PROPERTIES | {50: 1}
+REVERB_MODES = {"send": {20: 0, 26: 0}, "muted": {1: 0, 20: 0, 26: 0}}
+REVERB_PAD = DRY_PAD_PROPERTIES | {49: 99}
 
 
 def acquisition(programs, mode):
     """Change a volatile pad after each kit reload. Keep the original program gain."""
-    if mode not in MODES or not programs or list(programs) != sorted(set(programs)):
+    reverb = mode in REVERB_MODES
+    modes = REVERB_MODES if reverb else MODES
+    if mode not in modes or not programs or list(programs) != sorted(set(programs)):
         raise ValueError("expected an effect mode and increasing program numbers")
-    events, meta = plan([(p, "drum", 1) for p in programs], ["reverb"], 112, 250, 1100)
-    edits = MODES[mode]
+    pad = REVERB_PAD if reverb else PAD
+    events, meta = plan([(p, "drum", 1) for p in programs], ["reverb"], 112, 250, 4300 if reverb else 1100)
+    edits = modes[mode]
     result = []
     for event in events:
         if event[2:] != tuple(property_message({1: 0})):
             result.append(event)
             continue
-        for ms, message in ((-240, sound_message("drum", 1, 191)), (-120, property_message(PAD)),
+        for ms, message in ((-240, sound_message("drum", 1, 191)), (-120, property_message(pad)),
                             (0, property_message(edits))):
             result.append((event[0] + round(ms * RATE / 1000), len(message), *message))
     for row in meta["takes"]:
         row.update(edits=edits, sound=191)
-    meta.update(profile="effect-parameter-test", effect_properties=edits, pad_properties=PAD)
+    meta.update(profile="effect-parameter-test", effect_properties=edits, pad_properties=pad)
     return result, meta
 
 
@@ -61,6 +69,107 @@ def match(reference, signal):
     shift, early, late, gain = reference.compare(signal, exhaustive=True)
     return dict(shift=float(shift[0]), early=float(early[0]), gain_db=float(gain[0]),
                 late=None if math.isnan(late[0]) else float(late[0]))
+
+
+def reverb_levels(path, take):
+    """Measure the first nine stereo 50 ms blocks relative to the detected attack."""
+    from stock_replay import FRAME_WIDTH, aligned, attack_samples
+
+    with wave.open(str(path.parent / take["file"]), "rb") as audio:
+        raw = audio.readframes(audio.getnframes())
+    _, onset = attack_samples(raw[:RATE // 2 * FRAME_WIDTH])
+    width = RATE // 20
+    blocks = aligned(raw, 1., onset)[:9 * width].reshape(9, width, 2)
+    return 10 * np.log10(np.maximum(np.mean(blocks ** 2, axis=1), 1e-30))
+
+
+def reverb(send, muted, repeat):
+    """Compare late energy against a matched muted attack and a second factory reload."""
+    seen = set()
+    runs = []
+    for path, mode in ((send, "send"), (muted, "muted"), (repeat, "send")):
+        manifest = load(path, mode)
+        takes = manifest["samples"]
+        settings = [t["program"] for t in takes], manifest["preamp"], manifest["jack_period_frames"]
+        if not runs:
+            baseline = settings
+        elif settings != baseline:
+            raise ValueError("different programs or recording settings")
+        levels = {}
+        for take in takes:
+            if take["sha256"] in seen:
+                raise ValueError("reused hardware strike")
+            seen.add(take["sha256"])
+            levels[take["program"]] = reverb_levels(path, take)
+        runs.append(levels)
+
+    rows = []
+    for program in baseline[0]:
+        a, b, c = (run[program] for run in runs)
+        # The dry source must have finished in both channels before the first measured block.
+        if np.any(b[6:] >= -80):
+            raise ValueError(f"program {program} still audible with reverb muted")
+        rows.append(dict(program=program, muted_attack_dbfs=b[0].tolist(),
+                         muted_tail_dbfs=b[6:].tolist(), send_dbfs=a[6:].tolist(),
+                         repeat_dbfs=c[6:].tolist(), relative_db=(a[6:] - b[0]).tolist(),
+                         repeat_error_db=float(np.max(np.abs(c[6:] - a[6:])))))
+    return rows
+
+
+def group_reverb(profiles):
+    """Group similar late levels without identifying a preset from inaudible blocks."""
+    groups = {}
+    unresolved = []
+    for program, (active, relative) in sorted(profiles.items()):
+        audible = active >= -80.
+        if not audible.any():
+            unresolved.append(program)
+            continue
+        distances = []
+        for reference in groups:
+            other, comparison = profiles[reference]
+            mask = audible | (other >= -80.)
+            distances.append((float(np.max(np.abs(relative - comparison)[mask])), reference))
+        distance, label = min(distances, default=(math.inf, None))
+        if distance > .5:
+            label = program
+        groups.setdefault(label, []).append(program)
+    return dict(groups=groups, unresolved=unresolved)
+
+
+def reverb_survey(dry, sessions):
+    """Normalize each factory send to the matching dry kit on the same capture chain."""
+    reference = load(dry, "dry")
+    controls = {t["program"]: t for t in reference["samples"]}
+    if set(controls) != set(range(100)):
+        raise ValueError("expected dry reference for all 100 programs")
+    seen = {t["sha256"] for t in controls.values()}
+    if len(seen) != 100:
+        raise ValueError("reused dry reference")
+    rows = []
+    profiles = {}
+    for path in sessions:
+        manifest = load(path, "send")
+        if any(manifest[k] != reference[k] for k in ("preamp", "jack_period_frames")):
+            raise ValueError("different recording settings")
+        for take in manifest["samples"]:
+            program = take["program"]
+            if program in profiles or take["sha256"] in seen:
+                raise ValueError("duplicate program or reused hardware strike")
+            seen.add(take["sha256"])
+            control = controls[program]
+            baseline = reverb_levels(dry, control)
+            if np.any(baseline[6:] >= -80):
+                raise ValueError(f"dry reference still audible in program {program}")
+            active = reverb_levels(path, take)[6:]
+            relative = active - baseline[0]
+            profiles[program] = active, relative
+            rows.append(dict(program=program, send_sha256=take["sha256"], dry_sha256=control["sha256"],
+                             send_dbfs=active.tolist(), relative_db=relative.tolist(),
+                             dry_attack_dbfs=baseline[0].tolist(), dry_tail_dbfs=baseline[6:].tolist()))
+    if set(profiles) != set(controls):
+        raise ValueError("missing factory send")
+    return dict(**group_reverb(profiles), rows=sorted(rows, key=lambda r: r["program"]))
 
 
 def cluster(clips):
@@ -138,11 +247,17 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True)
     capture = commands.add_parser("plan")
     capture.add_argument("output", type=Path)
-    capture.add_argument("mode", choices=MODES)
+    capture.add_argument("mode", choices=MODES | REVERB_MODES)
     capture.add_argument("--program", type=int, action="append")
     check = commands.add_parser("compare")
     for name in ("eq", "chain", "dry"):
         check.add_argument(name, type=Path)
+    hall = commands.add_parser("reverb")
+    for name in ("send", "muted", "repeat"):
+        hall.add_argument(name, type=Path)
+    survey = commands.add_parser("survey")
+    survey.add_argument("dry", type=Path)
+    survey.add_argument("sessions", type=Path, nargs="+")
     probe = commands.add_parser("isolate")
     probe.add_argument("active", type=Path)
     probe.add_argument("neutral", type=Path)
@@ -151,6 +266,10 @@ if __name__ == "__main__":
     if args.command == "plan":
         events, meta = acquisition(args.program or range(100), args.mode)
         write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
+    elif args.command == "survey":
+        print(json.dumps(reverb_survey(args.dry, args.sessions), indent=2, allow_nan=False))
+    elif args.command == "reverb":
+        print(json.dumps(reverb(args.send, args.muted, args.repeat), indent=2, allow_nan=False))
     elif args.command == "isolate":
         print(json.dumps(isolate(args.active, args.neutral, args.band), indent=2, allow_nan=False))
     else:
