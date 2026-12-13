@@ -9235,3 +9235,60 @@ locking and scheduling warnings. The capture receipts show zero
 XRuns and dropped MIDI events. Verify 64 frames, four routes
 and sensitivities 28/28 after every session. Stock effects and
 live qualification remain open.
+
+### Checking rival substitutions across velocities (#496)
+
+Run `tools/pad_index_probe.py resolve-grid` with one `--runs`
+group per velocity. Supply one manifest per rival sound within
+each group. Use the same pads and candidates at each velocity.
+Include 48, 80 and 112. Additional velocities can distinguish
+sounds that share a waveform across those three strikes. Reject
+reused strike hashes, incomplete groups and mismatched pads.
+Use the schedule, preamp and raw recording checks from the
+single-velocity comparisons.
+
+For each pad and velocity, require every pair of unmodified
+strikes to correlate at least 0.995 and agree within 0.05 dB.
+Require a single candidate to meet both conditions against the
+factory pad at every tested velocity. For every other candidate
+require at least one velocity with correlation at or below
+0.98, or correlation of at least 0.995 with absolute gain change
+at least 0.5 dB. Do not infer a winner from a marginal miss.
+Retain the individual measurements and waveform-only decisions
+in the comparison report.
+
+Test programs 05 and 25 together, then programs 42, 45 and 65.
+Use 1,250 ms gates, 2,600 ms windows and effects bypassed for
+the standard velocities. Program 05 percussion pad 12 reproduces
+457 at all three velocities. At 80 and 112, replacing it with
+458 preserves the attack shape but raises the level by 10.84
+and 10.85 dB. At 48 the correlation falls to 0.520. Program 25
+drum pad 4 reproduces 187. Substituting 188 gives correlations
+below 0.741 at all three velocities.
+
+At velocity 112, programs 42 and 65 both reproduce the level of
+351. Substituting 349 lowers the level by 8.81 to 8.82 dB and
+352 raises it by 5.20 dB. However, at velocity 48 the correlations
+with 351 are 0.99391 and 0.99484. In program 42 even two original
+strikes correlate at only 0.99051. Leave both pads unresolved.
+The preliminary firmware renders at velocity 112 also miss the
+note level limit by about 0.063 dB in both programs.
+
+Repeat the three-way substitutions at velocity 127 with 1,550 ms
+gates and 3,300 ms windows. Program 45 drum pad 11 now separates
+376 (0.99945 correlation) from 371 (0.67734) and 372 (0.44655).
+At velocity 80, however, 376 changes the level by +0.05310 dB.
+The two detected onsets agree, so using a shared onset gives the
+same result. Keep this pad unresolved as well.
+
+Compare six fresh bypass strikes against firmware 1.02 using
+the [two new assignments](sound-rom.md#multi-velocity-substitutions-in-programs-05-and-25-496).
+Use 1,500/3,100 ms gate/window for 05 and 550/1,450 ms for 25.
+All six pass the three level checks with both ±6 and ±10 ms
+alignment searches. Maximum errors are 0.26930 dB for note RMS,
+0.26474 dB for the tail and 0.26383 dB for the dominant octave.
+The minimum first-window correlation is 0.96948. All tails are
+complete. The 138 distinct hardware strikes including development
+captures have zero XRuns or lost MIDI at 44.1 kHz and 512 frames.
+JACK returned to 64 frames with four routes and input sensitivities
+28/28. This offline comparison leaves LIVE and full-kit audio open.
