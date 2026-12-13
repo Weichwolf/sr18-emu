@@ -13513,3 +13513,25 @@ a reduction of 0.456%. The median time goes from 1.669–1.673 ms
 to 1.649–1.655 ms. The p99 ranges overlap at 2.495–2.589 ms for
 the control and 2.414–2.579 ms for the new path. The runs still
 exceed the 1.451 ms deadline in 5,289–5,291 periods.
+
+### Longer native blocks in the Rock01 replay
+
+Compare consumer block limits of 96, 128 and 192 instructions
+with the system interrupt mask change enabled in each build.
+Cold starts at 128 and 192 compile 3,425 and 3,388 blocks.
+They reproduce the same PCM and guest progress as the control
+over 5,512 periods. Run the warmed builds twice on logical CPU
+1 in A/B/C/C/B/A order. The warm runs compile zero new blocks
+and reproduce the same PCM and period-by-period guest state.
+
+| Block limit | Retired host instructions, mean (billions) | Median period range (ms) | p99 period range (ms) |
+| ---: | ---: | ---: | ---: |
+| 96 | 105.467 | 2.029–2.839 | 4.058–5.874 |
+| 128 | 103.639 | 2.095–2.417 | 4.549–4.599 |
+| 192 | 103.454 | 3.049–3.584 | 5.308–5.837 |
+
+The 128- and 192-instruction limits reduce retired host
+instructions by 1.73% and 1.91%. Other workloads were active
+on the host during timing. More than 5,300 periods exceed
+1.451 ms in each trial. Use an isolated comparison of wall
+time and memory use before selecting a larger limit.
