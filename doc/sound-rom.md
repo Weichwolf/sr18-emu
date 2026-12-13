@@ -7504,3 +7504,33 @@ Leave program 85 at 69 and 99 at 99. These four decay bytes are
 the only differences from the splice image. The coverage grid
 is unchanged. Final image SHA-256
 `99ba012ec9ac3d6eec3b0c8b48ed3d2d2da87f8e75f9c86b110192699666c069`.
+
+### Percussion pad 11 and sound 422 (#494)
+
+Start with the corrected decay image from #492. Use the
+[paired recordings](qualification.md#comparing-quiet-strikes-on-percussion-pad-11-494)
+to verify ten more uses of 422. All velocities select the same
+record Mf. Fit the centered comparison at 112 with the firmware
+level and pan ratios. Pack attack 0, decay 99 and filter 99 for
+the bypass test. These short strikes do not distinguish every
+possible decay setting.
+
+| Program | Level | Pan | Tune |
+| --- | --- | --- | --- |
+| 19 | 89 | 63 | 0 |
+| 32 | 77 | 39 | 0 |
+| 34 | 92 | 73 | 0 |
+| 52 | 90 | 66 | 0 |
+| 65 | 94 | 39 | 0 |
+| 71 | 73 | 68 | +2 |
+| 72 | 97 | 73 | +2 |
+| 93 | 97 | 50 | 0 |
+| 94 | 88 | 70 | +2 |
+| 96 | 87 | 39 | −4 |
+
+The packed image has SHA-256
+`c40e2aa0c12cd17ffbcfeab8afaf9cfd68947c5605846aec113a5f003d0ad545`.
+All sample records match #492. Exactly 30 targets gain explicit
+assignments to 422. The rest of the 100-program grid is unchanged.
+There are 7,773 mapped and 288 shared PCM targets, leaving 39
+without an explicit assignment (13 pads).

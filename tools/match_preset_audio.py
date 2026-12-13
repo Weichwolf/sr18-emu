@@ -51,8 +51,7 @@ def comparison_key(manifest, take):
     return key, take["velocity"], controls
 
 
-def load_attack(path, take, *, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
-    """Apply a signed linear calibration before the absolute onset floor and return the scaled clip."""
+def _attack_samples(path, take, clip_frames, calibration_gain):
     if not np.isfinite(calibration_gain) or calibration_gain == 0:
         raise ValueError("expected a finite nonzero calibration gain")
     wav_path = path.parent / take["file"]
@@ -85,7 +84,23 @@ def load_attack(path, take, *, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
     onset = (first_bin + int(crossings[0])) * bin_width
     if onset + clip_frames - ALIGNMENT > len(samples):
         raise MissingAttack("recording ends inside the comparison window")
+    return samples, onset
+
+
+def load_attack(path, take, *, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
+    """Apply a signed linear calibration before the absolute onset floor and return the scaled clip."""
+    samples, onset = _attack_samples(path, take, clip_frames, calibration_gain)
     return samples[onset - ALIGNMENT : onset - ALIGNMENT + clip_frames], onset
+
+
+def paired_attacks(path, first, second):
+    """Use the earlier detected onset relative to MIDI for both takes from one session."""
+    x, a = _attack_samples(path, first, CLIP_FRAMES, 1.0)
+    y, b = _attack_samples(path, second, CLIP_FRAMES, 1.0)
+    if abs(a - b) + ALIGNMENT >= WINDOW:
+        raise MissingAttack("both detected attacks must fit in the first comparison window")
+    start = min(a, b) - ALIGNMENT
+    return x[start:start + CLIP_FRAMES], y[start:start + CLIP_FRAMES], (a, b)
 
 
 class ReferenceAudio:
