@@ -161,10 +161,12 @@ def reverb_survey(dry, sessions):
             baseline = reverb_levels(dry, control)
             if np.any(baseline[6:] >= -80):
                 raise ValueError(f"dry reference still audible in program {program}")
-            active = reverb_levels(path, take)[6:]
+            response = reverb_levels(path, take)
+            active = response[6:]
             relative = active - baseline[0]
             profiles[program] = active, relative
             rows.append(dict(program=program, send_sha256=take["sha256"], dry_sha256=control["sha256"],
+                             early_change_db=(response[:6] - baseline[:6]).tolist(),
                              send_dbfs=active.tolist(), relative_db=relative.tolist(),
                              dry_attack_dbfs=baseline[0].tolist(), dry_tail_dbfs=baseline[6:].tolist()))
     if set(profiles) != set(controls):

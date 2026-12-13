@@ -34,6 +34,7 @@ class KitEffectsTest(unittest.TestCase):
             values = np.full((9, 2), -95.)
             values[0] = -35.
             if path:
+                values[2] = [-60., -72.]
                 values[6:] = -55.
             return values
 
@@ -41,6 +42,7 @@ class KitEffectsTest(unittest.TestCase):
               patch("kit_effects.reverb_levels", side_effect=levels)):
             report = reverb_survey(0, [2, 1])
             self.assertEqual(report["groups"], {0: list(range(100))})
+            self.assertEqual(report["rows"][0]["early_change_db"][2], [35., 23.])
             self.assertEqual(report["rows"][0]["relative_db"], [[-20., -20.]] * 3)
             with self.assertRaisesRegex(ValueError, "missing"):
                 reverb_survey(0, [2])

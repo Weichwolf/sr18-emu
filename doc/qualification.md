@@ -10121,3 +10121,62 @@ six relative measurements, 02 pairs with 42, 03 with 45 and
 10 with 63. Neither 00 nor 81 matches another program here.
 These comparisons describe late levels only. Equal levels
 cannot establish equal reverb parameters.
+
+#### Reverb survey across 100 programs (#516)
+
+Run ten fresh `send` plans with ten successive programs each.
+Use `kit_effects.py survey DRY SEND...` with the 100-program
+`dry` reference used in the EQ survey. That reference sends
+nothing to reverb and bypasses the three master effects. It
+retains pad EQ routing. In the eight pilot kits the difference
+between the dry and muted attack levels stays below 0.050 dB.
+Relative levels for the new send and the first accepted pilot
+send agree within 0.198 dB. All 224 clips including the pilot
+have distinct digests disjoint from the stock comparison.
+
+All ten new sessions returned 2,425,500 frames at 44.1 kHz,
+with 512 frames per period, 28/28 sensitivities, no XRuns,
+no MIDI drops, no clipping and no unfinished tails. The JACK
+client reported memory locking and RR/65 setup errors. The
+recorder confirmed RR priority 15 on its callback thread.
+Verify 64 frames, four original routes and both input settings
+after the final session.
+
+Normalize the six late measurements by each program's dry
+attack. In increasing program order, compare to each group's
+first member using the maximum difference where either side
+reaches −80 dBFS. Assign the closest group within 0.5 dB
+or start a new one. Keep entirely inaudible late windows
+unassigned. The 20 groups below cover 97 programs and label
+measured responses. They do not establish ROM selector order.
+
+| Reference | Factory programs |
+| --- | --- |
+| 00 | 00, 35, 49, 51, 64, 77 |
+| 01 | 01, 02, 04, 09, 15, 28, 33, 42, 44, 54, 55, 58, 66, 67, 94, 98 |
+| 03 | 03, 06, 19, 36, 45, 60, 61, 62, 74, 99 |
+| 05 | 05, 07, 21, 34, 56, 71, 72, 76 |
+| 08 | 08 |
+| 10 | 10, 23, 48, 57, 63, 65, 68, 93 |
+| 12 | 12, 16, 26, 41 |
+| 13 | 13, 31, 43, 47, 53, 81, 86 |
+| 14 | 14, 18, 22, 69, 73, 89, 90 |
+| 17 | 17, 24, 37, 50, 59, 70, 78, 88 |
+| 20 | 20, 75, 96 |
+| 25 | 25 |
+| 27 | 27, 29 |
+| 30 | 30, 38, 79, 83, 84, 92 |
+| 32 | 32 |
+| 39 | 39, 87 |
+| 40 | 40, 46, 80, 91 |
+| 82 | 82 |
+| 95 | 95 |
+| 97 | 97 |
+
+Programs 11, 52 and 85 fall below the late measurement floor.
+At 100–150 ms the two channels are 25.66 and 21.22 dB above
+dry on 11 and 25.67 and 21.22 dB above dry on 52. Comparing
+11 and 52 directly gives correlations above 0.9998 on both
+60 ms attack windows. Program 85 differs from dry by only
+0.044 and 0.026 dB in the 100–150 ms block. The two short
+responses and the near-dry response need separate treatment.
