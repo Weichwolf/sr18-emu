@@ -9985,3 +9985,56 @@ isolation strikes, six percussion controls and 51 drum controls.
 All accepted sessions report zero XRuns and dropped MIDI at
 44.1 kHz and 512 frames. Each recording batch restored the
 64-frame period, four routes and sensitivities 28/28.
+
+#### Separating Note Off errors from sample truncation (#516)
+
+Repeat the 51 reverb-off drum controls above with the exact
+same MIDI schedules and hardware clips. For the worst aligned
+block, `stock_replay.py` reports both stereo levels in dBFS,
+the zero-based channel with the largest absolute error, the
+exclusive end frame and whether the block starts at or after
+Note Off. Subtract hardware from firmware on that channel.
+A negative difference means the emulator is quieter in that
+block. Include the last partial block on each side of Note
+Off. The limits and absolute error scores are unchanged.
+
+Start from `427a9952`. Set drum pad 1 decay from 0 to 99 in
+programs 01, 04, 25, 28, 32, 33, 34, 35, 37, 38, 41, 42, 44,
+47, 49, 52, 61, 62, 65, 67, 70, 77, 87, 90 and 94. Preserve
+all PCM and all 8,100 sample selections. The resulting image
+has SHA-256
+`784856acdd37dea6484964218ca20b4a335d513331bae9bb72a47bb716b1cfd8`.
+
+At velocity 112 and a 350 ms gate the median of the 51 worst
+block errors falls from 16.782 to 3.091 dB. Programs 01, 32,
+44, 52, 62 and 94 now pass all three checks. The previous ten
+passes remain within limits. All 51 pass note RMS and both
+dominant-band windows. The other 35 still fail on block level.
+These strikes informed the edits and count as development data.
+
+Extending all 18 candidate sources raised the count to 23/51
+but broke the previous pass on 14. The same source also made
+19 and 20 worse. Extending C8 improved 37 by 35.6 dB and
+worsened 42 by 10.5 dB. For each source, require at least one
+improvement over 0.25 dB relative to the decay-only trial,
+no regression over 0.10 dB and no newly failing tail among
+its tested users. Repack the ten retained extensions as
+`4718603f` per `sound-rom.md` and render all three sessions
+again. Programs 04, 06, 33, 35, 87 and 90 join the previous
+16 passes. The median worst block error falls to 2.237 dB.
+All 51 pass note RMS and band level. None of the original
+51 worst block errors increased. Other pads, velocities and
+programs sharing those sources need separate checks.
+
+Freeze this image before recording another set at velocity
+112 and a 120 ms gate. Keep each 2,300 ms window, program
+reload, reverb bypass and pad identity unchanged. Use
+`pad_effects.py gates LONG_MANIFEST SHORT_MANIFEST` for each
+of the three pairs of 17-strike sessions. This compares
+hardware to hardware at unity gain and splits blocks at the
+earlier Note Off. The maximum note RMS difference is below
+0.0003 dB and the maximum dominant-band difference below
+0.002 dB. In 50/51 pairs all audible blocks agree within
+1 dB. In program 28 the right channel from 420 to 470 ms
+measures −81.08 dBFS at 350 ms gate and −79.54 dBFS at
+120 ms gate. Keep this as a failure under the same limit.

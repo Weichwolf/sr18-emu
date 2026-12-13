@@ -8064,3 +8064,41 @@ except on 00, 02, 07, 10, 12, 14, 16, 17, 18, 23, 25, 35,
 unchanged. All PCM and sample selections remain identical.
 Candidate SHA-256 is
 `f11c685584e759b07d97c31d0cfaa36d552c4f44a0e174abf7cb183e3637cbd6`.
+
+#### Extending drum decays for the 51-kit control (#516)
+
+Start with the decay-only image `784856ac` described in
+`qualification.md`. Use the dry hardware anchors in the table.
+The rates refer to the current packed samples. They are
+reconstruction choices, not measurements of the missing ROM.
+Capture and comparison remain at 44,100 Hz.
+
+Fit the anchor at the existing channel count and rate for the
+listed duration plus 40 ms. Match its level to the first half
+of the old sample by least squares at zero lag, checking that
+correlation exceeds 0.9999 and the gain agrees with the firmware
+calibration within 0.001 dB. With N old frames at rate R, use
+`pad_source.extend_wav` with offset 0, start N − round(0.065 R),
+stop N − round(0.025 R) and end round(duration_ms × R / 1000).
+Round to signed 16-bit PCM and run `pcm_edges.zero_crossings`.
+Verify both endpoints are zero and the original first 120 ms
+are byte-identical on every packed channel.
+
+| Sample | Multisample | Velocity | Rate (Hz) | Duration (ms) | Gain (dB) | Frames |
+| --- | --- | --- | --- | --- | --- | --- |
+| CA | 6 | 112 | 5200 | 745 | 10.5419011335313 | 3874 |
+| CB | 7 | 80 | 6800 | 365 | 13.4651315650853 | 2482 |
+| CE | 9 | 112 | 4450 | 635 | 10.5420689255459 | 2826 |
+| Co | 35 | 112 | 4450 | 615 | 10.5422337090161 | 2737 |
+| Cq | 37 | 80 | 4450 | 890 | 13.4649162932043 | 3960 |
+| Cz | 46 | 80 | 22000 | 760 | 13.4649802722567 | 16720 |
+| D5 | 51 | 80 | 4450 | 800 | 13.4649796721701 | 3560 |
+| D6 | 52 | 80 | 5400 | 720 | 13.465099253678 | 3888 |
+| DA | 56 | 80 | 10225 | 900 | 13.4649711707056 | 9202 |
+| DB | 57 | 80 | 8000 | 1020 | 13.4649318199206 | 8160 |
+
+These ten replacements affect 40 velocity and pad combinations
+in 18 programs. All 8,100 sample selections are unchanged.
+The test image retains the three EQ profiles of the 51-kit
+control. Its SHA-256 is
+`4718603f07397a7ba0ffdba62be07df046de56027282506fb01dc9df69a93211`.

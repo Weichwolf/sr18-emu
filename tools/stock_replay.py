@@ -148,10 +148,19 @@ def aligned(raw, gain, at):
 
 def screen(hw, emu, gate):
     """Screen levels, tail and dominant bands only. Preserve the uncorrected timing delta."""
+    return _compare_audio(hw, emu, gate, GAIN, "hardware", "firmware")
+
+
+def screen_gates(long_take, short_take, short_gate):
+    """Compare two analog captures at unity gain, splitting at the earlier Note Off."""
+    return _compare_audio(long_take, short_take, short_gate, 1.0, "long", "short")
+
+
+def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label):
     if len(hw) != len(emu):
         raise ValueError("incomplete comparison window")
     clips, onsets = [], []
-    for label, raw, gain in (("hardware", hw, 1.0), ("firmware", emu, GAIN)):
+    for label, raw, gain in ((first_label, hw, 1.0), (second_label, emu, playback_gain)):
         try:
             samples, onset = attack_samples(raw[:RATE // 2 * FRAME_WIDTH], calibration_gain=gain)
         except MissingAttack as error:
@@ -161,7 +170,7 @@ def screen(hw, emu, gate):
     shift, attack, second, _ = ReferenceAudio([clips[0]]).compare(clips[1], exhaustive=True)
     offset = onsets[1] - float(shift[0])
     reference = aligned(hw, 1.0, onsets[0])
-    playback = aligned(emu, GAIN, offset)
+    playback = aligned(emu, playback_gain, offset)
     count = min(len(reference), len(playback))
     if count <= gate:
         return dict(unresolved="window", reason="aligned recording ends before release")
@@ -174,7 +183,7 @@ def screen(hw, emu, gate):
     tail, frame, end, channel = max(blocks)
     # Distinguish a missing tail from a voice that continues past the reference.
     levels = {}
-    for label, samples in (("hardware", reference), ("firmware", playback)):
+    for label, samples in ((first_label, reference), (second_label, playback)):
         power = np.mean(samples[frame:end] ** 2, axis=0)
         levels[label + "_dbfs"] = (10 * np.log10(np.maximum(power, 1e-30))).tolist()
     worst = dict(channel=channel, end_frame=end, after_note_off=frame >= gate, **levels)

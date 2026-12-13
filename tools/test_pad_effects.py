@@ -2,14 +2,54 @@
 
 from importlib.util import find_spec
 from itertools import combinations
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+import wave
 
-from pad_effects import SWITCHES, compare, plan
-from sample_capture import property_message
+from pad_effects import SWITCHES, compare, compare_gates, plan
+from sample_capture import RATE, property_message
 
 
 class PadEffectsTest(unittest.TestCase):
+    @unittest.skipUnless(find_spec("numpy"), "requires NumPy")
+    def test_matched_hardware_gates(self):
+        import numpy as np
+        from capture_audio import PRE_ROLL
+
+        signal = np.zeros((PRE_ROLL + RATE * 6 // 5, 2))
+        signal[PRE_ROLL + 1000:] = np.random.default_rng(516).normal(0, .02, (RATE * 6 // 5 - 1000, 2))
+        runs = {}
+        with TemporaryDirectory() as tmp, patch("pad_effects.verified_run", side_effect=runs.__getitem__):
+            for gate in (350, 120):
+                _, meta = plan([(1, "drum", 1)], ["reverb"], 112, gate, 1200)
+                take, = meta["takes"]
+                take.update(file=f"{gate}.wav", sha256=str(gate))
+                if gate == 120:
+                    signal[-RATE // 4:, 0] *= .5
+                with wave.open(str(Path(tmp) / take["file"]), "wb") as audio:
+                    audio.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                    pcm = np.rint(signal * (1 << 23)).astype("<i4")
+                    audio.writeframes(pcm.view(np.uint8).reshape(-1, 4)[:, :3].tobytes())
+                runs[Path(tmp) / str(gate)] = (("reverb",), dict(samples=[take], preamp=[28, 28],
+                                                               jack_period_frames=512))
+            long, short = runs
+            row, = compare_gates(long, short)
+            self.assertAlmostEqual(row["attack_gain_db"][0], 0, places=4)
+            self.assertAlmostEqual(row["tail_db"], 6.0206, places=3)
+            block = row["worst_block"]
+            self.assertLess(block["short_dbfs"][0], block["long_dbfs"][0])
+            with self.assertRaisesRegex(ValueError, "longer"):
+                compare_gates(short, long)
+            take["velocity"] -= 1
+            with self.assertRaisesRegex(ValueError, "targets"):
+                compare_gates(long, short)
+            take["velocity"] += 1
+            take["sha256"] = "350"
+            with self.assertRaisesRegex(ValueError, "reused"):
+                compare_gates(long, short)
+
     def test_switches_preserve_timing_and_kit_reload(self):
         pads = [(42, "drum", 10), (45, "percussion", 3)]
         stock, original = plan(pads, [])
