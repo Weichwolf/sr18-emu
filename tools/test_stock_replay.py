@@ -59,6 +59,23 @@ class StockReplayTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             screen(hw, hw[:-6], RATE // 4)
 
+    def test_signed_tail_evidence_on_partial_release_block(self):
+        signal = np.zeros((RATE // 2, 2))
+        signal[PRE_ROLL + 1000:] = np.random.default_rng(12).normal(0, .02, (len(signal) - PRE_ROLL - 1000, 2))
+        play = signal / GAIN
+        for scale in (.25, 2.):
+            test = play.copy()
+            test[-400:, 1] *= scale
+            result = screen(pcm(signal), pcm(test), RATE // 4 + 100)
+            block = result["worst_block"]
+            self.assertEqual(block["channel"], 1)
+            self.assertTrue(block["after_note_off"])
+            self.assertEqual(block["end_frame"], result["frames"])
+            self.assertLess(block["end_frame"] - result["worst_frame"], RATE // 20)
+            delta = block["firmware_dbfs"][1] - block["hardware_dbfs"][1]
+            self.assertEqual(delta > 0, scale > 1)
+            self.assertAlmostEqual(abs(delta), result["tail_db"])
+
     def test_silent_second_window_has_no_correlation(self):
         signal = np.zeros((RATE // 2, 2))
         signal[PRE_ROLL + 400:PRE_ROLL + 600] = .05

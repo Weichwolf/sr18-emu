@@ -167,14 +167,20 @@ def screen(hw, emu, gate):
         return dict(unresolved="window", reason="aligned recording ends before release")
     errors = pad_strike_errors(reference[:count], playback[:count], gate)
     note = [v for v in errors["note_db"] if v is not None]
-    blocks = [(v, block["start_frame"]) for block in errors["blocks"] for v in block["error_db"]
-              if v is not None]
+    blocks = [(v, block["start_frame"], block["end_frame"], ch) for block in errors["blocks"]
+              for ch, v in enumerate(block["error_db"]) if v is not None]
     if not note or not blocks:
         return dict(unresolved="window", reason="inaudible comparison")
-    tail, frame = max(blocks)
+    tail, frame, end, channel = max(blocks)
+    # Distinguish a missing tail from a voice that continues past the reference.
+    levels = {}
+    for label, samples in (("hardware", reference), ("firmware", playback)):
+        power = np.mean(samples[frame:end] ** 2, axis=0)
+        levels[label + "_dbfs"] = (10 * np.log10(np.maximum(power, 1e-30))).tolist()
+    worst = dict(channel=channel, end_frame=end, after_note_off=frame >= gate, **levels)
     first = errors["octaves"][0]
     gain = [a - b for a, b in zip(first["firmware_rms_dbfs"], first["hardware_rms_dbfs"], strict=True)]
-    return dict(note_db=max(note), tail_db=tail, worst_frame=frame, attack_gain_db=gain,
+    return dict(note_db=max(note), tail_db=tail, worst_frame=frame, worst_block=worst, attack_gain_db=gain,
                 band_db=max(max(w["error_db"]) for w in errors["octaves"]),
                 attack=float(attack[0]), second=None if np.isnan(second[0]) else float(second[0]),
                 raw_delta_ms=1000 * (offset - onsets[0]) / RATE, frames=count)
