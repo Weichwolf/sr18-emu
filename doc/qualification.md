@@ -13244,6 +13244,15 @@ All 61 cases meet the frequency-band limit. The new sample extends
 the source decay, and the factory controls still need measured
 corrections for the remaining assignments.
 
+In image `1180fec5`, set Decay 99 on the 16 remaining pads that
+use LO. Verify the packed ROM changes only those 16 bytes.
+Replaying the nine strikes from programs 67, 70 and 77 removes
+their largest late errors. Their new worst blocks all start at
+the attack. Across the nine strikes, those blocks differ by
+1.342–3.129 dB and the note RMS differs by 0.700–1.746 dB.
+The fixture uses each kit's stock effect settings. Separate effect
+and pad-level measurements are needed to explain the remainder.
+
 For the two bass loops that free space for LO, replay each
 assignment with 1,300 ms holds and the master effects bypassed.
 Each trial passes the note, band, tail and held-pitch limits
