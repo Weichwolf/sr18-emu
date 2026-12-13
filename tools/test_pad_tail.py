@@ -113,6 +113,11 @@ class PadTailTest(unittest.TestCase):
         self.assertEqual(layer_name(voices, 0, 112, [1]), "mid")
         with self.assertRaises(ValueError):
             layer_name(voices, 0, 112, [1, 1])
+        voices[0]["layers"][0]["velocity"] = [1, 79]
+        voices[0]["layers"].append(dict(sample="mid", velocity=[80, 111]))
+        self.assertEqual(layer_name(voices, 0, 112, [1]), "mid")
+        voices[0]["layers"].pop()
+        voices[0]["layers"][0]["velocity"] = [1, 111]
         voices[1]["layers"][0]["velocity"] = [48, 48]
         with self.assertRaisesRegex(ValueError, "measured velocity"):
             layer_name(voices, 0, 112, [1])

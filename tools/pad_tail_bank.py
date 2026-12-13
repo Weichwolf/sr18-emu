@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Reconstruct a mono velocity layer from a verified twelve-strike tail probe."""
+"""Reconstruct a velocity layer from a verified twelve-strike tail probe."""
 
 import argparse
 import json
@@ -16,7 +16,7 @@ from fit_kit_levels import level_table
 from match_preset_audio import ReferenceAudio, load_attack
 from pad_send_bank import write_bank
 from pad_source import (aligned_repeats, average_anchor, calibrated_anchor_gain, dry_take, native_attack,
-                        prepare, refine_shift, splice_tail, verify_attack)
+                        prepare, refine_shift, splice_tail, trim_anchor_preroll, verify_attack)
 from pad_tail import RATE, WIDTH, analyze
 from preset_capture import VELOCITIES
 from program_coverage import build_coverage, mono_reductions, sample_records
@@ -38,8 +38,8 @@ def matching_layer(voices, index, velocity):
 
 def layer_name(voices, index, velocity, aliases=()):
     name = matching_layer(voices, index, velocity)
-    users = [i for i, v in enumerate(voices) for t in v["layers"] if t["sample"] == name]
-    if sorted(users) != sorted([index, *aliases]) or len(users) != len(set(users)):
+    users = {i for i, v in enumerate(voices) for t in v["layers"] if t["sample"] == name}
+    if sorted(users) != sorted([index, *aliases]):
         raise ValueError("shared tail record needs a probe for each index")
     for i in aliases:
         matches = [t["sample"] for t in voices[i]["layers"] if t["velocity"][0] <= velocity <= t["velocity"][1]]
@@ -120,6 +120,17 @@ def packed_mono(pcm, spec):
     return scale_pcm(pcm.astype("<i2", copy=False).tobytes(), 2, 1, len(pcm), gain, spec["name"])
 
 
+def ending_crossing(pcm, end, rate):
+    """Find the last common crossing within 15 ms of the requested ending."""
+    if not 0 < end < len(pcm):
+        raise ValueError("requested endpoint lies outside the captured sample")
+    for frame in range(end, max(0, end - round(rate * .015)), -1):
+        before, after = pcm[frame - 1:frame + 1]
+        if np.all((before == 0) | (after == 0) | (np.signbit(before) != np.signbit(after))):
+            return frame
+    raise ValueError("missing ending zero crossing")
+
+
 def extend_decay(prefix, anchor, rate, duration_ms, *, fade_ms=None):
     """Join a dry decay to a PCM16 record with one alignment across channels."""
     if (prefix.ndim != 2 or anchor.ndim != 2 or prefix.shape[1] not in (1, 2)
@@ -163,12 +174,7 @@ def extend_decay(prefix, anchor, rate, duration_ms, *, fade_ms=None):
     if not np.isfinite(gain) or gain <= 0:
         raise ValueError("invalid dry decay gain")
     tail *= gain
-    for frame in range(end, end - round(rate * .015), -1):
-        if np.all(tail[frame - 1] * tail[frame] <= 0):
-            end = frame
-            break
-    else:
-        raise ValueError("missing ending zero crossing")
+    end = ending_crossing(tail, end, rate)
     samples = splice_tail(prefix, tail, rate, offset=0, start=start, stop=stop, end=end + 1)
     samples = np.rint(samples)
     if np.any((samples < -32768) | (samples > 32767)):
@@ -237,7 +243,7 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
     spec, = [t for t in plan["samples"] if t["name"] == name]
     record, = [t for t in inventory["samples"] if t["name"] == name]
     channels = record["channel_count"]
-    if record["loop_index"] is not None or "loop_frame" in spec or (channels != 1 and not preserve_prefix):
+    if record["loop_index"] is not None or "loop_frame" in spec or (channels != 1 and extend_anchor):
         raise ValueError("expected a one-shot with the supported channel count")
     details = {}
     if preserve_prefix:
@@ -274,11 +280,21 @@ def build(baseline, manifest, firmware, output, rate, duration_ms, alias=(), ext
                 raise ValueError("dry anchor does not reproduce the original packed record")
             pcm = native_attack(pcm[:, 0], low[:, 0], original_rate, *blend_ms)[:, None]
         start = 0
+    elif channels == 2:
+        # Leave room for the trimmed lead-in and search for a common ending crossing.
+        pcm = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], duration_ms + 200,
+                             stereo=True, refine=True)
+        after_preroll = trim_anchor_preroll(pcm)
+        end = ending_crossing(after_preroll, round(duration_ms * rate / 1000), rate)
+        start = len(pcm) - len(after_preroll)
+        pcm = pcm[:start + end + 1]
     else:
         pcm = average_anchor(manifest, probe["sha256"], rate, probe["gain_db"], duration_ms, refine=True)
         start = attack_start(pcm[:, 0], rate, crossing=True)
     trimmed = pcm[start:].copy()
     trimmed[0] = 0
+    if channels == 2:
+        trimmed[-1] = 0
     directory = output.with_name(output.name + "-pcm")
     directory.mkdir(parents=True, exist_ok=False)
     path = directory / "tail.wav"

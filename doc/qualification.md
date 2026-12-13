@@ -13049,6 +13049,42 @@ The largest snare tail errors are 0.862 and 0.870 dB. A separate
 factory snare take still shows 0.681 dB note error, 6.489 dB band
 error and 2.498 dB worst tail error with all factory effects enabled.
 
+### Rock01 snare bandwidth with factory EQ
+
+Make separate velocity-80 captures with all effects set to their
+factory values and with each master switch disabled in isolation.
+The largest band differences are 6.489 dB for stock, 6.547 dB
+with reverb disabled and 6.411 dB with the compressor disabled.
+Disabling EQ brings the band error down to 0.032 dB. In the
+4–6 kHz interval the measured EQ gain is 14.071 dB on hardware
+and 14.015 dB in the firmware replay. The 7,400 Hz sample is
+about 8.6 dB short of hardware energy in that band with EQ both
+enabled and disabled. This identifies sample bandwidth as the
+cause of the factory discrepancy in this test.
+
+From the same twelve dry strikes, rebuild the stereo E7 sample
+with `pad_tail_bank.py --rate 26000 --duration-ms 600
+--mono-loop B585N043`. The two channels use one phase alignment,
+15,601 frames and common zero endpoints. The mono reduction of
+B585N043 releases 58,334 bytes for the wider-bandwidth snare. It
+retains the original frame count, playback rate and loop frame,
+with phase-matched entry and wrap. Its PCM16 difference from the
+stereo planes is 1.834 RMS units. Check only these two records
+changed and all 8,100 stock pad selections remain the same. The
+bank SHA-256 is
+`a0d0ff116e2a5b0d535be698fdaec12e1e307a3dcd207bbfefcf8c0f24567b4c`.
+
+All three fresh factory snare strikes at velocities 48, 80 and
+96 meet the note, band and tail limits. The maximum respective
+errors are 0.017, 0.021 and 0.215 dB. For B585N043, replay all
+three mapped stock velocity anchors of note 43 in program 38
+with effects bypassed and a 1,300 ms hold. Each passes the note,
+band, tail and sustained pitch limits. The maximum tail error
+is 0.935 dB and the maximum absolute pitch error against hardware
+is 0.013 cent. The mono repack changes measured pitch by at most
+0.009 cent. The stereo-to-mono RMS residual over the held interval
+is below −88 dBFS for every strike.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
@@ -13066,4 +13102,11 @@ the final registers, 35 million guest instructions and 55 million
 guest cycles. Its overlapping-window callback and misalignment
 cases also agree. Two matched runs retire 675.4–675.6 million host
 instructions on the control and 549.2 million with the trial.
-The whole-firmware performance comparison is pending.
+The trial matches the complete ten-second SPORT trace. In a
+separate, warm A/B/B/A comparison of 5,512 dense PCM periods,
+all four runs reproduce the same PCM and guest progress and
+compile zero new blocks.
+The controls retire 105.950 billion host instructions in both
+runs. The trial retires 105.956–105.957 billion. The control
+medians are 1.691–1.693 ms and the trial medians are 1.694–1.700 ms.
+Keep the existing read path for the firmware workload.
