@@ -90,3 +90,26 @@ class NetworkTest(unittest.TestCase):
         unit = np.ones((len(delays[0]), 1), dtype=complex)
         signal = comb_response(delays, unit, .99, .5)[0]
         np.testing.assert_allclose(signal[0], sum(.99 ** k for k in range(12)))
+
+    def test_relative_clock_peak_requires_concave_interior_solution(self):
+        from reverb_network import peak_ppm
+
+        for offset in (-16., 0., 10.):
+            scores = [1 - .00001 * (x - offset) ** 2 for x in (-30., 0., 30.)]
+            self.assertAlmostEqual(peak_ppm(scores), offset)
+        self.assertIsNone(peak_ppm([1., 1., 1.]))
+        self.assertIsNone(peak_ppm([1., .99, .975]))
+        self.assertIsNone(peak_ppm([1., .99, 1.]))
+
+    def test_ambiguous_first_return_keeps_alternatives_separate(self):
+        from unittest.mock import patch
+        from reverb_network import analyze
+
+        ranking = [(.99, 7, 4), (.989, 8, 4)]
+        with (patch("reverb_network.isolate", return_value=(None, None)),
+              patch("reverb_network.rank_networks", return_value=ranking),
+              patch("reverb_network.fit_loop", return_value=dict(correlation=.999, gain=1.))):
+            result = analyze(None, None, None, 19)
+            self.assertIsNone(result["candidate"])
+            self.assertEqual(result["best"]["combs"], 7)
+            self.assertEqual(result["alternatives"][0]["combs"], 8)

@@ -30,6 +30,18 @@ REVERB_MODES.update({f"ungated-minus{db}": {12: -db, 15: 0, 20: 0, 26: 0} for db
 REVERB_MODES.update({f"network-minus{db}": {7: 45, 8: 60, 9: 70, 12: -db, 13: 5, 14: 2,
                                           15: 0, 20: 0, 26: 0} for db in (12, 90)})
 REVERB_MODES.update({f"early-count{n}": {11: n, 12: -12, 20: 0, 26: 0} for n in range(3)})
+# Measurement hypotheses for independent replay, ordered by property ID.
+# Values are feedback, damping, width, comb count and all-pass count.
+NETWORK_PROBES = {
+    0: (45, 11, 86, 7, 4), 1: (66, 13, 100, 6, 3), 3: (73, 0, 85, 4, 2),
+    5: (50, 0, 100, 2, 4), 8: (77, 18, 100, 3, 4), 10: (45, 96, 69, 8, 3),
+    11: (80, 57, 95, 8, 3), 12: (95, 24, 95, 8, 3), 13: (86, 14, 76, 4, 3),
+    14: (67, 36, 75, 8, 4), 17: (70, 9, 50, 7, 4), 20: (80, 77, 100, 8, 4),
+    25: (95, 24, 95, 8, 3), 27: (71, 63, 50, 8, 2), 30: (48, 54, 100, 8, 0),
+    32: (75, 38, 99, 8, 4), 39: (80, 57, 95, 8, 3), 40: (83, 28, 65, 8, 3),
+    82: (95, 24, 95, 8, 3), 95: (86, 14, 76, 4, 3), 97: (85, 1, 67, 3, 4),
+}
+REVERB_MODES["network-replay"] = REVERB_MODES["send"]
 REVERB_PAD = DRY_PAD_PROPERTIES | {49: 99}
 
 
@@ -42,16 +54,23 @@ def acquisition(programs, mode):
     pad = REVERB_PAD if reverb else PAD
     events, meta = plan([(p, "drum", 1) for p in programs], ["reverb"], 112, 250, 4300 if reverb else 1100)
     edits = modes[mode]
+    if mode == "network-replay" and not set(programs) <= NETWORK_PROBES.keys():
+        raise ValueError("no measured network for requested program")
+    for row in meta["takes"]:
+        properties = edits
+        if mode == "network-replay":
+            values = NETWORK_PROBES[row["program"]]
+            properties = dict(zip((7, 8, 9, 13, 14), values, strict=True)) | edits
+        row.update(edits=properties, sound=191)
+    strikes = iter(meta["takes"])
     result = []
     for event in events:
         if event[2:] != tuple(property_message({1: 0})):
             result.append(event)
             continue
         for ms, message in ((-240, sound_message("drum", 1, 191)), (-120, property_message(pad)),
-                            (0, property_message(edits))):
+                            (0, property_message(next(strikes)["edits"]))):
             result.append((event[0] + round(ms * RATE / 1000), len(message), *message))
-    for row in meta["takes"]:
-        row.update(edits=edits, sound=191)
     meta.update(profile="effect-parameter-test", effect_properties=edits, pad_properties=pad)
     return result, meta
 
@@ -336,7 +355,8 @@ if __name__ == "__main__":
     probe.add_argument("band", type=int, choices=BANDS)
     args = parser.parse_args()
     if args.command == "plan":
-        events, meta = acquisition(args.program or range(100), args.mode)
+        default = sorted(NETWORK_PROBES) if args.mode == "network-replay" else range(100)
+        events, meta = acquisition(args.program or default, args.mode)
         write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
     elif args.command == "inputs":
         print(json.dumps(reverb_inputs(args.dry, args.factory, args.minus6, args.minus12), indent=2, allow_nan=False))

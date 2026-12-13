@@ -14,11 +14,11 @@ from render_sport import RATE_RATIO
 from stock_replay import FRAME_WIDTH, RATE, aligned, attack_samples
 
 
-def clip(path, take):
+def clip(path, take, *, seconds=1):
     with wave.open(str(path.parent / take["file"]), "rb") as audio:
         raw = audio.readframes(audio.getnframes())
     _, onset = attack_samples(raw[:RATE // 2 * FRAME_WIDTH])
-    samples = aligned(raw, 1., onset - 256)[:RATE]
+    samples = aligned(raw, 1., onset - 256)[:RATE * seconds]
     samples[-2000:] *= np.linspace(1, 0, 2000)[:, None]
     return samples
 

@@ -10526,3 +10526,66 @@ Feedback and damping are underestimated by up to 2.46 and
 into a ROM record without further verification. Disabling
 the gate resolves four additional count pairs. The nine
 programs with two qualifying estimates agree on both counts.
+
+#### Relative clock calibration for the network fit (#516)
+
+Use the six known network controls as calibration data. For
+each, refit at nominal delays and at ±30 parts per million.
+Use the vertex of a concave quadratic through the three
+correlations if it falls inside this interval. The inferred
+corrections for 00, 01, 10, 12, 20 and 32 are −14.27, −16.06,
+−15.62, −15.98, −16.60 and −15.86 ppm. The rounded median
+is −16 ppm. This describes the relative delay scale of the
+measurement chain. It does not identify an absolute clock
+error of either device.
+
+Append `--delay-ppm -16` to the three network commands. This
+affects the analysis filters only. The default remains zero,
+and the audio renderer and capture rate are unchanged. On
+the same six calibration recordings the maximum errors fall
+below 0.32, 0.11 and 0.14 points for feedback, damping and
+width. These results describe calibration fit, so use separate
+takes to test the inferred values.
+
+#### Independent network replay (#516)
+
+For 20 and 32 the first-return score favors seven and six
+combs respectively. Evaluate the next five ranked alternatives
+with the longer fit. Eight combs and four all-pass stages give
+correlations above 0.997 for both. Keep the failed first-return
+checks in the table. Test these alternatives alongside the
+19 initial candidates in a separate hardware run.
+
+```sh
+python3 tools/kit_effects.py plan DIRECTORY network-replay
+python3 tools/reverb_replay.py DRY REPLAY SEND...
+```
+
+The plan uses the five integer values in `NETWORK_PROBES`
+for each program. Each kit reload changes only properties
+7, 8, 9, 13 and 14 relative to the original send schedule.
+The gate and factory early level remain untouched. Compare
+the extracted replay manifest with the original dry and
+factory send manifests. Require correlation at least 0.995
+on each channel from 150 to 700 ms after fractional alignment.
+Compare every stereo 50 ms window from 150 ms to 3.9 s when
+either recording reaches −80 dBFS on that channel. Require
+at least one audible window per channel and absolute errors
+within 1 dB. These diagnostic comparisons use one sound,
+velocity and send setting per kit.
+
+Eight repeated pilot sends pass this comparison with minimum
+correlation above 0.99994 and maximum level error below 0.150 dB.
+The new 114-second recording returned 5,027,400 frames, 21 usable
+takes, no XRuns and no dropped MIDI events. All 424 diagnostic
+clips have unique digests disjoint from the stock recordings.
+The original JACK period, routing and preamp settings were restored.
+
+All 21 replays pass. Programs 20 and 32 reach at least 0.99977
+and 0.99998 correlation respectively with errors below 0.14 dB.
+Program 97 has both the lowest correlation (0.99973 rounded)
+and highest error (0.549 dB rounded). Keep its integer settings
+provisional, particularly damping. This replay directly tests
+the effect of applying five controls together to hardware.
+It cannot prove that each control is uniquely identified or
+that the firmware on the emulator produces identical output.
