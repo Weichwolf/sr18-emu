@@ -9016,3 +9016,43 @@ including all three program 00 strikes. Combining these 48 cases
 with the 18 new ones gives 66/66 within the three level limits at
 both search ranges. Maximum errors are 0.482 dB for note RMS,
 0.949 dB for tail windows and 1.144 dB for dominant octaves.
+
+### Aligning pitched substitutions in programs 84 and 88 (#490)
+
+For each substitution compare the untouched preset strike to a
+second strike on the same pad after selecting the candidate ID.
+Bypass effects. Use velocities 48, 80 and 112, gate 1,450 ms and
+window 2,900 ms. The archived dry ranking in #486 suggests the
+same leader at all available velocities (80 and 112 for sound 516,
+all three for the others). Across those eleven observations the
+lowest leading attack score is 0.98998 and the highest runner-up
+is 0.59703. Use the new substitution pairs to test those leads.
+
+For 510 on percussion pad 11 of program 84, refining only around
+the best whole-frame shift chooses the wrong cycle. At 48 and 80
+the shifts are +85.0625 and +76.9375 frames, with correlations
+0.95577 and 0.95874. Search the existing ±6 ms interval on the
+full 1/16-frame grid for each pair and for comparisons of repeated
+originals. The two shifts become +5.5 and −2.625 frames, with
+correlations 0.99988 and 0.99985. Apply the same search to all
+twelve pairs. Minimum attack correlation exceeds 0.99913 and maximum
+absolute gain error is below 0.008 dB. The acceptance limits
+remain 0.995 and 0.05 dB. Alignment is for waveform comparison
+only and does not measure MIDI latency.
+
+With the four assignments packed, capture each pad again at all
+three velocities. Use a 1,450 ms gate and 3,200 ms window for 516
+and a 650 ms gate and 1,750 ms window for the three shorter sounds.
+The 24 substitution strikes, 24 control strikes and 12 independent
+test strikes have 60 distinct hashes. Replay the bypass schedules
+through firmware 1.02, invert polarity and apply +12 dB in float.
+All 12 comparisons pass the three offline level limits at both
+±6 and ±10 ms search ranges. Maximum errors are 0.237 dB in note
+RMS, 0.225 dB in tail windows and 0.262 dB in dominant octave
+levels. The minimum first-window correlation exceeds 0.9806.
+
+Both sessions used 44,100 Hz, 512 frames and inputs 5/6 at
+sensitivity 28. JACK emitted memory locking and scheduling warnings.
+The capture receipts show zero XRuns and dropped MIDI events. Both
+restorations checked 64 frames, four routes and sensitivities 28/28.
+Stock effects, live timing and the full preset grid remain open.
