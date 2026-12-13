@@ -12680,7 +12680,15 @@ assignments. The resulting image is
 `8cbe786d02b7944c33f93afbd6071fbcae206ea13d910720e43fce22d357930a`.
 On the same nine strikes all levels, bands and blocks pass.
 The maximum errors are 0.228, 0.020 and 0.969 dB respectively.
-Use fresh recordings for acceptance of the trimmed bank.
+Verify the trimmed bank on two fresh ten-strike sessions at
+250 and 600 ms with an unchanged 1,050 ms window. Play velocities
+17, 35, 63, 64, 92, 99, 100, 101, 110 and 126. The captures have
+zero XRuns and no clipped, missing or truncated takes. The replay
+passes eight strikes per session. Four block errors immediately
+after note-off exceed 1 dB. They are 1.125 and 1.025 dB at
+velocities 63 and 126 for the short gate, and 1.046 and 1.082 dB
+at 92 and 100 for the long gate. All 20 level and band checks
+pass. The two-gate acceptance is open.
 
 ### Dense Rock01 timing without JACK scheduling
 
