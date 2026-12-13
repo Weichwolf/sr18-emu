@@ -3,6 +3,7 @@
 
 import argparse
 from collections import defaultdict
+from itertools import combinations
 import json
 import math
 from pathlib import Path
@@ -246,40 +247,70 @@ def gain_winner(probes, repeat_attack, repeat_gain_db):
     return None
 
 
-def resolve_gain(first, second):
-    """Compare two substitution runs, checking repeatability of the unedited strikes."""
+def substitution_evidence(paths):
+    """Load each run once and check all pairs of unedited factory strikes."""
     from match_preset_audio import ReferenceAudio, load_attack
 
-    def pairs(path, manifest):
+    if len(paths) < 2:
+        raise ValueError("expected at least two substitution runs")
+    runs = []
+    for path in paths:
+        manifest = verified_probe(path)
+        if not runs:
+            preamp = manifest["preamp"]
+        elif manifest["preamp"] != preamp:
+            raise ValueError("different substitution preamps")
         rows = {}
         for original, result in zip(manifest["samples"][::2], paired_scores(path, manifest), strict=True):
             key = tuple(result[field] for field in ("program", "layer", "pad", "velocity"))
             if key in rows:
                 raise ValueError("duplicate factory strike")
-            rows[key] = original, result
-        return rows
+            rows[key] = original, result, load_attack(path, original)[0]
+        if runs and rows.keys() != runs[0].keys():
+            raise ValueError("different pads or velocities in substitution runs")
+        runs.append(rows)
 
-    left, right = verified_probe(first), verified_probe(second)
-    if left["preamp"] != right["preamp"]:
-        raise ValueError("different substitution preamps")
-    a, b = pairs(first, left), pairs(second, right)
-    if a.keys() != b.keys():
-        raise ValueError("different pads or velocities in substitution runs")
-    results = []
-    for key, (original, x) in a.items():
-        repeat, y = b[key]
-        for field in ("channel", "note", "window_frames"):
-            if original[field] != repeat[field]:
+    for key in runs[0]:
+        strikes = [run[key] for run in runs]
+        probes = [result for _, result, _ in strikes]
+        if len({p["index"] for p in probes}) != len(paths):
+            raise ValueError("expected different substitutions")
+        if len({p[k] for p in probes for k in ("original_sha256", "edited_sha256")}) != 2 * len(paths):
+            raise ValueError("expected independent recordings")
+        repeats = []
+        for (original, x, a), (repeat, y, b) in combinations(strikes, 2):
+            if any(original[k] != repeat[k] for k in ("channel", "note", "window_frames")):
                 raise ValueError("inconsistent pad recording setup")
-        if original["note_off_frame"] - original["midi_frame"] != repeat["note_off_frame"] - repeat["midi_frame"]:
-            raise ValueError("different substitution gates")
-        ref = ReferenceAudio([load_attack(first, original)[0]])
-        _, attack, _, gain = ref.compare(load_attack(second, repeat)[0], fractional=True)
-        corr, db = float(attack[0]), float(gain[0])
-        program, layer, pad, velocity = key
+            if original["note_off_frame"] - original["midi_frame"] != repeat["note_off_frame"] - repeat["midi_frame"]:
+                raise ValueError("different substitution gates")
+            _, attack, _, gain = ReferenceAudio([a]).compare(b, fractional=True)
+            repeats.append(dict(indices=[x["index"], y["index"]], attack=float(attack[0]), gain_db=float(gain[0])))
+        yield key, probes, repeats
+
+
+def resolve_gain(first, second):
+    """Compare two substitution runs, checking repeatability of the unedited strikes."""
+    results = []
+    for (program, layer, pad, velocity), probes, (repeat,) in substitution_evidence([first, second]):
+        corr, db = repeat["attack"], repeat["gain_db"]
         results.append(dict(program=program, layer=layer, pad=pad, velocity=velocity,
-                            repeat_attack=corr, repeat_gain_db=db, probes=[x, y],
-                            index=gain_winner([x, y], corr, db)))
+                            repeat_attack=corr, repeat_gain_db=db, probes=probes,
+                            index=gain_winner(probes, corr, db)))
+    return results
+
+
+def resolve_attacks(paths):
+    """Require a unique waveform match among all same-kit substitutions."""
+    results = []
+    for (program, layer, pad, velocity), probes, repeats in substitution_evidence(paths):
+        consistent = all(0.995 <= r["attack"] <= 1 and abs(r["gain_db"]) <= 0.05 for r in repeats)
+        matches = [p for p in probes if 0.995 <= p["attack"] <= 1 and abs(p["gain_db"]) <= 0.05]
+        winner = None
+        if consistent and len(matches) == 1 and all(
+                p == matches[0] or -1 <= p["attack"] <= 0.98 for p in probes):
+            winner = matches[0]["index"]
+        results.append(dict(program=program, layer=layer, pad=pad, velocity=velocity,
+                            probes=probes, repeats=repeats, index=winner))
     return results
 
 
@@ -306,9 +337,13 @@ def main():
     resolve = commands.add_parser("resolve-gain", help="Compare two candidate indices on the same factory pads")
     resolve.add_argument("first", type=Path)
     resolve.add_argument("second", type=Path)
+    attacks = commands.add_parser("resolve-attacks", help="Distinguish two or more waveform candidates")
+    attacks.add_argument("manifests", type=Path, nargs="+")
     args = parser.parse_args()
     try:
-        if args.command == "resolve-gain":
+        if args.command == "resolve-attacks":
+            print(json.dumps(resolve_attacks(args.manifests), indent=2, allow_nan=False))
+        elif args.command == "resolve-gain":
             print(json.dumps(resolve_gain(args.first, args.second), indent=2, allow_nan=False))
         elif args.command == "compare":
             print(json.dumps(compare(args.manifest, args.dry), indent=2, allow_nan=False))

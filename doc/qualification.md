@@ -8620,3 +8620,42 @@ strikes had complete tails and no clipping. Firmware renders had
 no clipped samples or unpaired final words. JACK reported memory
 locking and initial scheduling warnings. Four restoration checks
 confirmed 64 frames, four audio routes and gains 28/28.
+
+### Four pads identified at maximum velocity
+
+Freeze `df88b679` and reload the four programs with master effects
+bypassed. Check each newly assigned pad at 48, 80 and 112. All
+12 independent strikes pass, with maximum note RMS, audible tail
+and dominant octave errors of 0.29642, 0.51876 and 0.13973 dB.
+Expanding alignment from ±6 to ±10 ms gives the same result.
+All comparison recordings are distinct from the 34 development
+strikes and the ROM plan sources. No firmware render clipped or
+ended with an unpaired word.
+
+These comparisons exercise the standard grid. Sound selection at
+127 on hardware alone does not qualify playback at 127. The initial
+image still has isolated 48, 80 and 112 layers on 112 and 115, and
+indices 371 and 376 share one reconstructed PCM record despite
+distinct hardware attacks at 127.
+
+For a separate upper-layer test, play two dry strikes per kick at
+48, 80 and every velocity from 112 through 127. Use 350 ms gates,
+800 ms windows and an independent pair of velocity 127 references
+per index. All 60 strikes at 113–127 have attack correlation above
+0.99995 with both references of their own index and below 0.954
+with the rival. At 112 neither index reaches 0.664 against either
+hard reference. The switch to the distinct upper layers is between
+112 and 113. At 48, 80 and 112 the two indices have closely matching
+attacks. The lower switch still needs a separate measurement.
+
+On drum pad 4 of programs 17 and 31, temporarily change level and
+pan to 72 and center, then set tune, attack and decay to zero and
+filter to 99 in successive steps at velocity 112. The first change
+suggests level/pan 99/41 and 91/23 respectively. Opening the filter
+raises gain by 2.024 and 3.432 dB. Setting decay to zero also changes
+the first pad by 0.18 dB. These are diagnostic strikes only.
+
+All 130 hardware takes in these two sessions had complete tails
+with no clipping, XRuns or lost MIDI at 44.1 kHz and 512 frames.
+JACK emitted memory lock and scheduling warnings. Both restoration
+checks confirmed 64 frames, four audio routes and gains 28/28.

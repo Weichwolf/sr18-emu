@@ -76,7 +76,7 @@ class PadIndexTest(unittest.TestCase):
             failed, = compare(record(root / "unchanged", *probe, [412, 412]), reference)
             self.assertIsNone(failed["identified_index"])
 
-            from pad_index_probe import resolve_gain
+            from pad_index_probe import resolve_attacks, resolve_gain
 
             rival = plan({(11, "percussion", 6): 412}, 127)
             first = record(root / "first", *probe, [412, 412])
@@ -84,6 +84,17 @@ class PadIndexTest(unittest.TestCase):
             winner, = resolve_gain(first, second)
             self.assertEqual(winner["index"], 424)
             self.assertAlmostEqual(winner["probes"][1]["gain_db"], 6.0206, places=3)
+            self.assertIsNone(resolve_attacks([first, second])[0]["index"])
+            alt = record(root / "alt", *rival, [412, 413], marker=30)
+            third = plan({(11, "percussion", 6): 425}, 127)
+            other = record(root / "third", *third, [412, 425], marker=40)
+            result, = resolve_attacks([other, first, alt])
+            self.assertEqual(result["index"], 424)
+            self.assertEqual(len(result["repeats"]), 3)
+            unstable = record(root / "unstable", *third, [400, 425], marker=50)
+            self.assertIsNone(resolve_attacks([first, alt, unstable])[0]["index"])
+            with self.assertRaisesRegex(ValueError, "at least two"):
+                resolve_attacks([first])
             with self.assertRaisesRegex(ValueError, "different substitutions"):
                 resolve_gain(first, first)
             changed = plan({(11, "percussion", 6): 412}, 112)
