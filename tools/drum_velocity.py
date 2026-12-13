@@ -10,7 +10,7 @@ from struct import error as StructError
 import wave
 
 from program_coverage import VELOCITIES, build_coverage, sample_changes
-from sound_rom import LAYER
+from sound_rom import LAYER, LAYER_COUNT
 
 
 def fixed_anchors(voice):
@@ -24,6 +24,29 @@ def fixed_anchors(voice):
             and 1 <= first.get("level", 99) <= 99
             and all(layer == dict(first, sample=layer["sample"], velocity=layer["velocity"])
                     for layer in layers))
+
+
+def assign_ranges(plan, assignments):
+    """Replace fixed drum anchors with measured (first velocity, sample name) pairs."""
+    result = deepcopy(plan)
+    voices = result["multisamples"]
+    available = {s["name"] for s in result["samples"]}
+    for index, ranges in assignments.items():
+        if type(index) is not int or not 0 <= index < len(voices) or not fixed_anchors(voices[index]):
+            raise ValueError("expected a fixed drum with matching controls")
+        starts = [v for v, _ in ranges]
+        if (not 1 <= len(starts) <= LAYER_COUNT or starts[0] != 1
+                or any(type(v) is not int or not 1 <= v <= 127 for v in starts)
+                or starts != sorted(set(starts))):
+            raise ValueError("expected increasing velocity starts from 1 through at most 127")
+        if any(sample not in available for _, sample in ranges):
+            raise ValueError("unknown drum sample")
+        template = voices[index]["layers"][0]
+        voices[index]["layers"] = [
+            dict(template, sample=sample, velocity=[first, end - 1])
+            for (first, sample), end in zip(ranges, starts[1:] + [128], strict=True)
+        ]
+    return result
 
 
 def audition(plan, index, velocity):
