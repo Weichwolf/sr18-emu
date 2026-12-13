@@ -7549,3 +7549,75 @@ All sample records match #494. The six newly mapped targets
 are the only coverage changes across all 100 programs. There
 are 7,779 mapped targets, 288 shared PCM targets and 33 targets
 without explicit assignments (11 pads).
+
+### Stereo tail for sound 391 and shared source for 355 (#498)
+
+Check the indexed dry recordings of 355 before sharing PCM.
+Against velocity 48, the first 60 ms of velocities 80 and
+112 correlate at 0.99957 and 0.99993. The next 60 ms reach
+0.9997 and 0.9998. After velocity normalization the two attack
+gains differ from the soft strike by less than 0.001 dB.
+Reuse the 2,550 ms stereo record L6 at 22,000 Hz for velocity
+48. Remove L5, which stored 1,870 ms at 20,500 Hz. This frees
+153,364 bytes including the record overhead. The preliminary
+firmware comparison with earlier 650 ms gate recordings of
+programs 06 and 69 measures at most 0.176 dB note error,
+0.411 dB tail error and 0.267 dB dominant octave error.
+
+Record 391 dry on kit 00 drum pad 1 at level 99 and velocity
+112 with a 2,600 ms gate and 3,500 ms window. Ten independent
+strikes end between 1,200 and 1,250 ms above the detection floor.
+Averaging all ten fails the full waveform check. Compare the
+first 60 ms pairwise with fractional alignment and select the
+strike with the most correlations of at least 0.99985, breaking
+ties by recording order. Use that strike and its matching
+neighbors (zero-based order 5, 2, 3, 4, 6, 7, 8).
+Apply `pad_source.average_anchor` with stereo enabled, the
+unchanged full waveform check, 1,550 ms at 34,400 Hz and a
+calibrated input gain of −0.8546922515622093 dB. Keep the plan
+gain unchanged. The resulting M3 has 53,319 frames per channel.
+Both M3 and L6 start and end at zero in the packed stereo image.
+
+Use the [paired substitutions](qualification.md#single-candidate-substitutions-across-six-programs-498)
+and separate control runs to recover the following settings.
+
+| Program | Pad | Index | Level | Pan | Tune |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 14 | drum 5 | 182 | 85 | 24 | 0 |
+| 14 | drum 11 | 389 | 95 | 61 | 0 |
+| 40 | drum 11 | 391 | 94 | 61 | 0 |
+| 40 | percussion 5 | 511 | 99 | 56 | 0 |
+| 52 | drum 11 | 389 | 86 | 62 | 0 |
+| 69 | drum 6 | 192 | 89 | 33 | −1 |
+| 83 | drum 8 | 539 | 99 | 41 | −4 |
+
+Use filter frequency 99 in the bypass render. For program 83,
+a separate sweep at 48, 80 and 112 gives short RMS differences
+under 0.009 dB at all three codes 90, 98 and 99. These recordings
+do not uniquely identify the stored filter code.
+
+The first independent comparison exposed an existing truncation
+on 355 at velocity 112. In program 69 the hardware right channel
+still reached −79.98 dBFS at 2,100 ms after pitching up four
+semitones. The original L6 had already ended. Re-record at
+level 99 and velocity 112 with a 3,800 ms gate and 4,900 ms
+window. All eight dry strikes have signal above the detection
+floor through 3,050 ms. All eight pass the averaging checks.
+Use 3,280 ms at the previous 22,000 Hz for 72,160 stereo frames.
+The −0.5046922515622093 dB fit gain includes 0.35 dB for
+interpolation loss. The plan gain stays unchanged.
+
+Make room by sharing the 1,810 ms mono GF record at 22,000 Hz
+for 185 in program 37. The velocity 48 attack correlates at
+0.99934 with 80 and 0.99969 with 112, with less than 0.001 dB
+normalized level difference. The second 60 ms reach 0.9995 and
+0.9997. Remove GE. This change affects the soft strike only.
+
+The packed image has SHA-256
+`266b99478e49c7c0ea2c3d35fceddedb7285a7fca6536669fa0d9a9d11f20826`
+and 600 bytes free. Compare all 8,100 targets by sample name
+after repacking. Besides the seven new pad assignments, only
+the velocity 48 references for 185 and 355 change. Only M3
+and L6 change among retained sample records. The grid has
+7,800 mapped and 288 shared PCM targets. Twelve unassigned
+targets remain across programs 42, 45, 63 and 65.
