@@ -84,16 +84,20 @@ def fit_detuned_mix(single, pair, offsets_cents, shift, *, first, stop):
     return dict(gains=gains.tolist(), correlation=float(np.corrcoef(observed, fitted)[0, 1]))
 
 
-def compare_partials(reference, rendered, gate, *, minimum_hz=35):
+def compare_partials(reference, rendered, gate, *, minimum_hz=35, co_dominant_db=None):
     """Track the strongest sustained partial in each signal up to Note Off.
 
     Inputs are onset-aligned stereo floats at 44.1 kHz. This measures the
     dominant partial, which may differ from the fundamental. A change of
     harmonic must remain visible even if the original peak still exists.
     Use 20 Hz for a separate comparison including low bass fundamentals.
+    With a co-dominant tolerance, compare all near-equal peaks in
+    frequency order and report unmatched sets explicitly.
     """
     if not isinstance(minimum_hz, (int, float)) or not 20 <= minimum_hz <= 35:
         raise ValueError("expected a lower frequency bound from 20 to 35 Hz")
+    if co_dominant_db is not None and (not np.isfinite(co_dominant_db) or co_dominant_db < 0):
+        raise ValueError("expected a finite, nonnegative co-dominant tolerance")
     start, width = RATE // 4, 11 * RATE // 20
     if not isinstance(gate, (int, np.integer)) or gate < start + width:
         raise ValueError("need at least 800 ms before Note Off")
@@ -109,26 +113,42 @@ def compare_partials(reference, rendered, gate, *, minimum_hz=35):
     frequencies = np.fft.rfftfreq(size, 1 / RATE)
     band = np.flatnonzero((frequencies >= minimum_hz) & (frequencies <= 4000))
 
-    def peak(samples):
+    def peaks(samples):
         signal = samples - samples.mean()
         spectrum = np.abs(np.fft.rfft(window * signal, n=size))
         index = band[np.argmax(spectrum[band])]
         # Convert the Hann-windowed one-sided amplitude to sinusoidal RMS.
         if np.sqrt(2) * spectrum[index] / window.sum() < FLOOR:
             raise ValueError("inaudible sustained partial")
-        a, b, c = np.log(np.maximum(spectrum[index - 1:index + 2], 1e-30))
-        if not (a < b and c < b):
-            raise ValueError("unresolved sustained peak")
-        return float((index + .5 * (a - c) / (a - 2 * b + c)) * RATE / size)
+        indices = [index]
+        if co_dominant_db is not None:
+            if not (spectrum[index - 1] < spectrum[index] and spectrum[index + 1] < spectrum[index]):
+                raise ValueError("unresolved sustained peak")
+            minimum = max(FLOOR * window.sum() / np.sqrt(2),
+                          spectrum[index] * 10 ** (-co_dominant_db / 20))
+            maxima = (spectrum[band - 1] < spectrum[band]) & (spectrum[band + 1] < spectrum[band])
+            indices = band[maxima & (spectrum[band] >= minimum)]
+        found = []
+        for i in indices:
+            a, b, c = np.log(np.maximum(spectrum[i - 1:i + 2], 1e-30))
+            if not (a < b and c < b):
+                raise ValueError("unresolved sustained peak")
+            found.append(float((i + .5 * (a - c) / (a - 2 * b + c)) * RATE / size))
+        return found
 
     starts = list(range(start, gate - width + 1, width))
     if starts[-1] != gate - width:
         starts.append(gate - width)
     rows = []
     for first in starts:
-        a, b = (peak(samples[first:first + width, channel]) for samples in pair)
-        rows.append(dict(start_frame=first, channel=channel, reference_hz=a, rendered_hz=b,
-                         error_cents=float(1200 * np.log2(b / a))))
+        a, b = (peaks(samples[first:first + width, channel]) for samples in pair)
+        if len(a) != len(b):
+            rows.append(dict(start_frame=first, channel=channel, reference_hz=a, rendered_hz=b,
+                             error_cents=None))
+            continue
+        for ref, measured in zip(a, b, strict=True):
+            rows.append(dict(start_frame=first, channel=channel, reference_hz=ref, rendered_hz=measured,
+                             error_cents=float(1200 * np.log2(measured / ref))))
     return rows
 
 

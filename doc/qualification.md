@@ -13305,6 +13305,25 @@ The validated union has a resolved hardware partial in both
 held intervals of every take. The stereo and mono firmware
 replays remain in progress.
 
+The first and fourth LO batches pass all 25 stock assignments
+in their union. This includes Metal46, Rock01 and velocities
+48, 80 and 112 in programs 67, 70 and 77. In those nine takes
+the largest note RMS and tail errors are 0.164 and 0.261 dB.
+
+The held pitch report can switch between two almost equally
+loud partials. In program 94 at velocity 48, the late hardware
+window has peaks near 259.793 and 263.400 Hz, separated by
+0.0024 dB in level. The two probes of the same bass record
+retain both peaks. Comparing only the loudest peak can give
+an apparent error of about 24 cents as their ordering changes.
+Use `pad_loop_replay.py --co-dominant-db 0.01` to include both
+peaks in the comparison. Match in frequency order and mark
+unequal peak counts as unresolved. The pitch limit is unchanged.
+All 18 assignments in programs 94–99 pass the audio limits
+with both banks. The maximum held pitch errors against
+hardware are 0.027 cent for stereo and 0.021 cent for mono.
+Repacking changes the measured pitch by at most 0.007 cent.
+
 For the two bass loops that free space for LO, replay each
 assignment with 1,300 ms holds and the master effects bypassed.
 Each trial passes the note, band, tail and held-pitch limits
@@ -13344,6 +13363,15 @@ space changes sustained pitch by at most 0.001 cent and stays
 below −96 dBFS against the stereo version. Both versions miss
 the hardware pitch limit in the second held interval by
 measuring about 0.63 cent high.
+
+The combined bank `02d50d9a` keeps the 38,400 Hz LO and both
+rim layers and uses the B585N052 loop for the remaining space.
+Qualify its six bass assignments and the 18 rim strikes and
+controls with the replacement captures. The first two runs are
+excluded following reported manual activity at capture start.
+Both replacement runs use the original MIDI schedules at
+44,100 Hz and contain 24 usable takes in total, with zero
+XRuns and lost MIDI events.
 
 ### Combined Rock01 core replay
 

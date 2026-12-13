@@ -18,15 +18,16 @@ from stock_replay import (CORE_RATE, FIRST_WORD, FRAME_WIDTH, GAIN, PRE_ROLL, RA
                           aligned, attack_samples, key, read, score, session)
 
 
-def held_errors(hardware, stereo, mono, gate):
+def held_errors(hardware, stereo, mono, gate, *, co_dominant_db=None):
     """Keep physical pitch error separate from the change caused by repacking."""
     if any(len(s) < gate for s in (hardware, stereo, mono)):
         raise ValueError("incomplete held interval")
     delta = np.mean((stereo[:gate] - mono[:gate]) ** 2, axis=0)
+    options = dict(minimum_hz=20, co_dominant_db=co_dominant_db)
     return dict(delta_dbfs=(10 * np.log10(np.maximum(delta, 1e-30))).tolist(),
-                stereo_pitch=compare_partials(hardware, stereo, gate, minimum_hz=20),
-                mono_pitch=compare_partials(hardware, mono, gate, minimum_hz=20),
-                change=compare_partials(stereo, mono, gate, minimum_hz=20))
+                stereo_pitch=compare_partials(hardware, stereo, gate, **options),
+                mono_pitch=compare_partials(hardware, mono, gate, **options),
+                change=compare_partials(stereo, mono, gate, **options))
 
 
 def verify_loop_targets(bank, digest, name, channels, takes):
@@ -58,7 +59,7 @@ def verify_loop_targets(bank, digest, name, channels, takes):
     return rom
 
 
-def replay(action, capture, banks, output):
+def replay(action, capture, banks, output, *, co_dominant_db=None):
     path, wire, stop, takes = capture
     results = []
     for field, rom, digest in banks:
@@ -91,11 +92,12 @@ def replay(action, capture, banks, output):
                 clip.setpos(start)
                 signals.append(aligned(clip.readframes(take["frames"]), GAIN,
                                        onset + row["raw_delta_ms"] * RATE / 1000))
-        rows.append(dict(stereo=results[0][1][i], mono=results[1][1][i], **held_errors(*signals, gate)))
+        pitch = held_errors(*signals, gate, co_dominant_db=co_dominant_db)
+        rows.append(dict(stereo=results[0][1][i], mono=results[1][1][i], **pitch))
     return rows
 
 
-def run(action, report, folder, stereo, mono, output, additional_folders=()):
+def run(action, report, folder, stereo, mono, output, additional_folders=(), *, co_dominant_db=None):
     info = read(report)
     name = info["mono_loop"]["name"]
     folders = [folder, *additional_folders]
@@ -119,9 +121,12 @@ def run(action, report, folder, stereo, mono, output, additional_folders=()):
     results = []
     for p, capture in zip(folders, captures, strict=True):
         directory = output / p.name if additional_folders else output
-        results.extend(replay(action, capture, banks, directory))
+        results.extend(replay(action, capture, banks, directory, co_dominant_db=co_dominant_db))
     if action == "score":
-        return dict(record=name, report_sha256=file_hash(report), rows=results)
+        result = dict(record=name, report_sha256=file_hash(report), rows=results)
+        if co_dominant_db is not None:
+            result["co_dominant_db"] = co_dominant_db
+        return result
 
 
 if __name__ == "__main__":
@@ -131,6 +136,8 @@ if __name__ == "__main__":
         parser.add_argument(field, type=Path)
     parser.add_argument("--additional-folder", dest="additional_folders", type=Path,
                         action="append", default=[], help="Another capture batch for the same loop")
+    parser.add_argument("--co-dominant-db", type=float,
+                        help="Compare all sustained peaks within this many dB of the strongest")
     result = run(**vars(parser.parse_args()))
     if result is not None:
         print(json.dumps(result, indent=2, allow_nan=False))
