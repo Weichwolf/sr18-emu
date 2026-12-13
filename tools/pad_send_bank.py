@@ -80,6 +80,11 @@ def build(baseline, measurements, output):
     if image != original or rebuilt["targets"] != coverage["targets"]:
         raise ValueError("unexpected changes outside pad send bytes")
     verify_sends(inventory["program_tables"]["drum_percussion"]["programs"], report)
+    write_bank(plan, baseline, output, image, rebuilt)
+    return dict(sha256=file_hash(output / "pads.rom"), changed_bytes=changed, measured=len(values))
+
+
+def write_bank(plan, baseline, output, image, rebuilt):
     for table in (plan["samples"], *plan["programs"].values(), *plan["effect_presets"].values()):
         for item in table:
             for key in ("record", "wav"):
@@ -89,7 +94,6 @@ def build(baseline, measurements, output):
     (output / "pads.rom").write_bytes(image)
     (output / "rom-plan.json").write_text(json.dumps(plan, indent=2))
     (output / "coverage.json").write_text(json.dumps(rebuilt, indent=2))
-    return dict(sha256=file_hash(output / "pads.rom"), changed_bytes=changed, measured=len(values))
 
 
 if __name__ == "__main__":

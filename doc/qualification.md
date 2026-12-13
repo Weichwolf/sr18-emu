@@ -11297,3 +11297,56 @@ match the original trace digest. The rendered 1,101,505 stereo frames
 at 44,100 Hz are byte-identical to the original WAV, with zero clipped
 samples and no unpaired words. These checks cover offline equivalence.
 The live JACK deadline still needs separate verification.
+
+#### Bass 600 envelope and the remaining key 60 transient
+
+Start from send image `7d17ee6e`. Programs 00 and 50–99 share bass
+multisample 600. At velocity 80, compare the bypass recordings for
+50–99 with program 81 at the same 650 ms gate. Across the 49 other
+programs and three keys the worst note, tail and band differences
+are below 0.020, 0.693 and 0.026 dB. Program 00 uses a 700 ms gate
+and is excluded from that comparison.
+
+On program 81 key 52 the initial 50 ms were 11.609 dB low with
+zero decay and release. Decay 59 reduced the absolute attack level
+error to 0.001 dB. With attack 0 and decay 59, only release 24
+among codes 22–26 passed the three level and spectrum checks on
+both 43 and 52. Use the following commands for the candidate bank
+and the independent hardware check.
+
+```sh
+python3 tools/bass_envelope_bank.py SEND_BANK TRIAL
+python3 tools/bass_envelope.py plan TRIAL/pads.rom 81 0 59 24 FACTORY EXPLICIT STOCK
+# Record and extract each plan separately before comparing.
+python3 tools/bass_envelope.py compare TRIAL/pads.rom 81 0 59 24 FACTORY EXPLICIT STOCK
+```
+
+Repacking produced SHA-256
+`c47de9da624c194167385cbbf048773ff2fcb1becc64c6f1223140c9a909329c`.
+Only the 102 decay and release bytes changed. All 8,100 targets
+are preserved. Each new hardware session uses keys 43, 52 and 60
+at velocities 48, 80 and 112, an 800 ms gate and a 1,650 ms window.
+The factory bypass and explicit bypass differ by one RAM edit
+80 ms before the first note. Stock keeps the original effects.
+All 27 strikes are distinct from the baseline recordings.
+
+For all nine physical pairs, explicit 0/59/24 reproduced factory
+bypass within 0.002 dB note RMS, 0.130 dB tail and 0.004 dB band.
+This establishes audible agreement for those inputs. It does not
+uniquely identify the stored codes. Under firmware 1.02 both
+43 and 52 passed all three checks at every tested velocity with
+and without effects. Key 60 still exceeds the reference by about
+3.28 dB RMS in bypass and 4.26 dB with effects. Keep the common
+envelope fixed while investigating the attack of that sample.
+These trials do not qualify the entire group of 51 programs.
+
+#### Multisample 483 rate trial
+
+Compare the same 30 velocity-112 pad strikes. With an 800 ms mono
+sample at 27,800 Hz, 23 passed the three checks. Rebuilding just
+O9 from the same take at 43,403 Hz moved the median 13–15 kHz
+difference from −3.44 to +0.02 dB. Image `e3b1f71f` had no band
+failures but 12 tail failures and only 18 passes. Averaging 12
+aligned independent dry strikes with a 5 Hz high-pass filter
+(`9eb137cc`) yielded 20 passes and 10 tail failures. All three
+missed program 47 at pitch −1. Keep the rate change experimental.
