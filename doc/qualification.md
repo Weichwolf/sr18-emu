@@ -15446,6 +15446,29 @@ agrees within 0.06 dB and the sound-191 substitution
 within 0.30 dB. The isolated reflection puts the
 excess in the path through sound 97 on that pad.
 
+Cross both sounds over the drum and percussion pads
+at tunings 0 and +2, with level 85 and centered pan.
+All 16 takes are usable. With sound 97 the fitted
+reflection exceeds the hardware by 5.90–6.02 dB
+across both channels, pads and tunings. With sound
+191 the corresponding differences are below 0.41 dB.
+The 6 dB excess follows the sound in this test.
+A separate trial scales the packed sound-97 PCM by
+2.148 and compensates with multisample layer level
+85. In the same drum-pad replay, both the dry and
+reflection-enabled comparisons change by less than
+0.002 dB in their maximum block error.
+
+For an independent stock holdout, replay six strikes
+on drum pad 2 and three on percussion pad 1. Use an
+isolated ROM trial, `04719ac7`, with only the drum
+pad's send changed from 32 to 21. Its largest drum
+tail error falls from 6.175 to 4.782 dB, with the
+strongest underrun in the right channel. All six
+drum strikes still exceed the limit. The three
+percussion results differ from the control by
+less than 0.003 dB across all three metrics.
+
 ### Compressor ratio control on programs 03, 46 and 54
 
 At 44.1 kHz and 512 frames, record 24 hardware strikes
@@ -15538,6 +15561,71 @@ the 550 ms gate. Code 30 is about 33 dB quieter in the
 same window with either gate. This gives a physical
 reference to test the short decay separately from the
 extended PCM.
+
+Replay all fourteen dry strikes on the 38,800 Hz
+extended trial. The analog captures use sensitivity 51
+instead of 28. Normalize both aligned signals by
+11.5 dB before applying the same −80 dBFS audibility
+threshold. With the factory settings and explicit
+Decay 30, all ten comparisons meet the tail limit.
+They have maximum note and tail errors of 0.114
+and 0.842 dB. With explicit Decay 0, both 550 ms
+gates have a release block at 550–600 ms with about
+16 dB too little audio in the firmware replay.
+The corresponding note RMS errors are below 0.112 dB.
+
+Repeat the 550 ms release test with the unedited
+Release byte and with property 45 set to 0, 1, 2,
+4, 8 and 12. All fourteen analog takes are usable.
+After preamp normalization, all replay errors still
+peak in the first 50 ms block after Note Off, ranging
+from 15.554 to 17.525 dB. In the original two-gate
+test, align the held and released waveforms on the
+attack. The component shared with the held note
+falls to a relative gain of about 0.08 in the first
+4–8 ms after Note Off on both paths. The additional
+hardware waveform from 11 ms onward correlates
+above 0.996 on the left across both gate lengths
+and both programs after a local delay fit.
+
+Keep the pad fixed and substitute indices 191 and
+97. In the 11–42 ms block after Note Off, the
+index-205 release at sensitivity 51 measures
+−69.5 to −71.6 dBFS left. The substitutes are at
+least 9 dB quieter in this block. Two level-zero
+controls contain no detectable strike and stay
+below −86 dBFS. The extra release is strongest
+on sound 205 in this comparison.
+
+With only one early reflection enabled, compare the
+205 pads on programs 03 and 54 at velocities 80 and
+112. All twelve hardware takes are usable. For the
+six pairs of sends with their zero-send controls,
+the fitted gain differences from the firmware
+replay are below 0.44 dB in both channels. The
+reflection delay is 6,335 frames in both paths.
+
+Pack the 38,800 Hz continuous `Gg` decay in
+`3a9d2e45` with the full `M2` intact. Five lower
+storage rates on programs 23, 48 and 78 provide
+the additional bytes. The complete 8,100-target
+routing grid is identical and the `Gg` PCM matches
+the isolated native-rate trial byte for byte.
+On nine independent strikes across those
+three programs, the trial and control pass the
+same four. All nine meet the note and band limits.
+The largest change to any maximum tail error
+is 0.389 dB, on a strike that exceeds the limit
+in both images.
+
+Replay factory sound 205 on program 03 drum pads 5
+and 6 and Rock01 drum pad 6 at velocity 112 with a
+450 ms gate. All twelve independent takes are usable.
+The dry, EQ-only and reverb-only comparisons all
+pass on `3a9d2e45`. With the stock effects together,
+the respective maximum tail errors are 15.902,
+1.683 and 1.466 dB. All twelve pass note RMS and
+dominant-band checks.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
