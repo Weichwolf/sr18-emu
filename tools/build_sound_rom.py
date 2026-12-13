@@ -17,6 +17,7 @@ from sound_rom import (
     ENTRY, LAYER, LAYER_COUNT,
     MULTISAMPLE_BYTES, MULTISAMPLE_SECTION, NO_LOOP, PROGRAM_BYTES,
     PATTERN_CAPACITY, PATTERN_EVENT, PATTERN_HEADER_BYTES, PATTERN_LENGTH_OFFSET,
+    PATTERN_METER, PATTERN_METER_OFFSET,
     PATTERN_SECTION, PATTERN_TRACK, PATTERN_TRACK_COUNT,
     PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, PROGRAM_PAD_CAPACITY,
     PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_PLAYBACK_CAPACITY,
@@ -266,7 +267,7 @@ def with_benchmark_pattern(plan):
     if plan.get("patterns"):
         raise ValueError("benchmark pattern would replace existing patterns")
     header = bytearray(PATTERN_HEADER_BYTES)
-    header[16:24] = bytes.fromhex("b004040480010000")
+    PATTERN_METER.pack_into(header, PATTERN_METER_OFFSET, 1200, 4, 4, 1)
     header[28:45] = b"TESTDRUM\0TESTBASS"
     tracks = [{"header_word": 0, "events": []} for _ in range(PATTERN_TRACK_COUNT)]
     tracks[0]["events"] = [

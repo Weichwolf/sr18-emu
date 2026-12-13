@@ -34,7 +34,11 @@ partly read at `0x14874`–`0x148a0`. A separate variable-length record loader a
 ## Preset pattern records
 
 The reader at `0x1436e` copies a 48-byte header and reads the record's total
-length from the 32-bit field at `0x18`. Twelve consecutive track blocks follow.
+length from the 32-bit field at `0x18`. The header stores tempo in tenths of
+a BPM at `0x10`, the time-signature numerator and denominator at `0x12` and
+`0x13`, and a 32-bit bar count at `0x14`. The importer at `0x8ff8`–`0x903a`
+loads these fields and `0x75f0` derives the duration in ticks. Twelve
+consecutive track blocks follow.
 Each starts with an opaque 16-bit value and a 16-bit event count, followed by
 that many six-byte events. The first two bytes of each event hold its tick.
 For note records, the importer at `0x90f2` copies the tick, then reads the
