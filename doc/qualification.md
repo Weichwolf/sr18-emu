@@ -15090,6 +15090,11 @@ the note, tail and dominant-band limits. With send 0,
 all three exceed the tail limit. The largest tail error
 falls from 141.267 to 0.441 dB.
 
+Freeze the send setting for a nine-strike stock holdout
+covering keys 43, 52 and 60 at velocities 48, 80 and 112.
+All nine satisfy the note, tail and dominant-band limits.
+The largest errors round up to 0.017, 0.485 and 0.042 dB.
+
 ### Indexed sounds outside the factory kit grid
 
 The packed bank `ea85a16c` includes all 583 playable drum
@@ -15119,6 +15124,17 @@ extended record. The largest tail error in each is
 trial stores `QR` at 12.511 dB higher PCM amplitude
 and compensates with layer level 69. The same three
 strikes still exceed 5 dB of error in that block.
+
+The preserved waveform reveals a timing error in this
+comparison. Moving the playback alignment about 12.5 ms
+earlier brings the waveforms into agreement through the
+tail. If the initial alignment in `stock_replay.py` has
+low correlation, search neighboring windows and require
+correlations of at least 0.995 in both attack windows
+before using a wider offset. Replay the independent three-
+velocity holdout with the original QR record in `ea85a16c`.
+All three strikes now pass, with a maximum tail error of
+0.141 dB.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 

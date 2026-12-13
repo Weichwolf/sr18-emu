@@ -93,6 +93,24 @@ class StockReplayTest(unittest.TestCase):
         self.assertIsNone(attack_spectrum(tones, changed[:500]))
         self.assertEqual(attack_spectrum(tones, tones * 0)["firmware_minus_hardware_db"], [None] * 11)
 
+    def test_strike_aligns_when_one_detector_skips_the_quiet_start(self):
+        rng = np.random.default_rng(18)
+        attack = rng.normal(0, .02, (RATE // 4, 2))
+        attack[:700] *= .1
+        start = PRE_ROLL + 44
+        delay = 220
+        hardware = np.zeros((RATE // 2, 2))
+        firmware = np.zeros_like(hardware)
+        hardware[:PRE_ROLL] = .002 * (-1.) ** np.arange(PRE_ROLL)[:, None]
+        hardware[start + delay:start + delay + len(attack)] = attack
+        firmware[start:start + len(attack)] = attack / GAIN
+
+        result = screen(pcm(hardware), pcm(firmware), RATE // 4)
+        self.assertAlmostEqual(result["raw_delta_ms"], -1000 * delay / RATE, places=2)
+        self.assertGreater(result["attack"], .999)
+        self.assertGreater(result["second"], .999)
+        self.assertLess(result["tail_db"], .001)
+
     def test_gate_settings_compare_at_unity_gain(self):
         signal = np.zeros((RATE // 2, 2))
         signal[PRE_ROLL + 1000:] = np.random.default_rng(8).normal(0, .05, (len(signal) - PRE_ROLL - 1000, 2))

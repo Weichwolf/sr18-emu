@@ -179,21 +179,41 @@ def screen_gate_settings(factory, replay, gate):
     return _compare_audio(factory, replay, gate, 1.0, "factory", "replay")
 
 
+def strike_alignment(reference, playback, onset):
+    comparison = ReferenceAudio([reference])
+
+    def at(center):
+        begin = center - ALIGNMENT
+        clip = playback[begin:begin + CLIP_FRAMES]
+        shift, attack, second, _ = comparison.compare(clip, exhaustive=True)
+        return center - float(shift[0]), float(attack[0]), float(second[0])
+
+    result = at(onset)
+    if np.isfinite(result[2]) and min(result[1:]) < .995:
+        # A stronger part of the same attack can cross one recording's threshold later.
+        centers = {max(ALIGNMENT, onset + n * ALIGNMENT) for n in (-2, -1, 1, 2)} - {onset}
+        for center in sorted(centers):
+            if center - ALIGNMENT + CLIP_FRAMES <= len(playback):
+                candidate = at(center)
+                if all(value >= .995 for value in candidate[1:]) and min(candidate[1:]) > min(result[1:]):
+                    result = candidate
+    return result
+
+
 def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, spectrum=False,
                    aligned_pair=None, audible_transients=False):
     if len(hw) != len(emu):
         raise ValueError("incomplete comparison window")
-    clips, onsets = [], []
+    recordings = []
     for label, raw, gain in ((first_label, hw, 1.0), (second_label, emu, playback_gain)):
         try:
-            samples, onset = attack_samples(raw[:RATE // 2 * FRAME_WIDTH], calibration_gain=gain)
+            recordings.append(attack_samples(raw[:RATE // 2 * FRAME_WIDTH], calibration_gain=gain))
         except MissingAttack as error:
             return dict(unresolved=label, reason=str(error))
-        clips.append(samples[onset - ALIGNMENT:onset - ALIGNMENT + CLIP_FRAMES])
-        onsets.append(onset)
-    shift, attack, second, _ = ReferenceAudio([clips[0]]).compare(clips[1], exhaustive=True)
-    offset = onsets[1] - float(shift[0])
-    reference = aligned(hw, 1.0, onsets[0])
+    (hardware, hardware_onset), (firmware, firmware_onset) = recordings
+    start = hardware_onset - ALIGNMENT
+    offset, attack, second = strike_alignment(hardware[start:start + CLIP_FRAMES], firmware, firmware_onset)
+    reference = aligned(hw, 1.0, hardware_onset)
     playback = aligned(emu, playback_gain, offset)
     count = min(len(reference), len(playback))
     if count <= gate:
@@ -218,8 +238,8 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
     gain = [a - b for a, b in zip(first["firmware_rms_dbfs"], first["hardware_rms_dbfs"], strict=True)]
     result = dict(note_db=max(note), tail_db=tail, worst_frame=frame, worst_block=worst, attack_gain_db=gain,
                   band_db=max(max(w["error_db"]) for w in errors["octaves"]),
-                  attack=float(attack[0]), second=None if np.isnan(second[0]) else float(second[0]),
-                  raw_delta_ms=1000 * (offset - onsets[0]) / RATE, frames=count)
+                  attack=attack, second=None if np.isnan(second) else second,
+                  raw_delta_ms=1000 * (offset - hardware_onset) / RATE, frames=count)
     if audible_transients:
         result["fixed_band_db"] = result.pop("band_db")
         result["spectral_windows"] = errors["spectral_windows"]
