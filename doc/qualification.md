@@ -14172,6 +14172,76 @@ checks. This keeps the dry source fit open for stock qualification.
 The effect startup state and note-off response require separate
 comparisons in this kit.
 
+On the same velocity-48 hardware take, preselect kit 10 in the
+emulator so Rock01 reloads EQ/compressor selector 2. This is a
+diagnostic because the old hardware capture lacks that lead-in.
+The band error falls from 8.412 to 0.142 dB. Note error remains
+1.998 dB and tail error remains 58.678 dB. On the same replay,
+change Rock01 drum pad 11 from Decay 0 to 99. Note and tail
+errors fall to 0.019 and 0.082 dB, with the same band error.
+
+Repeat with the independent velocity-80 bypass take from the
+same pad, using the recorded effects-bypassed schedule on both
+paths and leaving the startup sequence alone. Changing Decay
+from 0 to 99 reduces note error from 1.745 to 0.076 dB and
+tail error from 152.281 to 0.182 dB. Band error stays at
+0.158 dB. The repack `d6ed304b` changes only this Decay byte
+relative to `85d5336d` and retains all 8,100 anchor mappings.
+
+Record Rock01 drum pad 11 with the explicit kit 10, 00 and 01
+reload before the first strike. Capture velocities 48, 80 and 112
+with 250 and 3,050 ms gates, once with stock effects and once
+with master effects bypassed. At 44.1 kHz and 512 frames both
+sessions have six usable takes, zero XRuns and zero dropped MIDI
+events. Their raw capture hashes start with `2403680f` and
+`9487ab19`. The earlier 64-frame attempt had 24 XRuns and is
+excluded. After recording, verify 64 frames, the four original
+JACK routes and sensitivity index 28 on inputs 5 and 6.
+
+On the hardware alone, the short and long strikes differ by at
+most 0.126 dB in the audible tail with effects bypassed and
+0.127 dB with stock effects. Both paths retain the right-channel
+tail above −69 dBFS in the second 50 ms block after the short
+Note Off. This directly confirms the one-shot pad behavior at
+all three velocities independently of the firmware render.
+
+Replay the recorded MIDI bytes through `d6ed304b` with no extra
+emulator preselection. Both gate lengths at velocities 48 and 80
+meet the three audio limits in the stock replay. At velocity 112,
+note RMS error is 0.505 and 0.506 dB, with tail error at most
+0.827 dB and band error at most 0.277 dB. The emulator is about
+0.81 dB quieter in the first 60 ms of the velocity-112 strikes.
+All six bypassed strikes pass. Their maximum note, tail and
+band errors are 0.286, 0.615 and 0.190 dB, respectively.
+
+Widen the lower layer temporarily to velocity 1 and replay the
+original dense sweep through velocity 20. Each comparison at
+13–20 meets the limits. Velocity 11 also meets them, with a
+0.126 dB tail error. The measurements at 1–10 and 12 lack a
+usable attack or complete comparison window at the original
+capture gain. Keep the verified mapping at 13–127 pending
+repeatable low-velocity captures.
+
+#### Kick 6 changes layer at velocity 101
+
+The dry survey contains two strikes at every velocity from 80
+through 112. Relative to the two sources at 80 and 112, all 66
+attacks resolve to C9 at 80–100 and CA at 101–112, with minimum
+same-layer correlation 0.99998. `2d193480` changes only these
+two ranges and preserves the separate velocity-48 selection.
+This adds 62 packed selections across kits 34 and 77.
+
+Replay four independent dry strikes at velocities 100 and 101
+with their 95 ms gate. Note RMS error is at most 0.015 dB. At
+100, the largest tail and band errors are 3.086 and 1.065 dB.
+At 101, they reach 13.100 and 2.003 dB. The largest tail errors
+in both groups occur in the first block after Note Off. On the
+hardware, the short gate cuts these tails by up to 28.179 and
+25.123 dB compared with 520 ms holds of the same velocities.
+The measured switch and one-shot PCM alone leave the release
+mismatch open. Velocities outside the measured interval still
+need coverage.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
