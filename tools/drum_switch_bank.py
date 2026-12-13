@@ -65,14 +65,27 @@ def attack_start(pcm, rate, *, crossing=False):
 def verify_trim(original, trimmed, frames):
     """Allow only a cut into a zero crossing and a zero first frame."""
     count, rate, channels, width, loop = SAMPLE.unpack_from(original)
-    if ((channels, width, loop) != (1, 2, NO_LOOP) or not 0 < frames < count - 1
+    if (channels not in (1, 2) or width != 2 or loop != NO_LOOP or not 0 < frames < count - 1
             or SAMPLE.unpack_from(trimmed) != (count - frames, rate, channels, width, loop)):
-        raise ValueError("expected a shortened mono one-shot at the original rate")
-    offset = SAMPLE.size + frames * 2
-    a, b = np.frombuffer(original, "<i2", 2, offset)
-    if (int(a) * int(b) > 0 or trimmed[SAMPLE.size:SAMPLE.size + 2] != bytes(2)
-            or trimmed[SAMPLE.size + 2:] != original[offset + 2:] or trimmed[-2:] != bytes(2)):
+        raise ValueError("expected a shortened one-shot at the original rate")
+    before = np.frombuffer(original, "<i2", offset=SAMPLE.size).reshape(channels, count)
+    after = np.frombuffer(trimmed, "<i2", offset=SAMPLE.size).reshape(channels, count - frames)
+    if (np.any(before[:, frames].astype(np.int32) * before[:, frames + 1] > 0)
+            or after[:, 0].any() or after[:, -1].any()
+            or not np.array_equal(after[:, 1:], before[:, frames + 1:])):
         raise ValueError("expected a zero crossing followed by the unchanged packed waveform")
+
+
+def common_start(pcm, rate):
+    """Find the last shared crossing before the attack, keeping stereo aligned."""
+    data = pcm.astype(np.int32)
+    first = attack_start(np.abs(data).max(axis=1), rate)
+    for i in range(first, 0, -1):
+        if i * 1000 < 4 * rate:
+            break
+        if i * 1000 <= 6 * rate and np.all(data[i] * data[i + 1] <= 0):
+            return i
+    raise ValueError("missing common zero crossing near the attack")
 
 
 def trim_attacks(plan, directory, output, mode, *, names=frozenset({"OF", "OG", "OH", "OI", "D487H", "D488H"})):
@@ -88,18 +101,23 @@ def trim_attacks(plan, directory, output, mode, *, names=frozenset({"OF", "OG", 
             raise ValueError("expected the original one-shot recording")
         with wave.open(str(path), "rb") as stream:
             frames = stream.getnframes()
-            if (stream.getnchannels() != 1 or stream.getsampwidth() != 2
+            channels = stream.getnchannels()
+            if (channels not in ((1, 2) if mode == "common" else (1,)) or stream.getsampwidth() != 2
                     or sample["frames"] != [0, frames]):
-                raise ValueError("expected a complete mono PCM16 anchor")
+                raise ValueError("expected a complete PCM16 anchor")
             pcm = np.frombuffer(stream.readframes(frames), dtype="<i2")
             rate = stream.getframerate()
-            offsets[name] = attack_start(pcm, rate, crossing=mode == "crossing")
+            if mode == "common":
+                pcm = pcm.reshape(frames, channels)
+                offsets[name] = common_start(pcm, rate)
+            else:
+                offsets[name] = attack_start(pcm, rate, crossing=mode == "crossing")
         # Avoid fading the first active frame when aligning the ROM edges.
         trimmed = pcm[offsets[name]:].copy()
         trimmed[0] = 0
         target = output / (name + "-attack.wav")
         with wave.open(str(target), "wb") as stream:
-            stream.setparams((1, 2, rate, len(trimmed), "NONE", "not compressed"))
+            stream.setparams((channels, 2, rate, len(trimmed), "NONE", "not compressed"))
             stream.writeframes(trimmed.tobytes())
         sample.update(wav=str(target.resolve()), frames=[0, len(trimmed)], sha256=file_hash(target))
     if offsets.keys() != names:

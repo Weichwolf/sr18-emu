@@ -31,7 +31,7 @@ def selected_names(voices, indices, velocity):
     return names
 
 
-def pack(baseline, output, plan, names):
+def pack(baseline, output, plan, names, *, mode="crossing"):
     raw = (baseline / "pads.rom").read_bytes()
     before = inspect(raw)
     coverage = read(baseline / "coverage.json")
@@ -41,7 +41,7 @@ def pack(baseline, output, plan, names):
     if names:
         directory = output.with_name(output.name + "-pcm")
         directory.mkdir(parents=True, exist_ok=False)
-        offsets = trim_attacks(plan, baseline, directory, "crossing", names=names)
+        offsets = trim_attacks(plan, baseline, directory, mode, names=names)
     image, after, updated = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     old, new = sample_records(raw, before), sample_records(image, after)
     for name, frames in offsets.items():

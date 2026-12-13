@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from drum_switch_bank import attack_start, resolved_targets, verify_trim
+from drum_switch_bank import attack_start, common_start, resolved_targets, verify_trim
 from drum_switch_replay import derived_bank
 from drum_trim_bank import selected_names
 from drum_trim_survey import candidate_cut
@@ -53,6 +53,24 @@ class DrumSwitchTest(unittest.TestCase):
         for indices, velocity in (([0], 80), ([0, 1], 112), ([0, 0], 80), ([1, 2], 80)):
             with self.assertRaises(ValueError):
                 selected_names(voices, indices, velocity)
+
+    def test_stereo_cut_uses_one_frame_and_preserves_both_planes(self):
+        pcm = np.array([[0, 0], [1, 1], [1, 1], [1, 1], [1, 1], [-2, -1],
+                        [1000, -500], [0, 0]], dtype="<i2")
+        self.assertEqual(common_start(pcm, 1000), 4)
+
+        def record(data):
+            return SAMPLE.pack(len(data), 1000, 2, 2, NO_LOOP) + data.T.tobytes()
+
+        trimmed = pcm[4:].copy()
+        trimmed[0] = 0
+        verify_trim(record(pcm), record(trimmed), 4)
+        trimmed[2, 1] += 1
+        with self.assertRaises(ValueError):
+            verify_trim(record(pcm), record(trimmed), 4)
+        pcm[4, 1] = -1
+        with self.assertRaisesRegex(ValueError, "common"):
+            common_start(pcm, 1000)
 
     def test_trim_only_replaces_the_crossing_frame(self):
         def record(samples, rate=5200):

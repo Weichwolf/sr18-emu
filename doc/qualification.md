@@ -12574,3 +12574,55 @@ Recheck the previous pilot image `0157327b` against the 90 factory
 strikes using index 483. The same 74 strikes pass as before
 (26, 25 and 23 at velocities 48, 80 and 112). Of the 16 failures,
 15 exceed the block limit, down from 16.
+
+### Measured Rock01 and Metal velocity switches
+
+Repeat the dry trim trial with just the 13 passing records from
+batch 00. Use the pilot ROM as the baseline and exclude the
+sample for 464. Image
+`e30501327039099ebfa57c7fbca1ffbdb7fc25a1edf3b2121369b6a7116e5f1f`
+passes all 28 development strikes across both gates.
+
+For the next experiment, measure dry notes at 44.1 kHz with a
+200 ms gate and 850 ms window. On 93, 119, 270, 277, 292, 268,
+300 and 207, use 20, 32, 48, 64, 80, 96, 112, 120 and 127.
+Add every velocity from 97 to 111 on 93, 119 and 207 and from
+65 to 79 on 292. The three sessions contain 132 usable strikes
+with no clipped samples, truncated tails, XRuns or dropped MIDI.
+Run `tools/drum_range_bank.py BASELINE OUTPUT A B C --indices 93 119 292 207`.
+Leave 270, 277, 268 and 300 unchanged because intermediate
+attacks do not consistently match a unique reference.
+
+| Kit | Pad | Multisample | Last lower strike | First upper strike |
+| --- | ---: | ---: | ---: | ---: |
+| Rock01 | 2 | 93 | 105 | 106 |
+| Rock01 | 3 | 119 | 100 | 101 |
+| Metal | 6 | 207 | 100 | 101 |
+| Metal | 7 | 292 | 79 | 80 |
+
+Keep the three existing packed slots, including consecutive
+slots referencing the same sample. Interpolate between observations
+and extrapolate below velocity 20. The resulting ROM
+`d201d364e7eddb90f021cd62205c0b2d34505ea8bcf09a794526ec7f53f8c247`
+differs in 19 velocity bytes only. All 8,100 stock anchor
+assignments are unchanged. Across the 17 kits this adds 1,240
+selections on ten pads. There are still 10,912 missing selections
+on 88 pads using 39 distinct multisamples.
+
+Record an independent 16-strike dry session with a 200 ms gate.
+For each of the four rows above, play velocity 42, both sides
+of its switch, and 115. Verify these recordings are absent from
+the switch survey with `drum_switch_replay.py --holdout`.
+All 16 notes meet the level and band limits. Nine miss the block
+limit in the first 50 ms after note-off. The largest error is
+23.251 dB. Use this finding for development from here on.
+
+Call `drum_trim_bank.pack` on the new plan with `mode="common"`
+and records E7, E8, Gj, I8 and JB. Remove 41, 45, 127, 29 and
+22 frames respectively. For stereo require a crossing on both
+channels at the same frame. Check both channel planes against
+the packed originals after the first zeroed frame. Image
+`9f24cba0dd1779cac3cb1af729b41f039d19bd3256b126a9689a08019eaaceb9`
+retains seven passes and gains seven on the same 16 strikes.
+Index 292 at velocities 42 and 79 still exceeds the 1 dB limit
+(1.061 and 1.107 dB). A fresh holdout is needed for acceptance.
