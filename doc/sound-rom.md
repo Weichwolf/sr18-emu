@@ -70,6 +70,21 @@ over 280,157 timestamped SPORT0 words. The first nonzero word is
 at cycle 900,344,420 in both runs. The trace SHA-256 is
 `2c200fe29f72eb290985a26db3c3e5e605f89ebeab831407d1dd5089632de523`.
 This exercises a ROM-provided default without a User backup.
+The same trace results from placing `TIMING` at directory ordinal 100
+under the name `USERDEF`, with 100 empty Preset entries before it. The
+importer adds 25 to ordinals starting at 100, skipping the slots between
+Preset 99 and User 00.
+
+For a pattern copied to a known User slot, `preset_pattern.py` emits one
+descriptor for the build plan's `patterns` list. Supply the target drum
+and bass program names from that plan. Keep a record of the original
+Preset slot when placing the descriptor in the list. The converter
+checks the backup and supports note events with timing tag 1. A User
+transpose or an event requiring another encoding raises an error.
+
+```sh
+python3 tools/preset_pattern.py build/local/copied-patterns.syx 0 KIT00 BASS26
+```
 
 As a conversion probe, use the `World 2` header's 109 BPM, 4/4 and
 four bars, and the program selections observed in firmware after
@@ -96,12 +111,21 @@ bytes, only byte 19 changes, from `0x00` to `0x80`. This sets bit 15
 of the drum kit reference when using reconstructed Preset kit 00.
 The re-exported 4,666-byte file has SHA-256
 `7e15ae894ef183b8f289943ee55b6d6adc0beddeb42e6beeb6f46aa302f8cd35`.
+Converting the same pattern with `preset_pattern.py` produces the exact
+same packed 32 MiB image as the manual conversion.
 
 With a built 114-byte diagnostic pattern, firmware 1.02 accepted MIDI Start
 and 120 BPM MIDI Clock. Its three authored notes at ticks 0, 96 and 192
 produced SPORT0 audio frames 500.06 and 499.88 ms apart. This matches the
 quarter-note spacing at the manual's 96 ticks per quarter note.
 [Alesis reference manual, Step Edit](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
+
+Send Start, 120 MIDI clocks and Stop to the one-bar fixture. Compare
+with a reproduction of the earlier diagnostic ROM, which stores 384
+in the bar-count field. The outputs match for the first 367,042
+SPORT0 words. At cycle 1,700,366,948 the corrected pattern plays
+the first note of the next bar and the earlier fixture is silent.
+Both replays return the same transport and clock bytes.
 
 ## Sample record
 
