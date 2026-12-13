@@ -11023,3 +11023,128 @@ the largest absolute PCM16 value across all channel planes in
 `5b688368`. GP peaks at −19.06 dBFS. Of 982 records, 145 would
 exceed full scale at +13 dB, including 142 drum or percussion
 records and three bass records. Keep the calibrated bank unchanged.
+
+Repeat the internal level experiment with +12 dB instead. Image
+`874159a5` changes only the same two planes with respect to
+`11294ca9`. Divide the usual comparison gain by 10^(12/20). The
+verified 21-strike replay again passed all note and band checks.
+The seven gated references failed the decay check at both gains.
+At +12 dB the largest window errors for 82 and 95 increased to
+3.072 and 3.082 dB respectively.
+
+### Checking low-level sound after a quiet interval
+
+On program 03 drum pad 6 the worst decay error occurs 1,150 ms
+after the attack at all three velocities. The reconstructed stereo
+record Gg for index 205 lasts 739.56 ms at 38,800 Hz. Measure the
+left channel on independent hardware repeats. At velocity 112 the
+stock capture and the send replay both fall below −93 dBFS in the
+1,000–1,050 ms window, then reach −72.0 and −71.7 dBFS in the
+1,150–1,200 ms window. With effects bypassed the same window is
+around −87 to −90 dBFS across three captures. A single threshold
+crossing earlier in the strike can underestimate its length.
+
+Use `sample_capture.acquisition` with one index, drum pad 1 on
+channel 10, note 36, program 00, velocity 112, a 3,300 ms window,
+a 2,500 ms gate, dry controls and twelve repeats. After extraction run
+`python3 tools/pad_tail.py MANIFEST FIRMWARE`. The tool checks the MIDI
+schedule, raw audio, preamp settings and firmware level calibration.
+Align the twelve dry attacks on the original stereo time grid, keeping
+5 ms of lead-in. Average the first and last six strikes separately.
+Apply the common 20 Hz measurement filter, then report both channel
+levels and signed normalized inner products for 48 consecutive 50 ms
+windows. The tail uses the original attack alignment throughout.
+
+Generate each probe in a separate local directory, replacing `INDEX`
+with 205, 483, 488, 305 or 13.
+
+```sh
+python3 tools/sample_capture.py OUTPUT INDEX --profile dry --velocity 112 --repeats 12 --window-ms 3300 --gate-ms 2500
+```
+
+### Program 03 at velocity 80 and a longer index 205
+
+At velocity 80 the main capture supplied 24 strikes for 03 and the
+second session another three. Verify the original MIDI schedules
+including the other programs, every WAV digest and all per-strike
+scores. For the same twelve decay changes tested at velocities 48
+and 112, the number passing all three limits rose from 9 to 12 of
+27. The median worst error fell from 15.99 to 6.60 dB on drums and
+5.83 to 0.84 dB on percussion. Across the three velocities the
+comparison covers 80 strikes. It excludes the short original window
+of drum pad 10 at velocity 112.
+
+For a separate trial use the original dry velocity 80 anchor of
+index 205 at 35,000 Hz with 1,250 ms of stereo audio, cutting 190
+lead frames. Pack at zero crossings and verify only Gg changed
+among the 982 records. All 8,100 assignments match `3b748b94`.
+On image `5259594a` the original program 03 velocity 112 schedule
+gives 10 passes out of 26, down from 11. The worst decay error on
+drum pad 6 drops from 37.33 to 17.91 dB. The new worst window
+starts at 900 ms, with −72.05 dBFS on the left against −89.96 dBFS
+on hardware. Drum pad 5 uses the same PCM and its note error rises
+from 0.33 to 0.58 dB. Reject this replacement.
+
+### Independent hardware gate results
+
+Repeat the comparisons for all three pairs of gate probes from the
+original WAVs and verify identical scores. All 42 hardware clip hashes
+are distinct. Each 22-second session recorded 970,200 frames at
+44,100 Hz with a 512-frame JACK buffer, zero XRuns and no MIDI losses.
+The table shows maximum errors rounded up across seven programs.
+
+| Index | Velocity | Note RMS (dB) | Decay (dB) | Band (dB) | All three |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 191 | 48 | 0.101 | 0.550 | 0.013 | 7/7 |
+| 142 | 80 | 0.025 | 0.296 | 0.005 | 7/7 |
+| 1 | 112 | 0.005 | 0.171 | 0.004 | 7/7 |
+
+The physical unit reproduces these factory responses when the
+fitted gate fields are sent explicitly. These measurements do not
+resolve the firmware replay errors on the reconstructed sample bank.
+
+### Isolating short PCM records in program 03
+
+Rebuild `3b748b94` with longer velocity 80 anchors for 483, 13 and
+488. Retain the original rates and channel counts. Verify the first
+120 ms of each source byte for byte, the other 979 sample records
+and all 8,100 assignments. The resulting image `b24d118d` passes 13
+of 26 velocity 112 comparisons, up from 11. Recompute both scores
+on the same unedited MIDI stream and clips.
+
+| Index | Pad | Source duration (ms) | Old worst decay (dB) | New worst decay (dB) |
+| --- | --- | ---: | ---: | ---: |
+| 483 | Percussion 6 | 800 | 21.36 | 0.48 |
+| 483 | Percussion 11 | 800 | 28.95 | 0.64 |
+| 13 | Drum 1 | 1,200 | 10.51 | 23.65 |
+| 488 | Percussion 9 | 710 | 18.01 | 27.54 |
+
+Keep the multi-record change experimental because of both regressions.
+
+### Repeatable low-level intervals in the five dry probes
+
+Five sessions produced 60 distinct usable clips at 44,100 Hz with
+zero XRuns and no dropped MIDI events. With 1/16-frame attack
+alignment, three of the twelve strikes on 205 fell below 0.999
+correlation. Refine one common delay for both channels on the
+60 ms attack, limited to one phase step from the original fit.
+The minimum attack correlation on 205 then exceeded 0.99989. Keep
+the original 0.999 and 0.02 dB checks. Use `--refine-delay` with
+`--average-with` in `pad_source.py` to apply this fit when encoding.
+
+For a compact view, list the last 50 ms window with normalized
+inner product at least 0.8 on both channels. The level columns
+give the louder channel of each six-strike average. This is a
+repeatability screen only. Keep all windows when fitting endpoints.
+
+| Index | Start (ms) | Left | Right | First six (dBFS) | Last six (dBFS) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 13 | 900 | 0.9761 | 0.9033 | −87.30 | −87.19 |
+| 205 | 1,150 | 0.9288 | 0.9424 | −92.07 | −90.56 |
+| 305 | 1,400 | 0.8945 | 0.9815 | −86.17 | −86.21 |
+| 483 | 650 | 0.9230 | 0.9134 | −92.73 | −93.24 |
+| 488 | 450 | 0.9935 | 0.9927 | −81.71 | −81.71 |
+
+On 205, both channels fall below 0.18 similarity in the window
+starting at 1,050 ms and exceed 0.87 in the next two windows.
+The late component is present across independent groups of strikes.

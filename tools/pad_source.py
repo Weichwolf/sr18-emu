@@ -14,7 +14,7 @@ import numpy as np
 
 from bass_source import Q15, apply_gain_curve, encode, fit_source, read_held
 from capture_audio import FULL_SCALE, PRE_ROLL, RATE, file_hash, stereo_pcm, validate_manifest
-from match_preset_audio import ReferenceAudio, load_attack
+from match_preset_audio import ALIGNMENT, FFT_FRAMES, PHASES, WINDOW, ReferenceAudio, load_attack
 from pcm_edges import zero_crossings
 from resample_pcm import resample
 from sound_rom import PLAYER_RATE
@@ -275,8 +275,36 @@ def shape_anchor(audio, *, response=None, tail_response=None, blend_ms=None, tai
     return audio
 
 
-def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, highpass_hz=None, shaping=None):
-    """Average phase-aligned dry repeats before fitting a single one-shot."""
+def refine_shift(reference, observation, offset):
+    """Fit a shared stereo delay within one phase step using the 60 ms attack."""
+    part = slice(ALIGNMENT, ALIGNMENT + WINDOW)
+    base = np.fft.rfft(reference.astype(float), FFT_FRAMES, axis=0)
+    omega = 2j * np.pi * np.fft.rfftfreq(FFT_FRAMES)[:, None]
+    target = observation[part].astype(float)
+    target -= target.mean(axis=0)
+    delay = offset
+    for _ in range(4):
+        shifted = base * np.exp(delay * omega)
+        x = np.fft.irfft(shifted, axis=0)[part]
+        x -= x.mean(axis=0)
+        slope = np.fft.irfft(shifted * omega, axis=0)[part]
+        slope -= slope.mean(axis=0)
+        norm = np.sum(slope ** 2)
+        if not norm > 0:
+            raise ValueError("missing reference attack")
+        step = np.sum((target - x) * slope) / norm
+        delay = np.clip(delay + step, offset - 1 / PHASES, offset + 1 / PHASES)
+    x = np.fft.irfft(base * np.exp(delay * omega), axis=0)[part]
+    x -= x.mean(axis=0)
+    power, reference_power = np.sum(target ** 2), np.sum(x ** 2)
+    if not min(power, reference_power) > 0:
+        raise ValueError("missing attack power")
+    correlation = np.sum(x * target) / np.sqrt(reference_power * power)
+    return delay, correlation, 10 * np.log10(power / reference_power)
+
+
+def aligned_repeats(path, digests, duration_ms, *, stereo=False, highpass_hz=None, refine=False):
+    """Align dry repeats on the capture grid, preserving five ms before the attack."""
     if len(set(digests)) != len(digests) or len(digests) < 2 or duration_ms <= 0:
         raise ValueError("expected distinct repeats and a positive anchor duration")
     frames = round(duration_ms * RATE / 1000)
@@ -288,16 +316,20 @@ def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, h
         attack, onset = load_attack(path, take)
         if not clips:
             expected = identity
+            first_attack = attack
             reference = ReferenceAudio([attack])
         if identity != expected:
             raise ValueError("dry repeats must use the same sound, pad and velocity")
         shift, early, _, gain = reference.compare(attack, fractional=True)
-        if not early[0] >= 0.999 or not abs(gain[0]) <= 0.02:
+        delay, similarity, gain_db = shift[0], early[0], gain[0]
+        if refine:
+            delay, similarity, gain_db = refine_shift(first_attack, attack, delay)
+        if not similarity >= 0.999 or not abs(gain_db) <= 0.02:
             raise ValueError("inconsistent attack or gain across dry repeats")
         start = onset - RATE // 200
         gate = PRE_ROLL + take["note_off_frame"] - take["midi_frame"]
-        if (start < 0 or start + frames > take["frames"] or start - shift[0] < PRE_ROLL
-                or start + frames - shift[0] > gate):
+        if (start < 0 or start + frames > take["frames"] or start - delay < PRE_ROLL
+                or start + frames - delay > gate):
             raise ValueError("aligned anchor outside the held note")
         with wave.open(str(path.parent / take["file"]), "rb") as wav:
             raw = wav.readframes(wav.getnframes())
@@ -309,12 +341,20 @@ def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, h
             # cannot turn a DC offset into an artificial low-frequency attack.
             audio -= audio[:PRE_ROLL].mean(axis=0)
             audio = remove_rumble(audio, highpass_hz)
-        phase = np.exp(-2j * np.pi * np.fft.rfftfreq(len(audio)) * shift[0])
+        phase = np.exp(-2j * np.pi * np.fft.rfftfreq(len(audio)) * delay)
         shifted = np.fft.irfft(np.fft.rfft(audio, axis=0) * phase[:, None], len(audio), axis=0)
         clips.append(shifted[start:start + frames])
     mean = np.mean(clips, axis=0)
     if any(not np.corrcoef(mean.ravel(), clip.ravel())[0, 1] >= 0.999 for clip in clips):
         raise ValueError("inconsistent waveforms across aligned repeats")
+    return clips, mean
+
+
+def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False, highpass_hz=None,
+                   shaping=None, refine=False):
+    """Average phase-aligned dry repeats before fitting a single one-shot."""
+    _, mean = aligned_repeats(path, digests, duration_ms, stereo=stereo, highpass_hz=highpass_hz, refine=refine)
+
     if shaping is not None:
         if not isinstance(shaping, dict) or not shaping or shaping.keys() - {
                 "response", "tail_response", "blend_ms", "tail_gain_db"}:
@@ -407,6 +447,8 @@ def main():
                       metavar=("MS", "LEFT_DB", "RIGHT_DB"),
                       help="Repeat for separate channel gains starting at 0 ms. Requires --stereo.")
     parser.add_argument("--stereo", action="store_true", help="Fit left and right separately")
+    parser.add_argument("--refine-delay", action="store_true",
+                        help="Refine stereo alignment within a phase step when averaging repeats")
     parser.add_argument("--highpass-hz", type=int, help="Optional −6 dB frequency for low-frequency noise removal")
     parser.add_argument("--anchor-shaping", type=Path, metavar="JSON",
                         help="Apply linked Hz/dB curves and tail gain to averaged audio before fitting")
@@ -435,6 +477,8 @@ def main():
     if args.stereo_gain_point and not args.stereo:
         parser.error("--stereo-gain-point requires --stereo")
     points = args.stereo_gain_point or args.gain_point
+    if args.refine_delay and not args.average_with:
+        parser.error("--refine-delay requires --average-with")
     try:
         if args.anchor_firmware:
             from fit_kit_levels import level_table
@@ -452,7 +496,7 @@ def main():
                 parser.error("--anchor-shaping requires a JSON object")
             pcm = average_anchor(args.manifest, [args.digest, *args.average_with], args.rate,
                                  args.gain_db, args.anchor_ms, stereo=args.stereo, highpass_hz=args.highpass_hz,
-                                 shaping=shaping)
+                                 shaping=shaping, refine=args.refine_delay)
             if args.trim_preroll:
                 pcm = trim_anchor_preroll(pcm)
         elif args.tail_source:
