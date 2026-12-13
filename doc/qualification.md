@@ -14190,6 +14190,62 @@ candidates, percussion pads 7, 8 and 11 at indices 293, 301 and
 370. Verify each with repeated held captures and check its
 factory envelope independently before changing the bank.
 
+#### Metal46 percussion pads 7, 8 and 11
+
+Record short 250 ms and held 3,050 ms gates at velocity 80 with
+master effects bypassed. All three physical pad pairs agree
+through the decay within 0.276 dB. At 50–100 ms after the short
+Note Off, neither stereo channel differs by more than 0.002 dB
+between the two gates on any pad. This supports Decay 99 for
+all three pads. The program-only trial `37ff1b90` changes those
+three Decay bytes. It brings the stock note errors for pads 7
+and 8 to 0.007 and 0.024 dB, but their tail errors still reach
+2.498 and 12.591 dB.
+
+Use two held, dry indexed recordings for each source. At pad 7
+the indexed dry fit agrees with the bypassed kit at 1,050–1,100 ms,
+where the right channel measures −74.35 dBFS. At pad 8 it agrees
+at 1,800–1,850 ms, where the right channel measures −76.25 dBFS.
+Both are after the previous packed PCM ends. `15b595a0` keeps
+the three Decay edits and extends JC (index 293) to 16,470 frames
+at 13,600 Hz and JR (index 301) to 13,245 frames at 7,100 Hz.
+Each ends at a zero crossing. The first 11,900 and 10,721 frames
+respectively match the previous packed PCM. The build retains
+1,782 free bytes. All other PCM and assignments carry over.
+
+With the extended records, the two bypassed strikes pass with
+maximum tail errors of 0.153 and 0.286 dB. With stock effects,
+pad 8 passes at 0.383 dB and pad 7 still reaches 1.502 dB.
+Pad 11 retains its earlier stereo PCM in this build. The
+bypassed hardware still reaches −77.92 dBFS on the right at
+1,900–1,950 ms, after its packed end at 1,866 ms.
+
+#### Space for the pad 11 stereo tail
+
+Trial `ecd1c137` resamples QZ for indices 470 and 471 from
+32,000 to 20,800 Hz. It resamples the two shared 437/439
+layers from 36,000 Hz to 32,750 Hz at velocity 80 and
+28,800 Hz at velocity 112. These three records recover
+21,082 bytes and leave 22,864 bytes free. The remaining PCM
+and the routing match `15b595a0` byte for byte. The six dry
+A/B comparisons at the retaken velocities pass on both banks.
+The trial's largest note, tail and band errors are 0.0143,
+0.0918 and 0.0221 dB. Check the changed records in factory
+programs and at other mapped velocities before adopting them.
+
+Fit a longer stereo LW (index 370) from two held dry strikes.
+An independent archived strike at the stock capture gain puts
+the difference between preamp settings at 13.595 dB, with
+0.99975 attack correlation. `9b1e71f6` packs 35,634 frames at
+16,200 Hz with zero-valued endpoints and leaves 1,252 bytes
+free. It changes only LW relative to `ecd1c137`. On the same
+independent Metal46 hardware strikes, pad 11's stock tail
+error drops from 22.593 to 0.878 dB and the bypass tail error
+drops from 126.097 to 0.865 dB. The stock and bypass note
+errors remain at 0.688 and 0.690 dB, respectively. Pad 7 and
+8 scores carry over. This is a stereo tail fit with an open
+level error in both effect states.
+
 ### Drum and percussion velocity coverage beyond the three anchors
 
 Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
