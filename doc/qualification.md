@@ -60,8 +60,13 @@ Record the evidence for reconstructed layers and loop points with the
 [ROM format](sound-rom.md). [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf)
 
 For raw sampling, use a dry, centered reference configuration with the intended
-output routing. Keep stock-kit captures to qualify the panning, level, tuning
-and effects of real presets. The SR-18 can select preset kits over MIDI with
+output routing. The capture disables reverb, EQ and compression and leaves
+recorded ambience intrinsic to the waveform in place. An effects-bypassed
+factory take retains the pad envelope, filter, level, pitch and pan.
+Use those takes to check direct factory playback. The original firmware applies
+the factory effects to the reconstructed sample ROM during the stock replay.
+Use effects-enabled stock captures as the reference for this complete path.
+The SR-18 can select preset kits over MIDI with
 Bank Select and Program Change when `PRG CHNG` is enabled. The front panel can
 assign individual drum and percussion sounds to a pad or change the bass sound
 for the kit. [Alesis reference manual, pp. 23–24 and 48](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf)
@@ -13019,6 +13024,39 @@ at 0.888 dB and 0.968 dB. At velocity 112, the floor tom passes
 at 0.573 dB. The middle tom still exceeds the limit at 2.205 dB
 in the left channel around 1,600 ms.
 
+Repeat the middle tom in Metal, Rock15 and Rock16 with a 600 ms
+gate, at velocities 80 and 112, using stock effects and with the
+reverb master disabled. In Metal at 112, the fresh stock comparison
+gives a 2.327 dB maximum block difference. With reverb disabled it
+gives 1.787 dB. Across the other stock combinations the maxima
+are 0.782 dB for Metal at 80, 0.555 and 0.486 dB for Rock15,
+and 1.171 and 2.015 dB for Rock16. In the 1,600–1,700 ms block
+of Metal at 112 with reverb disabled, the left and right levels
+are −84.51 and −81.68 dBFS on hardware, and −81.88 and −81.28
+dBFS in the firmware replay. The residual is already present
+in the direct playback with reverb disabled.
+
+The 4,450 Hz source fitted from the harder dry strikes, at the
+previous layer level of 99, gives a 2.429 dB worst block error
+in the fresh Metal velocity-112 stock replay. Refitting the same
+dry takes with greater gain before PCM16 rounding and a compensating
+firmware layer level of 60 reduces that error to 0.308 dB. The
+shared master effects, pad settings and layer choices are unchanged.
+This gain trial uses 21.253758461564423 dB of gain on the aligned
+dry mean, with source gain zero in the ROM plan. It has 8,011
+frames and a peak of 23,079 PCM16 units. Its bank SHA-256 is
+`a4834478a6a9c98f4886944be2b10dcb63d2827b85f74be7f5f084c5859a7cba`.
+Its attack is about 1.6 ms later relative to the control bank.
+Trim seven leading frames at a zero crossing, keeping the
+following PCM bytes unchanged. The resulting bank
+`3363ce5243956fdf32f936d0edce41b0f23526efb7313922ce2e419ed80a0068`
+agrees with the previous attack offsets within 0.161 ms in
+the six stock replays. The largest note, band and tail errors
+across those replays are 0.143, 0.018 and 0.528 dB. With reverb
+disabled, the largest velocity-112 tail error is 0.583 dB.
+The same sample index and all 8,100 stock pad selections remain
+in the bank.
+
 ### Rock01 kick and snare
 
 Capture pads 1 and 2 of program 54 at velocity 80 with effects
@@ -13085,6 +13123,30 @@ is 0.013 cent. The mono repack changes measured pitch by at most
 0.009 cent. The stereo-to-mono RMS residual over the held interval
 is below −88 dBFS for every strike.
 
+### Rock01 upper snare layer
+
+Capture twelve dry notes for index 93 at velocity 112 with a
+2,500 ms gate. The last 50 ms block meeting the split-half tail
+criteria starts at 500 ms. Refit E8 with `pad_tail_bank.py --rate
+26000 --duration-ms 650 --mono-loop B613N052`. The new stereo
+snare has 16,901 frames and starts and ends at common zero
+crossings. The phase-checked mono repack of B613N052 releases
+56,570 bytes. The same loop length, playback rate and loop start
+are preserved. The only changed PCM records are E8 and B613N052.
+All 8,100 stock pad selections match. The bank SHA-256 is
+`4f266278ede53d7f361deae0f13e9094989560fdbee61630e3ab074b54526679`.
+
+Fresh factory snare strikes at velocities 106, 112 and 127 all
+pass. The worst note, band and tail errors across the three are
+0.014, 0.031 and 0.896 dB. The previous bank's band error on
+these same notes was 2.973–3.009 dB. For the mono bass repack,
+hold note 52 in program 33 for 1,300 ms at each of the three
+stock velocity anchors with effects bypassed. All three reach
+the loop and pass the audio and pitch limits. The maximum tail
+error is 0.230 dB and measured pitch changes by less than 0.002
+cent. The held-interval RMS difference between the two renders
+stays below −96 dBFS.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
@@ -13110,3 +13172,12 @@ The controls retire 105.950 billion host instructions in both
 runs. The trial retires 105.956–105.957 billion. The control
 medians are 1.691–1.693 ms and the trial medians are 1.694–1.700 ms.
 Keep the existing read path for the firmware workload.
+
+Pairing the two RAM transfers for LINK and UNLINK also matches
+the complete SPORT trace and all 5,512 warmed dense periods.
+The trial preserves a completed word when the following write
+faults. Alternating warm runs retire 105.804 billion host
+instructions against 105.950 billion, a 0.14% reduction. The
+trial medians are 1.636–1.641 ms against 1.642–1.654 ms. Its
+p99 range is 2.623–3.005 ms against 2.580–2.712 ms. Leave this
+trial outside the production core pending a larger live gain.
