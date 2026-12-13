@@ -8306,3 +8306,26 @@ the full 8,100-entry target list. Against `5b688368`, the
 first ten programs changed 239 bytes for 240 measurements.
 SHA-256 was
 `55102f20dc66876b930a92f1bbaf0f7db8d86a842f0120850fd7fd5adc67cb0b`.
+
+The full factory survey uses one 100-point calibration and 24
+pad strikes per program. Reacquire 30 after the wrong direct sound
+on percussion pad 1 and 43 after an unfinished tail on percussion
+pad 5. Both repeats yielded all 24 usable strikes. The remaining
+23 values on 30 matched the earlier measurements. Percussion pad 1
+resolved to 14. Use the two replacement kits in their entirety.
+
+| Layer | Addresses | Minimum | Maximum | Zero | Value 32 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Drum | 1,200 | 0 | 66 | 59 | 968 |
+| Percussion | 1,200 | 0 | 68 | 12 | 627 |
+
+All 2,500 accepted calibration and pad clips have distinct hashes.
+The incremental analysis with replacement kits and a complete
+second survey from the original recordings produced identical
+reports. Rebuilding from two copies of `5b688368` changed 2,329
+bytes in each image. Check the decoded program, layer, pad and send
+against every survey row. All 2,400 addresses matched. The two
+32 MiB images agree byte for byte with SHA-256
+`7d17ee6e13056f1b7c0ceecfde4fb2b0c7f57aa28469b5bc21f2807c5c9d0119`.
+This covers send levels. The test signal replaced each stock voice
+during the measurement, so qualify ordinary kit playback separately.

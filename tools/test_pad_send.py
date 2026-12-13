@@ -5,11 +5,20 @@ import unittest
 import numpy as np
 
 from pad_send import acquisition, check_source, curve, direct_spectrum, identify, reflection
-from pad_send_bank import assignments
+from pad_send_bank import assignments, verify_sends
 from sample_capture import property_message
 
 
 class PadSendTest(unittest.TestCase):
+    def test_decoded_sends_check_layer_and_address(self):
+        report = dict(programs=[30], rows=[dict(program=30, layer="percussion", pad=1, value=14)])
+        pad = dict(layer="percussion", pad=1, effect_send=14)
+        kit = dict(midi_program_number=30, pads=[pad])
+        verify_sends([dict(midi_program_number=29, pads=[]), kit], report)
+        for changed in ([], [pad, pad], [pad | dict(layer="drum")], [pad | dict(effect_send=0)]):
+            with self.assertRaises(ValueError):
+                verify_sends([kit | dict(pads=changed)], report)
+
     def test_direct_sound_independent_of_gain_and_return(self):
         rng = np.random.default_rng(191)
         sound = np.zeros((12000, 2))

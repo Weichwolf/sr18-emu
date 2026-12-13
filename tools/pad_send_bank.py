@@ -38,8 +38,26 @@ def assignments(report):
     return values
 
 
+def verify_sends(programs, report):
+    """Read back logical pad addresses independently of physical slot ordering."""
+    expected = {(r["program"], r["layer"], r["pad"]): r["value"] for r in report["rows"]}
+    decoded = {}
+    for kit in programs:
+        number = kit["midi_program_number"]
+        if number not in report["programs"]:
+            continue
+        for pad in kit["pads"]:
+            key = number, pad["layer"], pad["pad"]
+            if key in decoded:
+                raise ValueError("duplicate decoded pad address")
+            decoded[key] = pad["effect_send"]
+    if expected != decoded:
+        raise ValueError("decoded pad sends differ from measurements")
+
+
 def build(baseline, measurements, output):
-    values = assignments(json.loads(measurements.read_text()))
+    report = json.loads(measurements.read_text())
+    values = assignments(report)
     plan = json.loads((baseline / "rom-plan.json").read_text())
     original = bytearray((baseline / "pads.rom").read_bytes())
     coverage = json.loads((baseline / "coverage.json").read_text())
@@ -58,9 +76,10 @@ def build(baseline, measurements, output):
         offset = kit["offset"] + PROGRAM_HEADER_BYTES + slot * PROGRAM_PAD_BYTES - 1
         changed += original[offset] != value
         original[offset] = value
-    image, _, rebuilt = build_coverage(plan, baseline, range(100), VELOCITIES, True)
+    image, inventory, rebuilt = build_coverage(plan, baseline, range(100), VELOCITIES, True)
     if image != original or rebuilt["targets"] != coverage["targets"]:
         raise ValueError("unexpected changes outside pad send bytes")
+    verify_sends(inventory["program_tables"]["drum_percussion"]["programs"], report)
     for table in (plan["samples"], *plan["programs"].values(), *plan["effect_presets"].values()):
         for item in table:
             for key in ("record", "wav"):
