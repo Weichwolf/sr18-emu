@@ -7122,3 +7122,55 @@ Read back both records in local image
 All packed sample records match `7e770615`. Only six grid targets
 change, giving 7,671 direct and 288 shared selections. There are
 141 open targets across 47 pads.
+
+### Restoring drum 176 and sharing two quiet layers
+
+Begin with `86cfa2c3`. No two packed sample payloads have the
+same SHA-256. Compare the mono attacks after resampling to 44,100 Hz.
+The records S126V080 and S128V080 have first-window correlations
+above 0.99996 with QV after alignment. QV already serves 122 and
+124. Check the proposed reuse independently on hardware by playing
+122, 126 and 128 twice each at 48, 80 and 112. Use level 72,
+center pan, dry effects, 400 ms gates and 1,100 ms windows.
+
+At velocity 80 all four cross-index comparisons per candidate
+exceed 0.99996 attack correlation and 0.9997 in the second 60 ms.
+Use the mean relative gain and the firmware level table with
+`drum_velocity.share_anchors`. Require exactly one layer level
+within 0.02 dB of the measurement.
+
+| Index | Relative to 122 | Level | Firmware gain relative to 99 |
+| --- | --- | --- | --- |
+| 126 | −12.51208 dB | 69 | −12.51123 dB |
+| 128 | −14.38895 dB | 64 | −14.38809 dB |
+
+Replace both references to each former source (48 and 80), keeping
+velocity-to-start depth 5. At 48 the hardware attack correlation
+with 122 drops as low as 0.9667. Check the result in the two actual
+kits, including tuning and the start control. At 112 the hardware
+attacks differ. Keep both dedicated 112 records. Neither of the
+removed records has another user. QV itself remains byte-identical.
+
+For 176, play ten dry strikes at 124 and ten at 127, with 400 ms
+gates and 1,050 ms windows. Use drum pad 1 on program 00, channel 10,
+note 36, pad level 72, center pan, minimum attack and decay 0.
+Within each group all attack correlations exceed 0.99930 and all
+gain differences are below 0.001 dB. Average each group with
+`pad_source.py --average-with` before fitting a 270 ms mono anchor
+at the firmware player rate of 43,403 Hz. Input and host output
+remain at 44,100 Hz. Keep −5.200579569706381 dB plan gain.
+
+| Name | Velocities | Fit gain in dB | WAV SHA-256 |
+| --- | --- | --- | --- |
+| Fz | 1–124 | 9.658361968132692 | `82fc2beebdc7362e1d902ab7a906177fdc0780465a500eb7fc6463ca7c135bde` |
+| F~ | 125–127 | 9.450721252258255 | `daea3c2ee998a8a9f57a7a4fc8519e0f4f9e0418669e089f7bcedcd0f87196f1` |
+
+Both records have 11,718 frames and zero endpoints. Select key 64
+at layer level 99. Read back all 127 active velocity selections
+on 176, requiring a single correct record per strike. The new image
+`900fcf2da039fddaa24527c4619e4a67cb70d5954c8294b79562d9dca03c00ff`
+contains 997 samples and has 11,278 bytes free. Only Fz changes
+among retained sample records. Compare grid selections by name to
+account for directory renumbering. The four substitutions on 126
+and 128 are the only sample name changes. Direct and shared pad
+assignment counts are unchanged.

@@ -5,6 +5,7 @@
 import argparse
 from copy import deepcopy
 import json
+import math
 from pathlib import Path
 from struct import error as StructError
 import wave
@@ -24,6 +25,38 @@ def fixed_anchors(voice):
             and 1 <= first.get("level", 99) <= 99
             and all(layer == dict(first, sample=layer["sample"], velocity=layer["velocity"])
                     for layer in layers))
+
+
+def share_anchors(plan, gains, index, original, replacement, gain_db, *, tolerance_db=0.02):
+    """Reuse a measured waveform at the firmware level matching its relative gain."""
+    voices = plan["multisamples"]
+    if type(index) is not int or not 0 <= index < len(voices) or voices[index]["kind"] != "drum":
+        raise ValueError("expected a drum index")
+    names = {s["name"] for s in plan["samples"]}
+    layers = [r for r in voices[index]["layers"] if r["sample"] == original]
+    if not layers or original == replacement or not {original, replacement} <= names:
+        raise ValueError("expected distinct samples and an active source")
+    if len(gains) != 100 or gains[0] != 0 or any(a >= b for a, b in zip(gains, gains[1:])):
+        raise ValueError("expected the firmware level table")
+    # Only replace the source and level. Keep velocity-to-start and all
+    # other playback controls, including the existing velocity boundaries.
+    source_level = layers[0].get("level", 99)
+    if (type(source_level) is not int or not 1 <= source_level <= 99
+            or any(r.get("level", 99) != source_level for r in layers)):
+        raise ValueError("expected one common source level")
+    reference = gains[source_level]
+    levels = [i for i in range(1, 100)
+              if abs(20 * math.log10(gains[i] / reference) - gain_db) <= tolerance_db]
+    if len(levels) != 1:
+        raise ValueError("relative gain does not identify one firmware level")
+
+    result = deepcopy(plan)
+    for layer in result["multisamples"][index]["layers"]:
+        if layer["sample"] == original:
+            layer.update(sample=replacement, level=levels[0])
+    if not any(r["sample"] == original for m in result["multisamples"] for r in m["layers"]):
+        result["samples"] = [s for s in result["samples"] if s["name"] != original]
+    return result
 
 
 def assign_ranges(plan, assignments):

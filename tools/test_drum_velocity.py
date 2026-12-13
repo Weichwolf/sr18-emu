@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from drum_velocity import assign_ranges, audition, expand, verify, verify_audition
+from drum_velocity import assign_ranges, audition, expand, share_anchors, verify, verify_audition
 from program_coverage import VELOCITIES, build_coverage
 from test_build_sound_rom import plan_fixture
 
@@ -17,6 +17,35 @@ def voice():
 
 
 class DrumVelocityTest(unittest.TestCase):
+    def test_share_anchors_uses_one_firmware_level_and_preserves_other_users(self):
+        import math
+
+        gains = [i * i for i in range(100)]
+        plan = dict(multisamples=[voice(), voice()],
+                    samples=[dict(name=n) for n in ("AMONO", "SOFT", "HARD")])
+        plan["multisamples"][0]["layers"][2]["sample"] = "HARD"
+        plan["multisamples"][0]["velocity_to_start"] = 5
+        original = deepcopy(plan)
+        ratio = 20 * math.log10(gains[69] / gains[99])
+        first = share_anchors(plan, gains, 0, "AMONO", "SOFT", ratio + .01)
+        self.assertEqual(plan, original)
+        self.assertEqual(first["samples"], plan["samples"])
+        self.assertEqual(first["multisamples"][0]["velocity_to_start"], 5)
+        self.assertEqual(first["multisamples"][1], voice())
+        before = plan["multisamples"][0]["layers"]
+        after = first["multisamples"][0]["layers"]
+        self.assertEqual(after[:2], [dict(r, sample="SOFT", level=69) for r in before[:2]])
+        self.assertEqual(after[2], before[2])
+        second = share_anchors(first, gains, 1, "AMONO", "SOFT", ratio)
+        self.assertEqual([s["name"] for s in second["samples"]], ["SOFT", "HARD"])
+        for delta, tolerance in ((.03, .02), (0, 1), (float("nan"), .02)):
+            with self.assertRaisesRegex(ValueError, "one firmware level"):
+                share_anchors(plan, gains, 0, "AMONO", "SOFT", ratio + delta, tolerance_db=tolerance)
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            share_anchors(plan, gains, 0, "AMONO", "MISSING", ratio)
+        with self.assertRaisesRegex(ValueError, "level table"):
+            share_anchors(plan, gains[:-1], 0, "AMONO", "SOFT", ratio)
+
     def test_measured_ranges_cover_every_velocity_and_keep_each_voice_separate(self):
         plan = dict(multisamples=[voice(), voice(), voice()],
                     samples=[dict(name=n) for n in ("AMONO", "MID", "A", "B")])
