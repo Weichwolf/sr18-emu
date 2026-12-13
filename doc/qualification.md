@@ -10011,6 +10011,17 @@ still misses the note and tail limits. Program 48
 percussion pad 12 is measurable at velocity 48 and
 remains unresolved at velocities 80 and 112.
 
+The preserved SPORT waveform contains all three attacks
+on program 48. Its calibrated pre-roll has a steady offset
+near −68 dBFS left and −63 dBFS right. Subtract each
+channel's pre-roll mean when estimating the attack threshold
+and measuring onset power. Replay the comparison with the
+same rendered and recorded audio. All three velocities on
+program 48 percussion pad 12 then pass. The maximum note,
+tail and dominant-band errors round up to 0.148, 0.321
+and 0.050 dB. Program 41 drum pad 12 still misses the
+note and tail limits at all three velocities.
+
 #### Separating routing and kit gain
 
 Run `stock_routes.py STOCK CAPTURES` to match each velocity-80
@@ -14907,11 +14918,11 @@ Decay bytes account for every difference. Record separate
 stock takes with 250 ms gates, using velocities 80 and
 112. Five independent schedules cover the 103 pads.
 All 103 stock strikes are usable, with zero XRuns and
-no dropped MIDI events. The first three comparisons
-cover 53 strikes. The number within all three limits
-rises from zero to 34, and note RMS failures fall from
-four to three. The other 19 strikes still miss the tail
-limit.
+no dropped MIDI events. Across the five comparisons,
+the number within all three limits rises from zero to 47.
+Note RMS failures fall from 42 to eight, and tail failures
+fall from 103 to 55. All 103 strike pairs meet the dominant-band
+limit on both images.
 
 ### Extending four short factory records
 

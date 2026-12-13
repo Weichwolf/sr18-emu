@@ -81,10 +81,12 @@ def attack_samples(raw, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
         samples = samples.astype(np.float64) * calibration_gain
     bin_width = RATE // 1000
     span = samples[: min(len(samples), RATE // 2) // bin_width * bin_width]
+    # A constant channel offset should not raise the threshold for a transient.
+    span = span - samples[:PRE_ROLL].mean(axis=0)
     powers = np.mean(span.reshape(-1, bin_width, 2) ** 2, axis=(1, 2))
     first_bin = (PRE_ROLL + bin_width - 1) // bin_width
     response = powers[first_bin:]
-    quiet = np.mean(samples[:PRE_ROLL] ** 2)
+    quiet = np.mean(span[:PRE_ROLL] ** 2)
     threshold = max(FLOOR**2, 16 * quiet, 0.0004 * np.max(response))
     crossings = np.flatnonzero((response[1:] >= threshold) & (response[:-1] >= threshold))
     if not len(crossings):

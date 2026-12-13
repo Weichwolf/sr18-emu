@@ -62,6 +62,24 @@ class MatchPresetAudioTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "calibration gain"):
                     load_attack(manifest, take, calibration_gain=gain)
 
+    def test_constant_stereo_offset_does_not_mask_an_attack(self):
+        import numpy as np
+        from capture_audio import PRE_ROLL
+        from match_preset_audio import CLIP_FRAMES, attack_samples
+
+        def pcm24(samples):
+            return b"".join(int(value).to_bytes(3, "little", signed=True) for value in samples.flat)
+
+        signal = np.zeros((PRE_ROLL + 2 * CLIP_FRAMES, 2), dtype=np.int32)
+        first = PRE_ROLL + 2 * (RATE // 1000)
+        signal[first::2] = (12000, -11000)
+        signal[first + 1::2] = (-12000, 11000)
+        offset = (4700, -5100)
+        _, clean_onset = attack_samples(pcm24(signal))
+        samples, biased_onset = attack_samples(pcm24(signal + offset))
+        self.assertEqual(clean_onset, biased_onset)
+        np.testing.assert_allclose(samples[0], np.asarray(offset) / 2**23)
+
     def test_repeat_averages_preserve_a_different_decay(self):
         import numpy as np
         from match_preset_audio import ALIGNMENT, CLIP_FRAMES, WINDOW, repeat_correlations
