@@ -8776,3 +8776,58 @@ and zero lost MIDI events. Firmware output has no clipping or
 unpaired words. Capture used 44.1 kHz and 512 frames with scheduling
 and memory locking warnings. Three restoration checks found 64 frames,
 four routes and preamps at 28/28. Live qualification remains open.
+
+### Same-kit substitutions and pad diagnostics (#482)
+
+Compare the seven single gain candidates at velocity 112 with
+temporary substitutions. All seven attacks correlate above 0.9995
+and the largest absolute gain change is below 0.004 dB. Check
+percussion pad 11 in program 38 again at 48 and 80. All three
+pairs support index 514. A dry reference tuned to +10 gives level
+99 and pan 61 at 112, but the first dry comparison window at 48
+and 80 has correlation below 0.14. Leave this pad unresolved.
+
+For the six drum pads, reload each kit with effects bypassed. Compare
+the original against level 72 and pan 50, then change tuning,
+attack, decay and filter in sequence. Use the first 20 ms to fit
+level and pan. The table gives the change in attack gain from the
+preceding strike for the final two edits.
+
+| Program | Pad | Candidate | Level | Pan | Tune | Decay to 0 (dB) | Filter to 99 (dB) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 00 | 12 | 377 | 89 | 59 | +1 | −0.001 | +2.114 |
+| 12 | 6 | 247 | 95 | 42 | −2 | 0.000 | +2.856 |
+| 16 | 4 | 220 | 73 | 33 | 0 | −0.002 | +4.194 |
+| 92 | 4 | 223 | 85 | 23 | 0 | +1.298 | +2.890 |
+| 95 | 4 | 253 | 74 | 34 | −3 | 0.000 | +2.059 |
+| 98 | 4 | 462 | 92 | 23 | 0 | 0.000 | +3.187 |
+
+Setting the indicated tuning and then attack 0 changes the gain
+by less than 0.003 dB per edit. Measure the filter separately on
+each pad and check decay on 92. Keep all six out of the ROM until
+the controls are resolved.
+
+For drum pad 10 in programs 57, 70 and 78, render the new image
+with firmware 1.02. Compare to nine independent bypassed strikes at
+48, 80 and 112 with a 1,450 ms gate and a 3,850 ms window. Apply
+the previously measured polarity inversion and +12 dB gain. Both
+±6 ms and ±10 ms searches give nine passes with maximum errors of
+0.199 dB in note RMS, 0.472 dB in the audible tail and 0.075 dB
+in the dominant octave. First-window correlations of 0.947–0.951
+still indicate waveform differences. No clipped or unpaired firmware
+samples were reported.
+
+Coarse filter probes at 112 bracket the factory gains on 16, 95
+and 92. Interpolating the four nearest gains suggests testing
+63–65, 70–72 and 58–60 respectively. At velocity 80 on program
+38, filter codes 65, 75, 85 and 99 all match the factory strike
+within 0.012 dB over ten 10 ms windows. This saturation precludes
+gain interpolation. The open filter alone cannot account for the
+poor dry match there. Retest the dry settings individually.
+
+Discard the initial ten-strike run with one XRun. Verify hashes
+across 124 distinct retained strikes including the nine holdouts.
+All have complete tails, no clipping, zero XRuns and zero lost MIDI
+events at 44.1 kHz with 512 frames. JACK emitted scheduling and
+memory locking warnings. Three restoration checks found 64 frames,
+four routes and preamps at 28/28.
