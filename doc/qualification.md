@@ -13400,6 +13400,27 @@ twelve pass the audio limits and the maximum tail error is
 0.162 dB. The remaining stock discrepancy depends on master
 effect processing for these two assignments.
 
+Disable each master effect separately on the same two targets.
+Make three new strikes per target and setting with the 600 ms
+gate. All 18 captures are usable at 44,100 Hz with no XRuns or
+lost MIDI events. JACK returns to 64 frames with the original
+four routes and preamp settings.
+
+| Disabled effect | Program 09 at 48 | Worst tail (dB) | Program 68 at 112 | Worst tail (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| Reverb | 0/3 | 15.326 | 3/3 | 0.887 |
+| Compressor | 3/3 | 0.919 | 3/3 | 0.252 |
+| EQ | 3/3 | 0.182 | 3/3 | 0.052 |
+
+With reverb disabled in program 09, the 250–300 ms block on
+the left measures −94.390 dBFS on hardware and −79.064 dBFS
+in the replay. Both paths still have EQ and compression
+enabled. The replay peak is near 34 Hz on the left and 29 Hz
+on the right. With EQ disabled and reverb enabled, the hardware
+and replay both peak near 1,019 Hz on the left and 1,099 Hz on
+the right in that block. These spectra localize the excess to
+low-frequency content in the EQ-enabled replay.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
