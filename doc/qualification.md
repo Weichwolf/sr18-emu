@@ -10745,3 +10745,27 @@ the measured filters, `--gates hardware` and the full ROM.
 Each survey session must contain one complete decade of
 program numbers. These strikes use a common broadband sound
 and explicit send. They cannot qualify the stock pad sends.
+
+### Detector-level comparison
+
+Replay the 21-program `network-replay` schedule with the
+measured filters and `--gates detector` on the reference-only
+bank. A second build reproduced the MIDI bytes, stop cycle
+and all per-strike results. The 5,158,705 output frames at
+44,100 Hz contained no clipped samples or unpaired words.
+All 21 passed note RMS and dominant band. Seventeen passed
+the decay check, up from 14 with filters alone.
+
+| Program | Maximum decay error (dB) | Worst block end (ms) |
+| --- | ---: | ---: |
+| 11 | 31.051 | 300 |
+| 13 | 1.022 | 550 |
+| 39 | 11.046 | 350 |
+| 82 | 1.649 | 300 |
+
+Each of these blocks is quieter in the emulator. On 11 the
+left channel falls to −102.55 dBFS while the hardware is
+still at −71.50 dBFS. Keep the original limits and all four
+failures. This is an internal-level diagnostic on a fixed
+sound and velocity. The thresholds require separate validation
+against the device settings across other sounds.
