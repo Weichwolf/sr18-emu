@@ -11694,3 +11694,121 @@ The direction of the discrepancy changes across velocities.
 Keep both failures in the result. These measurements alone
 cannot distinguish MIDI timing variation from variation in
 the release envelope.
+
+### Release behavior of 487 and 488 in factory kits (#516)
+
+The decoded crossing image and its 8,100-target coverage agree on
+35 factory pads for 487 and 30 for 488. Program 80 has both.
+The other 63 programs have one each. All 65 pads currently use
+decay 0. Test whether the factory pad stops after Note Off with
+effects bypassed, keeping the original pad settings and tuning.
+This test concerns factory playback. Keep the separate dry sample
+acquisition controls unchanged.
+
+Use tools/pad_gate_bank.py plan BANK FOLDER --indices 487 488,
+with --programs to split the measurement into 80, 00–49 and
+50–99 excluding 80. Select the kit before applying bypass.
+Play each pad at 112 with 150 and 800 ms gates, retaining a
+1,650 ms window per strike. The 10, 139 and 143 second captures
+contain 4, 62 and 64 usable strikes at 44,100 Hz respectively,
+with zero XRuns and zero dropped MIDI events. All 130 clip hashes
+are distinct and outside the original 8,100 stock clips. JACK was
+restored to 64 frames and both preamps to index 28.
+
+Use the build action with all three folders. Check the schedules
+and original audio, then compare the short and held strikes.
+Require the normal note, band and decay limits and audible
+agreement within 1 dB both 50 ms before and 50–100 ms after
+the short gate. All 65 pairs passed. Maximum note, band and
+block differences were 0.00046, 0.00330 and 0.15141 dB.
+
+These pairs establish that sound continues after Note Off in
+the measured windows. They do not identify an exact decay byte.
+Test 99 as a candidate for the measured zero-valued pads only.
+Verify the full packed image byte for byte with just the expected
+edits at byte 12 of each pad record. The 65-byte trial has SHA-256
+`d8f5e9f55f4719413a93d34a10121d98c44e52beda808bb0c7b0a4e53e57a3c5`.
+The prepare and score actions keep the two gate lengths separate
+when replaying these development measurements.
+
+For the initial program 80 trial, use --programs 80 and just
+the four relevant takes. Changing two bytes yields SHA-256
+`89322e7444c30b3d3e06f3413a40afdd5337c20a496ce20c7e01e77758ce9f80`.
+Use stock_replay.py with --rom and --sessions for the three
+sr18-stock-program-80-v{48,80,112}-batch directories. Check the
+complete source grid before selecting whole MIDI schedules. Verify
+the saved ROM hash, stop cycle, event bytes and matching clip
+hashes. Both builds were rescored from the 44.1 kHz renders.
+These sessions cover 78 strikes. The remaining three program 80
+strikes are drum pad 11 in other recordings.
+
+| Percussion pad | Velocity | Worst block before (dB) | Worst block after (dB) |
+| --- | ---: | ---: | ---: |
+| 9 (488) | 48 | 27.901 | 14.067 |
+| 9 (488) | 80 | 18.458 | 14.915 |
+| 9 (488) | 112 | 18.658 | 14.932 |
+| 10 (487) | 48 | 21.645 | 0.506 |
+| 10 (487) | 80 | 17.121 | 1.123 |
+| 10 (487) | 112 | 17.142 | 2.168 |
+
+The three batches improved from 27/78 to 28/78. All six strikes
+above pass both note and dominant band limits in both builds.
+With effects bypassed, the two program 80 strikes on pad 10
+pass with worst block errors of 0.161 and 0.123 dB or less.
+On pad 9, both fail near 600 ms with errors above 70 dB.
+
+### Extending the middle layer of 488 (#516)
+
+Use pad_tail_bank.py with the verified 12-strike dry probe of 488,
+firmware 1.02, --duration-ms 550 and --rate 10000. The layer
+covering velocity 112 is OI, also used from 58 through 124.
+The original trimmed record has 1,832 frames at 4,450 Hz. Align
+the twelve velocity 112 attacks with delay refinement and fit the
+mono average at 10,000 Hz. After removing 54 lead-in frames the
+new record has 5,447 frames. The source rate, duration and method
+of averaging all changed, so this experiment cannot isolate the
+individual contribution of each.
+
+Verify that only OI changes among 985 records and preserve all
+8,100 target assignments. On the two-byte program 80 trial the
+result has SHA-256
+`19249dc2bac2a8aaf52dcaa911bd49ce559b13f6043a1726b0a255936a68ab0f`.
+A separate rebuild matched byte for byte. With the 65-byte decay
+trial the corresponding image has SHA-256
+`4be1f2a5991eab88aea0928c4ae3ca27e5976dfabe1be4f978cdee53c9efb57c`.
+For drum_switch_replay.py --holdout, pass the original switch
+report and --derived GATE_REPORT TAIL_REPORT to check the bank
+hashes in sequence and exclude the additional source recordings.
+
+Replaying the two-byte trial with the new OI on program 80 pad 9
+reduces bypassed worst block errors from 70.247 and 70.267 dB
+to 0.138 and 0.185 dB for the 150 and 800 ms gates. Both pad 10
+comparisons still pass. With the stock effects restored at 112,
+the pad 9 error falls from 14.932 to 1.152 dB. The worst block
+now starts at 700 ms. This still exceeds the 1 dB limit.
+
+At velocity 80 the stock pad 9 block error falls from 14.915 to
+0.427 dB. Pad 10 immediately follows it and improves from 1.123
+to 0.756 dB in the same schedule. Only pad 9's OI record changed,
+so the pad 10 result depends on preceding audio or firmware state.
+Across the two stock batches at 80 and 112, 19/52 strikes now
+pass the three limits, up from 17/52 on the two-byte trial.
+Velocity 48 selects OH, a different record.
+
+The complete 65-byte gate trial also reproduces the two-byte
+program 80 trial's four-strike bypass WAV byte for byte
+(SHA-256 `73028e39f086cbd0339904c1f8ada4031df30bbb212f829496d97a81b92c705d`).
+This checks the selected program before changing OI.
+
+Recheck the combined 65-byte and OI image against the earlier
+dry sessions. These are development rechecks. The 200 ms series
+still passes 30/32 with the same misses. Among the ten strikes
+using OI, maximum note error fell from 0.0416 to 0.0081 dB and
+maximum band error from 0.0167 to 0.0047 dB. Minimum attack
+correlation increased from 0.99335 to 0.99905. The second strike
+at velocity 59 regressed from 3.751 to 4.283 dB after Note Off.
+The velocity 126 strike uses D488H and still misses by 3.934 dB.
+The 250 ms series retains all 27 passes.
+The 300 ms series also retains 27/27. For the five OI strikes
+in each series, the maximum block error falls from 0.906 to
+0.810 dB at 250 ms and from 0.052 to 0.011 dB at 300 ms.

@@ -5,9 +5,25 @@ import unittest
 import numpy as np
 
 from pad_tail import RATE, WIDTH, blocks
+from pad_tail_bank import layer_name
 
 
 class PadTailTest(unittest.TestCase):
+    def test_probe_selects_unshared_layer_at_112(self):
+        voices = [dict(kind="drum", layers=[
+            dict(sample="soft", velocity=[1, 111]), dict(sample="mid", velocity=[112, 124]),
+            dict(sample="hard", velocity=[125, 127])])]
+        self.assertEqual(layer_name(voices, 0), "mid")
+        for index in (-1, 1):
+            with self.assertRaises(ValueError):
+                layer_name(voices, index)
+        voices.append(dict(kind="drum", layers=[dict(sample="mid", velocity=[1, 127])]))
+        with self.assertRaisesRegex(ValueError, "shared"):
+            layer_name(voices, 0)
+        voices[0]["layers"][0]["velocity"][1] = 112
+        with self.assertRaises(ValueError):
+            layer_name(voices, 0)
+
     def test_fractional_alignment_recovers_shared_stereo_delay(self):
         from match_preset_audio import CLIP_FRAMES, FFT_FRAMES, PHASES
         from pad_source import refine_shift

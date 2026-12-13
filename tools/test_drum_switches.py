@@ -4,11 +4,23 @@ import unittest
 import numpy as np
 
 from drum_switch_bank import attack_start, resolved_targets
+from drum_switch_replay import derived_bank
 from drum_switches import boundaries, classify
 from match_preset_audio import CLIP_FRAMES
 
 
 class DrumSwitchTest(unittest.TestCase):
+    def test_derived_bank_preserves_source_exclusions(self):
+        original = dict(rom_sha256="a", sources={"413": ["hard"]})
+        gate = dict(baseline="a", sha256="b", rows=[dict(short_sha256="x", long_sha256="y")])
+        tail = dict(baseline="b", sha256="c", probe={"sha256": ["dry"]})
+        report = derived_bank(original, gate, tail)
+        self.assertEqual(report["rom_sha256"], "c")
+        self.assertEqual(report["sources"], {"413": ["hard"], "pad_gates": ["x", "y"], "pad_tail": ["dry"]})
+        self.assertEqual(original["sources"], {"413": ["hard"]})
+        with self.assertRaisesRegex(ValueError, "unrelated"):
+            derived_bank(original, gate, dict(tail, baseline="a"))
+
     def test_attack_threshold(self):
         pcm = np.array([0, 5, -327, 328, -32768, 0], dtype="<i2")
         self.assertEqual(attack_start(pcm, 5200), 2)

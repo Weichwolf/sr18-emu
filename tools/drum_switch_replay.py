@@ -13,6 +13,16 @@ from drum_switches import strikes
 from stock_replay import read, schedule, score
 
 
+def derived_bank(report, gate, tail):
+    """Keep every gate and PCM source out of tests of the derived bank."""
+    if report["rom_sha256"] != gate["baseline"] or gate["sha256"] != tail["baseline"]:
+        raise ValueError("unrelated drum bank reports")
+    sources = dict(report["sources"])
+    sources["pad_gates"] = [r[k] for r in gate["rows"] for k in ("short_sha256", "long_sha256")]
+    sources["pad_tail"] = tail["probe"]["sha256"]
+    return dict(report, sources=sources, rom_sha256=tail["sha256"])
+
+
 def run(action, report, rom, folder, output, *, holdout=False):
     if report["rom_sha256"] != file_hash(rom):
         raise ValueError("incorrect drum switch bank")
@@ -58,6 +68,10 @@ if __name__ == "__main__":
     for name in ("report", "rom", "folder", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--holdout", action="store_true")
+    parser.add_argument("--derived", nargs=2, type=Path, metavar=("GATE_REPORT", "TAIL_REPORT"))
     args = parser.parse_args()
     args.report = read(args.report)
+    if args.derived:
+        args.report = derived_bank(args.report, *map(read, args.derived))
+    del args.derived
     print(json.dumps(run(**vars(args)), indent=2, allow_nan=False))

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+from pathlib import Path
 import unittest
 
 import numpy as np
 
 from stock_replay import (BYTE_CYCLES, CORE_RATE, FIELDS, FIRST_WORD, FRAME_CYCLES, GAIN, PRE_ROLL,
                           RATE, VELOCITIES, attack_spectrum, grouped, schedule, screen, screen_gate_settings,
-                          summarize, targets)
+                          schedules, summarize, targets)
 
 
 def pcm(signal):
@@ -15,6 +16,18 @@ def pcm(signal):
 
 
 class StockReplayTest(unittest.TestCase):
+    def test_subset_uses_whole_stock_sessions(self):
+        first = Path("stock/a/extracted/manifest.json")
+        second = Path("stock/b/extracted/manifest.json")
+        sessions = {first: [1, 2, 3], second: [4, 5]}
+        self.assertEqual(schedules(sessions, ["b"]), {second: [4, 5]})
+        self.assertEqual(schedules(sessions, None), sessions)
+        for names in ([], ["a", "a"], ["b", "diagnostic"]):
+            with self.assertRaises(ValueError):
+                schedules(sessions, names)
+        with self.assertRaises(ValueError):
+            schedules({first: [1], Path("copy") / first: [2]}, None)
+
     def test_serial_order_and_stop(self):
         events = b"0 2 201 5\n0 3 153 42 80\n0 3 153 44 112\n4410 3 137 42 0\n"
         wire, starts, stop = schedule(events, 1)

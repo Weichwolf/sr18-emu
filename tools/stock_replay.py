@@ -276,32 +276,57 @@ def summarize(rows):
     return dict(totals=totals, programs=programs)
 
 
+def schedules(sessions, names):
+    """Restrict a verified grid to whole MIDI schedules, retaining the full denominator."""
+    by_name = {path.parents[1].name: path for path in sessions}
+    if len(by_name) != len(sessions):
+        raise ValueError("ambiguous capture directory names")
+    if names is None:
+        return sessions
+    if not names or len(set(names)) != len(names) or not set(names) <= by_name.keys():
+        raise ValueError("expected unique capture names from the stock grid")
+    return {by_name[name]: sessions[by_name[name]] for name in names}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("prepare", "score"))
     parser.add_argument("stock", type=Path, help="Complete preset_coverage.py report")
     parser.add_argument("directory", type=Path)
     parser.add_argument("--prior-program", type=int, help="Diagnostic only. Preselect a drum kit on channel 10")
+    parser.add_argument("--sessions", nargs="+", help="Replay selected complete capture directories by name")
+    parser.add_argument("--rom", type=Path, help="Save or verify ROM and stop cycle in cases.json")
     args = parser.parse_args()
-    sessions = grouped(read(args.stock)["recordings"])
-    if len({p.parents[1].name for p in sessions}) != len(sessions):
-        parser.error("ambiguous capture directory names")
+    if args.sessions and not args.rom:
+        parser.error("selected sessions require --rom")
+    sessions = schedules(grouped(read(args.stock)["recordings"]), args.sessions)
+    digest = file_hash(args.rom) if args.rom else None
     rows = []
     for path, receipts in sessions.items():
         directory = args.directory / path.parents[1].name
         wire, stop, takes = session(path, receipts, prior_program=args.prior_program)
         events = directory / "events.txt"
+        if args.rom:
+            case = dict(rom=str(args.rom.resolve()), sha256=digest, stop_cycle=stop)
+            if args.mode == "score" and read(directory / "cases.json") != case:
+                raise ValueError(f"changed ROM or stop cycle in {directory}")
         if args.mode == "prepare":
             directory.mkdir(parents=True, exist_ok=True)
             with events.open("x") as stream:
                 stream.write(wire)
+            if args.rom:
+                with (directory / "cases.json").open("x") as stream:
+                    json.dump(case, stream)
             print(directory, stop)
         else:
             if events.read_text() != wire:
                 raise ValueError(f"changed firmware MIDI sequence in {directory}")
             rows.extend(score(path, takes, directory, stop))
     if args.mode == "score":
-        print(json.dumps(dict(**summarize(rows), prior_program=args.prior_program, rows=rows), indent=2, allow_nan=False))
+        report = dict(**summarize(rows), prior_program=args.prior_program, rows=rows)
+        if args.rom:
+            report.update(rom_sha256=digest, sessions=[p.parents[1].name for p in sessions])
+        print(json.dumps(report, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
