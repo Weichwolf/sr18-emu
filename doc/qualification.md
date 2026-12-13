@@ -3987,7 +3987,7 @@ in the comparisons above.
 
 Alesis documents a User-data MIDI dump on System Setup page 17. Its Trigger I/O
 archive supplies a reference dump with 100 User drum/percussion kits, 2,400
-pad assignments and one other file of type 2. The dump reports application
+pad assignments and the User 00 pattern `World 2`. The dump reports application
 `V1.01a` and sound ROM `V1.04`. The included setup instructions identify the
 destination as User memory. Factory kit verification still uses independent
 captures from the Preset bank. [Alesis transfer instructions](https://support.alesis.com/support/solutions/articles/69000856472-alesis-sr18-how-to-transfer-song-pattern-data-between-two-sr18-s), [Alesis Trigger I/O archive](https://www.alesis.com/rscdn/919/downloads/sr18_trigger_io_setup.zip)
@@ -4000,6 +4000,32 @@ the selected variation. Verify the copied pattern's timing, events and kit
 assignment against playback from the Preset bank. The sample PCM lives in
 the separate sound ROM.
 [Alesis reference manual, pp. 35 and 52](https://www.alesis.com/rscdn/919/documents/sr18_reference_manual_reve.pdf#page=35)
+
+With the three-note `TIMING` diagnostic installed as Preset 00,
+hold SAVE/COPY and press REC on the emulated panel. Export the
+User memory through System Setup page 17. Firmware 1.02 sends
+two packets for User slot 00, a 76-byte Pattern file of type 2.
+Both exported pages match the corresponding bytes in serial
+flash. The version 1 file has a 34-byte header and 12 tracks.
+Each track begins with a little-endian 16-bit event count.
+Each six-byte event has a tagged little-endian tick word and
+four payload bytes. Shifting the tick word right by two gives
+0, 96 and 192 for the diagnostic notes. The low two bits are
+1 for all three notes. The inspector preserves the tag and
+payload separately.
+
+The same decoder reads the 4,666-byte `World 2` Pattern in the
+official Trigger I/O archive. Its twelve tracks contain 768
+events and account for the complete record. Alesis lists it
+as User 00 in the published pattern list. [Alesis pattern and sound list](https://www.alesis.com/rscdn/919/documents/sr18_patternsoundlist.pdf#page=1)
+
+Seed only the 78 serial-flash pages for `World 2` and boot
+firmware 1.02. The System Setup export produces the same
+4,666-byte file, with the same decoded tracks and SHA-256
+`c098b1e916a125726d8740e52f8cb0a75961ca6c979c67d26beedf9fe587c9fb`.
+The exported flash image matches the input byte for byte.
+Playback of the hardware's Factory preset sequences remains
+an independent comparison.
 
 The local ALSA sequencer receiver recorded all 59,017 bytes of the Alesis
 Trigger I/O backup from a temporary local MIDI source. The received file
@@ -13692,6 +13718,14 @@ record. `03249756` stores LN at 29,200 Hz and leaves 778 bytes
 free by sharing the longer I8 between 264 and 292. The second
 trial also requires independent comparisons at the affected
 lower velocities of index 292.
+
+Replay pads 4, 5 and 10 together at velocity 80 against the
+six independent short- and held-gate hardware takes, with
+master effects bypassed. Both ROMs pass all six comparisons.
+With the separate I8 record, pad 4 reaches 0.737 dB tail error
+and 0.422 dB band error. The higher-rate LN in the shared-I8
+trial reaches 0.693 and 0.270 dB respectively. Pads 5 and 10
+are within 0.001 dB of one another across the two replays.
 
 ### Combined Rock01 core replay
 

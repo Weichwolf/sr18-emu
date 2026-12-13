@@ -7,7 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from sound_rom import describe_name, name_key
+from sound_rom import PATTERN_EVENT, PATTERN_TRACK_COUNT, describe_name, name_key
 
 PREFIX = b"\xf0\x00\x00\x0e\x2d"
 PAGE_BYTES = 64
@@ -15,6 +15,10 @@ PAGE_DATA_BYTES = 60
 KIT_HEADER_BYTES = 16
 PADS_PER_LAYER = 12
 PADS_PER_KIT = {4: 2 * PADS_PER_LAYER, 5: 1}
+USER_PATTERN_TYPE = 2
+USER_PATTERN_VERSION = b"\x01"
+USER_PATTERN_HEADER_BYTES = 34
+USER_TRACK_COUNT_BYTES = 2
 
 
 def unpack_seven_bit(payload):
@@ -140,6 +144,36 @@ def read_kit(data, file_type, slot):
     }
 
 
+def read_user_pattern(data, slot):
+    description = f"user pattern {slot}"
+    if len(data) < USER_PATTERN_HEADER_BYTES:
+        raise ValueError(f"incomplete header for {description}")
+    cursor = USER_PATTERN_HEADER_BYTES
+    tracks = []
+    for number in range(PATTERN_TRACK_COUNT):
+        count_end = cursor + USER_TRACK_COUNT_BYTES
+        if count_end > len(data):
+            raise ValueError(f"incomplete track count for {description}, track {number}")
+        count = int.from_bytes(data[cursor:count_end], "little")
+        end = count_end + count * PATTERN_EVENT.size
+        if end > len(data):
+            raise ValueError(f"truncated events for {description}, track {number}")
+        events = [
+            {"tick": timing >> 2, "tag": timing & 3, "payload_hex": payload.hex()}
+            for timing, payload in PATTERN_EVENT.iter_unpack(data[count_end:end])
+        ]
+        tracks.append({"track": number, "events": events})
+        cursor = end
+    if cursor != len(data):
+        raise ValueError(f"trailing data for {description}")
+    return {
+        "slot": slot,
+        **describe_name(data[10:18]),
+        "header_hex": data[:USER_PATTERN_HEADER_BYTES].hex(),
+        "tracks": tracks,
+    }
+
+
 def assemble_file(file_type, slot, pages):
     pages.sort()
     description = f"file type {file_type}, slot {slot}"
@@ -170,6 +204,7 @@ def inspect_backup(data):
         files.setdefault(key, []).append(page)
     inventory = []
     user_kits = []
+    user_patterns = []
     for (file_type, slot), pages in sorted(files.items()):
         contents = assemble_file(file_type, slot, pages)
         inventory.append({
@@ -181,6 +216,8 @@ def inspect_backup(data):
         })
         if file_type in PADS_PER_KIT:
             user_kits.append(read_kit(contents, file_type, slot))
+        elif file_type == USER_PATTERN_TYPE and contents.startswith(USER_PATTERN_VERSION):
+            user_patterns.append(read_user_pattern(contents, slot))
     return {
         "sha256": hashlib.sha256(data).hexdigest(),
         "application_version": application,
@@ -188,6 +225,7 @@ def inspect_backup(data):
         "packet_count": packet_count,
         "files": inventory,
         "user_kits": user_kits,
+        "user_patterns": user_patterns,
     }
 
 
