@@ -198,9 +198,12 @@ def identify_attack(rows, correlations, minimum=0.995):
 
 def compare(path, dry=None):
     """Measure paired attacks and report inaudible second windows explicitly."""
+    return paired_scores(path, verified_probe(path), dry)
+
+
+def paired_scores(path, manifest, dry=None):
     from match_preset_audio import ReferenceAudio, load_attack
 
-    manifest = verified_probe(path)
     rows = manifest["samples"]
     pools = {}
     results = []
@@ -227,6 +230,59 @@ def compare(path, dry=None):
     return results
 
 
+def gain_winner(probes, repeat_attack, repeat_gain_db):
+    """Separate two correlated attacks when only one preserves the factory gain."""
+    if len(probes) != 2 or len({p["index"] for p in probes}) != 2:
+        raise ValueError("expected two different substitutions")
+    if len({p[field] for p in probes for field in ("original_sha256", "edited_sha256")}) != 4:
+        raise ValueError("expected four independent recordings")
+    if not 0.995 <= repeat_attack <= 1 or not abs(repeat_gain_db) <= 0.05:
+        return None
+    if any(not 0.995 <= p["attack"] <= 1 or not math.isfinite(p["gain_db"]) for p in probes):
+        return None
+    best, rival = sorted(probes, key=lambda p: abs(p["gain_db"]))
+    if abs(best["gain_db"]) <= 0.05 and abs(rival["gain_db"]) >= 0.5:
+        return best["index"]
+    return None
+
+
+def resolve_gain(first, second):
+    """Compare two substitution runs, checking repeatability of the unedited strikes."""
+    from match_preset_audio import ReferenceAudio, load_attack
+
+    def pairs(path, manifest):
+        rows = {}
+        for original, result in zip(manifest["samples"][::2], paired_scores(path, manifest), strict=True):
+            key = tuple(result[field] for field in ("program", "layer", "pad", "velocity"))
+            if key in rows:
+                raise ValueError("duplicate factory strike")
+            rows[key] = original, result
+        return rows
+
+    left, right = verified_probe(first), verified_probe(second)
+    if left["preamp"] != right["preamp"]:
+        raise ValueError("different substitution preamps")
+    a, b = pairs(first, left), pairs(second, right)
+    if a.keys() != b.keys():
+        raise ValueError("different pads or velocities in substitution runs")
+    results = []
+    for key, (original, x) in a.items():
+        repeat, y = b[key]
+        for field in ("channel", "note", "window_frames"):
+            if original[field] != repeat[field]:
+                raise ValueError("inconsistent pad recording setup")
+        if original["note_off_frame"] - original["midi_frame"] != repeat["note_off_frame"] - repeat["midi_frame"]:
+            raise ValueError("different substitution gates")
+        ref = ReferenceAudio([load_attack(first, original)[0]])
+        _, attack, _, gain = ref.compare(load_attack(second, repeat)[0], fractional=True)
+        corr, db = float(attack[0]), float(gain[0])
+        program, layer, pad, velocity = key
+        results.append(dict(program=program, layer=layer, pad=pad, velocity=velocity,
+                            repeat_attack=corr, repeat_gain_db=db, probes=[x, y],
+                            index=gain_winner([x, y], corr, db)))
+    return results
+
+
 def main():
     from sample_capture import write_plan
 
@@ -247,9 +303,14 @@ def main():
     check = commands.add_parser("compare")
     check.add_argument("manifest", type=Path)
     check.add_argument("--dry", type=Path, help="Compare both strikes against repeated indexed dry recordings")
+    resolve = commands.add_parser("resolve-gain", help="Compare two candidate indices on the same factory pads")
+    resolve.add_argument("first", type=Path)
+    resolve.add_argument("second", type=Path)
     args = parser.parse_args()
     try:
-        if args.command == "compare":
+        if args.command == "resolve-gain":
+            print(json.dumps(resolve_gain(args.first, args.second), indent=2, allow_nan=False))
+        elif args.command == "compare":
             print(json.dumps(compare(args.manifest, args.dry), indent=2, allow_nan=False))
         else:
             if args.attacks:

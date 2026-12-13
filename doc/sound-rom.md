@@ -6878,3 +6878,37 @@ bass targets have selections, 891 direct and nine shared.
 Across all 100 programs 7,611 selections are direct, 288
 share PCM and 201 lack an explicit drum or percussion pad.
 Coverage records assignments, not audio or timing acceptance.
+
+### Paired gain comparisons on factory drums
+
+Use `tools/pad_index_probe.py resolve-gain FIRST SECOND` with two
+verified substitution manifests. For each pad, record the original
+and one candidate, reload the kit and repeat with the other candidate.
+Keep effects bypassed and use velocity 112, a 450 ms gate and a
+1,600 ms window. Require four distinct recordings, matching setup,
+and attack correlations of at least 0.995 between originals and
+between each original and its substitute. Original gains must agree
+within 0.05 dB. Select an index only if it preserves gain within
+0.05 dB and the alternative changes gain by at least 0.5 dB.
+
+Of 16 pairs, 14 separated. On those pairs the originals differed by
+at most 0.00081 dB, while substitutions differed from the originals
+by up to 7.005 dB. Nine pads also had a single consistent control
+fit across both originals. Leave the other seven pads open.
+
+| Program | Drum pad | Index | Level | Pan | Tune | Decay |
+| --- | --- | --- | --- | --- | --- | --- |
+| 18 | 4 | 227 | 71 | 33 | 0 | 99 |
+| 18 | 7 | 256 | 65 | 73 | 0 | 99 |
+| 29 | 6 | 226 | 84 | 50 | 0 | 99 |
+| 47 | 4 | 226 | 59 | 33 | 0 | 99 |
+| 47 | 5 | 227 | 53 | 33 | 0 | 99 |
+| 82 | 5 | 229 | 99 | 55 | 0 | 99 |
+| 84 | 5 | 229 | 89 | 55 | 0 | 99 |
+| 86 | 5 | 229 | 75 | 24 | 0 | 99 |
+| 88 | 5 | 227 | 75 | 24 | 0 | 99 |
+
+Local image `c308984e0b9c737df32141efa763e21fc8f3f57e1832e202c1f770e494e38b66`
+retains every packed sample record from `e06f5f4d`. Only the 27 targets
+for these nine pads change in the coverage grid. There are 7,638 direct
+and 288 shared selections, with 174 targets still open across 58 pads.
