@@ -14233,6 +14233,18 @@ The trial's largest note, tail and band errors are 0.0143,
 0.0918 and 0.0221 dB. Check the changed records in factory
 programs and at other mapped velocities before adopting them.
 
+Record new stock strikes at velocities 48, 80 and 112 for
+program 72 drum pad 1 and percussion pad 6 and for program 99
+drum pad 6 and percussion pad 5. All 12 are usable with zero
+XRuns and no dropped MIDI at 44.1 kHz and 512 frames. The
+control at the previous rates passes eight strikes and `ecd1c137`
+passes nine. Program 72 drum pad 1 at velocity 80 improves
+from 1.039 to 0.463 dB tail error. The three remaining
+excesses are program 99 drum pad 6, at 5.817–5.908 dB in
+the first 50 ms after Note Off with the trial. The control
+has the same excesses at 5.819–5.882 dB. All 12 note and
+band comparisons pass on both banks.
+
 Fit a longer stereo LW (index 370) from two held dry strikes.
 An independent archived strike at the stock capture gain puts
 the difference between preamp settings at 13.595 dB, with
@@ -14245,6 +14257,69 @@ drops from 126.097 to 0.865 dB. The stock and bypass note
 errors remain at 0.688 and 0.690 dB, respectively. Pad 7 and
 8 scores carry over. This is a stereo tail fit with an open
 level error in both effect states.
+
+Compare the fitted LW with its dry training signal using the
+firmware's interpolation step. Restore the measured local RMS
+loss with one gain curve for both channels. The correction adds
+about 0.64 dB to the first 50 ms and reaches unity during the
+quiet tail. `8a2de1f5` keeps the same rate, frame count, zero
+endpoints and ROM footprint. On the independent Metal46
+velocity-80 strike, pad 11 now passes all three limits in
+both effect states. Its stock note, tail and band errors are
+0.083, 0.287 and 0.522 dB. The bypass errors are 0.081, 0.236
+and 0.523 dB. Check the remaining factory assignments for
+index 370 and its other velocities before adopting the fit.
+
+On pad 7, align the hardware stock and bypass signals before
+the effects arrive. At 1,250–1,300 ms, the right channel has
+−91.66 dBFS direct and −79.89 dBFS in the difference signal.
+Their combined level is −78.79 dBFS. The firmware trial has
+already reached the end of its 1,211 ms direct record and
+measures −80.29 dBFS in that block with stock effects. This
+points to the contribution of the low-level direct signal to
+the remaining stock error.
+
+Continue the original 13,600 Hz JC fit using the same dry
+repeats. `e019010b` retains the first 11,900 PCM frames, has
+18,629 frames through the last zero crossing and changes only
+JC in `ecd1c137`. Pad 7's stock tail error falls from 1.502
+to 0.077 dB. The bypass tail error is 0.158 dB. The stock
+note and band errors are 0.007 and 0.010 dB. This extension
+uses 4,318 more bytes than the first JC extension.
+
+Pack the longer JC at 12,300 Hz with the compensated LW and
+the existing JR and I9 extensions. `b91a969e` stores 16,848
+JC frames, leaves 496 bytes free, and keeps the same pad and
+velocity assignments. All four records begin and end at
+zero in each stored channel. The Metal46 velocity-80 strikes
+on pads 7, 8 and 11 meet all three audio limits with both
+the stock and bypass settings. Stock tail errors are 0.143,
+0.383 and 0.287 dB. Bypass tail errors are 0.177, 0.286 and
+0.236 dB. The largest note and band errors across the six
+comparisons are 0.0833 and 0.5232 dB.
+
+#### Factory gates for the next decay corrections
+
+Record 250 ms and 2,300 ms gates at velocity 80 with the
+master effects bypassed. Test drum pad 6 in programs 39 and
+99 and drum pad 10 in programs 22, 47, 74 and 83. All 12
+takes are usable at 44.1 kHz and 512 frames with zero XRuns
+and no dropped MIDI events. The brief and held takes agree
+within 0.001 dB in note RMS and within 0.246 dB across the
+scored decay blocks for all six pads. Program 99 drum pad 6
+agrees within 0.026 dB across decay blocks. The current bank
+has Decay 0 on these six pads. The gate comparison supports
+Decay 99 independently of the PCM rate and packed end.
+
+Change only the program 99 drum pad 6 Decay byte in
+`97c51dd2`. Replay the earlier independent stock schedule for
+programs 72 and 99. All 12 strikes now pass. On the three
+program 99 drum pad 6 strikes, the tail errors fall to
+0.126, 0.089 and 0.095 dB at velocities 48, 80 and 112.
+The highest note, tail and band errors on the complete
+12-strike schedule are 0.051, 0.591 and 0.081 dB. Programs
+22, 39, 47, 74 and 83 still need a longer PCM fit and stock
+replay.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
