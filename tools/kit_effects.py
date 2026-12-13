@@ -24,6 +24,9 @@ REVERB_MODES = {"send": {20: 0, 26: 0}, "muted": {1: 0, 20: 0, 26: 0}}
 REVERB_MODES.update({f"send-minus{db}": {2: -db, 20: 0, 26: 0} for db in (6, 12)})
 REVERB_MODES["zero-predelay"] = {10: 0, 20: 0, 26: 0}
 REVERB_MODES["ten-predelay"] = {10: 10, 20: 0, 26: 0}
+REVERB_MODES["early-minus12"] = {12: -12, 20: 0, 26: 0}
+REVERB_MODES["early-minus90"] = {12: -90, 20: 0, 26: 0}
+REVERB_MODES.update({f"early-count{n}": {11: n, 12: -12, 20: 0, 26: 0} for n in range(3)})
 REVERB_PAD = DRY_PAD_PROPERTIES | {49: 99}
 
 

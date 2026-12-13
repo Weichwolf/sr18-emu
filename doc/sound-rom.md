@@ -8168,3 +8168,39 @@ of delay. When a reflection is louder than the dry attack,
 using the largest peak as the alignment origin can introduce
 a full minimum-delay error. See the two-reference experiment
 in [qualification](qualification.md#reverb-predelay-516).
+
+#### Early reflection network (#516)
+
+The firmware allocates two mono delay stages for early
+reflections. At `0xffa0af4e`–`0xffa0af6e` it initializes
+the slots at `0xff80444c` and `0xff804450` with lengths
+430 and 989 internal frames. The setup at `0xffa0ad28`
+copies the stage count from byte offset 16 of the reverb
+state to `0xff804460`. The loop at `0xffa0a3c4`–`0xffa0a43c`
+skips both stages for count zero. For each enabled stage
+its input x and delayed sample d yield the following signal
+flow, ignoring fixed-point rounding and saturation.
+
+```text
+write = x + d / 2
+output = d - x / 2
+```
+
+The output becomes the next stage's input. Before the first
+comb delay, an impulse therefore has the following coefficients.
+The final column also shows the first combined return, which
+can overlap the comb network in a full wet recording.
+
+| Property 11 | 0 | 430 | 860 | 989 | 1419 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 0 | 0 | 0 | 0 |
+| 1 | −0.5 | 1 | 0.5 | 0 | 0 |
+| 2 | 0.25 | −0.5 | −0.25 | −0.5 | 1 |
+
+The mixer at `0xffa0a6de`–`0xffa0a774` adds the scaled mono
+signal to both channels. The eight left comb lengths at
+`0xffa0af72`–`0xffa0affe` are 1116, 1188, 1277, 1356,
+1422, 1491, 1557 and 1617. Left all-pass lengths are 556,
+441, 341 and 225. The corresponding right lengths are
+23 frames longer in both banks. These are allocated delay
+lengths. The active counts depend on properties 13 and 14.

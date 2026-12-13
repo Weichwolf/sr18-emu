@@ -10361,3 +10361,83 @@ qualifying pairs the measured delay change stays within one
 frame of zero. Both controls on 85 and the −12 dB control on
 20 fail the wet energy requirement. No timing result assigns
 a preset to other members of a late-level group.
+
+#### Early reflection measurements (#516)
+
+Use the same two groups of eleven programs as in the predelay
+experiment. Record `early-minus12` and `early-minus90` with
+`kit_effects.py plan`. These set only property 12 in addition
+to the existing EQ and compressor bypasses. Separately test
+00, 01, 10, 11, 20 and 85 in modes `early-count0`,
+`early-count1` and `early-count2`. These fix the early level
+at −12 dB and explicitly set property 11.
+
+```sh
+python3 tools/reverb_early.py DRY early-minus12 \
+    --factory SEND... --zero ZERO_A ZERO_B \
+    --reference REF_A REF_B --quiet QUIET_A QUIET_B
+```
+
+Use the extracted manifests for each recording. For a count
+control substitute its mode and reference manifest. Keep
+the original dry, send, zero predelay and quiet recordings.
+The program checks for distinct strikes and matched recording
+settings. It measures the predelay again for each program.
+
+Align the two signals to the −90 dB take using the direct
+arrival followed by a fractional shift shared between channels.
+Subtract that take to isolate changes to the early path.
+Project the factory difference onto the −12 dB difference
+per channel, accounting for the finite −90 dB reference.
+Require correlation of at least 0.95 on both channels and
+agreement within less than 0.5 dB of one integer setting.
+
+For the count, deconvolve the controlled difference against
+the dry clip and sum energy in 13-frame windows centered on
+the five predicted [arrivals](sound-rom.md#early-reflection-network-516).
+Use the strongest return at offsets 0, 430 or 1419 internal
+frames to identify zero, one or two stages respectively.
+Require a 3 dB margin on both channels and agreement between
+them. Skip the count when predelay is unresolved. Reject both
+estimates if the controlled difference is below −35 dB relative
+to the quiet take in either channel. Changing the stage count
+can also affect the late response, so the count controls
+never supply level candidates.
+
+The seven sessions at 44.1 kHz, period 512 and sensitivities
+28/28 produced 62 usable takes with zero XRuns and zero
+dropped MIDI events. The 359 clips across the pilot, survey,
+input, timing and early reflection experiments have distinct
+digests disjoint from the stock comparison. After each series
+verify period 64, all four routes and both sensitivities.
+
+The 18 count controls yield 14 correct estimates. The count
+of two on 20 and all three controls on 85 remain unresolved.
+No resolved control reports the wrong count. The table below
+uses only the measured representatives. A dash means that
+the measurement failed to distinguish a setting.
+
+| Kit | Property 11 (stages) | Property 12 (dB) |
+| --- | ---: | ---: |
+| 00 | 0 | -3 |
+| 01 | 1 | 0 |
+| 03 | 0 | 0 |
+| 05 | 0 | 0 |
+| 08 | 1 | -21 |
+| 10 | 2 | 0 |
+| 11 | 2 | — |
+| 12 | 2 | 0 |
+| 13 | 1 | — |
+| 14 | 2 | -28 |
+| 17 | 2 | -25 |
+| 20 | 0 | -1 |
+| 25 | 2 | 0 |
+| 27 | 2 | 0 |
+| 30 | 2 | 0 |
+| 32 | 2 | -15 |
+| 39 | 2 | — |
+| 40 | 1 | -16 |
+| 82 | 2 | 0 |
+| 85 | — | — |
+| 95 | 1 | — |
+| 97 | 2 | -23 |
