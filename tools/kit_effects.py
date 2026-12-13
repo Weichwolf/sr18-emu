@@ -22,6 +22,8 @@ MODES.update({f"flat{band}": {1: 0, 20: 0, band: 0} for band in BANDS})
 PAD = DRY_PAD_PROPERTIES | {50: 1}
 REVERB_MODES = {"send": {20: 0, 26: 0}, "muted": {1: 0, 20: 0, 26: 0}}
 REVERB_MODES.update({f"send-minus{db}": {2: -db, 20: 0, 26: 0} for db in (6, 12)})
+REVERB_MODES["zero-predelay"] = {10: 0, 20: 0, 26: 0}
+REVERB_MODES["ten-predelay"] = {10: 10, 20: 0, 26: 0}
 REVERB_PAD = DRY_PAD_PROPERTIES | {49: 99}
 
 
@@ -175,13 +177,12 @@ def reverb_survey(dry, sessions):
     return dict(**group_reverb(profiles), rows=sorted(rows, key=lambda r: r["program"]))
 
 
-def reverb_inputs(dry, factory, minus6, minus12):
-    """Check the input-level transfer before inferring a factory setting."""
+def reverb_sessions(sessions):
+    """Index independent strikes on a common recording chain by program."""
     seen = set()
     runs = []
     settings = None
-    for paths, mode in (([dry], "dry"), (factory, "send"),
-                        (minus6, "send-minus6"), (minus12, "send-minus12")):
+    for paths, mode in sessions:
         run = {}
         for path in paths:
             manifest = load(path, mode)
@@ -195,13 +196,19 @@ def reverb_inputs(dry, factory, minus6, minus12):
                 if program in run or take["sha256"] in seen:
                     raise ValueError("duplicate program or reused hardware strike")
                 seen.add(take["sha256"])
-                run[program] = reverb_levels(path, take)
+                run[program] = path, take
         runs.append(run)
+    return runs
+
+
+def reverb_inputs(dry, factory, minus6, minus12):
+    """Check the input-level transfer before inferring a factory setting."""
+    runs = reverb_sessions([([dry], "dry"), (factory, "send"),
+                            (minus6, "send-minus6"), (minus12, "send-minus12")])
     baseline, original, high, low = runs
     if not high or high.keys() != low.keys() or not high.keys() <= original.keys() & baseline.keys():
         raise ValueError("missing matched reverb probe")
-    return [input_response(program, baseline[program], original[program], high[program], low[program])
-            for program in sorted(high)]
+    return [input_response(p, *(reverb_levels(*run[p]) for run in runs)) for p in sorted(high)]
 
 
 def input_response(program, dry, factory, high, low):

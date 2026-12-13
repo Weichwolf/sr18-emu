@@ -10298,3 +10298,66 @@ and 39 uses 150–300 ms. The other 19 estimates use late
 blocks. Kit 85 has no qualifying block. These results cover
 the measured representatives only. They leave the gate,
 filters, delay network, pad sends and selector mapping open.
+
+#### Reverb predelay (#516)
+
+Repeat the two 11-kit gain batches using `zero-predelay`.
+Run a separate `ten-predelay` schedule for 00, 01, 03, 05,
+11, 30 and 85. The only extra property relative to `send`
+is ID 10. All 29 new stereo takes passed the capture checks
+at 44.1 kHz, period 512 and 28/28 sensitivity with zero XRuns
+and dropped MIDI events. The four routes, preamps and period
+64 were verified after both recording runs.
+
+```sh
+python3 tools/reverb_timing.py DRY zero-predelay --factory SEND... --edited ZERO_A ZERO_B
+python3 tools/reverb_timing.py DRY ten-predelay --factory SEND... --edited TEN
+```
+
+Each argument for a recording is its extracted manifest.
+Estimate a stereo impulse response from the first second
+using regularized division by the corresponding dry spectrum.
+Use the first local peak reaching 0.5 on both channels within
+96 frames of the nominal origin. The largest peak instead
+selected a reflection in 00, 03 and 05 at setting zero.
+
+Measure the lag of the response excluding the first 48 frames.
+Separately measure lag on the 150–500 ms audio tail relative
+to each direct arrival. Require agreement within one frame,
+response correlation at least 0.55, overlapping tail correlation
+at least 0.75 and both tails at least 10 dB above dry in both
+channels. Invert the firmware delay formula within two capture
+frames. Values below are candidates for measured programs.
+
+| Kit | Shift vs 0 (frames) | Shift vs 10 (frames) | Property 10 (ms) |
+| --- | ---: | ---: | ---: |
+| 00 | 822 | 394 | 19 |
+| 01 | 123 | -305 | 3 |
+| 03 | 4666 | 4238 | 107 |
+| 05 | 865 | 437 | 20 |
+| 08 | 1434 | — | 33 |
+| 10 | 1259 | — | 29 |
+| 11 | 0 | -429 | 0 |
+| 12 | 385 | — | 9 |
+| 13 | 2176 | — | 50 |
+| 14 | 1477 | — | 34 |
+| 17 | 1302 | — | 30 |
+| 20 | 167 | — | 4 |
+| 25 | 385 | — | 9 |
+| 27 | 560 | — | 13 |
+| 30 | 9080 | 8650 | 208 |
+| 32 | 647 | — | 15 |
+| 39 | 0 | — | 0 |
+| 40 | 3181 | — | 73 |
+| 82 | 386 | — | 9 |
+| 95 | 2176 | — | 50 |
+| 97 | 1040 | — | 24 |
+
+Both references give the same setting in all six measurable
+overlapping kits. Program 85 lacks sufficient wet energy for
+either estimate. Use `send-minus6` and `send-minus12` in
+place of the timing edits as negative controls. Across 41
+qualifying pairs the measured delay change stays within one
+frame of zero. Both controls on 85 and the −12 dB control on
+20 fail the wet energy requirement. No timing result assigns
+a preset to other members of a late-level group.

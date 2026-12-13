@@ -8147,3 +8147,24 @@ and the earlier authored reverb probe all decode in this
 order. The probe sends +30 for input and +10 for early
 level. Both setters clamp to 0 dB. None of these measurements
 identifies the original factory reverb settings.
+
+#### Reverb predelay units (#516)
+
+Property 10 at `0xc57e` stores a 0–250 ms word at
+`0x42edec + 0xe`. The L1 routine at `0xffa0ace8` reads the
+word and multiplies it by 43 at `0xffa0acf0`–`0xffa0acf4`.
+At `0xffa0ad1a` it calls `0xffa09fca` with that internal
+frame count. The code at `0xffa09fe4`–`0xffa09fee` imposes
+a minimum of eight frames. For a setting m, predict the
+delay change relative to reference r in OCTA-CAPTURE frames
+as follows, using the nominal SPORT clock.
+
+```text
+(max(8, 43*m) - max(8, 43*r)) * 44100 * 9216 / 400000000
+```
+
+Setting zero therefore leaves roughly eight capture frames
+of delay. When a reflection is louder than the dry attack,
+using the largest peak as the alignment origin can introduce
+a full minimum-delay error. See the two-reference experiment
+in [qualification](qualification.md#reverb-predelay-516).
