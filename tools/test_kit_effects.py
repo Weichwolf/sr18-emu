@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 
 from kit_effects import (MODES, PAD, REVERB_PAD, acquisition, cluster, group_reverb, reverb,
-                         reverb_survey)
+                         input_response, reverb_inputs, reverb_survey)
 from match_preset_audio import CLIP_FRAMES
 from sample_capture import RATE, property_message, sound_message
 
@@ -86,6 +86,54 @@ class KitEffectsTest(unittest.TestCase):
         silence = property_message({1: 0, 20: 0, 26: 0})
         self.assertEqual(sum(e[2:] == edits for e in active), len(programs))
         self.assertEqual([(e[0], len(silence), *silence) if e[2:] == edits else e for e in active], muted)
+
+    def test_input_probe_changes_only_reverb_input_level(self):
+        programs = [0, 11, 39, 85]
+        active, first = acquisition(programs, "send")
+        edits = tuple(property_message({20: 0, 26: 0}))
+        for db in (6, 12):
+            events, meta = acquisition(programs, f"send-minus{db}")
+            self.assertEqual(first["pad_properties"], meta["pad_properties"])
+            value = property_message({2: -db, 20: 0, 26: 0})
+            self.assertEqual(sum(e[2:] == tuple(value) for e in events), len(programs))
+            self.assertEqual(events, [(e[0], len(value), *value) if e[2:] == edits else e for e in active])
+
+    def test_input_probe_requires_independent_matched_recordings(self):
+        def capture(programs, label):
+            return dict(samples=[dict(program=p, sha256=f"{label}-{p}") for p in programs],
+                        preamp=[28, 28], jack_period_frames=512)
+
+        runs = [capture([3, 5], "a"), capture([5], "b"), capture([5], "c"), capture([5], "dry")]
+        with (patch("kit_effects.load", side_effect=lambda path, mode: runs[path]),
+              patch("kit_effects.reverb_levels", return_value=np.full((9, 2), -96.))):
+            self.assertEqual(reverb_inputs(3, [0], [1], [2])[0]["program"], 5)
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                reverb_inputs(3, [0], [1], [1])
+            with self.assertRaisesRegex(ValueError, "missing"):
+                reverb_inputs(3, [0], [1], [])
+            runs[2]["jack_period_frames"] = 64
+            with self.assertRaisesRegex(ValueError, "settings"):
+                reverb_inputs(3, [0], [1], [2])
+
+    def test_input_response_requires_stereo_headroom_and_linear_step(self):
+        factory = np.full((9, 2), -50.)
+        dry = np.full((9, 2), -95.)
+        high, low = factory - 3., factory - 9.
+        low[8, 0] = -81.
+        row = input_response(5, dry, factory, high, low)
+        self.assertEqual(row["candidate_db"], -3)
+        self.assertEqual(row["block_ms"], [300, 350])
+        short = low.copy()
+        short[6:] = -85.
+        dry[3, 1] = -69.
+        self.assertEqual(input_response(5, dry, factory, high, short)["block_ms"], [200, 250])
+        self.assertIsNone(input_response(5, factory, factory, high, low)["candidate_db"])
+        high[7, 1] += .3
+        low[7, 1] -= .3
+        self.assertIsNone(input_response(5, dry, factory, high, low)["candidate_db"])
+        self.assertIsNone(input_response(5, dry, factory, high, low - 40.)["candidate_db"])
+        self.assertIsNone(input_response(5, dry, factory + 5., factory - 6., factory - 12.)["candidate_db"])
+        self.assertIsNone(input_response(5, dry, factory - .5, factory - 6., factory - 12.)["candidate_db"])
 
     def test_only_master_edits_change_between_schedules(self):
         common = None

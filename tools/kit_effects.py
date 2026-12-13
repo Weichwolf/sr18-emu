@@ -21,6 +21,7 @@ MODES = {"eq": {1: 0, 20: 0}, "chain": {1: 0}, "dry": {1: 0, 20: 0, 26: 0}}
 MODES.update({f"flat{band}": {1: 0, 20: 0, band: 0} for band in BANDS})
 PAD = DRY_PAD_PROPERTIES | {50: 1}
 REVERB_MODES = {"send": {20: 0, 26: 0}, "muted": {1: 0, 20: 0, 26: 0}}
+REVERB_MODES.update({f"send-minus{db}": {2: -db, 20: 0, 26: 0} for db in (6, 12)})
 REVERB_PAD = DRY_PAD_PROPERTIES | {49: 99}
 
 
@@ -174,6 +175,58 @@ def reverb_survey(dry, sessions):
     return dict(**group_reverb(profiles), rows=sorted(rows, key=lambda r: r["program"]))
 
 
+def reverb_inputs(dry, factory, minus6, minus12):
+    """Check the input-level transfer before inferring a factory setting."""
+    seen = set()
+    runs = []
+    settings = None
+    for paths, mode in (([dry], "dry"), (factory, "send"),
+                        (minus6, "send-minus6"), (minus12, "send-minus12")):
+        run = {}
+        for path in paths:
+            manifest = load(path, mode)
+            chain = manifest["preamp"], manifest["jack_period_frames"]
+            if settings is None:
+                settings = chain
+            elif chain != settings:
+                raise ValueError("different recording settings")
+            for take in manifest["samples"]:
+                program = take["program"]
+                if program in run or take["sha256"] in seen:
+                    raise ValueError("duplicate program or reused hardware strike")
+                seen.add(take["sha256"])
+                run[program] = reverb_levels(path, take)
+        runs.append(run)
+    baseline, original, high, low = runs
+    if not high or high.keys() != low.keys() or not high.keys() <= original.keys() & baseline.keys():
+        raise ValueError("missing matched reverb probe")
+    return [input_response(program, baseline[program], original[program], high[program], low[program])
+            for program in sorted(high)]
+
+
+def input_response(program, dry, factory, high, low):
+    """Require the expected 6 dB step and agreement on both stereo channels."""
+    quietest = np.minimum(np.minimum(factory, high), low)
+    mask = ((quietest >= -80.) & (quietest >= dry + 15.)).all(axis=1)
+    # Prefer the survey interval. Use 150–300 ms only for short responses.
+    mask[:3] = False
+    if mask[6:].any():
+        mask[:6] = False
+    row = dict(program=program, block_ms=(50 * np.flatnonzero(mask)).tolist(),
+               candidate_db=None, dry_dbfs=dry.tolist(),
+               factory_dbfs=factory.tolist(), minus6_dbfs=high.tolist(), minus12_dbfs=low.tolist())
+    if not mask.any():
+        return row
+    offsets = np.stack([factory[mask] - high[mask] - 6., factory[mask] - low[mask] - 12.])
+    candidate = round(float(np.median(offsets)))
+    step_error = float(np.max(np.abs(high[mask] - low[mask] - 6.)))
+    error = float(np.max(np.abs(offsets - candidate)))
+    row.update(step_error_db=step_error, fit_error_db=error)
+    if step_error < .5 and error < .5 and -90 <= candidate <= 0:
+        row["candidate_db"] = candidate
+    return row
+
+
 def cluster(clips):
     """Find candidate EQ families from shape, ignoring kit master gain."""
     refs = {p: ReferenceAudio([clips[p]]) for p in (42, 45, 63) if p in clips}
@@ -260,6 +313,10 @@ if __name__ == "__main__":
     survey = commands.add_parser("survey")
     survey.add_argument("dry", type=Path)
     survey.add_argument("sessions", type=Path, nargs="+")
+    inputs = commands.add_parser("inputs")
+    inputs.add_argument("dry", type=Path)
+    for name in ("factory", "minus6", "minus12"):
+        inputs.add_argument("--" + name, type=Path, nargs="+", required=True)
     probe = commands.add_parser("isolate")
     probe.add_argument("active", type=Path)
     probe.add_argument("neutral", type=Path)
@@ -268,6 +325,8 @@ if __name__ == "__main__":
     if args.command == "plan":
         events, meta = acquisition(args.program or range(100), args.mode)
         write_plan(args.output, events, meta, 10, 0, meta["program_change_channels"])
+    elif args.command == "inputs":
+        print(json.dumps(reverb_inputs(args.dry, args.factory, args.minus6, args.minus12), indent=2, allow_nan=False))
     elif args.command == "survey":
         print(json.dumps(reverb_survey(args.dry, args.sessions), indent=2, allow_nan=False))
     elif args.command == "reverb":

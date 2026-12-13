@@ -10254,3 +10254,47 @@ new recording the combined image passes 22 note RMS, 21
 dominant band, one tail and one combined check out of 27.
 The repeatable hardware attacks help isolate differences in
 the rendered decays. Both sessions are diagnostic data.
+
+#### Measuring reverb input gain (#516)
+
+Probe each of the 20 group references plus 11 and 85. Split
+the sorted list into two batches of 11. For each batch run
+`kit_effects.py plan DIRECTORY send-minus6` with repeated
+`--program` options and repeat with `send-minus12`. These
+schedules add only the signed input level (property 2) to
+the existing master edits. Leave enable, gate, filters and
+the rest of the reverb preset untouched. Use
+
+```sh
+python3 tools/kit_effects.py inputs DRY --factory SEND... \
+    --minus6 SIX_A SIX_B --minus12 TWELVE_A TWELVE_B
+```
+
+Supply extracted manifests, using the dry and send recordings
+from the survey. Compare corresponding stereo 50 ms blocks
+at 300–450 ms. Require factory and both edited captures to
+reach −80 dBFS and exceed the dry reference by at least 15 dB
+in both channels. When no block qualifies, try 150–300 ms.
+The JSON reports block start times relative to each attack.
+
+For every qualifying channel and block, estimate the input
+level twice by adding the commanded level to the difference
+between factory and edited RMS in dB. Require all estimates
+to agree with a common integer in [−90, 0] within strictly
+less than 0.5 dB. Also require the measured step between
+the two edits to be within strictly less than 0.5 dB of 6 dB.
+An empty or inconsistent measurement yields no candidate.
+
+The four sessions yielded 44 usable strikes, each distinct
+from the 224 previous probe clips and the stock recordings.
+Each session returned 2,690,100 frames at 44.1 kHz, period
+512, preamps 28/28, zero XRuns and zero dropped MIDI events.
+After recording, verify period 64, four routes and 28/28.
+
+All 20 reference kits and 11 are consistent with 0 dB.
+The maximum step error is 0.218 dB and the largest departure
+from 0 dB is 0.191 dB (upper bounds). Kit 11 uses 150–250 ms
+and 39 uses 150–300 ms. The other 19 estimates use late
+blocks. Kit 85 has no qualifying block. These results cover
+the measured representatives only. They leave the gate,
+filters, delay network, pad sends and selector mapping open.
