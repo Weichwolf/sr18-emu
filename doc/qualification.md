@@ -9993,6 +9993,24 @@ All selected clips match their source frames. The 44.1 kHz
 recordings include 6,854 selected takes at 512 frames, 1,244
 at 1,024 and two at 64. Both preamps were at 28 throughout.
 
+The complete rerun on `74611541` covers all 8,100 selected
+strikes at 44.1 kHz. Of these, 8,098 yield measurements and
+3,148 meet all three limits. The measured strikes include
+2,437 note RMS failures, 4,751 tail failures and 1,732
+dominant-band failures. These categories can overlap.
+Rock01 and Metal46 yield 55 and 24 passes out of 81 each.
+The comparison finds no firmware attack above the pre-roll
+on program 41 drum pad 12 at velocity 48 and program 48
+percussion pad 12 at velocity 80. Record both pads again
+at all three velocities, with the factory effects enabled
+and bypassed. All twelve new takes are usable at 44.1 kHz
+and 512 frames, with zero XRuns and no dropped MIDI events.
+In the separate stock replay on `73a59702`, program 41
+drum pad 12 is measurable at all three velocities and
+still misses the note and tail limits. Program 48
+percussion pad 12 is measurable at velocity 48 and
+remains unresolved at velocities 80 and 112.
+
 #### Separating routing and kit gain
 
 Run `stock_routes.py STOCK CAPTURES` to match each velocity-80
@@ -14851,6 +14869,16 @@ images. Keep the split image as a trial while checking its
 late stereo balance against the other stock and bypassed
 strikes.
 
+The high-gain dry repeats retain a common stereo signal
+at 3,700–3,750 ms. The repeat correlations are close to
+zero from 3,800 ms onward. Taper the body starting at
+3,790 ms and end at the common zero crossing at 3,804.9 ms.
+Trial `900a9248` changes only the body PCM and leaves
+8,888 bytes free in the full bank. In program 14, velocity
+48 now reports 0.367 dB maximum tail error. Velocity 80
+still passes. Velocity 112 retains the extended signal
+and still misses the tail limit by 0.565 dB.
+
 ### Gate checks for 103 factory pads
 
 Use the earlier whole-grid replay to select factory pads
@@ -14922,6 +14950,24 @@ Program 39 drum pad 1 at velocity 80 improves from
 still differs by more than 5 dB at 350 ms on all three
 velocities. The failures at 350 ms predate the extensions.
 
+The separate comparison of the two rate reductions drops
+from 19 to 15 passes across 22 strikes. All four new
+failures are on S203V080 in programs 63 and 70. Across
+the three velocities in both programs, the reduced-rate
+sample misses the note and dominant-band limits. Bass
+program 07 at note 52 and velocity 48 misses the tail
+limit at both rates. Keep the earlier S203V080 bytes.
+
+Use `IR`, `IS` and `QW` for the storage changes in trial
+`ff2be99b`, which includes the extended LW with the 3,804.9 ms
+endpoint. Their fitted rates recover 28,930 bytes. The
+original S203V080 matches byte for byte, and the whole bank
+retains 5,326 free bytes and all 8,100 standard selections.
+The three refits affect 29 factory strikes. Trial `ea85a16c`
+also incorporates the 63 Decay settings under evaluation.
+All 29 independent factory takes are usable at 44.1 kHz
+and 512 frames, with zero XRuns and no dropped MIDI events.
+
 ### Check existing captures for further factory gates
 
 Search existing bypassed recordings for distinct short
@@ -14945,6 +14991,24 @@ velocity 80, then factory strikes at velocity 112. All
 27 takes are usable at 44.1 kHz and 512 frames, with zero
 XRuns and no dropped MIDI events.
 
+On the nine stock strikes the candidate reduces every
+tail error, and all nine remain above 1 dB. Program 29
+percussion pad 1 improves from 16.354 to 1.340 dB. Program
+13 drum pad 1 also rises from 0.123 to 0.836 dB in note RMS
+error. Its dominant-band error remains 1.729 dB. The
+gate result supports a continuing tail on the physical pad.
+
+On the hardware, compare that pad with temporary Decay
+edits at velocities 64 and 96 with master effects bypassed.
+All 14 takes are usable at 44.1 kHz and 512 frames, with
+zero XRuns and no dropped MIDI events. With 950 ms gates,
+codes 0 and 99 reproduce the factory tail within 0.033 dB.
+Codes 88, 94, 97 and 98 differ by at least 4.458 dB in an
+audible tail block. The earlier short-gate result and this
+held-note sweep support Decay 99. The remaining stock
+level error needs a separate comparison of the PCM and
+factory effects.
+
 ### Gate checks for the next 54 factory pads
 
 Use the remaining stock tail failures to select 54 pads
@@ -14958,11 +15022,25 @@ Note Off and meet the sustained-tail criteria. Across
 those pairs the maximum note, tail and dominant-band
 errors round up to 0.002, 0.314 and 0.012 dB. Drum pad 4 of
 program 63 and drum pad 3 of program 64 both fall below
-−80 dBFS in the post-gate check window. Retain their
-current values pending an earlier Note Off comparison.
+−80 dBFS in the first post-gate check window.
 Build `4f644610` from `89dc9284` with just the 52 measured
 Decay bytes and verify all packed PCM and standard velocity
 selections.
+
+Retest the two quiet pads with 75 and 900 ms gates. Both
+retain audible signal after the shorter note, with tail
+differences of 0.014 and 0.052 dB. Trial `f416e796` adds
+the two Decay bytes supported by these four strikes.
+Take separate stock strikes on all 54 pads. Retake program
+61 drum pad 9 at velocity 80 in a 5,650 ms window after its
+first take reaches the end of the 2,850 ms window. All 54
+stock targets now have a usable take at 44.1 kHz and 512
+frames, with zero XRuns and no dropped MIDI events.
+
+Combine the 54 measured settings and the nine supported by
+the archive in trial `73a59702`. All 63 changes from
+`89dc9284` are Decay bytes. The packed PCM and all 8,100
+standard velocity selections compare exactly.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
