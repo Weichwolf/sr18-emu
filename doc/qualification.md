@@ -4111,6 +4111,21 @@ transmit frame. The UART fixture checks that Start and Clock go out in
 order with the programmed frame interval and the same timestamps as the
 board trace.
 
+Replay the three-note diagnostic pattern in firmware 1.02 at 120 BPM
+with Clock In enabled and THRU disabled. With Clock Out disabled the
+UART trace is empty. Enabling Clock Out returns Start, 80 Clock bytes
+and Stop in order. The 262,796 timestamped SPORT0 words are identical
+in the two runs. The longest receive-to-transmit completion interval
+is 0.367 ms on the guest timeline.
+
+Insert Stop after clock 30, withhold clock for 750 ms, then send
+Continue and the remaining 50 clocks. The UART trace has the same
+ordered 84 transport and clock bytes as the input. The third pad
+strike moves by 749.998 ms, from 0.564 ms after its original clock
+to 0.562 ms after the corresponding resumed clock. This verifies an
+authored pattern and the guest UART and SPORT paths. The factory
+pattern comparison still needs a physical reference.
+
 ## Audio limits
 
 Measure and report actual MIDI-to-audio latency separately for the hardware
@@ -13568,6 +13583,13 @@ largest discrepancy moves from the 1,050–1,100 ms block to
 the 1,300–1,350 ms block. The level and band limits still pass
 and the measured onset is identical in the two replays.
 
+Adding the Kh refit reduces the worst tail error on drum pad 10
+from 18.917 to 1.637 dB, in the right channel at 350–400 ms.
+The note RMS error rises from 0.341 to 1.014 dB and the alignment
+shifts by 4.497 ms. The two changes together leave seven of the
+13 factory strikes within the audio limits. The Kh attack and level
+require further work before selecting the new record.
+
 The next gate probe compares 150 and 3,950 ms at velocity 80
 with all master effects bypassed. It covers Metal46 drum pads
 5 and 12, percussion pads 1–5 and 10, and Rock01 drum pad 10.
@@ -13581,9 +13603,18 @@ On `b9f7a25f`, seven Metal46 slots with measured sustained
 playback go from Decay 0 to 99. Rock01 drum pad 10 already
 uses 99. The only changed ROM bytes are the seven Decay
 fields. Keep the default on Metal46 percussion pad 1 until
-a gate comparison resolves an audible tail. The firmware
-replays still need to pass both gate lengths and the stock
-effects cases.
+a gate comparison resolves an audible tail.
+
+Replay both effects-bypassed gates with the seven Decay changes.
+Metal46 drum pad 5 and percussion pad 2 pass at both durations.
+Their short-gate tail errors drop from 63.929 and 146.965 dB
+to 0.266 and 0.165 dB. Drum pad 12 also passes the tail limit
+at both durations, with 0.700 and 0.693 dB errors. Its note RMS
+error is 0.530 dB at the short gate. The other four changed
+percussion pads still exceed the tail limit at 3,950 ms.
+Preserve the stock effects on a separate replay of the original
+Metal46 schedules to test whether the corrected gates improve
+those factory comparisons.
 
 ### Combined Rock01 core replay
 
