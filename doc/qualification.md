@@ -14712,7 +14712,10 @@ are also LO strikes, on drum pad 12 in programs 49, 52,
 57, 61, 67 and 70. Together with program 25, the 21
 new failures all use the factory EQ/compressor selector 3
 and their worst block is the first 50 ms. The five
-long-window retakes are pending.
+long-window retakes pass at both rates. Across all 83
+comparisons, 62 pass at the original rates and 41 pass
+at the lower rates. Every change in classification is
+an LO strike.
 
 The 150 and 900 ms gates agree within 0.235 dB on
 program 03 drum pads 1 and 3, program 23 drum pad 8,
@@ -14737,7 +14740,8 @@ compared with 1.664 dB below at 29,950 Hz. In the
 trial image `a736185a`. It retains all standard selections
 and leaves 120 bytes free. Compare fresh stock LO strikes
 in programs 04, 23, 25 and 49, and the two affected pads
-on program 11.
+on program 11. All eighteen takes are usable at 44.1 kHz
+and 512 frames with zero XRuns and no dropped MIDI events.
 
 With the wider LW, all fifteen stock strikes pass the note
 and dominant-band limits at velocity 80. Eleven also pass
