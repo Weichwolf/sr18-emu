@@ -41,7 +41,24 @@ def layer_name(voices, index, velocity, aliases=()):
     return name
 
 
-def check_waveforms(first, second, delay):
+def edge_windows(first, second, duration_ms):
+    """Measure both aligned probes around a proposed cut on the pre-roll timeline."""
+    result = []
+    for start in range(max(0, duration_ms - 40), duration_ms + 40, 5):
+        lo, hi = (round(ms * RATE / 1000) for ms in (start, start + 5))
+        if hi > len(first) or hi > len(second):
+            break
+        a, b = first[lo:hi], second[lo:hi]
+        x, y = (v - v.mean(axis=0) for v in (a, b))
+        scale = np.linalg.norm(x, axis=0) * np.linalg.norm(y, axis=0)
+        corr = np.divide(np.sum(x * y, axis=0), scale, out=np.zeros_like(scale), where=scale > 0)
+        levels = 10 * np.log10(np.maximum(np.mean(np.square([a, b]), axis=1), 1e-30))
+        result.append(dict(start_ms=start, frames=hi - lo, correlation=corr.tolist(),
+                           first_dbfs=levels[0].tolist(), second_dbfs=levels[1].tolist()))
+    return result
+
+
+def check_waveforms(first, second, delay, duration_ms=None):
     """Use one attack-derived delay for both channels and every tail block."""
     if first.shape != second.shape or first.ndim != 2 or first.shape[1] != 2:
         raise ValueError("expected two equally long stereo probes")
@@ -58,7 +75,10 @@ def check_waveforms(first, second, delay):
         errors.extend(abs(a - b) for a, b in zip(*levels, strict=True) if max(a, b) > -80)
     if not errors or max(errors) > 1:
         raise ValueError("inconsistent shared tail levels")
-    return dict(correlation=correlation, max_block_db=float(max(errors)))
+    result = dict(correlation=correlation, max_block_db=float(max(errors)))
+    if duration_ms is not None:
+        result["edge_windows"] = edge_windows(first, shifted, duration_ms)
+    return result
 
 
 def verify_alias(manifest, probe, other, firmware, duration_ms):
@@ -75,7 +95,7 @@ def verify_alias(manifest, probe, other, firmware, duration_ms):
     if not similarity >= .999 or not abs(gain) <= .02:
         raise ValueError("inconsistent shared attack")
     return dict(index=alias["index"], sha256=alias["sha256"], delay=float(delay),
-                attack=float(similarity), gain_db=float(gain), **check_waveforms(*means, delay))
+                attack=float(similarity), gain_db=float(gain), **check_waveforms(*means, delay, duration_ms))
 
 
 def build(baseline, manifest, firmware, output, rate, duration_ms, alias=()):

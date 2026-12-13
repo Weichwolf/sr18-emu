@@ -11957,3 +11957,82 @@ and bank source sets. Each of the 14 hardware runs captured
 485,100 frames at 44.1 kHz, 512 frames per period and preamps
 28/28 with zero XRuns or lost MIDI events. These are diagnostic
 runs. Live qualification at 64 frames remains separate.
+
+#### Block boundaries and the OH endpoint
+
+Using the unchanged 1.02 loader, image `05b84749` and the reverb-off
+03/59/80 schedule above, change only the Blackfin CodeSelection
+in the application block preparation from extended_blocks to
+basic_blocks. Use a separate empty cache for the latter. Stop at
+cycle 5,600,004,452. The SPORT0 trace of both variants has SHA-256
+`16e0d90a3d4d275ccea7fc3c22f5c1b76bb0315aeb3dce5989f7ff3f5c455338`.
+All 606,659 stereo frames agree before resampling. Both
+runs stopped at cycle 5,600,004,455 at PC 0xffa0976a. This check is
+limited to SPORT output. Both variants use the same AOT backend.
+
+Rebuild OH from index 489 with the 488 manifest as --alias.
+Use pad_tail_bank.py on `05b84749` at 5,200 Hz. Its edge_windows
+now report centered correlation and uncentered RMS per channel
+every 5 ms around the proposed end. Round each time boundary
+independently at 44.1 kHz. Use the same delay from the attack
+for the whole waveform. All times include the 5 ms lead-in.
+The correlations fall from 0.944/0.932 at 670 ms to 0.850/0.820
+at 680 ms and 0.332/0.323 at 690 ms. This indicates where the
+two recordings start to disagree. It cannot identify the exact
+factory sample length.
+
+Worst absolute stock decay block error in dB at velocity 48
+
+| PCM source | Duration ms | 03 | 59 | 80 |
+| --- | ---: | ---: | ---: | ---: |
+| 488 | 800 | 0.237 | 7.123 | 9.839 |
+| 488 | 685 | 0.237 | 3.998 | 8.366 |
+| 489 | 675 | 0.508 | 3.440 | 0.781 |
+| 489 | 680 | 0.279 | 2.986 | 0.264 |
+| 489 | 685 | 0.279 | 2.312 | 0.264 |
+
+Select the last candidate for a separate factory sweep. Twelve
+strikes of 489 contribute to the PCM. After trimming 26 frames
+the record has 3,536 mono frames. The rebuilt image has SHA-256
+`e38b4a6c4b99624533924b8ae7506a6ed017dbe52e140577fcc72fa020b8937a`.
+The independent build using the verified alias reproduces it
+byte for byte. No other record or target assignment changed.
+
+Use `pad_tail_replay.py plan BANK FOLDER OUTPUT REPORTS...`.
+Start the chain with the confirmed switch bank and append the
+gate and tail reports in build order. The last tail determines
+the record and velocity. Rebuild the program mappings for that
+velocity, including every pad where that record is a layer.
+For OH the schedule has one percussion pad 9 strike for each
+of 31 programs. Use the factory effects, 250 ms gate and
+1,800 ms capture window. After recording run prepare, render
+the case and run score for each bank. Exclude source, gate,
+alias and survey recordings from both comparisons.
+
+The new 44.1 kHz hardware session captured 3,924,900 frames
+and 254 MIDI events at a 512-frame period and gains 28/28.
+All 31 takes are usable with zero XRuns, drops, clipped attacks
+or unfinished tails. Their hashes are also distinct from the
+8,100 selected factory recordings and the 42 effect probes.
+JACK returned to 64 frames, with four connections restored.
+
+On `e38b4a6c`, 30/31 strikes pass the note, band and decay
+screen. Across all 31, note error stays below 0.024 dB and band
+error below 0.030 dB. The one failure is program 59. At 450–500 ms
+on the left the hardware measures −81.763 dBFS and the firmware
+−79.531 dBFS. The block counts because at least one path reaches
+−80 dBFS. Keep this failure in the report. This sweep tests one
+layer of one sound across 31 kits. Full-kit and live checks remain
+open.
+
+A separate development trial averaged the 488 and 489 probes
+after compensating the attack delay on both channels. At the same
+685 ms duration the stock 03/59/80 errors were 0.140/3.099/0.215 dB.
+Keep the single-source candidate for further testing.
+
+The exact same 31 strikes on `05b84749` pass 23/31. The largest
+decay error is 18.147 dB on 87. Programs 09, 19, 22, 28, 80, 87
+and 92 move into tolerance with `e38b4a6c`, and all 23 previous
+passes remain within tolerance. Program 59 improves from 7.129
+to 2.232 dB. Use `e38b4a6c` for the next OH checks. Keep the
+separate 8,100-target baseline tied to its original ROM hash.

@@ -5,10 +5,25 @@ import unittest
 import numpy as np
 
 from pad_tail import RATE, WIDTH, blocks
-from pad_tail_bank import check_waveforms, layer_name
+from pad_tail_bank import check_waveforms, edge_windows, layer_name
 
 
 class PadTailTest(unittest.TestCase):
+    def test_edge_windows_follow_capture_grid_and_keep_stereo_phase(self):
+        signal = np.random.default_rng(489).normal(size=(RATE // 5, 2)) * .01
+        other = signal.copy()
+        other[:, 1] *= -.5
+        other[RATE // 10:] = 0
+        windows = edge_windows(signal, other, 100)
+        self.assertEqual([w["start_ms"] for w in windows], list(range(60, 140, 5)))
+        self.assertEqual(sum(w["frames"] for w in windows), 3528)
+        for row in windows[:8]:
+            np.testing.assert_allclose(row["correlation"], [1, -1])
+            self.assertAlmostEqual(row["first_dbfs"][1] - row["second_dbfs"][1], 20 * np.log10(2))
+        for row in windows[8:]:
+            self.assertEqual(row["correlation"], [0, 0])
+            self.assertEqual(row["second_dbfs"], [-300, -300])
+
     def test_probe_selects_unshared_layer_at_112(self):
         voices = [dict(kind="drum", layers=[
             dict(sample="soft", velocity=[1, 111]), dict(sample="mid", velocity=[112, 124]),
@@ -39,7 +54,10 @@ class PadTailTest(unittest.TestCase):
         reference = np.random.default_rng(488).normal(size=(RATE, 2)) * .001
         reference[:WIDTH] *= 100
         shifted = np.roll(reference, -7, axis=0)
-        self.assertAlmostEqual(check_waveforms(reference, shifted, 7)["correlation"], 1)
+        report = check_waveforms(reference, shifted, 7, 675)
+        self.assertAlmostEqual(report["correlation"], 1)
+        for row in report["edge_windows"]:
+            np.testing.assert_allclose(row["correlation"], [1, 1])
         with self.assertRaisesRegex(ValueError, "waveform"):
             check_waveforms(reference, shifted, 0)
         shifted[3 * WIDTH:6 * WIDTH, 1] *= .5
