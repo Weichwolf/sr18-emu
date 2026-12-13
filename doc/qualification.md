@@ -13147,6 +13147,27 @@ error is 0.230 dB and measured pitch changes by less than 0.002
 cent. The held-interval RMS difference between the two renders
 stays below −96 dBFS.
 
+### Middle tom alignment in Metal, Rock15 and Rock16
+
+The gain-compensated upper layer of index 268 passes the decay
+comparison. Its attack begins about 1.6 ms later than the prior
+bank over the same six factory takes. Remove seven leading frames
+from IH at its existing 4,450 Hz rate. The cut is at a zero crossing.
+Verify that the packed waveform after the new first frame is
+byte-identical, no other sample record changes and all 8,100
+factory sample assignments are preserved. The resulting image is
+`3363ce5243956fdf32f936d0edce41b0f23526efb7313922ce2e419ed80a0068`.
+
+Replay the 600 ms notes at velocities 80 and 112 in programs 46,
+68 and 69. The largest attack timing change relative to the bank
+before the gain trial is 0.161 ms. The factory notes have maximum
+RMS, band and 50 ms tail errors of 0.143, 0.018 and 0.528 dB.
+With the reverb master off, the respective maxima are 0.142,
+0.018 and 0.584 dB. The factory Metal note at velocity 112 has
+a 0.278 dB tail error, down from 2.327 dB on the prior bank.
+These comparisons cover drum pad 8 at both velocities in each
+of the three kits.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
