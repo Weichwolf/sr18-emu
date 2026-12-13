@@ -8879,3 +8879,68 @@ tails, no clipping, zero XRuns and zero lost MIDI events at
 unpaired samples. JACK emitted memory locking and scheduling
 warnings. Six restoration checks found 64 frames, four routes
 and preamps at 28/28. Live qualification remains open.
+
+### Searching the dry archive and testing kit 12 (#486)
+
+For candidate discovery, compare the first 30,000 frames from
+each MIDI event against dry strikes at the same velocity. Downmix
+to mono, center, taper the last 100 frames and zero-pad to 65,536.
+Use FFT bins 120 through 19,999 and normalize the correlation by
+the energy of each filtered signal. Compare all 583 IDs. Across
+90 archived observations, the lag of the strongest match relative
+to a reference at 512 frames follows the recorded JACK period.
+
+| Period | Observations | Reference lag (frames) | Residual range (frames) |
+| --- | --- | --- | --- |
+| 512 | 25 | 0 | −91 to +27 |
+| 1,024 | 42 | −1,536 | −92 to +34 |
+| 2,048 | 23 | −4,608 | −94 to +35 |
+
+For a separate attack ranking, advance the observation window
+by three times the excess period over 512 frames. Start 6 ms
+before that adjusted MIDI position. Rank the references on
+the first 60 ms, then refine the top 15 with fractional alignment.
+This empirical correction applies only to these archived candidate
+searches. Keep the new hardware comparisons and live timing
+measurements independent of it.
+
+On drum pads 4 and 5 of program 12 the strongest refined matches
+are 224 and 252 at 48, 80 and 112. Both exceed 0.999 correlation
+and the runners-up stay below 0.8. Verify on hardware by changing
+only the index between two strikes of each pad in the same kit.
+All six new pairs exceed 0.9997 with absolute gain error below
+0.001 dB. Changing level and pan to 72 and center independently
+identifies level 95 and pan 42 on both pads. Setting tune to −2
+and −4 respectively, attack to 0 and decay to 0 changes gain by
+less than 0.002 dB per step. Opening the filter adds 4.808 and
+3.233 dB respectively.
+
+Compare independent bypassed strikes at velocities 48, 80 and 112
+with offline firmware 1.02 audio after polarity inversion and +12 dB
+calibration. The first image with three new assignments passes 4/9.
+The combined image adds pads 4 and 5 to program 12. Use a fresh set
+of 15 strikes for that image. Both ±6 ms and ±10 ms alignment searches
+give 10/15 passes. All 15 note RMS errors are below 0.258 dB and
+dominant octave errors below 0.316 dB. All nine program 12 strikes
+pass the three limits with tail errors below 0.345 dB. First-window
+correlation there reaches as low as 0.9598.
+
+The same five strikes fail the tail limit on both images.
+
+* Program 00 pad 12 uses 377 at +1 semitone. Le stores 966 ms
+  and Lf stores 1,716 ms before transposition. The hardware is
+  still active in windows starting at 1,100, 2,100 and 2,350 ms
+  respectively. The render has already reached silence. The largest
+  reported difference of 149.43 dB reflects the numerical floor.
+* Program 98 pad 4 uses 462. At 48 and 80 the combined image is
+  3.84 and 4.09 dB too quiet in windows beginning at 150 and
+  200 ms respectively. Nd and Ne store 167 and 216 ms. The
+  separate 112 record passes.
+
+Verify distinct hashes for 141 diagnostic takes and both independent
+sets of 9 and 15 strikes. All 165 captures have complete tails, no
+clipping, zero XRuns and zero dropped MIDI events at 44.1 kHz and
+512 frames. Firmware output has no clipped or unpaired samples.
+JACK reported scheduling and memory locking warnings. Four restoration
+checks found 64 frames, four routes and preamps at 28/28. These
+captures do not establish live performance.

@@ -20,7 +20,7 @@ FRAMES = 10 * WIDTH + 2 * ALIGNMENT
 
 def compare(factory, edited, *, short=False):
     reference_audio = ReferenceAudio([factory[:CLIP_FRAMES]])
-    shift, attack, *_ = reference_audio.compare(edited[:CLIP_FRAMES], fractional=True)
+    shift, attack, _, gain = reference_audio.compare(edited[:CLIP_FRAMES], fractional=True)
     width = RATE // 100 if short else WIDTH
 
     def levels(signal, start):
@@ -42,7 +42,8 @@ def compare(factory, edited, *, short=False):
     if count >= 4 and np.all(test[active] > 0):
         delta = 20 * np.log10(test[active] / reference[active])
         error = float(np.sqrt(np.mean(delta ** 2)))
-    return dict(attack=float(attack[0]), bins=count, rms_error_db=error)
+    return dict(attack=float(attack[0]), bins=count, rms_error_db=error,
+                attack_gain_db=float(gain[0]) if np.isfinite(gain[0]) else None)
 
 
 def select(scores, velocities=VELOCITIES):
