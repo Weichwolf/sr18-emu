@@ -10884,3 +10884,36 @@ The median worst decay error fell from 101.26 to 12.32 dB
 on drums and from 38.08 to 1.34 dB on percussion. Drum pad 4
 regressed from 6.21 to 6.55 dB. These are tuning comparisons
 and leave the independent factory audio qualification open.
+
+### Factory pad release at different note durations
+
+Run `tools/pad_note_off.py build/local/captures` with the measurement
+environment. Group bypassed hardware takes by program, layer, pad,
+note, velocity and JACK period. Require preamp indices 28/28 and
+at least 750 ms recorded after each Note Off. Compare the shortest
+and longest gates separated by at least 100 ms. Verify the original
+audio and MIDI schedule, including a fresh bypass after program changes.
+
+Align on the attack at unity gain. Measure each channel over the last
+50 ms before the shorter gate expires and 50–100 ms after it expires.
+Keep the full common-window score separately. The time origin here
+is the audio attack, so these windows test the response to changing
+gate duration without estimating absolute MIDI latency.
+
+The local survey covered 1,040 pairs on 476 pads, including 1,027
+distinct program/layer/pad/note/velocity combinations. Count a pair
+when either recording exceeds −80 dBFS in a channel and compare
+only those channels. Before release 4 of 818 audible pairs exceeded
+1 dB difference. After release 3 of 726 exceeded 1 dB, with a maximum
+of 1.4213 dB. Over the full window 10 of 1,040 pairs exceeded
+1 dB. A pad already below the floor cannot establish release behavior.
+
+For a separate firmware experiment, change only the twelve zero
+decay bytes of program 03 in image `a6797cbb` to 99. Verify the
+remaining bytes and the coverage targets unchanged. Replay the same
+velocity 112 session on image `3b748b94` and check the same 26 clip
+hashes and MIDI schedule as above. Median worst decay error fell
+from 12.32 to 1.52 dB on drums and from 1.34 to 0.85 dB on percussion.
+Eleven strikes passed all three screens, up from nine. Drum pad 6
+still missed by 37.33 dB. This single-velocity trial does not establish
+the factory decay values.
