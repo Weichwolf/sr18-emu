@@ -8441,3 +8441,86 @@ renders have no clipping or unpaired stereo words. JACK warned
 about memory locking and scheduling. Both restoration checks
 verified 64 frames, four routes and gains 28/28. This covers
 the two earlier failures on index 129 under bypassed effects.
+
+### Bass 625 outer layers and record sharing
+
+Use the standard ±6 ms fractional search at 44,100 Hz with
+effects bypassed. Apply the inverted 12 dB calibration. Compare
+note RMS, every audible 50 ms interval and the dominant octave
+in each of the first two 60 ms windows. Keep the original
+0.5, 1 and 1.5 dB limits respectively.
+
+On program 12 use the earlier 2,150 ms gate recordings to fit
+six one-shots. The first trial at 19.271127 and 11.183242 dB
+source gain overstates the initial levels by about 1.45 and
+0.74 dB. On key 52 at 48 the 100–150 ms window is −77.3 dBFS
+in the render and below −90 dBFS on the hardware. On key 60 at
+112 the 300–350 ms render measures −79.8 dBFS against less
+than −92 dBFS. Use the adjusted gains and tail curves in
+[sound-rom.md](sound-rom.md#six-one-shot-layers-for-bass-625).
+The nine development strikes then pass the three limits.
+
+On program 24 changing pad level from 72 to 74 did not restore
+the level lost by sharing the quieter B622 records. All nine
+development strikes failed the RMS limit. Raising the bass
+program level to 98 instead, with pad level 72 and the adjusted
+key 52 source, brings all nine within the three limits.
+
+For 428 and 435 record all 17 selections of My with 350 ms
+gates. The original and shared records both cut off early.
+Lengthening the source alone still fails all 17. With decay 99
+and new sources, all 17 pass. An additional 18 dry strikes of
+426, 428 and 435 include the two source strikes. Treat those
+comparisons as development data.
+
+Freeze image `3da4e6d3` only for the longer-source diagnostic.
+The subsequent image `dedb9236` includes the decay edits.
+For its independent comparisons use programs 12 and 24 with
+1,700 ms gates and 3,000 ms windows, plus all 46 percussion
+placements with 300 ms gates and 1,350 ms windows. Exercise
+each at velocities 48, 80 and 112.
+
+All 156 independent strikes pass these three limits on
+`dedb9236`. Maximum absolute errors in dB follow.
+
+| Index | Strikes | RMS | Interval | Band |
+|---:|---:|---:|---:|---:|
+| 625 | 9 | 0.34686 | 0.54625 | 0.41575 |
+| 597 | 9 | 0.29527 | 0.60995 | 0.38227 |
+| 435 | 21 | 0.00287 | 0.16795 | 0.00379 |
+| 428 | 3 | 0.00279 | 0.10443 | 0.00255 |
+| 426 | 114 | 0.00362 | 0.36079 | 0.00472 |
+
+Measure the strongest sustained partial above 20 Hz separately
+on the 12 held bass cases. The maximum absolute difference is
+0.071 cent. For the six short 625 strikes, use an additional
+transient diagnostic. From the aligned onset take 120 ms at
+velocity 48 and 240 ms at 112. Average the channels, subtract
+the mean and apply a Hann window. Find the strongest peak in
+20–4,000 Hz with a 262,144 point FFT and parabolic interpolation
+of the log magnitude. This estimates a short-window spectral
+peak and cannot establish sustained tuning.
+
+On key 52 at velocity 48 the initial render differs by −1.93
+cents on the development recording and −1.84 cents on the
+first independent recording. Treat the latter as development
+evidence for this correction. Adding two cents on just that
+layer reduces the original development error to −0.29 cent.
+
+Record all nine program 12 cases again with `e06f5f4d` frozen.
+The corrected strike measures 84.4090 Hz on hardware and
+84.3924 Hz in firmware (−0.341 cent). The other five transient
+comparisons are within 0.328 cent. The three sustained cases
+are within 0.008 cent. All nine pass the three audio limits.
+
+Combine those nine new strikes with the 147 unaffected cases
+from `dedb9236`. The images differ only in one tuning byte
+on index 625, selected solely on program 12. All 156 pass
+with maxima of 0.34760, 0.60995 and 0.53247 dB respectively.
+The 165 comparison WAVs are distinct and disjoint from the
+development recordings. All have complete tails and no clipping,
+XRuns or lost MIDI at 44.1 kHz with 512 frames. Firmware renders
+have no clipped or unpaired samples. JACK reported memory lock
+and initial scheduling warnings. Four restoration checks found
+64 frames, four routes and gains 28/28. This comparison does
+not cover stock effects or live latency.

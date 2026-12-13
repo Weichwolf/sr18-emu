@@ -6779,3 +6779,102 @@ retains 2,350 free bytes. Only F2, F3 and F4 change, each to
 by 48.88, 47.90 and 48.88 ms respectively. All 8,100 routing
 targets remain identical. Only the three strikes on program
 88 drum pad 2 select the changed PCM.
+
+### Six one-shot layers for bass 625
+
+The six remaining missing bass targets in `bec14627` all belong
+to program 12. Keep the three existing velocity 80 layers.
+For velocities 48 and 112 compare the indexed dry attacks at
+43, 52 and 60 to the earlier indexed bass archive. The best
+match at each key is 625 at the same velocity (minimum 0.9987
+to four decimals). No other index reaches 0.736 on any of the
+six. The signals decay during the 2,150 ms gate. Store six
+individual one-shots. No interpolation of the velocity ranges
+or extrapolation to other keys is implied by this grid.
+
+Use the dry recordings from the program 12 and 13 comparison.
+Run `bass_source.py MANIFEST SHA256 OUTPUT --lead FRAMES --minimum HZ --maximum HZ --gain-db DB`.
+Give the same rate for both bounds. Use the full source, mono,
+without a loop. The calibrated gains are 17.82 dB at 48 and
+10.45 dB at 112. These are empirical reconstructions.
+
+| Name | Dry WAV SHA-256 | Lead (44,100 Hz frames) | Stored Hz |
+|---|---|---:|---:|
+| L625N043 | `a612e39cd350f69bb17c742e4069879713e532ad7f0c6989b272ee22b70d1754` | 12789 | 11500 |
+| L625N052 | `b644b3151e99670c2ba74d1149482af12134d09b0496a4539555bf9b32c8d1d7` | 9261 | 13000 |
+| L625N060 | `7480e73f7424e451ad6b17faef077b2867debf5a3a466a7942dcb40abcea6d13` | 10584 | 13000 |
+| H625N043 | `3e82edfb7d719af59145196de5f7408645d068697812a4bf86016879a5fbe5d9` | 32414 | 16000 |
+| H625N052 | `107de62817a9f85a5b82c30b000d2dd3bb2b5630c16ababa0428f7448938b73c` | 21168 | 21500 |
+| H625N060 | `af5779328fef70228c8741f49b374ffc7fd668a8d0f1adbf35c5c73e5408459b` | 18522 | 26000 |
+
+Apply the following optional `--gain-point MS DB` pairs in
+stored time. Interpolate in dB, then hold the last value.
+The corrections reduce excess late energy in the development
+renders. The fitter rejects these curves on looped sources.
+
+| Name | Points (ms, dB) |
+|---|---|
+| L625N052 | (0, 0), (88, 0), (100, −14), (140, −22) |
+| H625N052 | (0, 0), (300, 0), (350, −0.9), (390, −1) |
+| H625N060 | (0, 0), (275, 0), (300, −10), (350, −20) |
+
+Append the six layers in table order to MB000625. Use level
+99, a single key matching the root in the name and a single
+velocity, 48 for L and 112 for H.
+
+#### Fitting the six records into the v1.02 directory
+
+There are 996 samples before this change. Free three directory
+entries to stay at the firmware limit of 999. Keep every
+multisample index and the separate detuned voices in 597.
+
+* B597N043 and B622N043 use the same WAV and frame selection.
+  The same holds for B597N060 and B622N060. Both pairs have
+  identical packed loop indices, lengths and playback rates.
+  The B622 copies are 0.716 dB quieter. Point the 597 layers at
+  the corresponding B622 records. Remove the two B597 copies.
+  Increase the program 24 bass level from 97 to 98, leave
+  the pad at 72 and set B597N052 source gain to −0.521 dB
+  to offset this program change on key 52.
+* Replace My with Mm on 428 and 435. Keep level 64 on 428.
+  Keep Mz for the separate hard strike on 435. Record dry
+  indices 426, 428 and 435 twice per velocity, key 36,
+  950 ms gate, 1,700 ms window. Relative to 426 at 112, the
+  second strike of 428 at 112 measures −14.390 dB, matching
+  the firmware level table within 0.002 dB. The lower two
+  velocities of 435 match the corresponding attacks of 426.
+  The attack at 112 differs by +0.878 dB.
+* Refit Mm and Mz with `pad_source.py`, 725 ms anchors and
+  the existing source gains. For Mm use 426 at velocity 80,
+  repeat 2, WAV SHA-256
+  `3e0a2f7130258e0e3c1ee3b6b8ac3404fb9a28759e2db6141958b592ca98959b`,
+  11,000 Hz and 13.464995931538521 dB. For Mz use 435 at
+  112, repeat 2, WAV SHA-256
+  `421b3a7c805c1d1227c768d63632023c3694ea2030d01d49e893edeb058111e8`,
+  9,000 Hz and 10.54219191111337 dB. Preserve all eight new
+  WAVs locally. Rerunning the two source tools reproduced
+  each WAV byte for byte.
+* Set decay 99 on the 46 factory pads selecting 426, 428 or
+  435. The earlier value 0 stops the sound soon after Note
+  Off. Even the longer source with decay 0 fails on the
+  hardware comparisons. Decay 99 models the measured tail.
+  The original stored control values are unknown.
+
+The development and independent transient measurements both
+showed the dominant peak of key 52 at 48 below the hardware
+peak. Add +2 cents only to L625N052 in the 625 layer table.
+With PCM alignment the image changes in exactly one byte at
+decimal offset 33,492,948, from 0 to 2. This is a fitted
+correction to the reconstructed source.
+
+Image `e06f5f4d8b67c0dec6d1a2e7f50534f513ffbb7612cb51a06efb7f88a9e1f7ef`
+has 999 samples and 3,178 bytes free. Compared with
+`bec14627`, six records are added, three removed and three
+modified (B597N052, Mm and Mz). The six one-shots, both
+percussion records and three affected looped bass records
+all start and end at zero. At each loop entry the sample is
+zero and both crossings have the same direction. All 900
+bass targets have selections, 891 direct and nine shared.
+Across all 100 programs 7,611 selections are direct, 288
+share PCM and 201 lack an explicit drum or percussion pad.
+Coverage records assignments, not audio or timing acceptance.

@@ -11,7 +11,7 @@ import wave
 
 import numpy as np
 
-from bass_source import Q15, encode, fit_source, read_held
+from bass_source import Q15, apply_gain_curve, encode, fit_source, read_held
 from capture_audio import PRE_ROLL, RATE, file_hash, validate_manifest
 from match_preset_audio import load_attack
 from pcm_edges import zero_crossings
@@ -113,26 +113,6 @@ def extend_wav(path, longer, rate, splice_frames):
     if not np.isfinite(scale) or scale <= 0:
         raise ValueError("expected positive anchor gain")
     return splice_tail(prefix, aligned * scale, rate, offset=0, start=start, stop=stop, end=end)
-
-
-def apply_gain_curve(pcm, rate, points):
-    """Interpolate linked or independent stereo gains in dB before rounding."""
-    data = np.asarray(points, dtype=float)
-    if data.ndim != 2 or not len(data) or data.shape[1] not in (2, 3):
-        raise ValueError("expected time and one or two gains per point")
-    if data.shape[1] == 3 and pcm.shape[1] != 2:
-        raise ValueError("independent gains require stereo PCM")
-    times, gains = data[:, 0], data[:, 1:]
-    if (not np.isfinite(times).all() or not np.isfinite(gains).all()
-            or times[0] != 0 or np.any(np.diff(times) <= 0) or times[-1] * rate >= len(pcm) * 1000):
-        raise ValueError("expected increasing gain points within the sample starting at 0 ms")
-    frames_ms = np.arange(len(pcm)) * 1000 / rate
-    curve = np.column_stack([np.interp(frames_ms, times, channel) for channel in gains.T])
-    with np.errstate(over="ignore", invalid="ignore"):
-        adjusted = np.rint(pcm * 10 ** (curve / 20))
-    if not np.isfinite(adjusted).all() or np.any((adjusted < -32768) | (adjusted > 32767)):
-        raise ValueError("gain curve would clip")
-    return adjusted.astype("<i2")
 
 
 def remove_tail_offset(pcm, rate, start_ms):
