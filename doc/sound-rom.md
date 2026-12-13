@@ -75,6 +75,13 @@ under the name `USERDEF`, with 100 empty Preset entries before it. The
 importer adds 25 to ordinals starting at 100, skipping the slots between
 Preset 99 and User 00.
 
+Repeat the User 00 playback with `World 2` already saved in serial
+flash. Compare two ROMs that differ in one directory character,
+with the diagnostic record named `HIDDEN24` or `HIDDEN25`. Both boots
+play the same saved pattern byte for byte and re-export the input
+flash unchanged. The common SPORT0 trace has SHA-256
+`b8659a344d215d89d8ef3f37849f84f7d404208ddc418f66dcab89a144d688d3`.
+
 For a pattern copied to a known User slot, `preset_pattern.py` emits one
 descriptor for the build plan's `patterns` list. Supply the target drum
 and bass program names from that plan. Keep a record of the original
