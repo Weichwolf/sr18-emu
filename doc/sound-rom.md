@@ -6993,3 +6993,39 @@ has 998 records and 1,564 bytes free. All other packed sample
 records are unchanged. Compare the coverage grid by sample name
 after the directory renumbering. Only index 226 changes source,
 with no change to the 7,653 direct or 288 shared selections.
+
+### Factory ties separated at velocity 127
+
+Run `tools/pad_index_probe.py resolve-attacks` on two or more
+substitution manifests for the same pads. Compare every unedited
+pair and require correlation of at least 0.995 and absolute gain
+change of at most 0.05 dB. Require exactly one replacement meeting
+both limits and every rival at or below 0.98 correlation. Each
+substitution uses two distinct recordings with the kit reloaded
+between candidates. The result identifies the winner among the
+tested candidates.
+
+At velocity 127, use 450 ms gates and 1,600 ms windows for the
+short group and 1,450 ms gates and 3,100 ms windows for the cymbals
+on pad 11. Bypass master effects. The lowest correlation between
+factory repeats is 0.99843 and their largest gain change is under
+0.026 dB. All winning replacements reach 0.99955 correlation and
+differ by less than 0.017 dB. The closest rival reaches 0.95345
+at most. Compare a dry take of each pad with all unedited repeats
+using the 0.12 dB fixed-window fit and short decay retry.
+
+| Program | Drum pad | Candidates | Winner | Level | Pan |
+| --- | --- | --- | --- | --- | --- |
+| 01 | 3 | 112, 115 | 115 | 77 | 50 |
+| 06 | 3 | 112, 115 | 112 | 85 | 50 |
+| 03 | 11 | 371, 372, 376 | 371 | 80 | 61 |
+| 16 | 11 | 371, 372, 376 | 371 | 74 | 59 |
+
+All four fits give tune 0 with constant gain. Use decay 99. Program
+17 drum pad 4 selects 497 over 479 and program 31 drum pad 4
+selects 176 over 455. Leave both open pending control verification.
+
+Image `df88b679ef61bde3efaba88f6d99936730883790b5105edd1bccb1c389d0c6fc`
+keeps every sample record from `75628cc2`. Only the 12 new grid
+selections change. There are 7,665 direct and 288 shared selections,
+with 147 open targets across 49 pads.
