@@ -13938,6 +13938,51 @@ past the end of the fit. Keep `a23d89e5` as a diagnostic image. A
 longer stereo fit and the comparisons for presets using the
 shortened records remain open.
 
+Test a 39,686-frame stereo Kh fit at the same 16,200 Hz rate in
+`5509c3aa`. Keep the first 25,920 stored frames in both channels
+and the six digital-silence trims. To fit the image, average the
+channels of `Po` and `Q4`. Across the archived dry strikes at
+velocities 48, 80 and 112, the highest 5 ms RMS levels of half
+the channel difference are −93.979 dBFS for index 550 and
+−96.384 dBFS for index 566. The conversion
+recovers 18,006 bytes. For each record, the packed mono values
+match the exact stereo mean to within half a PCM16 unit. The
+record lengths and all 8,100 pad assignments carry over.
+
+At velocity 112, replay the same independent hardware takes from
+both kits through drum pad 10's scoring window. The largest error
+from 1,600 ms onward is 0.423 dB in Metal46 and 0.261 dB in kit 82.
+Kit 82's last scored block at 2,300–2,350 ms differs by 0.128 dB.
+The maximum tail error over the complete recording is 1.037 dB
+in Metal46 at 350–400 ms and 1.483 dB in kit 82 at 450–500 ms.
+Kit 82 also has 0.685 dB note RMS error against the 0.500 dB limit.
+The earlier errors and validation of the two mono records still
+need separate comparisons.
+
+Replay one indexed dry training strike of 342 from the twelve-take
+source session. Its largest block error is 0.971 dB in the right
+channel at 350–400 ms with all effects bypassed. Estimate separate
+gain corrections for the two channels from the signed 50 ms power
+ratios of that dry strike and the firmware output. Smooth the corrections
+over three neighboring blocks and limit the edited interval to
+50–975 ms. The maximum corrections are 0.365 dB left and 0.758 dB
+right. `90052434` changes only Kh, and its initial 50 ms and
+all PCM after 975 ms match `5509c3aa` byte for byte.
+
+Replay the same factory schedule prefixes through the pad's full
+scoring window at velocity 112. Both factory takes are independent
+of the dry calibration. Drum pad 10 passes all three limits in both
+kits with the same measured attack offsets as before.
+
+| Program | Note RMS error (dB) | Maximum tail error (dB) | Dominant band error (dB) |
+| --- | ---: | ---: | ---: |
+| Metal46 | 0.062 | 0.473 | 0.633 |
+| 82 | 0.363 | 0.939 | 0.589 |
+
+Compare the complete schedules and the other velocities before
+selecting the combined bank. The two new mono encodings also
+require their own independent factory replays.
+
 ### Combined Rock01 core replay
 
 Build the SR-18 consumer with Blackfin `6b19f77` and perform the
