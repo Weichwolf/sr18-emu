@@ -15422,6 +15422,17 @@ the isolated reverb return drops by about 3.54 dB on
 both pads in the 250–350 ms window. This confirms the
 same physical send code of 32 on both pads.
 
+Replay those exact property edits through the firmware.
+Drum pad 2 has a tail error of about 6.1 dB with the
+factory send and with an explicit send of 32. With
+send zero, its largest audible block error is 0.768 dB.
+Setting the physical pad levels explicitly to 99 and
+82 and writing either value of property 50 while EQ
+and compressor are disabled preserves the hardware
+note RMS within 0.001 dB on both pads. The matching
+firmware replay still exceeds the same drum pad decay
+limit with either routing value.
+
 ### Compressor ratio control on programs 03, 46 and 54
 
 At 44.1 kHz and 512 frames, record 24 hardware strikes
@@ -15501,6 +15512,19 @@ strikes also pass the tail check. For the other five,
 the maximum tail errors lie between 1.47 and 13.81 dB.
 The largest excess occurs on program 03 drum pad 5
 at velocity 112, in the 1,150–1,200 ms block.
+
+Repeat the dry index-205 strikes at higher preamp gain
+with 250 ms and 550 ms gates. All fourteen strikes are
+usable. Compare drum pad 6 with its factory decay and
+explicit decay codes 30 and 0, and compare the factory
+pad 5 of program 03. On both programs, code 0 retains
+the long-decay waveform while the key is held. At
+300–350 ms its left-channel RMS drops by about 31 dB
+after the 250 ms gate and stays within 0.002 dB with
+the 550 ms gate. Code 30 is about 33 dB quieter in the
+same window with either gate. This gives a physical
+reference to test the short decay separately from the
+extended PCM.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
