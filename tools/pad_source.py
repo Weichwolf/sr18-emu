@@ -12,8 +12,8 @@ import wave
 import numpy as np
 
 from bass_source import Q15, apply_gain_curve, encode, fit_source, read_held
-from capture_audio import PRE_ROLL, RATE, file_hash, validate_manifest
-from match_preset_audio import load_attack
+from capture_audio import FULL_SCALE, PRE_ROLL, RATE, file_hash, stereo_pcm, validate_manifest
+from match_preset_audio import ReferenceAudio, load_attack
 from pcm_edges import zero_crossings
 from resample_pcm import resample
 from sound_rom import PLAYER_RATE
@@ -171,6 +171,44 @@ def dry_take(manifest_path, digest):
     return manifest, take
 
 
+def average_anchor(path, digests, rate, gain_db, duration_ms, *, stereo=False):
+    """Average phase-aligned dry repeats before fitting a single one-shot."""
+    if len(set(digests)) != len(digests) or len(digests) < 2 or duration_ms <= 0:
+        raise ValueError("expected distinct repeats and a positive anchor duration")
+    frames = round(duration_ms * RATE / 1000)
+    clips = []
+    fields = ("layer", "requested_multisample_index", "velocity", "note", "channel", "kit", "pad")
+    for digest in digests:
+        _, take = dry_take(path, digest)
+        identity = tuple(take[field] for field in fields)
+        attack, onset = load_attack(path, take)
+        if not clips:
+            expected = identity
+            reference = ReferenceAudio([attack])
+        if identity != expected:
+            raise ValueError("dry repeats must use the same sound, pad and velocity")
+        shift, early, _, gain = reference.compare(attack, fractional=True)
+        if not early[0] >= 0.999 or not abs(gain[0]) <= 0.02:
+            raise ValueError("inconsistent attack or gain across dry repeats")
+        start = onset - RATE // 200
+        gate = PRE_ROLL + take["note_off_frame"] - take["midi_frame"]
+        if (start < 0 or start + frames > take["frames"] or start - shift[0] < PRE_ROLL
+                or start + frames - shift[0] > gate):
+            raise ValueError("aligned anchor outside the held note")
+        with wave.open(str(path.parent / take["file"]), "rb") as wav:
+            raw = wav.readframes(wav.getnframes())
+        audio = np.asarray(stereo_pcm(raw), dtype=float).T / FULL_SCALE
+        if not stereo:
+            audio = audio.mean(axis=1, keepdims=True)
+        phase = np.exp(-2j * np.pi * np.fft.rfftfreq(len(audio)) * shift[0])
+        shifted = np.fft.irfft(np.fft.rfft(audio, axis=0) * phase[:, None], len(audio), axis=0)
+        clips.append(shifted[start:start + frames])
+    mean = np.mean(clips, axis=0)
+    if any(not np.corrcoef(mean.ravel(), clip.ravel())[0, 1] >= 0.999 for clip in clips):
+        raise ValueError("inconsistent waveforms across aligned repeats")
+    return encode_anchor(mean, rate, gain_db, stereo=stereo)
+
+
 def fit_anchor(path, take, rate, gain_db, stereo, duration_ms):
     if duration_ms <= 0:
         raise ValueError("anchor fit requires a positive duration")
@@ -258,6 +296,8 @@ def main():
     parser.add_argument("--preserve-attack", type=Path, metavar="WAV",
                         help="Require the first 120 ms to match this earlier PCM fit exactly")
     join = parser.add_mutually_exclusive_group()
+    join.add_argument("--average-with", action="append", metavar="SHA256",
+                      help="Align and average another dry repeat in this manifest (repeatable)")
     join.add_argument("--tail-source", nargs=2, metavar=("MANIFEST", "SHA256"),
                       help="Join another dry take of the same layer, index, note and velocity")
     join.add_argument("--extend-wav", type=Path, metavar="WAV",
@@ -271,7 +311,13 @@ def main():
         parser.error("--stereo-gain-point requires --stereo")
     points = args.stereo_gain_point or args.gain_point
     try:
-        if args.tail_source:
+        if args.average_with:
+            if not args.anchor_ms or args.compensate or any(v is not None for v in (
+                    args.highpass_hz, args.tail_anchor_ms, args.splice_frames, args.tail_cutoff_hz)):
+                parser.error("--average-with requires --anchor-ms without filtering, compensation or splicing")
+            pcm = average_anchor(args.manifest, [args.digest, *args.average_with], args.rate,
+                                 args.gain_db, args.anchor_ms, stereo=args.stereo)
+        elif args.tail_source:
             if not (args.anchor_ms and args.tail_anchor_ms and args.splice_frames):
                 parser.error("--tail-source requires --anchor-ms, --tail-anchor-ms and --splice-frames")
             if args.highpass_hz is not None or args.compensate:

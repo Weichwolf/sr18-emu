@@ -14,6 +14,47 @@ from capture_audio import PRE_ROLL, RATE, file_hash
 
 @unittest.skipUnless(find_spec("numpy") and find_library("samplerate"), "requires NumPy and libsamplerate")
 class PadSourceTest(unittest.TestCase):
+    def test_average_dry_repeats_aligns_before_encoding(self):
+        import numpy as np
+        from pad_source import average_anchor, fit_anchor
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            signal = np.zeros((RATE, 2), dtype="<i4")
+            start = PRE_ROLL + 500
+            signal[start:start + 4000] = np.random.default_rng(226).integers(-500000, 500000, (4000, 2))
+            takes = []
+            for i, delay in enumerate((0, 13)):
+                path = root / f"{i}.wav"
+                audio = np.roll(signal, delay, axis=0)
+                with wave.open(str(path), "wb") as wav:
+                    wav.setparams((2, 3, RATE, 0, "NONE", "uncompressed"))
+                    wav.writeframes(audio.view("u1").reshape(-1, 4)[:, :3].tobytes())
+                takes.append(dict(file=path.name, sha256=file_hash(path), frames=RATE, layer="drum",
+                                  requested_multisample_index=226, velocity=127, kit=0, pad=1, channel=10,
+                                  note=36, usable=True, midi_frame=RATE, note_off_frame=RATE + RATE // 4))
+
+            def save():
+                manifest.write_text(json.dumps(dict(samples=takes, sample_rate_hz=RATE, octa_inputs=[5, 6],
+                                                    channels=2, pcm_bits=24, xruns=0, dropped_midi_events=0,
+                                                    profile="dry")))
+
+            save()
+            hashes = [t["sha256"] for t in takes]
+            for stereo in (True, False):
+                pcm = average_anchor(manifest, hashes, 32000, 0, 150, stereo=stereo)
+                expected = fit_anchor(manifest, takes[0], 32000, 0, stereo, 150)
+                np.testing.assert_allclose(pcm, expected, atol=1)
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                average_anchor(manifest, hashes[:1] * 2, 32000, 0, 150)
+            with self.assertRaisesRegex(ValueError, "held note"):
+                average_anchor(manifest, hashes, 32000, 0, 250)
+            takes[1]["velocity"] = 80
+            save()
+            with self.assertRaisesRegex(ValueError, "velocity"):
+                average_anchor(manifest, hashes, 32000, 0, 150)
+
     def test_extend_stored_wave_uses_linked_gain_and_checks_alignment(self):
         import numpy as np
         from pad_source import extend_wav

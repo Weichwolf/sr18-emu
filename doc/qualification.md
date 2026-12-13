@@ -8576,3 +8576,47 @@ Program 29 pad 6 also had excess tail on this index in the preceding
 comparison. Check the shared source and its velocity layers before
 changing individual kit controls. Retain the failures for regression
 and use fresh strikes for any subsequent acceptance decision.
+
+### Index 226 after aligning and averaging dry repeats
+
+Freeze `75628cc2`. Record programs 29 pads 6 and 10, 30 pad 4
+and 47 pad 4 again at velocities 48, 80 and 112, effects bypassed.
+The 12 fresh strikes pass both level limits, with worst note RMS
+error 0.03026 dB and worst audible tail error 0.28157 dB. The former
+100–150 ms failures are resolved. Ten strikes pass all three limits
+with both ±6 ms and ±10 ms alignment searches.
+
+At velocity 48 the second 60 ms window fails the spectral test
+on programs 30 and 47. Errors are 22.633 and 19.371 dB. On the
+quieter right channel, the hardware's strongest octave is 16 kHz.
+For diagnosis, compute band power from the Hann-windowed FFT using
+twice the sum of the positive-frequency bin powers divided by
+frame count times the sum of squared window weights. Compare with
+the median over disjoint 60 ms windows starting at 300 ms and
+ending before 1.1 s.
+
+| Program | Right 16 kHz, 60–120 ms | Right 16 kHz, idle |
+| --- | --- | --- |
+| 30 | −100.03 dBFS | −100.02 dBFS |
+| 47 | −99.83 dBFS | −100.17 dBFS |
+
+Repeat those two strikes 16 times each, retaining the frozen ROM.
+All 32 pass both level limits. Four individual spectra pass on 30
+and none on 47. For a separate diagnostic, align both paths to
+the first hardware attack per program and average the waveforms
+before measuring the second window. The strongest hardware octave
+is now 63 Hz for both channels. Maximum channel errors over each
+half of eight repeats and the full set are as follows.
+
+| Program | First eight | Last eight | All 16 |
+| --- | --- | --- | --- |
+| 30 | 1.420 dB | 1.310 dB | 1.370 dB |
+| 47 | 1.351 dB | 0.533 dB | 0.942 dB |
+
+The averages help isolate the repeatable signal at the noise floor.
+Keep the individual spectral failures open. Captures used 44.1 kHz
+at 512 frames with no XRuns or dropped MIDI. All 44 comparison
+strikes had complete tails and no clipping. Firmware renders had
+no clipped samples or unpaired final words. JACK reported memory
+locking and initial scheduling warnings. Four restoration checks
+confirmed 64 frames, four audio routes and gains 28/28.
