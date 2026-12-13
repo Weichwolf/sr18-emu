@@ -11402,3 +11402,82 @@ The previously prepared −13 dB trial `3f1fd32b` passed 3/7 for
 The total stays at 6/21. Program 39 on 191 crossed −60 dBFS at
 214.06 ms, closer to 236.67 ms on hardware, but its worst tail
 error rose from 31.52 to 43.03 dB. Keep the offset experimental.
+
+#### Measuring 24 remaining bass envelope pairs (#516)
+
+On image `05dbe6b5`, the 24 programs below still had zero decay and
+release. For a first diagnosis, set 64/20 by temporary MIDI edits in
+firmware with effects bypassed. Compare keys 43, 52 and 60 at velocity
+80 against the archived hardware bypass takes. Calibrate on program
+81 key 52 with a 650 ms gate using the same 64/20 control and 29 more
+pairs covering decay 38–99 and release 8–36. Compare the shape of
+signed level differences in held 50 ms blocks 2 through 13 and the
+change between successive release blocks. Use these estimates to
+choose candidates for direct testing on the unit.
+
+Supply a JSON array of objects with integer fields `program`, `decay`
+and `release`. Use one group per gate duration. The first ten programs
+through 26 use 700 ms, the others 650 ms. The capture plan sends only
+the two envelope codes after selecting the bass pad in the bypassed
+kit. The comparison uses the common recording interval and verifies
+both raw sources, matching note lengths and the scheduled edits.
+
+```sh
+python3 tools/bass_codes.py plan CANDIDATES 700 CAPTURE
+# Record and extract the plan, then compare with the archived bypass.
+python3 tools/bass_codes.py compare CANDIDATES 700 CAPTURE --routes ROUTES
+python3 tools/bass_code_bank.py BASE ROUTES BANK CAPTURE ... > REPORT
+python3 tools/bass_code_replay.py prepare REPORT ROUTES BANK/pads.rom RENDER
+# Run firmware 1.02 using the prepared events and stop cycle, then render SPORT.
+python3 tools/bass_code_replay.py score REPORT ROUTES BANK/pads.rom RENDER
+```
+
+| Program | Decay/release | Program | Decay/release | Program | Decay/release |
+| --- | --- | --- | --- | --- | --- |
+| 01 | 64/24 | 22 | 64/19 | 35 | 64/14 |
+| 05 | 64/20 | 26 | 64/23 | 36 | 64/14 |
+| 08 | 59/24 | 29 | 54/27 | 37 | 64/14 |
+| 11 | 64/17 | 30 | 46/27 | 38 | 49/34 |
+| 14 | 63/20 | 31 | 54/14 | 40 | 49/34 |
+| 15 | 61/26 | 32 | 54/27 | 43 | 64/34 |
+| 16 | 64/23 | 33 | 54/20 | 46 | 71/20 |
+| 17 | 59/54 | 34 | 99/15 | 47 | 64/14 |
+
+The first attempt at programs 01–26 had an XRun and was discarded.
+The repeat and remaining sessions had no XRuns or dropped MIDI events
+at 44,100 Hz and 512 frames. The first release-49 take on 17 still
+had an active tail at 1,500 ms. Exclude it and repeat with
+`--tail-ms 2200` at releases 52–57. Only 54 passed, with a 0.166 dB
+worst tail difference. Use `--tail-ms 1100` for the follow-up on
+30, 40 and 43. On 30, decay 46 reduced note error from 0.098 to
+0.018 dB. On 40 and 43, release 34 reduced worst tail errors from
+2.461 and 2.184 to 0.125 and 0.161 dB. Restore JACK to 64 frames.
+
+All 24 selected hardware pairs passed on key 52 at velocity 80.
+Worst absolute errors were below 0.023 dB note RMS, 0.630 dB tail
+and 0.026 dB band. These are audible matches on that stimulus.
+The two independent builds of ROM
+`238c7ee836e41e9314be190bdb0e1bad4ccc2e4ed826130c7f3a18aa2e0117fe`
+matched byte for byte. Only 48 bytes changed and all 8,100 targets
+are preserved.
+
+Firmware replay uses no envelope overrides. Run through cycle
+48,800,004,452. The 72 bypass strikes are disjoint from the 8,100
+stock and 24 explicit recordings. The original key 52 strikes were
+used to select the codes. Score the first 1,300 ms of each strike,
+including the onset offset within that window.
+
+| Velocity 80 | Control 64/20 | Measured bank |
+| --- | ---: | ---: |
+| Key 43 | 2/24 | 18/24 |
+| Key 52 | 2/24 | 21/24 |
+| Key 60 | 2/24 | 17/24 |
+| All | 6/72 | 56/72 |
+
+Fourteen programs pass all three keys. All 16 misses exceed the
+1 dB block limit, including a regression to 1.001 dB on 22 key 43.
+Two also exceed 0.5 dB note RMS. All pass the dominant band check.
+Investigate 17 key 60 at attack (4.755 dB), 40 key 60 at 1,000 ms
+(6.674 dB) and 46 key 43 at 800 ms (3.785 dB). Full factory effects,
+other velocities, complete tails and independent holdouts still
+require separate comparisons.
