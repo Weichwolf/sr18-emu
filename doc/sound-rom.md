@@ -59,12 +59,18 @@ As a conversion probe, use the `World 2` header's 109 BPM, 4/4 and
 four bars, and the program selections observed in firmware after
 loading its User flash record. Those resolve to reconstructed drum
 kit `KIT00` and bass program `BASS26` in this run. With the same
-external MIDI clock, the User record and converted Preset have
-identical timestamped SPORT0 words through the first 125.5 ms
-after the first clock byte. Their next differing word is at core
-cycle 950,332,004, next to the tick-23 percussion event. Over the
-205,183-frame run, 10,866 primary words differ. Keep the converted
-record as a diagnostic fixture until the difference is resolved.
+external MIDI clock, replay four bars and the beginning of the
+next repetition. Both runs return Start, 400 clocks and Stop.
+Of the 942,050 timestamped SPORT0 words in each run, 10,860
+differ, all during the first percussion event at tick 23.
+
+Remove that event from the Preset fixture and render the same
+input again to isolate the strike by subtraction. Its User
+render starts eight native stereo frames (0.18432 ms) after
+the Preset render. After aligning the attack, 5,415 of the
+5,422 overlapping stereo frames match exactly. Both versions
+end at the same core cycle. Keep the converted record as a
+diagnostic fixture pending verification of the event timing.
 
 With a built 114-byte diagnostic pattern, firmware 1.02 accepted MIDI Start
 and 120 BPM MIDI Clock. Its three authored notes at ticks 0, 96 and 192
