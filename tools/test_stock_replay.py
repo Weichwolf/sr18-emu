@@ -65,7 +65,11 @@ class StockReplayTest(unittest.TestCase):
         for metric in ("note_db", "tail_db", "band_db"):
             self.assertLess(result[metric], .001)
         self.assertGreater(result["attack"], .999)
-        detailed = screen(hw, pcm(play), RATE // 4, spectrum=True)
+        pair = {}
+        detailed = screen(hw, pcm(play), RATE // 4, spectrum=True, aligned_pair=pair)
+        self.assertEqual(pair["gate"], RATE // 4)
+        self.assertEqual(pair["hardware"].shape, (result["frames"], 2))
+        np.testing.assert_allclose(pair["hardware"], pair["firmware"], atol=1e-6)
         bands = detailed.pop("attack_spectrum")
         self.assertEqual(result, detailed)
         self.assertLess(max(map(abs, bands["firmware_minus_hardware_db"])), .001)

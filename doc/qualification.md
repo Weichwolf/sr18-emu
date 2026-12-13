@@ -12381,3 +12381,129 @@ note and band limits. For each gate, the worst block begins
 at 550 ms on one pad, 600 ms on 23 and 650 ms on six.
 These are the original development recordings with effects
 bypassed. This comparison predates the longer OI sample.
+
+Repeat the complete bypass test with only OI replaced. The
+`4be1f2a5991eab88aea0928c4ae3ca27e5976dfabe1be4f978cdee53c9efb57c`
+image retains all 70 passes on 487. All 60 strikes on 488 now
+pass. Compare the sets of 130 unique hardware hashes and check
+the decoded sample records on both images. OI is the sole
+record that changed. Across both gates the maximum note, band
+and block errors are below 0.032, 0.017 and 0.312 dB. This
+result concerns velocity 112 with stock effects bypassed.
+
+#### Timing the release of 427 against a sustained note
+
+With the same dry settings used for the 127 velocities, make
+three separate recordings at gates 300, 325 and 800 ms. Each
+plays velocities 23, 35, 48, 56, 64, 74, 76, 77, 80, 91,
+100 and 112 in that order. All 36 takes are usable and disjoint
+from the tuning and reference strikes. There were no XRuns or
+lost MIDI events at 44,100 Hz and 512 frames. The original four
+connections, preamps 28/28 and 64-frame period were verified
+after the recordings.
+
+Build the same five velocity regions with drum_tuning_bank.py,
+adding --trim. Trim to the attack crossing on each mono record.
+Require the original waveform after the first zero to survive
+packing exactly, along with its rate and final zero. The cuts
+are 22 frames at 4,450 Hz for Mn, 27 at 5,200 Hz for Mo and 32
+at 6,000 Hz for Mp. The new SHA-256 is
+`47e833d9b322f863252fb75dfe65fb30d4cf4d9f974fbaabc711444496f6c10f`.
+
+Prepare, render and score each session with drum_switch_replay.py
+and --holdout. Compare each short session against the 800 ms
+session on the same bank.
+
+```sh
+python3 tools/drum_release_replay.py REPORT BANK SHORT HELD SHORT_OUTPUT HELD_OUTPUT
+```
+
+Use the same calibrated attack alignment and gate frames as
+stock_replay.py. Check both recordings for identical Note On
+times, order, velocities, controls and capture windows, with
+distinct audio hashes. Measure the confirmed 6 dB drop relative
+to each path's own held strike. Only the held controls move
+during this measurement. The short-note scores retain their
+original alignment.
+
+| Gate | Original passes | Trimmed passes | Confirmed crossings | Median absolute delta before / after, ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 300 ms | 3/12 | 8/12 | 11 | 5.624 / 0.136 |
+| 325 ms | 6/12 | 11/12 | 10 | 5.533 / 0.079 |
+| 800 ms | 12/12 | 12/12 | — | — |
+
+Across both short gates 18 of 21 measurable crossings are
+within 1 ms after trimming, up from zero. The other three
+miss by absolute deltas of 1.043 ms (48 at 300 ms), 1.247 ms
+and 1.610 ms (56 and 64 at 325 ms). The original and trimmed
+comparisons both lack a confirmed crossing at 112 on both
+gates and at 23 on the 325 ms gate. Keep these unresolved.
+
+The trimmed bank gains eleven audio passes and loses one at
+64 on the 325 ms gate. Four misses persist at 48, 56, 74 and 77
+on the 300 ms gate. Note and band errors across all 36 strikes
+stay below 0.157 and 0.103 dB. The initial comparison motivated
+the trim, so these numbers are development evidence.
+
+Replay all 127 earlier velocities with the trimmed image and
+check the individual hardware hashes against the original run.
+The score improves from 65 to 108 within limits. There are
+45 gains, 63 retained passes, 16 persistent misses and two
+regressions. Velocity 1 remains below the audibility threshold.
+All 126 measured note and band scores pass. The 18 remaining
+misses peak in the 300–350 ms block. These include regressions
+at 74 and 87 from 0.070 and 0.111 dB to 13.145 and 11.082 dB
+respectively. A fresh 300 ms recording of 74 above has a much
+smaller 1.054 dB error. Investigate timing consistency before
+deciding whether any further PCM change is justified.
+
+#### Applying the crossing test to other mono drums
+
+Run tools/drum_trim_survey.py on `47e833d9`. Consider individual
+mapped drum and percussion records with a complete mono PCM16
+source at the packed rate and no loop. Verify the source hash.
+Require the cut picked by drum_switch_bank.attack_start in
+crossing mode to fall within 4–6 ms of the start, with opposite
+signs or a zero at the cut. Rank by the number of stock targets
+using the record. There are 441 candidates with 3,482 such
+targets. These counts measure reach only. An audible attack
+or quiet precursor can still be damaged by a cut.
+
+Test the eleven records with at least 40 uses each. These
+account for 1,104 stock targets, with 14 distinct indices
+selecting the records at velocity 80. Require all users of
+each selected sample. The dry pilot uses these indices in
+the order shown, 1,300 ms windows and separate 200 and 800 ms
+gates. Both sessions recorded 14 usable takes at 44,100 Hz
+and 512 frames with no XRuns or MIDI losses. Verify the return
+to 64 frames and unchanged 28/28 preamp settings.
+
+```sh
+python3 tools/drum_trim_bank.py BANK TRIAL --velocity 80 \
+  --indices 412 424 492 426 428 435 415 434 429 483 413 325 207 418 > trial.json
+python3 tools/drum_switch_replay.py prepare trial.json BANK/pads.rom SHORT SHORT_OUTPUT
+```
+
+Use the same trial report for both banks and both gates.
+Render each saved schedule separately, then score with the
+same arguments. For paired timing, run drum_release_replay.py
+as above with --development. Trim surveys carry no independent
+source receipts. The two accepted image hashes are `47e833d9`
+and the trimmed trial
+`0157327bdfee2f9b1e92be0f97e95264c67af5959ede06485e6b9b6e0203864d`.
+
+At 200 ms, six decay failures become passes and all eight
+other passes survive. The records for 492, 325 and 207 and
+the shared record for 426, 428 and 435 account for the gains.
+Maximum note, band and block errors on the 14 short notes
+are below 0.427, 0.808 and 0.905 dB respectively.
+
+At 800 ms, 207 also improves. All 14 long notes now pass,
+with maximum note, band and block errors below 0.287, 0.811
+and 0.521 dB. Overall, the two schedules go from 21 to 28 of
+28 without losing any passes. The short versus held comparison
+resolves a 6 dB crossing for six indices (492, 426, 428, 435,
+325 and 418). On these, absolute timing differences fall from
+5.419–6.032 ms to 0.045–0.726 ms. The other eight lack a
+confirmed crossing on at least one path. These dry results
+cannot establish performance with factory effects enabled.

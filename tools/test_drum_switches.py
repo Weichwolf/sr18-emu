@@ -3,10 +3,13 @@ import unittest
 
 import numpy as np
 
-from drum_switch_bank import attack_start, resolved_targets
+from drum_switch_bank import attack_start, resolved_targets, verify_trim
 from drum_switch_replay import derived_bank
+from drum_trim_bank import selected_names
+from drum_trim_survey import candidate_cut
 from drum_switches import boundaries, classify
 from match_preset_audio import CLIP_FRAMES
+from sound_rom import NO_LOOP, SAMPLE
 
 
 class DrumSwitchTest(unittest.TestCase):
@@ -31,6 +34,38 @@ class DrumSwitchTest(unittest.TestCase):
         self.assertEqual(complete["rom_sha256"], "e")
         with self.assertRaisesRegex(ValueError, "unrelated"):
             derived_bank(original, gate, tail, tail)
+
+    def test_pre_roll_candidates_require_a_crossing_at_the_cut(self):
+        pcm = np.zeros(100, dtype="<i2")
+        pcm[25:28] = [4, -500, 100]
+        self.assertEqual(candidate_cut(pcm, 5000), 25)
+        self.assertIsNone(candidate_cut(pcm, 10000))
+        pcm[25] = -4
+        self.assertIsNone(candidate_cut(pcm, 5000))
+        self.assertIsNone(candidate_cut(np.zeros_like(pcm), 5000))
+
+    def test_trim_survey_requires_all_uses_of_a_shared_sample(self):
+        shared = dict(sample="a", velocity=[1, 90])
+        other = dict(sample="b", velocity=[91, 127])
+        voices = [dict(kind="drum", layers=[shared, other]),
+                  dict(kind="drum", layers=[dict(sample="a", velocity=[1, 127])])]
+        self.assertEqual(selected_names(voices, [0, 1], 80), {0: "a", 1: "a"})
+        for indices, velocity in (([0], 80), ([0, 1], 112), ([0, 0], 80), ([1, 2], 80)):
+            with self.assertRaises(ValueError):
+                selected_names(voices, indices, velocity)
+
+    def test_trim_only_replaces_the_crossing_frame(self):
+        def record(samples, rate=5200):
+            return SAMPLE.pack(len(samples), rate, 1, 2, NO_LOOP) + np.asarray(samples, "<i2").tobytes()
+
+        original = record([0, -3, 4, -300, 100, 0])
+        verify_trim(original, record([0, -300, 100, 0]), 2)
+        for changed in (record([0, -300, 100, 0], 4400), record([1, -300, 100, 0]),
+                        record([0, -300, 99, 0]), record([0, -300, 100, 1])):
+            with self.assertRaises(ValueError):
+                verify_trim(original, changed, 2)
+        with self.assertRaises(ValueError):
+            verify_trim(record([0, 3, -4, -300, 100, 0]), record([0, -300, 100, 0]), 2)
 
     def test_attack_threshold(self):
         pcm = np.array([0, 5, -327, 328, -32768, 0], dtype="<i2")

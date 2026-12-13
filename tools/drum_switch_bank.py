@@ -16,7 +16,7 @@ from fit_kit_levels import level_table
 from pad_send_bank import write_bank
 from pad_source import anchor_gain_db, average_anchor
 from program_coverage import build_coverage, mono_reductions, sample_records
-from sound_rom import inspect
+from sound_rom import NO_LOOP, SAMPLE, inspect
 from stock_replay import read
 
 INDICES = (179, 198, 413, 437, 439, 487, 488)
@@ -62,11 +62,24 @@ def attack_start(pcm, rate, *, crossing=False):
     return first - 1
 
 
-def trim_attacks(plan, directory, output, mode):
+def verify_trim(original, trimmed, frames):
+    """Allow only a cut into a zero crossing and a zero first frame."""
+    count, rate, channels, width, loop = SAMPLE.unpack_from(original)
+    if ((channels, width, loop) != (1, 2, NO_LOOP) or not 0 < frames < count - 1
+            or SAMPLE.unpack_from(trimmed) != (count - frames, rate, channels, width, loop)):
+        raise ValueError("expected a shortened mono one-shot at the original rate")
+    offset = SAMPLE.size + frames * 2
+    a, b = np.frombuffer(original, "<i2", 2, offset)
+    if (int(a) * int(b) > 0 or trimmed[SAMPLE.size:SAMPLE.size + 2] != bytes(2)
+            or trimmed[SAMPLE.size + 2:] != original[offset + 2:] or trimmed[-2:] != bytes(2)):
+        raise ValueError("expected a zero crossing followed by the unchanged packed waveform")
+
+
+def trim_attacks(plan, directory, output, mode, *, names=frozenset({"OF", "OG", "OH", "OI", "D487H", "D488H"})):
     offsets = {}
     for sample in plan["samples"]:
         name = sample["name"]
-        if name not in {"OF", "OG", "OH", "OI", "D487H", "D488H"}:
+        if name not in names:
             continue
         path = Path(sample["wav"])
         if not path.is_absolute():
@@ -89,8 +102,8 @@ def trim_attacks(plan, directory, output, mode):
             stream.setparams((1, 2, rate, len(trimmed), "NONE", "not compressed"))
             stream.writeframes(trimmed.tobytes())
         sample.update(wav=str(target.resolve()), frames=[0, len(trimmed)], sha256=file_hash(target))
-    if len(offsets) != 6:
-        raise ValueError("missing 487 or 488 attack")
+    if offsets.keys() != names:
+        raise ValueError("missing attack sample")
     return offsets
 
 

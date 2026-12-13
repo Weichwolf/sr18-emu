@@ -163,9 +163,10 @@ def attack_spectrum(reference, playback):
     return dict(frames=frames, edges_hz=list(edges), firmware_minus_hardware_db=differences)
 
 
-def screen(hw, emu, gate, *, spectrum=False):
+def screen(hw, emu, gate, *, spectrum=False, aligned_pair=None):
     """Screen levels, tail and dominant bands only. Preserve the uncorrected timing delta."""
-    return _compare_audio(hw, emu, gate, GAIN, "hardware", "firmware", spectrum=spectrum)
+    return _compare_audio(hw, emu, gate, GAIN, "hardware", "firmware", spectrum=spectrum,
+                          aligned_pair=aligned_pair)
 
 
 def screen_gates(long_take, short_take, short_gate):
@@ -178,7 +179,8 @@ def screen_gate_settings(factory, replay, gate):
     return _compare_audio(factory, replay, gate, 1.0, "factory", "replay")
 
 
-def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, spectrum=False):
+def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, spectrum=False,
+                   aligned_pair=None):
     if len(hw) != len(emu):
         raise ValueError("incomplete comparison window")
     clips, onsets = [], []
@@ -196,6 +198,8 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
     count = min(len(reference), len(playback))
     if count <= gate:
         return dict(unresolved="window", reason="aligned recording ends before release")
+    if aligned_pair is not None:
+        aligned_pair.update(hardware=reference[:count], firmware=playback[:count], gate=gate)
     errors = pad_strike_errors(reference[:count], playback[:count], gate)
     note = [v for v in errors["note_db"] if v is not None]
     blocks = [(v, block["start_frame"], block["end_frame"], ch) for block in errors["blocks"]
@@ -220,7 +224,7 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
     return result
 
 
-def score(path, takes, directory, stop, *, spectrum=False):
+def score(path, takes, directory, stop, *, spectrum=False, pairs=None):
     render = read(directory / "render.json")
     wav = directory / "audio.wav"
     expected = dict(core_rate_hz=CORE_RATE, sample_rate_hz=RATE, first_word_cycle=FIRST_WORD,
@@ -240,7 +244,11 @@ def score(path, takes, directory, stop, *, spectrum=False):
             with wave.open(str(path.parent / t["file"]), "rb") as clip:
                 hw = clip.readframes(count)
             row = {k: t[k] for k in (*FIELDS, "sha256")}
-            row.update(screen(hw, audio.readframes(count), t["note_off_frame"] - t["midi_frame"], spectrum=spectrum))
+            pair = None
+            if pairs is not None:
+                pair = pairs[t["sha256"]] = {}
+            row.update(screen(hw, audio.readframes(count), t["note_off_frame"] - t["midi_frame"],
+                              spectrum=spectrum, aligned_pair=pair))
             results.append(row)
     return results
 

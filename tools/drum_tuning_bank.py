@@ -9,12 +9,10 @@ from pathlib import Path
 
 import numpy as np
 
+from drum_trim_bank import pack
 from drum_switches import boundaries, strikes
 from drum_velocity import VELOCITIES, assign_ranges
 from match_preset_audio import ALIGNMENT, ReferenceAudio
-from pad_send_bank import write_bank
-from program_coverage import build_coverage, sample_records
-from sound_rom import inspect
 from stock_replay import read
 
 
@@ -71,7 +69,7 @@ def assign_tuning(plan, index, rows):
     return mapped
 
 
-def build(baseline, reference, folders, output, index):
+def build(baseline, reference, folders, output, index, trim=False):
     original = read(baseline / "rom-plan.json")
     if type(index) is not int or not 0 <= index < len(original["multisamples"]):
         raise ValueError("invalid drum index")
@@ -79,15 +77,15 @@ def build(baseline, reference, folders, output, index):
     candidates = [(48, -10), (48, 0), (80, -10), (80, 0), (112, 0)]
     rows = classify_tuning({v: anchors[v][1] for v in VELOCITIES}, sweep, candidates)
     plan = assign_tuning(original, index, rows)
-    raw = (baseline / "pads.rom").read_bytes()
-    before = inspect(raw)
-    coverage = read(baseline / "coverage.json")
-    image, after, updated = build_coverage(plan, baseline, range(100), VELOCITIES, True)
-    if (coverage["rom_sha256"] != before["sha256"] or updated["targets"] != coverage["targets"]
-            or sample_records(raw, before) != sample_records(image, after)):
-        raise ValueError("changed source bank, anchor assignments or packed samples")
-    write_bank(plan, baseline, output, image, updated)
-    return dict(baseline=before["sha256"], rom_sha256=after["sha256"], index=index,
+    names = set()
+    if trim:
+        names = {layer["sample"] for layer in plan["multisamples"][index]["layers"]}
+        if any(layer["sample"] in names for i, voice in enumerate(plan["multisamples"])
+               if i != index for layer in voice["layers"]):
+            raise ValueError("cannot trim a shared attack")
+    before, after, offsets = pack(baseline, output, plan, names)
+    details = {"trimmed_frames": offsets} if offsets else {}
+    return dict(**details, baseline=before, rom_sha256=after, index=index,
                 sources={"anchors": [anchors[v][0] for v in VELOCITIES]},
                 switches=[dict(index=index, rows=rows)], layers=plan["multisamples"][index]["layers"])
 
@@ -98,4 +96,5 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument("folders", type=Path, nargs="+")
     parser.add_argument("--index", type=int, required=True)
+    parser.add_argument("--trim", action="store_true", help="Remove pre-roll at the attack crossing")
     print(json.dumps(build(**vars(parser.parse_args())), indent=2, allow_nan=False))
