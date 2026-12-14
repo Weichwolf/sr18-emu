@@ -18731,12 +18731,16 @@ four runs receive the 61 MIDI events with zero input drops, UART drops
 or on-demand preparations. The JACK engine returns to its original CPU
 affinity after the comparison.
 
-| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Capture clock discontinuities |
+Recompute the stereo comparison using the emulator's reported first JACK
+frame as the cycle origin. The capture probe starts later. Its first
+frame caused a time offset in the original comparison.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Control | 3 | 4,047 | 1.742 | 6,757 / 7,578 | 3 |
-| Rehearsal regions | 18 | 3,465 | 1.613 | 6,753 / 7,574 | 15 |
-| Rehearsal regions, warm cache | 18 | 3,528 | 1.430 | 6,755 / 7,576 | 23 |
-| Control repeat | 11 | 3,962 | 1.756 | 6,754 / 7,574 | 10 |
+| Control | 3 | 4,047 | 1.742 | 3,791 / 7,578 | 3,791 | 3 |
+| Rehearsal regions | 18 | 3,465 | 1.613 | 4,292 / 7,574 | 3,331 | 15 |
+| Rehearsal regions, warm cache | 18 | 3,528 | 1.430 | 3,351 / 7,576 | 3,350 | 23 |
+| Control repeat | 11 | 3,962 | 1.756 | 5,711 / 7,574 | 3,755 | 10 |
 
 The linked regions reduce the mean render p99 and missing-period count
 by about 13% in this comparison. Client XRuns increase, and both stereo
@@ -18745,5 +18749,6 @@ captures with linked regions still fail the live continuity check.
 A final run of the committed build prepares the same five regions and
 receives all 61 MIDI events with zero drops or preparation periods. It
 records five client XRuns, 3,481 missing periods and a 1.666 ms render
-p99. The comparator reports 6,755 differences in 7,576 stereo periods
-and three capture clock discontinuities. The live gate remains open.
+p99. The comparator reports 3,334 differences in 7,576 stereo periods.
+All differing periods are silent in the capture. The capture has three
+clock discontinuities. The live gate remains open.
