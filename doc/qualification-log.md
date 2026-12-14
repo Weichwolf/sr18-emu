@@ -18029,3 +18029,62 @@ Generated code accounts for 55.7% of samples in the silent run and 62.2%
 in the two-kit replay. The two most sampled native entries in the silent
 run account for 15.6% of its samples and 8.3% in the two-kit replay.
 Both hot entries execute during silence and playback.
+
+### Native branch targets and transfer event checks
+
+Give known conditional and direct branch targets their own guarded entries.
+Control can reach these entries from within an existing native block or
+when execution resumes at the target. The scalar path still handles shorter
+cycle and instruction budgets and observable memory accesses.
+
+A separate prototype guards a larger region with forward branches and
+commits guest progress at its exits. Its extra native instructions cost
+more than the smaller guarded entries in this replay. It uses the same
+scalar retry contract for memory accesses that require callbacks.
+
+When Blackfin resolves an uncovered native entry, the resolver path already
+checks pending interrupts and the timer. The native entry can use that
+check. The core still checks entries already covered by an installed image,
+honors a resolver's yield, and handles timer wakeups after IDLE.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Control host instructions (billions) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: | ---: |
+| Guarded branch targets, 256 hot artifacts rebuilt | 12.18–12.81 | 11.94–12.32 | 108.617 | 107.802 |
+| Larger regions with forward branches, 256 hot artifacts rebuilt | 12.18–12.81 | 12.52–13.01 | 108.617 | 111.736 |
+| One event check on resolved transfers | 12.17–12.46 | 12.21–12.28 | 108.617 | 107.182 |
+
+Every replay loads 3,562 artifacts, reproduces the timestamped SPORT
+stream, and reaches the same final guest cycle and PC. The event-check
+trial reuses the control's generated artifacts.
+
+Link both changes into the release build and rebuild all 3,562 native
+artifacts. In the paired full replay the control uses 12.328 s of thread CPU
+time and retires 108.617 billion host instructions. The candidate uses
+12.077 s and retires 106.665 billion, reductions of 2.0% and 1.8%. Both
+produce the reference SPORT stream and stop at guest cycle 5,400,000,008
+with the same PC.
+
+Both builds receive all 61 MIDI events with no client input or UART drops
+in the paired JACK run at 44.1 kHz and 64 frames. The renderer and callback
+use `SCHED_RR` priorities 1 and 20.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 1.749 | 606 | 611 | 3,959 |
+| Guarded targets and one event check | 1.784 | 456 | 586 | 3,938 |
+
+Live qualification remains open. The render p99 exceeds both the period
+budget and the approximately 0.73 ms reserve target.
+
+On a separate JACK server with a software clock at the same rate and
+period, the candidate receives all 61 MIDI events and records 218 client
+XRuns, 938 missing audio periods and 1.749 ms render p99. The renderer
+uses real-time priority 1 and the JACK callback uses the normal scheduler
+on this server. This run measures the software-clock graph separately from
+the playback device.
+
+Repeat the playback-device run with the JACK engine, emulator callback,
+capture clients, and renderer pinned to four separate physical cores.
+All 61 MIDI events arrive with no client input or UART drops. The run
+records 670 client XRuns, 3,841 missing audio periods and 1.817 ms render
+p99. The JACK engine's original affinity is restored after the run.
