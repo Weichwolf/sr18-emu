@@ -16833,8 +16833,51 @@ free. All ten tom strikes pass, including the -3-semitone
 pad. The maximum note, band and tail errors are 0.311,
 0.314 and 0.466 dB, rounded up. A local phase-slope
 comparison of the main sustained partial measures a worst
-pitch error of 0.032 cent. Test the longer kick and snare
-tails with the tom layers in the same image.
+pitch error of 0.032 cent.
+
+In trial `448756fb`, fit the longer kick and snare tails
+and allocate the 32 MiB across all eight waveforms. Use
+8–9 kHz for the kick, 16–20 kHz for the stereo snare and
+9 kHz for the tom. These are compact reconstruction rates.
+All 8,100 assignments remain and 1,158 bytes are free.
+The 1,156 PCM planes start and end at zero, and all
+79 loop planes cross zero with matching entry and wrap
+direction. The bank provides every velocity on 375 of the
+583 playable drum and percussion indices.
+
+All 26 independent strikes play with trial `448756fb`.
+All pass note RMS and dominant-band comparison, with
+maximum errors of 0.328 and 0.317 dB, rounded up. The
+largest sustained tom pitch error is 0.007 cent. The
+tail score passes on 25 strikes. On program 01 drum pad 2
+at velocity 106 with effects bypassed, the left channel's
+300–350 ms block is 1.058 dB below the hardware capture.
+
+Record twelve additional dry strikes of the upper snare
+layer and 28 factory strikes with 350 and 850 ms gates.
+The independent dry factory pairs at five velocities on
+program 01 differ by at most 0.060 dB in the 300–350 ms
+window. With Decay 0, the equivalent firmware pairs differ
+by up to 0.897 dB. The 350–400 ms window is also effectively
+unchanged on hardware. Averaging the twelve dry strikes
+cleans up the measured PCM tail. The gate discrepancy
+persists until program 01 drum pad 2 is set to Decay 99.
+
+Trial `0a93f725` passes both sets, all 26 combined Rock
+strikes and all 28 upper snare strikes. The maximum note,
+band and tail errors across the 54 strikes are 0.331,
+0.317 and 0.620 dB, rounded up. The largest sustained tom
+pitch error remains 0.007 cent.
+
+Seven nearly identical stereo bass loops can free 318,122
+PCM bytes in a separate trial, `99766439`. Their stored
+side signals are below −85 dBFS. The trial averages their
+planes at the existing rates and keeps their loop indices,
+periods and phase-matched zero crossings. The largest
+per-loop PCM change is 1.768 LSB RMS, rounded up. All
+8,100 factory assignments are identical. The affected
+factory bass strikes still need replay before reallocating
+that space.
 
 #### A shared mono source for 211 and 213
 
