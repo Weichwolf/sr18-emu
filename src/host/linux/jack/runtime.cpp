@@ -251,19 +251,18 @@ struct AudioBlock {
 
 struct Runtime {
   explicit Runtime(jack_nframes_t frames)
-      : period_frames(frames),
-        period_time(double(frames) / audio::pcm_rate),
-        block{.frame = frames} {}
+      : period_time(double(frames) / audio::pcm_rate),
+        block{.frame = frames},
+        period_frames(frames) {}
 
   int process(jack_nframes_t frames) noexcept;
-  void receive_midi(jack_nframes_t frames, std::uint64_t period_start, bool repeated) noexcept;
+  void receive_midi(PlaybackClock::Period period) noexcept;
   bool receive_audio(std::span<const float> pcm) noexcept;
   std::expected<void, std::string> render(Application &application,
                                           audio::PcmStream &pcm,
                                           std::uint64_t backlog,
                                           RenderPriority &priority);
 
-  const jack_nframes_t period_frames;
   const std::chrono::duration<double> period_time;
   jack_client_t *client{};
   jack_port_t *midi_in{};
@@ -273,19 +272,11 @@ struct Runtime {
   Ring<AudioBlock> audio{audio_capacity};
   PeriodClock periods;
   std::atomic<std::uint64_t> xruns;
-  std::atomic<bool> clock_changed;
-  std::atomic<bool> shutdown;
-#ifdef SR18_HAS_RTKIT
-  std::atomic<int> callback_tid;
-#endif
-  std::atomic<bool> playing;
   // Process callback state, read by the caller after deactivating the client.
   PlaybackClock playback_clock;
   AudioBlock ready;
-  bool delivered{};
   MidiClock midi_clock;
   MidiPeriod<2 * midi_capacity> midi_period;
-  MidiTiming midi_timing{};
   RunStats stats;
   // Emulator state, only accessed by the rendering thread.
   std::uint64_t rendered_frames{};
@@ -293,20 +284,30 @@ struct Runtime {
   AudioBlock block;
   std::size_t block_used{};
   std::vector<MidiByte> pending;
+  const jack_nframes_t period_frames;
+#ifdef SR18_HAS_RTKIT
+  std::atomic<int> callback_tid;
+#endif
+  std::atomic<bool> clock_changed;
+  std::atomic<bool> shutdown;
+  std::atomic<bool> playing;
+  bool delivered{};
+  MidiTiming midi_timing{};
   bool pcm_ready{};
   bool collecting{};
 };
 
-void Runtime::receive_midi(jack_nframes_t frames,
-                           std::uint64_t period_start,
-                           bool repeated) noexcept {
-  midi_period.begin(repeated);
-  auto *const input = jack_port_get_buffer(midi_in, frames);
+void Runtime::receive_midi(PlaybackClock::Period period) noexcept {
+  midi_period.begin(period.repeated);
+  // A fresh packet from a repeated callback can only enter a later period.
+  const auto period_start = period.start + (period.repeated ? period_frames : 0);
+  auto *const input = jack_port_get_buffer(midi_in, period_frames);
   stats.dropped_midi_events += jack_midi_get_lost_event_count(input);
   const auto events = jack_midi_get_event_count(input);
   for (std::uint32_t index = 0; index < events; ++index) {
     jack_midi_event_t event{};
-    if (jack_midi_event_get(&event, input, index) != 0 || event.time >= frames || event.size == 0) {
+    if (jack_midi_event_get(&event, input, index) != 0 || event.time >= period_frames ||
+        event.size == 0) {
       ++stats.dropped_midi_events;
       continue;
     }
@@ -350,6 +351,7 @@ int Runtime::process(jack_nframes_t frames) noexcept {
   if (period.first) { stats.first_frame = frame; }
   ++stats.periods;
   if (period.discontinuity) { ++stats.frame_discontinuities; }
+  receive_midi(period);
 
   const auto write_audio = [&] {
     for (std::size_t sample = 0; sample < frames; ++sample) {
@@ -358,15 +360,11 @@ int Runtime::process(jack_nframes_t frames) noexcept {
     }
   };
   if (period.repeated) {
-    // The guest may have finished this period. Schedule any newly delivered
-    // bytes in the following period and keep the output and render cursors fixed.
-    receive_midi(frames, period.start + frames, true);
+    // Keep the output and render cursors fixed for a repeated period.
     if (delivered) { write_audio(); }
     periods.publish(period.start + frames, midi_clock.wire_free_cycle());
     return 0;
   }
-  receive_midi(frames, period.start, false);
-
   delivered = false;
   while (audio.available() != 0) {
     audio.peek(ready);

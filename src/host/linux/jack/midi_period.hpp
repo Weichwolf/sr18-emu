@@ -11,7 +11,7 @@ namespace sr18::host::jack {
 
 template <std::size_t Capacity> class MidiPeriod {
 public:
-  enum class Event { fresh, repeated, unknown };
+  enum class Event : std::uint8_t { fresh, repeated, unknown };
 
   void begin(bool repeated) noexcept {
     repeated_ = repeated;
