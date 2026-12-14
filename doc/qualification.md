@@ -16984,13 +16984,12 @@ bytes free. The 54 earlier kick, snare and tom comparisons
 still pass at 44.1 kHz. The worst note, band and tail
 errors are 0.315, 0.317 and 0.467 dB, rounded up.
 
-On the first independent 27-strike replay of the extended
-bank, 20 comparisons pass. All four strikes each of
-386, 116 and 276 pass. Three of six strikes of 354 and
-five of nine of 111 pass. The remaining failures include
-cases where the first strong transient and the waveform
-body give different alignment estimates. The source
-and capture receipts remain available for re-scoring.
+On the independent 27-strike replay of the extended
+bank with corroborated body alignment, 23 comparisons
+pass. All six strikes of 354 and all four strikes each of
+386, 116 and 276 pass. Five of nine strikes of 111 pass.
+The four misses have tail errors of 1.24–2.64 dB. Two
+also exceed the note limit at velocities 102 and 104.
 
 #### A shared mono source for 211 and 213
 
@@ -17023,6 +17022,30 @@ about 75 kB. The new 211/213 source has its own independent
 strikes on program 46 and miss the limits on programs 35 and
 37. The shared source resolves all 18 attacks. The earlier bank
 resolves 12, reflecting its limited velocity selections.
+
+#### Sound 185 shares the source used by 211 and 213
+
+Twenty usable dry strikes on 185 from velocity 8 through
+127 match the waveform of 213. The minimum correlation
+after fractional alignment is 0.99970 across the four
+attack and body windows. The level difference, corrected
+for velocity, is approximately 7.004 dB. The offsets
+stay within the recording jitter and show no stepped
+start modulation. The velocity 127 decay still correlates
+above 0.9995 in the 1.50–1.75 s block and above 0.983
+in the 2.00–2.25 s block. Velocity 1 is below the dry
+capture detector floor.
+
+Trial `8420a1a2` assigns the common 22,052 Hz source to
+185 with level 84 and zero start depth throughout the
+velocity range. It removes 79,640 redundant PCM bytes,
+leaves 82,334 bytes free and preserves all 8,100 program
+targets. All 14 new program 37 percussion pad 5 strikes
+pass at 44,100 Hz with stock effects or with master
+effects bypassed. The worst note, band and tail errors
+are 0.125, 0.250 and 0.639 dB, rounded up. With the
+previous ROM, three dry strikes pass, one stock strike
+fails the tail limit and ten have no firmware attack.
 
 #### Sound 499 and full-bank placement of sound 392
 
