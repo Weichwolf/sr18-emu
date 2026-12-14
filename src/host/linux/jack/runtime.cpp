@@ -255,7 +255,7 @@ struct Runtime {
         block{.frame = frames} {}
 
   int process(jack_nframes_t frames) noexcept;
-  void receive_midi(jack_nframes_t frames) noexcept;
+  void receive_midi(jack_nframes_t frames, std::uint64_t period_start) noexcept;
   bool receive_audio(std::span<const float> pcm) noexcept;
   std::expected<void, std::string> render(Application &application,
                                           audio::PcmStream &pcm,
@@ -279,8 +279,9 @@ struct Runtime {
 #endif
   std::atomic<bool> playing;
   // Process callback state, read by the caller after deactivating the client.
-  std::optional<jack_nframes_t> previous_frame;
-  std::uint64_t period_start{};
+  PlaybackClock playback_clock;
+  AudioBlock ready;
+  bool delivered{};
   MidiClock midi_clock;
   MidiTiming midi_timing{};
   RunStats stats;
@@ -294,7 +295,7 @@ struct Runtime {
   bool collecting{};
 };
 
-void Runtime::receive_midi(jack_nframes_t frames) noexcept {
+void Runtime::receive_midi(jack_nframes_t frames, std::uint64_t period_start) noexcept {
   auto *const input = jack_port_get_buffer(midi_in, frames);
   stats.dropped_midi_events += jack_midi_get_lost_event_count(input);
   const auto events = jack_midi_get_event_count(input);
@@ -330,37 +331,40 @@ int Runtime::process(jack_nframes_t frames) noexcept {
   }
   if (!playing.load(std::memory_order_acquire)) { return 0; }
   const auto frame = jack_last_frame_time(client);
-  if (previous_frame) {
-    const jack_nframes_t delta = frame - *previous_frame;
-    if (delta != frames) { ++stats.frame_discontinuities; }
-    // JACK can adjust its frame timestamp after an xrun. Keep the guest on
-    // whole periods and retain forward skips when they align with the block size.
-    constexpr auto half_range = jack_nframes_t{1} << 31;
-    const bool aligned = delta >= frames && delta < half_range && delta % frames == 0;
-    period_start += aligned ? delta : frames;
-  } else {
-    stats.first_frame = frame;
-  }
-  previous_frame = frame;
+  const auto period = playback_clock.observe(frame, frames);
+  if (period.first) { stats.first_frame = frame; }
   ++stats.periods;
-  receive_midi(frames);
+  if (period.discontinuity) { ++stats.frame_discontinuities; }
 
-  AudioBlock ready;
+  const auto write_audio = [&] {
+    for (std::size_t sample = 0; sample < frames; ++sample) {
+      left[sample] = ready.pcm[2 * sample];
+      right[sample] = ready.pcm[(2 * sample) + 1];
+    }
+  };
+  if (period.repeated) {
+    // The guest may have finished this period. Schedule any newly delivered
+    // bytes in the following period and keep the output and render cursors fixed.
+    receive_midi(frames, period.start + frames);
+    if (delivered) { write_audio(); }
+    periods.publish(period.start + frames, midi_clock.wire_free_cycle());
+    return 0;
+  }
+  receive_midi(frames, period.start);
+
+  delivered = false;
   while (audio.available() != 0) {
     audio.peek(ready);
-    if (ready.frame > period_start) { break; }
+    if (ready.frame > period.start) { break; }
     audio.pop();
-    if (ready.frame == period_start) {
-      for (std::size_t sample = 0; sample < frames; ++sample) {
-        left[sample] = ready.pcm[2 * sample];
-        right[sample] = ready.pcm[(2 * sample) + 1];
-      }
-      periods.publish(period_start + frames);
-      return 0;
+    if (ready.frame == period.start) {
+      write_audio();
+      delivered = true;
+      break;
     }
   }
-  if (period_start >= period_frames) { ++stats.missing_audio_periods; }
-  periods.publish(period_start + frames);
+  if (!delivered && period.start >= period_frames) { ++stats.missing_audio_periods; }
+  periods.publish(period.start + frames, midi_clock.wire_free_cycle());
   return 0;
 }
 
@@ -567,6 +571,14 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
       const auto pending = (published - state.rendered_frames) / period_frames;
       priority.allow_blocking();
       status = state.render(*application, *pcm, pending - 1, priority);
+    } else if (state.rendered_frames == published &&
+               state.periods.wire_reserved_through(boot_cycles +
+                                                   guest_cycles(published + period_frames + 1))) {
+      // Queued bytes already own the wire through the next period and its
+      // instruction-crossing margin. A later callback cannot insert an earlier byte.
+      ++state.stats.ahead_periods;
+      priority.allow_blocking();
+      status = state.render(*application, *pcm, 0, priority);
     } else {
       state.periods.wait(published, wait_limit);
     }

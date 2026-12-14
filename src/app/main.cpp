@@ -258,12 +258,14 @@ int execute_live(std::span<const std::byte> loader,
     const auto *const bound =
         render.p99_us == sr18::host::jack::RenderTiming::overflow_us ? ">=" : "";
     std::cerr << std::format(
-        "JACK renders: {}; late starts: {}; max backlog: {} periods; p99 render: {}{} us\n",
+        "JACK renders: {}; late starts: {}; max backlog: {} periods; p99 render: {}{} us; "
+        "ahead periods: {}\n",
         render.periods,
         render.late_starts,
         render.max_backlog,
         bound,
-        render.p99_us);
+        render.p99_us,
+        result->ahead_periods);
   }
   if (files.flash_output != nullptr && !save_flash_image(files.flash_output, options.flash_image)) {
     return EXIT_FAILURE;

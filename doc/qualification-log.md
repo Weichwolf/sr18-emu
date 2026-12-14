@@ -18889,3 +18889,36 @@ The 63 measurable dry-pad attacks take 201 to 209 frames from MIDI to
 PCM. A missing or discontinuous observation window prevents the all-offset
 live p99 calculation. The independent uninterrupted reference measures
 4.739 ms at p99. The live acceptance gate remains open.
+
+### Rendering within the reserved MIDI interval
+
+A JACK callback publishes the first free cycle of the virtual MIDI wire
+along with the frame count. The renderer starts at most one period early
+when queued messages reserve the wire through the period and the existing
+one-frame margin. UART timestamps, PCM frame tags and the 20-frame prefill
+use the same values as the callback-paced renderer.
+
+Compare two alternating dense DIN pairs at 44.1 kHz and 64 frames with
+the same Blackfin build and cached artifacts. The source sends 2,413
+events in each run. The emulator reports zero input-queue and UART drops.
+The receive counts and the capture clock still reflect JACK XRuns.
+
+| Renderer | Ahead periods | MIDI received | Client XRuns | Missing PCM periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Callback paced | 0 | 2,409 | 21 | 1,849 | 2.048 |
+| MIDI wire reservation | 453 | 2,413 | 26 | 1,867 | 2.034 |
+| MIDI wire reservation | 451 | 2,409 | 22 | 2,151 | 2.212 |
+| Callback paced | 0 | 2,409 | 26 | 1,854 | 2.064 |
+
+### Repeated JACK timestamps
+
+A repeated clock position reuses the period's PCM if available. The next
+distinct position resumes the same guest clock. The clock test covers two
+consecutive repeats, a 32-bit wrap, a forward skip and a backwards reset.
+
+Using Blackfin `9018f4c`, the two-kit capture starts two periods ahead,
+receives 60 of 61 messages and records 29 client XRuns, 449 missing
+PCM periods and a 1.790 ms render p99. The dense capture starts 432 periods
+ahead, receives 2,401 of 2,413 messages and records 35 client XRuns,
+1,781 missing PCM periods and a 2.099 ms render p99. Both runs report
+zero input-queue drops and zero UART drops.

@@ -29,6 +29,8 @@ public:
             .spacing = timing == MidiTiming::packets && channel_message(message) ? packet : serial};
   }
 
+  [[nodiscard]] std::uint64_t wire_free_cycle() const noexcept { return next_; }
+
 private:
   static bool channel_message(std::span<const std::uint8_t> bytes) noexcept {
     constexpr auto status = 0x80U;

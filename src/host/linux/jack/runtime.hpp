@@ -27,6 +27,7 @@ struct RunStats {
   std::uint64_t dropped_midi_events{};
   std::uint64_t dropped_midi_bytes{};
   std::uint64_t preparation_periods{};
+  std::uint64_t ahead_periods{};
   RenderStats render;
 };
 

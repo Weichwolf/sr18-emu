@@ -142,10 +142,15 @@ session count. A nonzero count fails the live run and the offline
 reference. Host queue losses are reported separately.
 
 After handling MIDI and stereo output, the JACK callback publishes the
-completed frame count with a lock-free atomic store. The renderer checks
-this count and, while idle, requests sleeps of up to 12 µs. This keeps
-renderer wake-ups out of the JACK graph callback. Only the published
-count advances the render schedule.
+completed frame count and the earliest available MIDI wire cycle with
+lock-free atomic stores. The renderer can execute one additional period
+when the published messages reserve the wire past the end of that period
+and its one-frame instruction margin. It queues those messages at their
+original guest cycles and keeps the same PCM presentation frame. Otherwise
+it waits for the next callback and requests sleeps of up to 12 µs while idle.
+JACK can repeat its cycle timestamp during XRun recovery. A repeated callback
+can replay the stereo block for that timestamp. The next distinct timestamp
+still refers to the same guest and PCM period as it did before the repeat.
 
 The host audio stream pairs consecutive SPORT0 primary words into stereo frames
 and checks their cadence. It retains partial frames and resampler state across
