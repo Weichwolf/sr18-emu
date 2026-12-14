@@ -7264,10 +7264,12 @@ the absolute frame, offset in the period and first MIDI byte.
 The Python check requires the scheduled events and callback clocks
 to agree across 32-bit wrap. Measure the first sample reaching
 −80 dBFS on either channel in the first 100 ms, requiring 220 quiet
-frames before Note On. Missing and already-active strikes leave
-p99 undefined. A complete run also needs zero XRuns, missing
-periods, dropped events and on-demand preparations. Measure graph
-latency separately from physical converter latency.
+frames before Note On. An interrupted capture still reports onsets
+from windows with contiguous, unrepeated audio. Missing, ambiguous
+and already-active strikes leave p99 undefined. A complete run needs
+all 23,000 periods and zero XRuns, missing periods, dropped events
+and on-demand preparations. Measure graph latency separately from
+physical converter latency.
 
 The reference executable reboots the original firmware and submits
 the recorded messages at the emulated UART byte times. Use the
@@ -18482,3 +18484,59 @@ after the run.
 The candidate reduces client XRuns in this sequence. Render p99 overlaps
 the controls, and the mean missing-period count rises by about 294. The strict
 stereo comparison fails every run. Keep the current lookup for live use.
+
+### Publishing stereo PCM before the end of the render period
+
+Keep the JACK period at 64 frames. For a delay of less than one period,
+prepend that many silent PCM frames to the stream after activation. Split
+each firmware render at the point where it can fill the next output block.
+Convert and publish the available PCM there, then render the rest of the
+period. Keep MIDI timestamps, firmware clock and the order of SPORT samples.
+The offline comparison inserts the same fixed PCM delay. The reported
+render p99 covers both parts of the firmware work.
+
+Replay DarkKit2 and Rock14 using DIN MIDI timing. All four runs receive
+61 MIDI events with zero input drops, dropped UART bytes and on-demand
+preparations.
+
+| Extra output frames | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 92 | 2,369 | 1.771 | 2,155 / 7,543 | 2,150 | 98 |
+| 32 | 53 | 233 | 1.782 | 3,065 / 7,566 | 238 | 75 |
+| 48 | 85 | 87 | 1.896 | 88 / 7,547 | 84 | 84 |
+| 64 | 13 | 209 | 1.853 | 208 / 7,575 | 208 | 10 |
+
+Repeat the two-kit test with virtual MIDI packet timing on an isolated
+synchronous JACK dummy server. Both captures have continuous frame stamps.
+With 28 extra frames, the emulator reports nine XRuns and 381 unavailable
+periods. All 342 differing captured blocks are silent. With 48 extra
+frames, it reports ten XRuns and 50 unavailable periods. All 26 differing
+captured blocks are silent. Both runs receive all 61 messages and drop
+zero UART bytes. Stereo samples in the other blocks match bit for bit.
+
+Run the 64-offset dry-pad fixture on the physical JACK server with packet
+timing and 28 extra frames. All 132 MIDI events arrive with zero host and
+UART drops. The emulator records 14 XRuns, 110 unavailable periods and a
+1.374 ms render p99. The capture has 12 clock discontinuities. In windows
+with continuous timestamps and a quiet pre-roll, 61 attacks are detected
+between 209 and 217 frames after Note On. The remaining windows prevent a
+live p99 measurement. The uninterrupted offline reference detects all 64
+attacks, including one at 244 frames, and its p99 is 5.147 ms.
+
+Alternatively, convert stereo PCM in four-frame input batches during a
+single uninterrupted firmware render per JACK period. This makes PCM
+available before the end of the render without an intermediate guest
+cycle deadline. Repeat the two-kit packet replay with the physical JACK
+engine and emulator callback on the same host CPU. All four runs receive
+all 61 events with zero input drops, dropped UART bytes and preparations.
+
+| PCM publication | Extra output frames | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Split firmware render | 28 | 8 | 403 | 1.771 |
+| Four-frame PCM batches | 28 | 9 | 520 | 1.827 |
+| Four-frame PCM batches | 16 | 30 | 1,290 | 1.902 |
+| Split firmware render repeat | 28 | 25 | 435 | 1.731 |
+
+The additional PCM delay reduces deadline misses. Four-frame batching
+misses more periods at the same delay. The live acceptance gate remains
+open. The JACK engine's CPU affinity is restored after the trials.
