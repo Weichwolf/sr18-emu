@@ -17071,10 +17071,33 @@ strikes of 111, the largest note, band and tail errors are
 Record a further 22 strikes from program 07 with stock
 effects and program 05 with master effects bypassed.
 Vary the velocities and note lengths from the first
-capture. All 22 pass at 44,100 Hz. The largest note,
+capture. The previous ROM passes 12 strikes. All 22
+pass with the corrected origins at 44,100 Hz. The largest note,
 band and tail errors are 0.034, 0.059 and 0.324 dB,
 rounded up. Acquisition has zero XRuns and zero dropped
 MIDI events with the 512-frame JACK period.
+
+#### Three velocity layers for sound 95
+
+Record the adjacent dry strikes around both waveform
+changes. Sound 95 switches at velocities 31 and 61. The
+offset steps at 77, 89 and 102 match start depth 10 on
+the upper waveform. Fit the starting sample positions
+against the other velocities in each band. Trial
+`1717dd67` uses 22,050 Hz for the lower two waveforms
+and 22,052 Hz for the upper one. It leaves 53,462 bytes
+free and retains zero endpoints and phase-matched
+loops throughout the bank.
+
+The previous ROM has no attack at the velocities used
+for the 24 independent strikes on drum pad 2 of programs
+07, 32, 60 and 71. The new ROM plays all 24 and 23 pass.
+All 24 stay within 0.105 dB of note RMS and 0.076 dB in
+the tested band, rounded up.
+Program 71 at velocity 25 exceeds the tail limit by
+0.086 dB in the 200–250 ms window. The left channel
+measures −76.87 dBFS on hardware in that window. The
+capture has zero XRuns and dropped MIDI events.
 
 #### Sound 499 and full-bank placement of sound 392
 
