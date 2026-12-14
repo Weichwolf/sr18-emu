@@ -18921,4 +18921,7 @@ receives 60 of 61 messages and records 29 client XRuns, 449 missing
 PCM periods and a 1.790 ms render p99. The dense capture starts 432 periods
 ahead, receives 2,401 of 2,413 messages and records 35 client XRuns,
 1,781 missing PCM periods and a 2.099 ms render p99. Both runs report
-zero input-queue drops and zero UART drops.
+zero input-queue drops and zero UART drops. Against the uninterrupted
+reference, the two-kit capture differs in 836 of 7,571 periods and the
+dense capture differs in 5,225 of 7,565 periods. The live stereo and timing
+gates remain open.
