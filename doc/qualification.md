@@ -16365,6 +16365,12 @@ The higher-rate fixture also passes all 18, with a
 maximum tail error of 0.528 dB. It retains slightly
 closer note levels in this comparison.
 
+The independent 36-strike stock test now passes on all
+five programs. All twelve lower-layer tail misses from
+`7955ba2f` pass with the extended lower source. The other
+24 strikes retain their passes, including all eight for
+sound 296 on program 05.
+
 #### Stereo source for indices 203 and 204
 
 After the factory rate comparison flags `S203V080`,
