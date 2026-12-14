@@ -3,6 +3,7 @@
 
 #include "vi/boot.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -55,6 +56,10 @@ struct LiveFilter {
     }
   }
 
+  [[nodiscard]] std::size_t input_for_output(std::size_t frames) const noexcept {
+    return ((phase + ((frames - 1) * advance)) / phases) + 1;
+  }
+
   std::size_t convert(std::span<const float> input, std::span<float> output) noexcept {
     std::size_t count{};
     for (std::size_t i = 0; i < input.size(); i += pcm_channels) {
@@ -103,6 +108,7 @@ struct PcmStream::Impl {
   std::array<float, input_frames * pcm_channels> native{};
   std::array<float, output_frames * pcm_channels> converted{};
   std::size_t used{};
+  std::size_t flush_at{native.size()};
   std::optional<float> first_slot;
   std::optional<std::uint64_t> previous_cycle;
   std::string_view error;
@@ -131,7 +137,7 @@ void PcmStream::Impl::put(SportWord word) noexcept {
   native[used++] = sample;
   first_slot.reset();
   received_frame = true;
-  if (used == native.size()) { static_cast<void>(process()); }
+  if (used >= flush_at) { static_cast<void>(process()); }
 }
 
 bool PcmStream::Impl::convert(std::span<const float> input, bool final) noexcept {
@@ -165,6 +171,7 @@ bool PcmStream::Impl::convert(std::span<const float> input, bool final) noexcept
 }
 
 bool PcmStream::Impl::process() noexcept {
+  flush_at = native.size();
   if (!error.empty()) { return false; }
   if (live) {
     if (used == 0) { return true; }
@@ -223,6 +230,18 @@ SportOutput PcmStream::input() noexcept {
   return {.owner = impl_.get(), .emit = [](void *owner, SportWord word) noexcept {
             static_cast<Impl *>(owner)->put(word);
           }};
+}
+
+void PcmStream::process_after_frames(std::size_t frames) noexcept {
+  auto &stream = *impl_;
+  if (!stream.live) { return; }
+  if (frames == 0 || frames > output_frames) {
+    stream.flush_at = stream.native.size();
+    return;
+  }
+  const auto samples = stream.live->input_for_output(frames) * pcm_channels;
+  stream.flush_at = std::min(samples, stream.native.size());
+  if (stream.used >= stream.flush_at) { static_cast<void>(stream.process()); }
 }
 
 bool PcmStream::process() noexcept {

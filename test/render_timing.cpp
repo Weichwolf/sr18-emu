@@ -2,6 +2,7 @@
 #include "host/linux/jack/render_timing.hpp"
 
 #include "host/linux/jack/midi_clock.hpp"
+#include "host/linux/jack/midi_period.hpp"
 #include "host/linux/jack/period_clock.hpp"
 
 #include <array>
@@ -37,14 +38,51 @@ bool check_midi_clock() {
   const auto first = packets.schedule(timestamp, note, MidiTiming::packets);
   const auto second = packets.schedule(timestamp, program, MidiTiming::packets);
   const auto system = packets.schedule(timestamp, sysex, MidiTiming::packets);
+  const auto wire_free = packets.wire_free_cycle();
   const auto later = timestamp + (10 * wire);
   return standard.first == timestamp && standard.spacing == wire && first.first == timestamp &&
          first.spacing == packet && second.first == timestamp + note.size() * wire &&
          second.spacing == packet && system.first == second.first + program.size() * wire &&
-         system.spacing == wire &&
+         system.spacing == wire && wire_free == system.first + sysex.size() * wire &&
          packets.schedule(later, note, MidiTiming::packets).first == later &&
          packets.schedule(later, truncated, MidiTiming::packets).spacing == wire &&
          packets.schedule(later, interleaved, MidiTiming::packets).spacing == wire;
+}
+
+bool check_midi_period() {
+  using sr18::host::jack::MidiPeriod;
+  using Event = MidiPeriod<16>::Event;
+  constexpr auto note = std::to_array<std::uint8_t>({0x99, 36, 100});
+  constexpr auto program = std::to_array<std::uint8_t>({0xc9, 10});
+  constexpr auto sysex = std::to_array<std::uint8_t>({0xf0, 0x7d, 0x11, 0x22, 0xf7});
+  constexpr auto other_sysex = std::to_array<std::uint8_t>({0xf0, 0x7d, 0x11, 0x23, 0xf7});
+  MidiPeriod<16> period;
+  period.begin(false);
+  period.accepted(4, program);
+  period.accepted(8, note);
+  if (period.classify(8, note) != Event::fresh) { return false; }
+  period.accepted(8, note);
+  period.accepted(8, sysex);
+
+  period.begin(true);
+  if (period.classify(4, program) != Event::repeated ||
+      period.classify(8, sysex) != Event::repeated || period.classify(8, note) != Event::repeated ||
+      period.classify(8, note) != Event::repeated || period.classify(9, note) != Event::fresh ||
+      period.classify(8, other_sysex) != Event::fresh) {
+    return false;
+  }
+  period.accepted(9, note);
+  if (period.classify(9, note) != Event::fresh) { return false; }
+  period.accepted(8, other_sysex);
+
+  period.begin(true);
+  if (period.classify(9, note) != Event::repeated ||
+      period.classify(8, other_sysex) != Event::unknown ||
+      period.classify(8, sysex) != Event::repeated) {
+    return false;
+  }
+  period.begin(false);
+  return period.classify(9, note) == Event::fresh;
 }
 
 bool check_period_clock() {
@@ -54,11 +92,14 @@ bool check_period_clock() {
   constexpr auto timeout = std::chrono::milliseconds(1);
   // Timeouts and skipped periods must not synthesize output requests.
   clock.wait(0, timeout);
-  if (clock.frames() != 0) { return false; }
-  clock.publish(boundary - frames);
-  clock.publish(boundary);
+  if (clock.frames() != 0 || clock.wire_reserved_through(0)) { return false; }
+  clock.publish(boundary - frames, boundary - frames);
+  clock.publish(boundary, boundary);
   clock.wait(boundary - frames, timeout);
-  if (clock.frames() != boundary) { return false; }
+  if (clock.frames() != boundary || !clock.wire_reserved_through(boundary - 1) ||
+      clock.wire_reserved_through(boundary)) {
+    return false;
+  }
 
   // Model MIDI payload publication. The writer cannot reuse its slot
   // until the renderer has consumed the preceding period.
@@ -69,17 +110,39 @@ bool check_period_clock() {
     for (std::uint64_t i = 0; i < count; ++i) {
       while (consumed.load(std::memory_order_acquire) != i) { std::this_thread::yield(); }
       payload = i + 1;
-      clock.publish(boundary + ((i + 1) * frames));
+      clock.publish(boundary + ((i + 1) * frames), boundary + i + 1);
     }
   });
   bool valid = true;
   for (std::uint64_t i = 0; i < count; ++i) {
     const auto previous = boundary + (i * frames);
     while (clock.frames() == previous) { clock.wait(previous, timeout); }
-    valid = valid && clock.frames() == previous + frames && payload == i + 1;
+    valid = valid && clock.frames() == previous + frames && payload == i + 1 &&
+            clock.wire_reserved_through(boundary + i) &&
+            !clock.wire_reserved_through(boundary + i + 1);
     consumed.store(i + 1, std::memory_order_release);
   }
   return valid;
+}
+
+bool check_playback_clock() {
+  using sr18::host::jack::PlaybackClock;
+  constexpr auto frames = 64U;
+  constexpr auto last_period = std::uint32_t{0} - frames;
+  constexpr std::array stamps{last_period, 0U, 0U, 0U, frames, 3 * frames, frames, 2 * frames};
+  constexpr std::array starts{
+      0U, frames, frames, frames, 2 * frames, 4 * frames, 5 * frames, 6 * frames};
+  constexpr std::array discontinuities{false, false, true, true, false, true, true, false};
+  PlaybackClock clock;
+  for (std::size_t i = 0; i < stamps.size(); ++i) {
+    const auto period = clock.observe(stamps[i], frames);
+    const bool repeated = i != 0 && stamps[i] == stamps[i - 1];
+    if (period.start != starts[i] || period.first != (i == 0) ||
+        period.discontinuity != discontinuities[i] || period.repeated != repeated) {
+      return false;
+    }
+  }
+  return true;
 }
 
 bool check_render_timing() {
@@ -119,11 +182,11 @@ bool check_render_timing() {
 }
 
 int main() {
-  if (!check_midi_clock()) {
+  if (!check_midi_clock() || !check_midi_period()) {
     std::cerr << "Unexpected JACK MIDI byte schedule\n";
     return EXIT_FAILURE;
   }
-  if (!check_period_clock()) {
+  if (!check_period_clock() || !check_playback_clock()) {
     std::cerr << "Unexpected JACK period publication\n";
     return EXIT_FAILURE;
   }

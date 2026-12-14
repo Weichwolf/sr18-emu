@@ -27,6 +27,7 @@ inline std::expected<Application, std::string> prepare_session(std::span<const s
   training.flash_image = live.flash_image;
   training.native_preparation = live.native_preparation;
   training.midi_input = rehearsal;
+  training.profile_transfers = true;
   auto session = Application::create(loader, training);
   if (!session) { return session; }
   const auto stop = session->run_until(rehearsal.back().cycle + tail_cycles);

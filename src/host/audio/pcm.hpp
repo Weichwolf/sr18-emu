@@ -33,6 +33,9 @@ public:
   ~PcmStream();
 
   [[nodiscard]] SportOutput input() noexcept;
+  // Flush a live batch as soon as the requested output is ready, within the
+  // normal buffer limit. An explicit process call ends the request.
+  void process_after_frames(std::size_t frames) noexcept;
   // Deliver available PCM without ending the stream.
   bool process() noexcept;
   // Drain the converter at the end of a finite render.

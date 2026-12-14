@@ -65,7 +65,7 @@ struct NativePreparation {
       void *owner, const blackfin::CodeImage &image, const blackfin::CompileOptions &options);
 
   void *owner{};
-  // Called for a single firmware block during on-demand preparation.
+  // Called for a firmware block or a region of linked blocks.
   Prepare prepare{};
 };
 
@@ -83,6 +83,7 @@ struct BootOptions {
   std::span<const PanelContact> panel_input;
   SportOutput sport_output;
   NativePreparation native_preparation;
+  bool profile_transfers{};
 };
 
 class Application {
@@ -97,6 +98,8 @@ public:
 
   // Populate a free slot without installing the image or advancing the board.
   [[nodiscard]] bool preload(std::uint32_t pc, NativePreparation load);
+  // Link frequently traversed blocks found by the previous rehearsal.
+  [[nodiscard]] std::size_t prepare_native_regions();
   // Index decoded continuation PCs before starting a live render.
   void index_prepared_entries();
   [[nodiscard]] std::uint64_t dropped_midi_bytes() const noexcept;

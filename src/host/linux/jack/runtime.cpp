@@ -4,7 +4,9 @@
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
 #include "host/linux/jack/midi_clock.hpp"
+#include "host/linux/jack/midi_period.hpp"
 #include "host/linux/jack/period_clock.hpp"
+#include "host/linux/jack/playback_timing.hpp"
 #include "host/linux/jack/preparation.hpp"
 #include "host/linux/jack/render_timing.hpp"
 #include "vi/boot.hpp"
@@ -249,19 +251,18 @@ struct AudioBlock {
 
 struct Runtime {
   explicit Runtime(jack_nframes_t frames)
-      : period_frames(frames),
-        period_time(double(frames) / audio::pcm_rate),
-        block{.frame = frames} {}
+      : period_time(double(frames) / audio::pcm_rate),
+        block{.frame = frames},
+        period_frames(frames) {}
 
   int process(jack_nframes_t frames) noexcept;
-  void receive_midi(jack_nframes_t frames) noexcept;
+  void receive_midi(PlaybackClock::Period period) noexcept;
   bool receive_audio(std::span<const float> pcm) noexcept;
   std::expected<void, std::string> render(Application &application,
                                           audio::PcmStream &pcm,
                                           std::uint64_t backlog,
                                           RenderPriority &priority);
 
-  const jack_nframes_t period_frames;
   const std::chrono::duration<double> period_time;
   jack_client_t *client{};
   jack_port_t *midi_in{};
@@ -271,17 +272,11 @@ struct Runtime {
   Ring<AudioBlock> audio{audio_capacity};
   PeriodClock periods;
   std::atomic<std::uint64_t> xruns;
-  std::atomic<bool> clock_changed;
-  std::atomic<bool> shutdown;
-#ifdef SR18_HAS_RTKIT
-  std::atomic<int> callback_tid;
-#endif
-  std::atomic<bool> playing;
   // Process callback state, read by the caller after deactivating the client.
-  std::optional<jack_nframes_t> previous_frame;
-  std::uint64_t period_start{};
+  PlaybackClock playback_clock;
+  AudioBlock ready;
   MidiClock midi_clock;
-  MidiTiming midi_timing{};
+  MidiPeriod<2 * midi_capacity> midi_period;
   RunStats stats;
   // Emulator state, only accessed by the rendering thread.
   std::uint64_t rendered_frames{};
@@ -289,18 +284,41 @@ struct Runtime {
   AudioBlock block;
   std::size_t block_used{};
   std::vector<MidiByte> pending;
+  const jack_nframes_t period_frames;
+#ifdef SR18_HAS_RTKIT
+  std::atomic<int> callback_tid;
+#endif
+  std::atomic<bool> clock_changed;
+  std::atomic<bool> shutdown;
+  std::atomic<bool> playing;
+  bool delivered{};
+  MidiTiming midi_timing{};
   bool pcm_ready{};
   bool collecting{};
 };
 
-void Runtime::receive_midi(jack_nframes_t frames) noexcept {
-  auto *const input = jack_port_get_buffer(midi_in, frames);
+void Runtime::receive_midi(PlaybackClock::Period period) noexcept {
+  midi_period.begin(period.repeated);
+  // A fresh packet from a repeated callback can only enter a later period.
+  const auto period_start = period.start + (period.repeated ? period_frames : 0);
+  auto *const input = jack_port_get_buffer(midi_in, period_frames);
   stats.dropped_midi_events += jack_midi_get_lost_event_count(input);
   const auto events = jack_midi_get_event_count(input);
   for (std::uint32_t index = 0; index < events; ++index) {
     jack_midi_event_t event{};
-    if (jack_midi_event_get(&event, input, index) != 0 || event.time >= frames || event.size == 0 ||
-        event.size > midi.space()) {
+    if (jack_midi_event_get(&event, input, index) != 0 || event.time >= period_frames ||
+        event.size == 0) {
+      ++stats.dropped_midi_events;
+      continue;
+    }
+    const auto message = std::span(event.buffer, event.size);
+    using Event = decltype(midi_period)::Event;
+    const auto admission = midi_period.classify(event.time, message);
+    if (admission == Event::repeated) {
+      ++stats.repeated_midi_events;
+      continue;
+    }
+    if (admission == Event::unknown || event.size > midi.space()) {
       ++stats.dropped_midi_events;
       continue;
     }
@@ -308,13 +326,13 @@ void Runtime::receive_midi(jack_nframes_t frames) noexcept {
     // JACK supplies the assembled message. Start within one sample of its timestamp so
     // a guest instruction that crossed the previous deadline cannot overtake the byte.
     const auto first_byte = boot_cycles + guest_cycles(period_start + event.time + 1);
-    const auto message = std::span(event.buffer, event.size);
     const auto schedule = midi_clock.schedule(first_byte, message, midi_timing);
     auto cycle = schedule.first;
     for (const auto value : message) {
       midi.push({.cycle = cycle, .value = value});
       cycle += schedule.spacing;
     }
+    midi_period.accepted(event.time, message);
   }
 }
 
@@ -329,37 +347,37 @@ int Runtime::process(jack_nframes_t frames) noexcept {
   }
   if (!playing.load(std::memory_order_acquire)) { return 0; }
   const auto frame = jack_last_frame_time(client);
-  if (previous_frame) {
-    const jack_nframes_t delta = frame - *previous_frame;
-    if (delta != frames) { ++stats.frame_discontinuities; }
-    // JACK can adjust its frame timestamp after an xrun. Keep the guest on
-    // whole periods and retain forward skips when they align with the block size.
-    constexpr auto half_range = jack_nframes_t{1} << 31;
-    const bool aligned = delta >= frames && delta < half_range && delta % frames == 0;
-    period_start += aligned ? delta : frames;
-  } else {
-    stats.first_frame = frame;
-  }
-  previous_frame = frame;
+  const auto period = playback_clock.observe(frame, frames);
+  if (period.first) { stats.first_frame = frame; }
   ++stats.periods;
-  receive_midi(frames);
+  if (period.discontinuity) { ++stats.frame_discontinuities; }
+  receive_midi(period);
 
-  AudioBlock ready;
+  const auto write_audio = [&] {
+    for (std::size_t sample = 0; sample < frames; ++sample) {
+      left[sample] = ready.pcm[2 * sample];
+      right[sample] = ready.pcm[(2 * sample) + 1];
+    }
+  };
+  if (period.repeated) {
+    // Keep the output and render cursors fixed for a repeated period.
+    if (delivered) { write_audio(); }
+    periods.publish(period.start + frames, midi_clock.wire_free_cycle());
+    return 0;
+  }
+  delivered = false;
   while (audio.available() != 0) {
     audio.peek(ready);
-    if (ready.frame > period_start) { break; }
+    if (ready.frame > period.start) { break; }
     audio.pop();
-    if (ready.frame == period_start) {
-      for (std::size_t sample = 0; sample < frames; ++sample) {
-        left[sample] = ready.pcm[2 * sample];
-        right[sample] = ready.pcm[(2 * sample) + 1];
-      }
-      periods.publish(period_start + frames);
-      return 0;
+    if (ready.frame == period.start) {
+      write_audio();
+      delivered = true;
+      break;
     }
   }
-  if (period_start >= period_frames) { ++stats.missing_audio_periods; }
-  periods.publish(period_start + frames);
+  if (!delivered && period.start >= period_frames) { ++stats.missing_audio_periods; }
+  periods.publish(period.start + frames, midi_clock.wire_free_cycle());
   return 0;
 }
 
@@ -367,8 +385,10 @@ bool Runtime::receive_audio(std::span<const float> pcm) noexcept {
   pcm_ready = true;
   if (!collecting) {
     // Carry one frame through activation to cover the fractional SPORT/PCM boundary.
-    std::ranges::copy(pcm.last(audio::pcm_channels), block.pcm.begin());
-    block_used = audio::pcm_channels;
+    const auto offset = playback_prefill_frames(period_frames) * audio::pcm_channels;
+    std::ranges::copy(pcm.last(audio::pcm_channels),
+                      block.pcm.begin() + static_cast<std::ptrdiff_t>(offset));
+    block_used = offset + audio::pcm_channels;
     return true;
   }
   auto output = std::span(block.pcm).first(period_frames * audio::pcm_channels);
@@ -407,6 +427,7 @@ std::expected<void, std::string> Runtime::render(Application &application,
   if (!application.queue_midi(pending)) {
     return std::unexpected("Live MIDI arrived after its guest cycle");
   }
+  pcm.process_after_frames(period_frames - (block_used / audio::pcm_channels));
   auto stop = application.run_until(deadline, CodePreparation::prepared_only);
   if (stop.stop == BootStop::preparation_required) {
     ++stats.preparation_periods;
@@ -526,9 +547,6 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   constexpr auto tail_cycles = core_rate / 10;
   auto application = prepare_session(loader, options, rehearsal, tail_cycles);
   if (!application) { return std::unexpected(application.error()); }
-  if (!rehearsal.empty()) {
-    std::cerr << std::format("Prepared {} MIDI bytes before live boot\n", rehearsal.size());
-  }
   const auto boot = application->run_until(boot_cycles);
   if (boot.stop != BootStop::requested_cycle) {
     return std::unexpected(std::format("Live boot stopped at 0x{:08x} ({})", boot.pc, boot.detail));
@@ -539,6 +557,13 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
     const auto loaded = cache->preload(*application);
     std::cerr << std::format("Preloaded {} additional native blocks before JACK activation\n",
                              loaded);
+  }
+  const auto regions = application->prepare_native_regions();
+  if (!rehearsal.empty()) {
+    std::cerr << std::format(
+        "Prepared {} MIDI bytes and {} linked native regions before JACK activation\n",
+        rehearsal.size(),
+        regions);
   }
   application->index_prepared_entries();
   state.collecting = true;
@@ -559,6 +584,14 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
       const auto pending = (published - state.rendered_frames) / period_frames;
       priority.allow_blocking();
       status = state.render(*application, *pcm, pending - 1, priority);
+    } else if (state.rendered_frames == published &&
+               state.periods.wire_reserved_through(boot_cycles +
+                                                   guest_cycles(published + period_frames + 1))) {
+      // Queued bytes already own the wire through the next period and its
+      // instruction-crossing margin. A later callback cannot insert an earlier byte.
+      ++state.stats.ahead_periods;
+      priority.allow_blocking();
+      status = state.render(*application, *pcm, 0, priority);
     } else {
       state.periods.wait(published, wait_limit);
     }

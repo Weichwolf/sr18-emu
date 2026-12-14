@@ -55,6 +55,26 @@ class JackOffsetsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "note pairs"):
             self.score()
 
+    def test_repeated_period_rejects_only_the_ambiguous_onset(self):
+        from jack_offsets import PERIOD
+
+        block = (self.notes[5] + 210) // PERIOD
+        self.audio["start"][block] = self.audio["start"][block - 1]
+        result = self.score()
+        self.assertFalse(result["offset_probe_passed"])
+        self.assertEqual(result["detected"], 63)
+        self.assertIsNone(result["latency_frames"][5])
+        self.assertIsNone(result["p99_ms"])
+
+    def test_short_capture_is_diagnostic_even_when_all_onsets_arrive(self):
+        from jack_offsets import PERIODS, analyze
+
+        self.score()
+        result = analyze(self.audio[:-1], self.events, self.log)
+        self.assertFalse(result["offset_probe_passed"])
+        self.assertEqual(result["captured_periods"], PERIODS - 1)
+        self.assertEqual(result["detected"], 64)
+
     def test_bad_phase_and_missing_counters(self):
         self.events[4] = (self.events[4][0], 2, 153)
         with self.assertRaisesRegex(ValueError, "offset"):

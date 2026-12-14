@@ -7264,10 +7264,12 @@ the absolute frame, offset in the period and first MIDI byte.
 The Python check requires the scheduled events and callback clocks
 to agree across 32-bit wrap. Measure the first sample reaching
 −80 dBFS on either channel in the first 100 ms, requiring 220 quiet
-frames before Note On. Missing and already-active strikes leave
-p99 undefined. A complete run also needs zero XRuns, missing
-periods, dropped events and on-demand preparations. Measure graph
-latency separately from physical converter latency.
+frames before Note On. An interrupted capture still reports onsets
+from windows with contiguous, unrepeated audio. Missing, ambiguous
+and already-active strikes leave p99 undefined. A complete run needs
+all 23,000 periods and zero XRuns, missing periods, dropped events
+and on-demand preparations. Measure graph latency separately from
+physical converter latency.
 
 The reference executable reboots the original firmware and submits
 the recorded messages at the emulated UART byte times. Use the
@@ -17602,7 +17604,7 @@ the original program settings and all 8,100 existing selection rows.
 | Drum and percussion selection | 583 playable indices. 74,041 nonempty index and velocity combinations checked in the ROM. |
 | Bass selection | 50 playable indices over MIDI notes 36–71. 228,600 nonempty index, note and velocity combinations checked in the ROM. |
 | MIDI factory program selection | 100 of 100 confirmed by observing the firmware's selected drum and bass programs and the corresponding voice starts at velocities 1 and 127. |
-| MIDI sound selection | All 633 playable indices started the intended firmware voice at velocities 1, 80 and 127. 1,899 scheduled attacks were checked. |
+| MIDI sound selection | All 633 playable indices started the intended firmware voice at every velocity from 1 to 127. 80,391 scheduled attacks were checked. |
 | Stereo WAV replay | DarkKit2 (013) and Rock14 (067) produced distinct 44.1 kHz stereo channels with zero clipped samples. |
 | JACK stereo playback | Open. An isolated run at 44.1 kHz and 512 frames received all 62 MIDI events with zero XRuns and zero dropped UART bytes. The renderer missed 905 audio periods. A repeat received all 62 MIDI events with two client XRuns and 902 missing audio periods. |
 
@@ -17669,3 +17671,1345 @@ and all 61 MIDI events arrived. The run recorded 78 client XRuns, eight
 frame discontinuities and 7,024 missing audio periods. This measurement
 also used different host CPU affinity from the baseline. The live
 playback and reserve targets remain open.
+
+### DMA synchronization through mapped RAM
+
+The branch adds a Blackfin RAM observer that synchronizes due DMA bytes
+before overlapping guest loads and stores. On the board, linear SDRAM
+and L1 data SRAM transfers can run up to their completion deadline. An
+instruction fetch into a pending SDRAM destination restores per-beat
+execution for the transfer. The board test verifies visibility after
+each of two writes to the source between beats, and exercises the return
+to per-beat execution before code fetch.
+
+Both directions preserve the reference timestamped SPORT stream and stop
+at the same guest cycle and PC. In an A/B/B/A sequence with warm native
+caches and other profiling work on separate physical cores, the `main`
+binary used 15.10–15.55 s of thread CPU time. The bidirectional build used
+13.64–13.70 s. Retired host instructions decreased from 140.58 to 117.87
+billion and host cycles from 56.03–57.66 to 50.48–50.72 billion. An earlier
+pair of runs shared the CPU core with a linter and was discarded.
+
+At 44.1 kHz and 64 frames, both JACK runs used the same CPU placement and
+the same 3,562-entry warm-up set. Render p99 fell from 2.277 to 1.872 ms.
+The control reported 68 client XRuns and 7,248 missing audio periods, and
+the trial reported 65 client XRuns and 6,946 missing audio periods. The
+sender transmitted all 61 MIDI events in each run. The control received
+61 and the trial received 60. Both live qualification and the 0.73 ms
+reserve target remain open.
+
+### Native transfer profile
+
+Count resolved block transitions after the two-second firmware boot in the
+same two-kit replay. The 64 most frequent ordered pairs account for 116.37
+million of 139.38 million transitions. Several of the hottest pairs cross
+between SDRAM and L1 instruction RAM. The most frequent pair returns from
+an integer shift routine and accounts for 6.43 million transitions.
+
+A private native compiler trial joins five groups of discontiguous spans
+in separate generated host functions. Its output and guest stop match the
+reference. The trial uses 24.97 s of thread CPU time, including compilation
+of the joined functions, and retires 170.53 billion host instructions. A
+single three-span group still uses 15.46 s, including 0.46 s to compile that
+group. Its instrumented control without a joined group uses 15.26 s.
+
+A separate trial allows forward conditionals inside guarded instruction
+runs and retires the prefix when a branch transfers control. Recompiling
+96 frequently executed blocks keeps the SPORT stream byte-identical. In
+warm A/B/B/A runs, the trial uses 14.11–14.23 s of thread CPU time compared
+with 13.93–14.16 s for the controls. Host instructions rise from 117.87 to
+118.39 billion. An instruction-watch shortcut reduces host instructions to
+116.45 billion, with overlapping CPU timings of 13.72–14.28 s for the trial
+and 14.06–14.20 s for its controls. The render branch retains the current
+compiler and block lookup.
+
+A follow-up 64-frame JACK run pinned the server processing thread and
+the renderer to separate physical cores. All 61 MIDI messages reached
+the emulator. It still recorded 96 client XRuns and 6,727 missing audio
+periods, with a 2.211 ms render p99. The server affinity was restored after
+the run. This placement does not qualify live playback.
+
+### Native RAM page lookup
+
+The SR-18 build selects an eligible Blackfin RAM window with a lookup
+indexed by the high 16 bits of the guest address. The native path still
+checks permissions, alignment, the access width and pending DMA ranges.
+The scalar bus handles ambiguous pages. Blackfin's default compilation
+mode keeps the linear lookup.
+
+The complete two-kit replay loads 3,562 native artifacts and produces the
+reference timestamped SPORT stream. With the page lookup enabled for
+96 hot blocks, two runs used 13.25–13.46 s of thread CPU time, compared with
+14.01–14.44 s for the DMA-optimized controls. Enabling it for all blocks
+used 13.10–13.17 s in two prototype runs and 13.12 s in the integrated
+build. The integrated build retired 20.67 billion host branches against
+21.99 billion in the controls and stopped at the same guest cycle and PC.
+
+The integrated build was exercised again with all 100 factory Program
+Changes and 1,899 voice starts across all 633 instruments at velocities
+1, 80 and 127. The same ROM rebuild verified 74,041 drum and percussion
+selections, 228,600 bass selections and all 71 authored loops. The preview
+uses the verified firmware and ROM hashes above.
+
+At 44.1 kHz and 64 frames, the integrated build received all 61 MIDI events.
+It reported 265 client XRuns, 5,094 missing audio periods, and a 2.070 ms
+render p99. The backlog peaked at 19 periods. The offline SPORT cadence
+and boot resampler phase predict at least one surplus frame per 64-frame
+deadline throughout the 11-second replay, including the activation carry.
+
+An instrumented repeat timestamps each completed stereo block and the JACK
+callback where it is due. Of 4,962 missing audio periods, 4,960 finished after
+their callback had started and two did not finish during the recording. The
+audio queue never filled. Median publication slack was −310 µs. The nominal
+period is 1,451 µs, while the measured callback intervals had a median of
+1,040 µs and a first percentile of 953 µs. All 61 MIDI events arrived. The
+run had 432 client XRuns and the live qualification remains open.
+
+### DMA comparison and native compiler trials
+
+The Blofeld board owns the DSP DMA channels, uses tables for address layouts,
+and updates request routes when programmed. It services requests with direct
+RAM access and advances the channel only after both operands succeed. The
+DSP56300 core tests the visibility of externally initialized memory. CPU12
+checks the time budget once per native block or group of loop turns, then
+uses an exact tail at the deadline. The SR-18 board owns its DMA scheduling
+and batches eligible RAM transfers up to the next observable deadline. Its
+mapped memory callbacks synchronize intermediate reads and writes. Reaching
+executable DMA destinations restores per-beat service. The SR-18 MDMA deadline
+follows its system clock. A regression test checks that a batched prefix stays
+within its deadline, the final beat sees an intervening CPU write to the
+source, and the completion interrupt arrives with that final beat.
+
+A trial reused the cached MDMA deadline after register writes that did not
+change the DMA schedule. It used 13.72–13.85 s of thread CPU time compared
+with 13.16–13.22 s for its paired controls. The board keeps the existing
+deadline calculation.
+
+Two user-space cycle profiles of the current build reproduce the reference
+SPORT stream and collect 11,554 and 11,344 samples. The MDMA implementation
+and its board callbacks account for 3.53% and 3.44% of sampled cycles. These
+figures cover the named functions and callbacks. Generated RAM guards and
+time spent returning from native blocks are attributed to their own symbols.
+The Blackfin run loop and the board's native lookup callback together
+account for 23.90% and 23.38%.
+
+Direct native block chaining increased thread CPU time. Guarded arithmetic
+regions and regions with direct RAM access improved CPU time by about 1–2%
+when applied to 96 hot entries. Deferring cycle-counter writes regressed CPU
+time. Keeping the PC in generated code until runtime callbacks and exits used
+13.23–13.25 s with all 3,562 artifacts rebuilt. Its warm A/B/B/A controls used
+13.13–13.47 s. Each trial reproduced the timestamped SPORT stream and reached
+the reference guest cycle and PC. The branch keeps the existing native code
+generation. The most recent integrated 64-frame result is above.
+
+### Parallel Blackfin MAC lanes
+
+Compare two vector lowerings and a scalar change in the same complete
+two-kit replay with 3,562 warm AOT artifacts. Disassembly confirms packed
+host multiplication in the first vector lowering. The second also packs
+40-bit accumulator updates and saturation when neither lane writes back
+to a data register.
+
+| Lowering | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, four runs | 12.98–13.81 | 117.003 |
+| 32-bit scalar products, two runs | 13.26–13.70 | 115.547 |
+| Packed products, four runs | 13.03–13.22 | 115.755 |
+| Packed products and accumulators, two runs | 12.94–12.99 | 116.365 |
+
+Every run reaches the same guest cycle and PC and reproduces the reference
+timestamped SPORT stream. An additional differential check compares 124,416
+input states for dual MAC operations, including signed, unsigned and mixed
+operands. The scalar and packed product trials match the reference register
+state and retired cycles in every case.
+
+Thread CPU timings overlap. Keep the narrower scalar products and omit the
+40-bit saturation check for an assigned halfword product, whose scaled
+result fits in 33 bits. The change reduces retired host instructions by
+1.24% in the replay. Add and subtract still saturate against the 40-bit
+accumulator limits.
+
+The integrated build reproduces the reference SPORT stream with all 3,562
+artifacts rebuilt and loaded. It uses 13.061 s of thread CPU time and
+115.547 billion host instructions. In one JACK run at 44.1 kHz and 64
+frames, the renderer ran with `SCHED_RR` priority 1 and the callback with
+priority 20. All 61 MIDI events arrived, with zero dropped UART bytes.
+The run recorded 207 client XRuns, 5,288 missing audio periods, and a
+1.950 ms render p99. Live qualification remains open.
+
+### Exhaustive velocity replay for the v0.1 preview
+
+Run the original firmware with the preview ROM and observe its voice start
+routine. First verify every velocity for a five-sound pilot. Then use four
+independent boots to cover all 583 drum and percussion indices and all 50
+bass indices. Write each sound to the selected pad and replay Note On and
+Note Off over the emulated MIDI UART with four milliseconds between
+attacks. Match the firmware's descriptor and velocity to the scheduled
+time window. The four runs verify 20,193, 20,066, 20,066 and 20,066 attacks
+respectively, covering all 80,391 distinct sound and velocity pairs.
+
+The preview package records the firmware and ROM hashes and the checksums
+of the MIDI streams, expected voice windows and observed voice logs. This
+replay qualifies MIDI response across the preview bank. The hardware audio
+comparison and 64-frame JACK playback have their own acceptance results.
+
+### Native block transfers and mapped stack frames
+
+In a 1,997 Hz user-cycle profile of the warm two-kit replay, `Core` block
+dispatch accounts for 13.6% of sampled cycles. The SR-18 lookup callback
+accounts for another 8.3%. The most frequent edges enter arithmetic
+routines, scan voice state, or move between stages of voice processing.
+
+Each trial matches the full timestamped SPORT stream and ends at the same
+guest cycle and PC. Thread CPU time is grouped with the controls for each
+trial. All runs load 3,562 artifacts without new compilation.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Recent-entry cache keyed by board epoch | 13.92–14.17 | 14.21–14.36 | 115.786 |
+| Packed address and variant key in Blackfin's primary block lookup | 14.08–14.39 | 14.04–14.16 | 116.181 |
+| Shared scalar register-read fallback, 256 hot objects | 13.98–14.41 | 13.68–13.95 | 115.352 |
+| Full-page flag in indexed RAM accesses | 13.21–13.48 | 14.98–15.64 | 119.738 |
+| Single mapped span for the two words in `LINK` and `UNLINK` | 13.21–13.48 | 13.04–13.28 | 114.503 |
+
+The unchanged control retires 115.547 billion host instructions. The
+scalar register-read trial shrinks the selected artifacts by 2.7%. A
+second trial also outlines guarded register reads and retires 116.075
+billion instructions while other compilation jobs are active. The branch
+uses the shared stack mapping check for `LINK` and `UNLINK`. It retains
+word order for mapped accesses and the scalar path for partial faults,
+device accesses and observed writes. The change reduces the replay's
+retired instruction count by 0.90%.
+
+At 44.1 kHz and 64 frames, a separate instrumented run of the control records
+wall and thread CPU time for 7,705 renders. The wall and CPU p99 are
+1.909 ms and 1.911 ms, respectively. CPU p99 is 1.787 ms in the DarkKit2
+section and 2.048 ms in the Rock14 section. The CPU alone spends more than
+the nominal 1.451 ms period in 928 renders. This run receives all 61 MIDI
+events and records 313 client XRuns and 4,775 missing audio periods.
+CPU p99 is 1.915 ms for renders within 30 ms of a scheduled MIDI event
+and 1.909 ms for the other renders.
+
+A separately linked control and the integrated stack build use 13.066 s
+and 12.710 s of thread CPU time in the warm replay, respectively. Both
+produce the reference SPORT stream and load 3,562 cached artifacts.
+In the following consecutive JACK runs, both clients receive all 61 MIDI
+events at 44.1 kHz and 64 frames. Render and callback run with `SCHED_RR`
+priorities 1 and 20.
+
+| Build | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: |
+| Control | 2.020 | 533 | 4,425 |
+| Mapped stack frames | 1.897 | 386 | 4,471 |
+
+An earlier integrated run received 60 of 61 sent events during 362 client
+XRuns. The paired runs still miss audio periods and exceed the reserve
+target of about 0.73 ms. Live qualification remains open.
+
+### Native instruction profiling and retirement trials
+
+Map sampled host instruction addresses to the entry points and symbol
+sizes of their AOT objects. Over the two-kit replay after the first two
+host seconds, generated code accounts for 62.6% of sampled user cycles.
+The 32 most sampled objects account for 42.5% of all samples. Within the
+generated code, memory instructions and comparisons account for 23.4%
+and 14.5% of all samples, respectively. Several of the most sampled sites
+compare an effective address with the selected RAM window's bounds.
+
+The first four trials rebuild 256 hot AOT objects each. All reproduce the
+timestamped SPORT stream and reach the reference guest cycle and PC.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Publish relative cycle progress at callbacks and native exits | 12.77–13.00 | 12.52–12.68 | 115.308 |
+| Linear pointer updates when the circular length is zero | 12.77–13.00 | 12.64–12.80 | 114.550 |
+| Cache ASTAT in native code | 12.66–13.17 | 12.79–12.92 | 114.418 |
+| Cache ASTAT and R0–R7 in native code | 12.66–13.17 | 14.10–14.11 | 125.526 |
+
+The controls retire 114.504 billion host instructions. Flushing and
+reloading the full data register set around observable operations increases
+both CPU time and retired instructions in this workload.
+
+### Stack frames inside guarded instruction runs
+
+The direct RAM table trial indexes 4 KiB pages with separate read and
+write permissions. It keeps the live DMA access bounds and sends partial
+pages through the scalar memory path. The alternative includes `LINK`
+and `UNLINK` in guarded instruction runs. A stack access that requires
+the scalar path retires the preceding instructions before retrying the
+frame operation. A fault test observes the completed prefix at its exact
+guest PC and cycle and verifies the first stored word.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, two runs | 13.12–13.22 | 114.504 |
+| Direct RAM page table, all artifacts rebuilt | 13.10–13.22 | 120.562 |
+| Guarded stack frames, 248 hot artifacts rebuilt | 12.20–12.43 | 110.886 |
+
+All six runs load 3,562 artifacts, reproduce the timestamped SPORT stream
+byte for byte, and stop at the same guest cycle and PC. The branch keeps
+guarded stack frames. The replay uses 3.16% fewer retired host instructions
+in the trial.
+
+Rebuild all 3,562 AOT artifacts and link the candidate into the release
+build. The paired replay uses 13.024 s of thread CPU time and 114.505 billion
+host instructions for the control, and 12.425 s and 110.748 billion for the
+candidate. That is 4.6% less thread CPU time and 3.3% fewer retired host
+instructions. Both binaries reproduce the full timestamped SPORT stream and
+reach guest cycle 5,400,000,008 at the same PC.
+
+In consecutive JACK replays at 44.1 kHz and 64 frames, both builds receive
+all 61 MIDI events with zero client input or UART drops. The renderer uses
+`SCHED_RR` priority 1 and the callback uses priority 20.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 1.925 | 985 | 267 | 4,864 |
+| Guarded stack frames | 1.876 | 643 | 420 | 4,238 |
+
+The candidate misses fewer audio periods and has more client XRuns in this
+pair. Both runs exceed the approximately 0.73 ms render p99 reserve target.
+Live qualification remains open.
+
+### Stack register transfers and cycle guards
+
+Compile the 256 most sampled native blocks with scoped alias metadata for
+guest RAM and CPU state. The compiler emits identical objects. Combining
+the core and timer deadlines into a single bound changes the native code
+but uses the same CPU time in the complete replay.
+
+Another trial groups stack pushes and pops with neighboring instructions.
+It admits ordinary register transfers and checks the full mapped range for
+a register-list transfer. Observed accesses and faults use the scalar path
+after the completed prefix retires. A single pop may use a stable register
+view only while its deadline covers the cycle of the pop. A regression test
+places the expiry exactly after the first instruction of the group. A
+second case checks that a register-list push retains its first word and
+faults at the correct PC and cycle when the second word is unmapped.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, two runs | 12.113–12.301 | 110.748 |
+| Combined cycle bounds, 256 hot artifacts rebuilt | 12.206–12.309 | 111.581 |
+| Grouped stack register transfers, 256 hot artifacts rebuilt | 11.883–11.888 | 108.627 |
+
+All six runs load 3,562 artifacts and reproduce the timestamped SPORT
+stream, guest stop cycle and PC. The paired trial with stack register
+transfers uses about 2.6% less CPU time on average.
+
+With both release binaries linked from source and all 3,562 candidate
+artifacts rebuilt, the control uses 12.057 s of thread CPU time and
+110.748 billion host instructions. The candidate uses 11.738 s and
+108.617 billion. Thread CPU time falls by 2.6% and retired instructions by
+1.9%. The complete timestamped SPORT output and guest stop match.
+After sharing stack lowering between the scalar and guarded paths, rebuild
+all 3,562 artifacts again. Every ELF payload matches the measured build,
+and the replay reproduces the reference SPORT output and guest stop.
+A second paired run uses 12.729 s of thread CPU time for the control and
+12.413 s for the final build, a reduction of 2.5%.
+
+At 44.1 kHz and 64 frames, both JACK runs receive all 61 MIDI events with
+zero client input or UART drops. Both use renderer priority 1 and JACK
+callback priority 20 under `SCHED_RR`.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 2.033 | 574 | 316 | 4,333 |
+| Grouped stack register transfers | 1.847 | 239 | 335 | 3,994 |
+
+The candidate reduces the count of renders above the period budget and
+the count of missing audio periods. This run has more client XRuns. The
+render p99 exceeds the 1.451 ms period and the approximately 0.73 ms reserve
+target. Live qualification remains open.
+
+A repeat with the final build receives all 61 MIDI events and records zero
+client input or UART drops. It measures 2.031 ms render p99, 1,071 client
+XRuns and 3,986 missing audio periods. The variation in p99 and XRuns
+persists across runs with identical generated code. A subsequent control
+with a silent stereo JACK client receives the same 61 MIDI events, with
+zero XRuns in the client and recorder and zero recorder errors.
+
+A separate warm run with no MIDI input reaches the same requested cycle
+limit in 8.860 s of thread CPU time and retires 89.907 billion host
+instructions. Its 998,264 post-boot SPORT records contain zero sample
+words with nonzero values. The two-kit replay adds about 2.88 s of CPU
+time. Starting from the two-kit AOT cache, the first silent run compiles
+30 additional native blocks.
+
+Sample user-mode cycles after the first two host seconds in each workload.
+Generated code accounts for 55.7% of samples in the silent run and 62.2%
+in the two-kit replay. The two most sampled native entries in the silent
+run account for 15.6% of its samples and 8.3% in the two-kit replay.
+Both hot entries execute during silence and playback.
+
+### Native branch targets and transfer event checks
+
+Give known conditional and direct branch targets their own guarded entries.
+Control can reach these entries from within an existing native block or
+when execution resumes at the target. The scalar path still handles shorter
+cycle and instruction budgets and observable memory accesses.
+
+A separate prototype guards a larger region with forward branches and
+commits guest progress at its exits. Its extra native instructions cost
+more than the smaller guarded entries in this replay. It uses the same
+scalar retry contract for memory accesses that require callbacks.
+
+When Blackfin resolves an uncovered native entry, the resolver path already
+checks pending interrupts and the timer. The native entry can use that
+check. The core still checks entries already covered by an installed image,
+honors a resolver's yield, and handles timer wakeups after IDLE.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Control host instructions (billions) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: | ---: |
+| Guarded branch targets, 256 hot artifacts rebuilt | 12.18–12.81 | 11.94–12.32 | 108.617 | 107.802 |
+| Larger regions with forward branches, 256 hot artifacts rebuilt | 12.18–12.81 | 12.52–13.01 | 108.617 | 111.736 |
+| One event check on resolved transfers | 12.17–12.46 | 12.21–12.28 | 108.617 | 107.182 |
+
+Every replay loads 3,562 artifacts, reproduces the timestamped SPORT
+stream, and reaches the same final guest cycle and PC. The event-check
+trial reuses the control's generated artifacts.
+
+Link both changes into the release build and rebuild all 3,562 native
+artifacts. In the paired full replay the control uses 12.328 s of thread CPU
+time and retires 108.617 billion host instructions. The candidate uses
+12.077 s and retires 106.665 billion, reductions of 2.0% and 1.8%. Both
+produce the reference SPORT stream and stop at guest cycle 5,400,000,008
+with the same PC.
+
+Both builds receive all 61 MIDI events with no client input or UART drops
+in the paired JACK run at 44.1 kHz and 64 frames. The renderer and callback
+use `SCHED_RR` priorities 1 and 20.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 1.749 | 606 | 611 | 3,959 |
+| Guarded targets and one event check | 1.784 | 456 | 586 | 3,938 |
+
+Live qualification remains open. The render p99 exceeds both the period
+budget and the approximately 0.73 ms reserve target.
+
+On a separate JACK server with a software clock at the same rate and
+period, the candidate receives all 61 MIDI events and records 218 client
+XRuns, 938 missing audio periods and 1.749 ms render p99. The renderer
+uses real-time priority 1 and the JACK callback uses the normal scheduler
+on this server. This run measures the software-clock graph separately from
+the playback device.
+
+Repeat the playback-device run with the JACK engine, emulator callback,
+capture clients, and renderer pinned to four separate physical cores.
+All 61 MIDI events arrive with no client input or UART drops. The run
+records 670 client XRuns, 3,841 missing audio periods and 1.817 ms render
+p99. The JACK engine's original affinity is restored after the run.
+
+### Callback windows and block publication
+
+Record callback entry, MIDI publication, render start, PCM completion
+and queue disposition with a monotonic host clock. The playback-device
+tests use 44.1 kHz and 64 frames, with the JACK engine, emulator callback,
+capture clients and renderer on separate physical cores. All three runs
+receive all 61 MIDI events. The engine's original CPU affinity is restored.
+
+| Run | Callback interval p1 / p50 (µs) | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Regular playback, first run | 950 / 1,183 | 1.955 | 668 | 3,906 |
+| One extra output period, diagnostic | 932 / 1,034 | 1.961 | 435 | 374 |
+| Regular playback, second run | 940 / 1,023 | 1.853 | 380 | 4,122 |
+
+In the regular runs, 3,282 and 3,509 blocks took less than the nominal
+1.451 ms to render but exceeded the actual window between MIDI publication
+and the next callback's audio check. The PCM tail after guest execution
+takes a median of 16 µs in both runs. The audio queue never fills.
+
+The delay trial shifts only presentation by 64 frames. It measures the
+effect of an extra output period with the same render schedule and MIDI
+timestamps. Audio gaps and client XRuns still occur. Live qualification
+continues to use the regular playback timing.
+
+A separate trial defers the renderer's short real-time watchdog sleeps
+to idle periods when possible. It moves the count of sleeps before a
+render from 220 to 7 and records 198 sleeps while waiting for a period.
+The two runs measure 2.036 and 2.122 ms render p99, respectively. The
+trial receives 60 of the 61 sent MIDI events and records 1,068 XRuns.
+These results give no basis for changing the watchdog schedule.
+
+Use the two recorded callback traces to estimate the required CPU margin.
+Model a single renderer starting as soon as its input and the previous
+render allow. Scale only the recorded guest execution durations and keep
+the PCM tail and callback timestamps fixed. With the measured durations,
+the model counts 3,894 and 4,111 late blocks. At 1.25 times guest throughput
+it counts 1,357 and 1,486, and at twice guest throughput it counts 79 and 83.
+The estimate isolates render deadlines on those traces. JACK XRuns are
+separate runtime measurements.
+
+### Native mapped-memory branch layout
+
+Favor mapped RAM on a successful page lookup and the direct-access path
+when a load or store falls outside the live observer range. The same
+permission, bounds and observation checks run before a direct access.
+Keep the existing layout for selecting among the linear RAM windows.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, three runs | 11.783–12.128 | 106.665 |
+| Mapped-memory branch layout, two runs | 11.423–11.686 | 106.310 |
+| Additional LLVM global value numbering | 12.412 | 106.868 |
+| Aggressive LLVM machine code generation | 12.251 | 106.665 |
+
+Each trial rebuilds the 256 most sampled native objects. All runs load
+3,562 artifacts and reach the reference guest stop with byte-identical
+timestamped SPORT output. In the final pair the layout trial uses 2.7%
+less thread CPU time.
+
+Rebuild all 3,562 objects and run the complete replay with the release
+binaries. The control uses 11.859 s of thread CPU time and the candidate
+uses 11.342 s, a reduction of 4.4%. Retired host instructions are 106.665
+and 106.377 billion, respectively. Both reproduce the reference SPORT
+stream and reach the same guest cycle and PC.
+
+In the paired playback-device test at 44.1 kHz and 64 frames, both builds
+receive all 61 MIDI events with zero client input or UART drops. The JACK
+engine, emulator callback, recorder and renderer use separate physical
+cores. The renderer uses real-time priority 1 and the emulator callback
+uses priority 20.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 1.846 | 487 | 431 | 4,089 |
+| Mapped-memory branch layout | 1.703 | 292 | 531 | 3,827 |
+
+The candidate misses fewer audio periods and records more XRuns in this
+pair. Live qualification and the approximately 0.73 ms reserve target
+remain open. The JACK engine's original CPU affinity is restored.
+
+An instrumented release replay samples one in 1,024 attempts to enter
+native code. The architectural cycle counter and core timer are both
+enabled in all 143,648 post-boot samples. The interrupt latch intersects
+the interrupt mask in 623 of those samples. The instrumented run also
+reproduces the reference SPORT stream and guest stop.
+
+### Deferred architectural cycle counter
+
+Test a Blackfin build that represents the active architectural counter as
+an offset from nominal cycle progress for the duration of a core run.
+Guest `CYCLES` reads still latch the high word. The trial publishes the
+counter before external callbacks and on return. Core tests check that a
+native lookup sees the wrapped count and that a mapped write callback sees
+the count at the write. The 21 Blackfin and 13 SR-18 release tests pass.
+
+| Build | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.413–11.582 | 106.377 |
+| Deferred counter | 11.569–11.734 | 106.420 |
+
+The paired two-kit replay loads all 3,562 native objects without compiling.
+Both builds reach cycle 5,400,000,008 at `0xffa0a184` and produce an identical
+timestamped SPORT stream. Deferral increases mean CPU time by 1.3%. Keep the
+current counter updates.
+
+Repeat with four smaller changes. Each trial recompiles the 256 hottest
+native objects from the same control set. The replay loads all 3,562 objects
+and matches the guest stop and the full SPORT stream in every run.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Favor the enabled counter path | 11.254–11.693 | 11.301–11.460 | 106.368 |
+| Favor the timer path with no expiry | 11.254–11.693 | 11.520–11.858 | 106.847 |
+| Update the upper word only on carry | 11.470–11.508 | 11.550–11.689 | 106.434 |
+| Select a zero increment when the counter is disabled | 11.470–11.508 | 11.474–11.534 | 106.177 |
+
+The branch layout and zero-increment results overlap the controls. The
+timer and carry trials increase mean CPU time. Keep the current lowering.
+
+### Live cost after program selection
+
+Use the release control build at 44.1 kHz and 64 frames. Pin the JACK
+engine, emulator callback, capture clients and renderer to four physical
+cores. The renderer uses `SCHED_RR` priority 1 and the emulator callback
+uses priority 20. Filter the same replay to measure idle operation, the
+SysEx that enables Program Change (property 60), and the bank and program
+messages for the drum and bass channels. The single-kit runs send the
+selection at the same frame. Every scheduled MIDI message reaches the
+emulator, with zero client input drops and zero dropped UART bytes.
+
+| Messages sent | Received | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Idle | 0 | 1.607 | 251 | 429 |
+| Enable Program Change only | 1 | 1.605 | 407 | 483 |
+| Bank and Program Change without enable | 12 | 1.403 | 247 | 230 |
+| Enable and select DarkKit2 (013), no notes | 7 | 1.616 | 474 | 3,776 |
+| Enable and select Rock14 (067), no notes | 7 | 1.718 | 253 | 3,891 |
+| Enable and select both kits, no notes | 13 | 1.788 | 196 | 3,971 |
+| Full two-kit stereo replay | 61 | 2.142 | 846 | 3,832 |
+
+Each enabled kit selection reproduces thousands of missed render deadlines
+with no Note On messages. The full replay produces nonzero audio in both
+recorded channels. Capture discontinuities leave digital equivalence
+unverified. JACK returns to its original CPU affinity at the end of each
+run. The live acceptance criteria remain open.
+
+### Factory effect load with silent voices
+
+Select each factory kit with the same bank and program messages as the
+single-kit JACK tests. Send only bank, program and effect controls. In
+separate offline runs, bypass each master effect with its firmware
+property or bypass all three. Run
+each case to guest cycle 2,400,000,000 with a warm native cache. The
+measurements include the same two-second guest boot in every case.
+
+| Control | DarkKit2 host instructions (billions) | Rock14 host instructions (billions) |
+| --- | ---: | ---: |
+| Factory | 46.795 | 47.031 |
+| Reverb bypassed | 43.919 | 43.944 |
+| Compressor bypassed | 46.802 | 46.996 |
+| EQ bypassed | 45.656 | 45.865 |
+| All master effects bypassed | 42.621 | 42.662 |
+
+The idle control retires 41.965 billion host instructions. The reverb
+accounts for 60% of the increase on DarkKit2 and 61% on Rock14. EQ
+accounts for a smaller increase in each kit. Bypass is a diagnostic
+condition. Live qualification uses the factory settings.
+
+Count guest instructions and sample host cycles from guest cycle
+1,200,000,000 until the requested stop. The instrumented build also
+produces the reference timestamped SPORT stream in the two-kit replay.
+
+| Control | Retired guest instructions (millions) | Host cycles estimated from samples (billions) |
+| --- | ---: | ---: |
+| Idle | 610.058 | 6.753 |
+| DarkKit2 factory | 703.547 | 9.160 |
+| DarkKit2 reverb bypassed | 664.171 | 7.206 |
+| DarkKit2 all master effects bypassed | 610.058 | 6.652 |
+| Rock14 factory | 711.771 | 9.490 |
+
+Native spans starting at `0xffa0a4e0` and `0xffa0a612` account for 334
+million sampled host cycles on DarkKit2 and 452 million on Rock14. With
+reverb bypassed, the sampler attributes zero cycles to those spans. Their
+Blackfin code uses `LSETUP` and repeated fixed-point MACs over the effect
+buffers.
+
+Recompile 256 hot AOT objects in each trial. Compare runs of up to 40
+guarded instructions within local hardware loops, the same limit for
+blocks with multiple standalone DSP products, loop-invariant code motion,
+and a single mapped range check for consecutive stack transfers.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Controls | 11.136–11.849 | 106.377 |
+| Longer groups inside hardware loops | 11.271 | 106.103 |
+| Longer groups in DSP blocks | 11.179–11.407 | 105.727 |
+| Loop-invariant code motion | 11.196 | 106.389 |
+| One mapped range for consecutive stack transfers | 11.057–11.094 | 106.344 |
+
+Each full replay loads 3,562 objects, reproduces the complete timestamped
+SPORT stream, and stops at cycle 5,400,000,008 at `0xffa0a184`. In the
+silent DarkKit2 replay, two runs with longer DSP groups retire 46.594
+billion host instructions compared with 46.795 billion for the controls.
+
+Run both the stack-range and longer-DSP candidates over the full stereo
+replay at 44.1 kHz and 64 frames, bracketed by two controls. Every run
+receives all 61 MIDI events with zero client input or UART drops.
+
+| Build | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: |
+| Control, first run | 1.502 | 187 | 3,911 |
+| One mapped range for consecutive stack transfers | 1.544 | 311 | 3,879 |
+| Longer groups in DSP blocks | 1.630 | 271 | 3,923 |
+| Control, last run | 1.491 | 178 | 3,935 |
+
+Both trials increase render p99 and client XRuns in this sequence. Keep
+the existing renderer and Blackfin compiler for the preview. The live
+acceptance gate remains open.
+
+### JACK callback wake-up and audio deadlines
+
+Time the JACK callback through its final clock publication, including any
+notification of the renderer. Replay both kits at 44.1 kHz and 64 frames
+without routing the test playback to the monitor
+outputs. All runs below receive all 61 MIDI events with zero input and
+UART drops.
+
+| Handoff | Callback p99 (µs) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: |
+| Wake inside the callback, first control | 1,316 | 529 | 3,757 |
+| Wake inside the callback, engine on the USB interrupt core | 1,330 | 624 | 3,824 |
+| Renderer polls with short sleeps | 7 | 6 | 3,893 |
+| Renderer polls continuously | 4 | 8 | 4,061 |
+| Wake inside the callback, last control | 1,384 | 898 | 4,628 |
+| Wake after signaling the JACK graph | 8 | 19 | 2,874 |
+
+With the engine on the USB interrupt core, frame publication and wake-up
+take more than 500 µs in 830 periods. Both polling runs keep callback
+times below 500 µs. The JACK server log attributes the errors to unfinished
+graph clients. The trial that moves the wake out of the graph uses JACK's
+process thread API and calls `jack_cycle_signal` before waking the renderer.
+[JACK process thread API](https://jackaudio.org/api/group__NonCallbackAPI.html)
+
+Use the short sleep in the renderer and publish with one atomic store
+from the callback. Two release runs at `SCHED_RR` priorities 1 and 20
+record 17 and 43 client XRuns and 4,035 and 3,429 missing audio periods,
+respectively. All 13 release tests pass. The complete offline replay
+loads 3,562 native objects, reaches the reference guest stop and
+reproduces the timestamped SPORT stream byte for byte. The live
+benchmark uses one output period.
+
+Additional output periods reduce the number of blocks that miss their
+presentation time. Polling with two output periods records two XRuns
+and 21 missing periods. Polling with three records 67 XRuns and zero
+missing periods. Waking after the graph signal with two output periods
+records zero XRuns and 156 missing periods. The two-period experiments
+also put several isolated kit attacks beyond 5 ms at the JACK output,
+at a −80 dBFS detection threshold. These trials leave the one-period
+output timing in the release build.
+
+The synchronous JACK trial at the original 64-frame rate and depth
+records two XRuns and 3,285 missing periods. The measured p99 render
+time is 2.292 ms. Restore the original engine mode after the run.
+
+A deadline model reuses the callback timestamps and PCM processing times
+from the short-sleep trial and scales only guest execution durations.
+It predicts 20 late blocks at 1.5 times guest throughput and three at
+twice throughput. The model estimates audio deadlines on that recorded
+timeline. The live test still requires a fresh stereo replay.
+
+### Native arithmetic flags and saturation
+
+Test how Blackfin lowers signed overflow and unsigned carry to host flags.
+For saturation, express the permitted result as one unsigned interval.
+Compare a branch that sends out-of-range values to the clamp with a
+conditional selection of the clamped value. Each trial recompiles 256
+hot blocks and runs the complete factory-kit replay at the original guest
+clock. Both kits retain their factory effects.
+
+| Trial | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control during the first compilation batch | 13.690–13.891 | 106.377 |
+| Overflow intrinsics for arithmetic flags | 13.641 | 106.102 |
+| Saturation with one range check and conditional selection | 13.617 | 106.098 |
+| Saturation with a branch to the clamp | 13.437 | 105.482 |
+
+Repeat the saturation branch after compilation has finished. Compare
+two other changes in the same sequence. The board trial skips watch
+updates for consecutive L1 spans with an empty SDRAM instruction
+window. The native entry trial uses a private caller-saved register
+convention and rebuilds all 3,562 objects.
+[Clang calling conventions](https://releases.llvm.org/19.1.0/tools/clang/docs/AttributeReference.html#preserve-none)
+
+| Trial | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.416–11.479 | 106.377 |
+| Skip redundant instruction-watch updates | 11.413–11.512 | 106.414 |
+| Saturation with a branch to the clamp | 11.335–11.497 | 105.482 |
+| Caller-saved native entry convention | 11.548–11.595 | 104.809 |
+
+Combine the overflow intrinsics and the branch to the clamp. After
+rebuilding all 3,562 objects, the two control runs use 11.376–11.574 s
+of CPU time and retire 106.377 billion host instructions. The combined
+build uses 11.238–11.359 s and retires 105.097 billion instructions.
+Mean CPU time falls by 1.5%, and retired host instructions fall by 1.2%.
+Every replay produces the reference timestamped SPORT stream byte for
+byte and stops at guest cycle 5,400,000,008 at `0xffa0a184`.
+
+Repeat the comparison on JACK at 44.1 kHz and 64 frames. Capture both
+stereo float outputs and the actual JACK timestamp and bytes of each MIDI
+packet. Compare each recorded period with the offline render at its frame
+number. All four runs receive 61 MIDI messages with zero JACK input or
+UART drops and zero preparation periods.
+
+| Run | XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 58 | 3,143 | 1.678 | 3,061 / 7,552 | 3,059 | 51 |
+| Combined | 8 | 4,218 | 1.893 | 5,241 / 7,576 | 3,906 | 5 |
+| Combined repeat | 16 | 3,985 | 1.820 | 3,721 / 7,575 | 3,720 | 16 |
+| Control repeat | 37 | 3,574 | 1.601 | 3,336 / 7,567 | 3,335 | 35 |
+
+The combined build misses more audio periods and raises render p99 in both
+comparisons. Keep the current arithmetic lowering. Clock discontinuities
+also break the correspondence between some recorded frames and the offline
+timeline. The bitwise comparison is a strict continuity check and cannot
+assign a cause to those sample differences.
+
+The checked-in `sr18-jack-probe` and `sr18-jack-reference` now accept the
+two-kit replay. A separate run with these tools sends and receives all 61
+messages with zero MIDI and UART drops. The emulator reports 51 XRuns and
+4,317 missing periods at a render p99 of 1.940 ms. The verifier flags 6,125
+of 7,711 recorded periods, 4,053 of them silent, and 34 discontinuities on
+the capture clock. Live qualification remains open.
+
+The verifier accepts a contiguous reference capture of 7,800 periods and
+flags one differing period after flipping one sample bit. All 13 CTest
+checks pass, including firmware boot and memory DMA.
+
+### Native transfer lookup and code bank versions
+
+The user-cycle profile samples the dependent loads of the installed image,
+its first variant and its entry address on Blackfin's transfer path. The
+SR-18 lookup callback also follows each cached block's version pointer.
+Try a single unsigned range check for the primary span and then a separate
+trial that embeds the primary variant in the native image. On the board
+side, read the version directly from the code bank. Only the SDRAM
+prefix and L1 instruction RAM can carry a verified version. Deferred DMA
+writes to SDRAM start above that prefix. The final variant selects the
+bank using the PC and uses a separate resolver when a stop PC is set.
+
+Compare each variant in an A/B/B/A sequence. All runs load 3,562 artifacts
+with no new compilation and reproduce the complete timestamped SPORT
+stream at guest cycle 5,400,000,008 and PC `0xffa0a184`.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Unsigned range check for the primary span | 11.274–11.769 | 11.405–11.553 | 107.816 |
+| Primary variant stored inline | 11.331–11.392 | 11.469–11.609 | 106.543 |
+| Direct code bank version | 11.377–11.474 | 11.221–11.328 | 105.816 |
+| Select the bank from the PC and specialize the stop check | 11.428–11.431 | 11.255–11.292 | 105.586 |
+
+The first three comparisons use controls with the current lookup and
+106.377 billion retired host instructions. The final comparison uses the
+direct code bank version as its control. Both Blackfin layout trials add
+host instructions and show no CPU-time improvement.
+
+Compare the PC-based code bank lookup with the current build on JACK at
+44.1 kHz and 64 frames. Use renderer priority 1, JACK callback priority 20,
+and the same thread placement in all four runs. The emulator receives all
+61 MIDI messages in each run with zero input drops, dropped UART bytes or
+on-demand preparations. Restore the JACK engine's original CPU affinity
+after the run.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 34 | 3,810 | 1.735 | 6,747 / 7,566 | 3,542 | 29 |
+| PC-based version lookup | 9 | 4,138 | 1.857 | 6,407 / 7,575 | 3,874 | 7 |
+| PC-based version lookup repeat | 32 | 3,769 | 1.851 | 3,508 / 7,567 | 3,506 | 31 |
+| Control repeat | 51 | 3,510 | 1.899 | 3,426 / 7,559 | 3,425 | 55 |
+
+The candidate reduces client XRuns in this sequence. Render p99 overlaps
+the controls, and the mean missing-period count rises by about 294. The strict
+stereo comparison fails every run. Keep the current lookup for live use.
+
+### Publishing stereo PCM before the end of the render period
+
+Keep the JACK period at 64 frames. For a delay of less than one period,
+prepend that many silent PCM frames to the stream after activation. Split
+each firmware render at the point where it can fill the next output block.
+Convert and publish the available PCM there, then render the rest of the
+period. Keep MIDI timestamps, firmware clock and the order of SPORT samples.
+The offline comparison inserts the same fixed PCM delay. The reported
+render p99 covers both parts of the firmware work.
+
+Replay DarkKit2 and Rock14 using DIN MIDI timing. All four runs receive
+61 MIDI events with zero input drops, dropped UART bytes and on-demand
+preparations.
+
+| Extra output frames | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 92 | 2,369 | 1.771 | 2,155 / 7,543 | 2,150 | 98 |
+| 32 | 53 | 233 | 1.782 | 3,065 / 7,566 | 238 | 75 |
+| 48 | 85 | 87 | 1.896 | 88 / 7,547 | 84 | 84 |
+| 64 | 13 | 209 | 1.853 | 208 / 7,575 | 208 | 10 |
+
+Repeat the two-kit test with virtual MIDI packet timing on an isolated
+synchronous JACK dummy server. Both captures have continuous frame stamps.
+With 28 extra frames, the emulator reports nine XRuns and 381 unavailable
+periods. All 342 differing captured blocks are silent. With 48 extra
+frames, it reports ten XRuns and 50 unavailable periods. All 26 differing
+captured blocks are silent. Both runs receive all 61 messages and drop
+zero UART bytes. Stereo samples in the other blocks match bit for bit.
+
+Run the 64-offset dry-pad fixture on the physical JACK server with packet
+timing and 28 extra frames. All 132 MIDI events arrive with zero host and
+UART drops. The emulator records 14 XRuns, 110 unavailable periods and a
+1.374 ms render p99. The capture has 12 clock discontinuities. In windows
+with continuous timestamps and a quiet pre-roll, 61 attacks are detected
+between 209 and 217 frames after Note On. The remaining windows prevent a
+live p99 measurement. The uninterrupted offline reference detects all 64
+attacks, including one at 244 frames, and its p99 is 5.147 ms.
+
+Alternatively, convert stereo PCM in four-frame input batches during a
+single uninterrupted firmware render per JACK period. This makes PCM
+available before the end of the render without an intermediate guest
+cycle deadline. Repeat the two-kit packet replay with the physical JACK
+engine and emulator callback on the same host CPU. All four runs receive
+all 61 events with zero input drops, dropped UART bytes and preparations.
+
+| PCM publication | Extra output frames | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Split firmware render | 28 | 8 | 403 | 1.771 |
+| Four-frame PCM batches | 28 | 9 | 520 | 1.827 |
+| Four-frame PCM batches | 16 | 30 | 1,290 | 1.902 |
+| Split firmware render repeat | 28 | 25 | 435 | 1.731 |
+
+The additional PCM delay reduces deadline misses. Four-frame batching
+misses more periods at the same delay. The live acceptance gate remains
+open. The JACK engine's CPU affinity is restored after the trials.
+
+### Shared RAM checks and cached L1 transfers
+
+Use one mapped RAM check for nearby loads from the same unchanged base
+register in a guarded run. The check covers alignment, the full address
+span, and any DMA observer. When it fails, execution resumes with scalar
+loads at the first instruction of the span after retiring the preceding
+instructions. In the full two-kit replay, the trial rebuilds 256 artifacts.
+It changes 45 artifacts and shrinks them by 19,896 bytes in total. The
+original artifact inventory is held fixed across the comparisons.
+
+Also cache resolved Blackfin entries in the L1 instruction banks. A hit
+requires the same memory revision and a clean board deadline and code
+state. Writing L1 instructions or replacing a prepared image invalidates
+the cache. The core still checks interrupt eligibility at transfers, and
+the board still resolves targets outside L1. A second variant rejects
+addresses outside L1 before the cache check and derives the primary span
+from the cached variant.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Shared RAM check | 11.374–11.408 | 11.438–11.520 | 106.185 |
+| Cached L1 transfers | 11.640–11.706 | 11.501–11.523 | 108.913 |
+| Cached L1 transfers with address filter | 11.498–11.513 | 11.343–11.597 | 107.134 |
+
+All runs load the same 3,562-entry working set with zero compilation,
+produce the byte-for-byte SPORT stream and end at guest cycle
+5,400,000,008 at `0xffa0a184`. The controls retire 106.378 billion host
+instructions. The shared RAM check reduces code size without improving
+CPU time in this comparison. The first L1 variant saves about 1.4% of
+thread CPU time in its paired runs. The address-filter variant overlaps
+its controls.
+
+The first L1 variant passes all 26 loader and board tests, including the
+test that writes already executed code via DMA in both L1 and SDRAM.
+Compare that variant with the control at 44.1 kHz and 64 frames. All four
+runs receive 61 MIDI messages with zero input drops, dropped UART bytes,
+or on-demand preparations. The renderer runs at priority 1 and the JACK
+callback at priority 20.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 33 | 3,824 | 1.808 | 6,296 / 7,572 | 3,579 | 45 |
+| Cached L1 transfers | 20 | 3,897 | 1.838 | 3,627 / 7,576 | 3,627 | 21 |
+| Cached L1 transfers repeat | 21 | 3,981 | 1.779 | 4,347 / 7,575 | 3,707 | 24 |
+| Control repeat | 24 | 4,031 | 1.878 | 5,147 / 7,569 | 3,783 | 22 |
+
+The cache variant reduces the client XRun count in this sequence. The
+missing-period counts and render p99 overlap the controls. All four runs
+have capture clock discontinuities and fail the strict stereo comparison.
+These results give no basis for adopting the additional lookup cache. The
+JACK engine's original CPU affinity was restored.
+
+### Blackfin hardware loop grants
+
+Blackfin can execute several complete turns of a straight-line hardware
+loop with one deadline and instruction-budget check. Direct RAM accesses
+still check their addresses. An observed or unmapped access retires the
+completed turns and the preceding instructions, then resumes at the exact
+guest PC. The emulator uses the public Core and Memory interfaces.
+
+Rebuild all 3,562 AOT artifacts for firmware 1.02 and replay DarkKit2 and
+Rock14 in two alternating pairs. All runs load the 3,562 artifacts with
+zero on-demand compilation, reproduce the timestamped SPORT stream byte
+for byte and reach cycle 5,400,000,008 at `0xffa0a184`.
+
+| Build | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.326 | 106.377 |
+| Hardware loop grants | 11.346 | 105.882 |
+| Hardware loop grants repeat | 11.430 | 105.882 |
+| Control repeat | 11.288 | 106.377 |
+
+The full firmware replay retires 0.47% fewer host instructions. Mean
+thread CPU time rises 0.71% in these pairs. On the standalone core, FIR,
+FFT, checked copy and FIR with interrupts take 21–30% less time.
+
+Repeat the two-kit replay over JACK at 44.1 kHz and 64 frames with
+`SCHED_RR` renderer priority 1 and callback priority 20. Every run receives
+all 61 messages with zero MIDI input drops, UART drops or on-demand
+preparations. Compare the captured stereo periods against the offline
+reference using the recorded MIDI timestamps.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 26 | 3,971 | 1.832 | 6,750 / 7,570 | 3,690 | 22 |
+| Hardware loop grants | 21 | 3,901 | 1.794 | 6,753 / 7,573 | 3,643 | 24 |
+| Hardware loop grants repeat | 27 | 3,790 | 1.565 | 6,750 / 7,571 | 3,523 | 25 |
+| Control repeat | 20 | 3,868 | 1.778 | 6,755 / 7,575 | 3,616 | 22 |
+
+Both candidate runs exceed the 1.451 ms render budget at p99. The stereo
+comparison fails in all four runs. The live gate remains open. JACK
+returns to its original CPU affinity at the end of the comparison.
+
+### Direct RAM views across hardware loop turns
+
+The private Blackfin trial binds a host RAM view for the complete address
+range of a hardware-loop grant. The compiler derives the range from
+linear pointer updates. For a DAG index with a circular buffer, the
+grant requires that the admitted turns stay before the wrap. Unmapped,
+unaligned or observed accesses take the existing precise path.
+
+The second variant keeps the ordinary mapped loop as a fallback for
+short grants or when a direct view cannot be used. After proving both
+accesses direct, it can also execute a parallel packet with a store
+followed by a load. The third variant recognizes runs of zero word
+stores and clears the proven RAM views in four-word chunks. This uses
+the same guest loop count, instruction count and cycle progress.
+
+Rebuild the 384 most frequently sampled AOT artifacts for each variant.
+In each alternating pair, pin the replay to logical CPU 3. Every run
+loads 3,562 artifacts with zero on-demand compilation, reproduces the
+timestamped SPORT stream byte for byte and stops at guest cycle
+5,400,000,008 at `0xffa0a184`.
+
+| Variant | Control CPU time (s) | Trial CPU time (s) | Control host instructions (billions) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: | ---: |
+| One RAM view per access range | 11.215–11.414 | 11.438–11.565 | 105.879 | 106.613 |
+| Views with a fallback to checked loops | 11.112–11.252 | 11.148–11.161 | 105.879 | 105.743 |
+| Four-word clear added to the second variant | 11.099–11.617 | 11.308–11.354 | 105.743 | 105.705 |
+
+The first variant lowers the standalone checked copy from 14.52 to
+10.04 ms and FIR from 63.88 to 60.41 ms. Its firmware replay uses more
+CPU time. The second variant lowers the standalone FIR from 64.55 to
+59.10 ms. The narrower firmware trials retire fewer host instructions,
+with CPU times inside their paired control ranges. The full kernel
+checks reproduce output and progress for all three variants, including
+13,209 interrupts in K6.
+
+Run the four-word clear variant and the release control over JACK at
+44.1 kHz and 64 frames with the same MIDI schedule and CPU affinity.
+The renderer uses `SCHED_RR` priority 1 and the callback priority 20.
+Each run receives all 61 MIDI events with zero input drops, UART drops
+or on-demand preparations. The stereo comparator uses the recorded
+MIDI timestamps and the release build as the reference.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release control | 7 | 4,037 | 1.783 | 6,754 / 7,575 | 3,740 | 8 |
+| Four-word clear | 4 | 3,989 | 1.745 | 6,757 / 7,578 | 3,768 | 5 |
+| Four-word clear repeat | 25 | 3,833 | 1.762 | 6,753 / 7,570 | 3,640 | 21 |
+| Release control repeat | 20 | 3,803 | 1.490 | 6,754 / 7,575 | 3,552 | 24 |
+
+Both candidate runs exceed the 1.451 ms render budget at p99 and fail
+stereo continuity. Their render p99 and missing-period counts fall
+within the control ranges. Keep these variants as private trials. JACK
+returns to its original CPU affinity after the comparison.
+
+### Linked native regions from MIDI preparation
+
+Join the most frequent firmware transfers into disjoint native spans.
+Branches within a region share one native entry and the same guest cycle
+and instruction budgets. Check the firmware bytes against the instruction
+bank versions when entering a region, and request a yield if a write
+invalidates its code.
+
+In the private comparison, the five largest regions cover 50 entries.
+Compiling them once takes 10.44 s. Warm runs load their native objects
+in 4.25–4.33 ms. The prototype control uses the same executable and
+region lookup with an empty plan. The release control uses the original
+single-block path.
+
+| Prepared regions | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Release control | 11.248 | 105.879 |
+| Prototype control | 11.480–11.617 | 108.419 |
+| One region, 3 entries | 11.457 | 108.596 |
+| Three regions, 8 entries | 11.291–11.328 | 107.329 |
+| Five regions, 50 entries | 10.561–10.704 | 101.302 |
+
+The five-region runs use 5.5% less CPU time on average than the release
+control. All runs reach cycle 5,400,000,008 at `0xffa0a184`, reproduce the
+timestamped SPORT stream byte for byte and compile zero firmware blocks
+during warm execution.
+
+The integrated JACK preparation records transfers during the MIDI
+rehearsal and selects groups before activation. It uses the Blackfin
+compile and load interfaces for linked spans. Region artifacts are cached
+separately from the single-block artifacts. The rebuilt core reproduces
+the same complete offline SPORT stream both with individually compiled
+blocks and when loading all five regions. The final single-block replay
+retires 105.170 billion host instructions with all 3,562 blocks loaded
+from the cache.
+
+At 44.1 kHz and 64 frames, compare the regular executable with and
+without MIDI rehearsal. Both rehearsal runs form five regions. The
+second run reuses the same five AOT files without rewriting them. All
+four runs receive the 61 MIDI events with zero input drops, UART drops
+or on-demand preparations. The JACK engine returns to its original CPU
+affinity after the comparison.
+
+Recompute the stereo comparison using the emulator's reported first JACK
+frame as the cycle origin. The capture probe starts later. Its first
+frame caused a time offset in the original comparison.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 3 | 4,047 | 1.742 | 3,791 / 7,578 | 3,791 | 3 |
+| Rehearsal regions | 18 | 3,465 | 1.613 | 4,292 / 7,574 | 3,331 | 15 |
+| Rehearsal regions, warm cache | 18 | 3,528 | 1.430 | 3,351 / 7,576 | 3,350 | 23 |
+| Control repeat | 11 | 3,962 | 1.756 | 5,711 / 7,574 | 3,755 | 10 |
+
+The linked regions reduce the mean render p99 and missing-period count
+by about 13% in this comparison. Client XRuns increase, and both stereo
+captures with linked regions still fail the live continuity check.
+
+A final run of the committed build prepares the same five regions and
+receives all 61 MIDI events with zero drops or preparation periods. It
+records five client XRuns, 3,481 missing periods and a 1.666 ms render
+p99. The comparator reports 3,334 differences in 7,576 stereo periods.
+All differing periods are silent in the capture. The capture has three
+clock discontinuities. The live gate remains open.
+
+### Blackfin accumulator bounds and vector MAC loops
+
+Compare Blackfin `ee6a5d0` with `7e6c5df` in alternating Release
+pairs on logical CPU 3. Both builds load all 3,562 prepared firmware
+artifacts without compiling during replay. All four runs stop at guest
+cycle 5,400,000,008 at `0xffa0a184`. The entire timestamped SPORT
+stream matches byte for byte.
+
+| Build | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.521 | 105.170 |
+| Accumulator bounds and vector MAC | 11.441 | 103.687 |
+| Accumulator bounds and vector MAC repeat | 11.298 | 103.687 |
+| Control repeat | 11.531 | 105.170 |
+
+The mean thread CPU time and retired host instructions fall by 1.4%.
+The same instruction-count reduction occurs in the accumulator-bound
+trial without vector reduction. The larger FIR speedup is measured
+in the standalone Blackfin benchmarks.
+
+Repeat the replay through JACK at 44.1 kHz and 64 frames with the
+same rehearsal. The renderer uses `SCHED_RR` priority 1 and the
+callback uses priority 20. Every run receives all 61 MIDI events
+without MIDI input or UART drops and compiles no blocks during JACK
+playback.
+
+Compare captures against the original core's offline stereo reference.
+Use the recorded MIDI timestamps and the emulator's first JACK frame
+in each run.
+
+| Build | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 22 | 3,651 | 1.702 | 3,477 / 7,567 | 3,474 | 24 |
+| Accumulator bounds and vector MAC | 70 | 2,631 | 1.750 | 2,699 / 7,537 | 2,569 | 64 |
+| Accumulator bounds and vector MAC repeat | 12 | 3,173 | 1.670 | 4,367 / 7,575 | 3,037 | 16 |
+| Control repeat | 22 | 3,440 | 1.753 | 6,316 / 7,572 | 3,278 | 21 |
+
+The revised runs miss fewer periods and their render p99 overlaps
+the control range. Client XRuns, missing periods and stereo
+differences leave live qualification open. The JACK engine returns
+to its original CPU affinity after the runs.
+
+### Flush when the next stereo block is ready
+
+Before each render, give the live PCM converter the number of frames still
+needed by the next JACK block. The converter uses its rational phase to
+flush on the first complete SPORT frame that can fill that block. Remaining
+samples are converted at the end of the render. The PCM test checks that
+the callback fires at the predicted input frame and that the streamed float
+samples match the ordinary conversion byte for byte.
+
+Compare the normal output timing at 44.1 kHz and 64 frames on the same
+Blackfin build. Both runs receive all 61 two-kit MIDI messages with zero
+input drops, UART drops or on-demand preparations.
+
+| PCM publication | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: |
+| At the end of the firmware render | 17 | 3,183 | 1.649 |
+| As soon as the block is ready | 8 | 2,680 | 1.678 |
+
+### Callback timing trials with 20 extra output frames
+
+Repeat the two-kit DIN replay with a diagnostic 20-frame prebuffer and
+early PCM publication. The two wake methods preserve the same guest MIDI
+schedule. All four runs receive 61 MIDI messages with zero input drops,
+UART drops or preparation periods.
+
+| Renderer wake | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Short sleep | 12 | 420 | 1.782 |
+| After JACK graph signal | 17 | 514 | 1.723 |
+| After JACK graph signal repeat | 8 | 328 | 1.547 |
+| Short sleep repeat | 8 | 487 | 1.698 |
+
+Run the dry-pad fixture with packet timing and waking after the graph
+signal. The emulator receives all 132 events without MIDI drops.
+The independent capture contains 22,997 periods, three clock
+discontinuities and 63 measurable onsets between 201 and 209 frames.
+The uninterrupted reference yields 4.739 ms at p99 across all 64 offsets.
+The emulator records six XRuns and 91 missing periods. The live p99
+and stereo continuity gates remain open.
+
+Separately, let the audio callback check the queue for up to 96 µs when
+the requested block is late. Keep the same 20-frame diagnostic prebuffer
+and use the regular short-sleep renderer in all four runs.
+
+| Callback queue check | Recovered late blocks | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Immediate | 0 | 3 | 187 | 1.476 |
+| Up to 96 µs | 104 | 8 | 217 | 1.630 |
+| Up to 96 µs repeat | 106 | 19 | 200 | 1.623 |
+| Immediate repeat | 0 | 9 | 249 | 1.606 |
+
+The extra polling recovers some blocks. Its higher XRun counts keep the
+repeated check in the diagnostic build.
+
+### Sustained DarkKit2 and Rock14 load
+
+Generate the dense replay with `tools/live_replay.py --dense`. Each kit
+alternates four-note groups at 24 ms intervals and holds notes for 45 ms.
+The schedule includes 1,200 note pairs, eight overlapping MIDI notes
+and setup messages. The UART rehearsal serializes every byte at the
+DIN rate. The original 61-event replay is also available.
+
+Rehearse all 7,244 UART bytes and repeat at 44.1 kHz and 64 frames.
+Both builds use phase-based early PCM publication and an immediate
+audio queue check. Both receive all 2,413 JACK MIDI events with zero
+input drops, dropped UART bytes or live preparations.
+
+| PCM prefill | Client XRuns | Missing periods | Render p99 (ms) |
+| ---: | ---: | ---: | ---: |
+| 0 frames | 22 | 4,391 | 1.997 |
+| 20 frames | 10 | 1,588 | 1.862 |
+
+Use the 20-frame prefill for the 64-frame playback profile and its
+offline reference. It reduces deadline misses in both replay workloads.
+JACK continuity and the render reserve still require qualification.
+
+### Verification of the 64-frame output profile
+
+Run the regular Release executable with the early PCM flush and 20-frame
+prefill. The renderer reports `SCHED_RR` priority 1 and the JACK callback
+reports priority 20. Each cell in the MIDI column gives received and
+scheduled events. The client reports zero input drops, UART drops and
+live preparations in all three runs.
+
+| Workload | MIDI | Client XRuns | Missing periods | Render p99 (ms) | Differing stereo periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DarkKit2 and Rock14 | 61 / 61 | 17 | 232 | 1.573 | 205 / 7,575 | 204 | 22 |
+| Dense DarkKit2 and Rock14 | 2,413 / 2,413 | 16 | 1,086 | 1.819 | 1,055 / 7,574 | 1,054 | 15 |
+| Dry pad at every frame offset | 132 / 132 | 7 | 83 | 1.261 | 3,290 / 22,995 | 72 | 5 |
+
+The 63 measurable dry-pad attacks take 201 to 209 frames from MIDI to
+PCM. A missing or discontinuous observation window prevents the all-offset
+live p99 calculation. The independent uninterrupted reference measures
+4.739 ms at p99. The live acceptance gate remains open.
+
+### Rendering within the reserved MIDI interval
+
+A JACK callback publishes the first free cycle of the virtual MIDI wire
+along with the frame count. The renderer starts at most one period early
+when queued messages reserve the wire through the period and the existing
+one-frame margin. UART timestamps, PCM frame tags and the 20-frame prefill
+use the same values as the callback-paced renderer.
+
+Compare two alternating dense DIN pairs at 44.1 kHz and 64 frames with
+the same Blackfin build and cached artifacts. The source sends 2,413
+events in each run. The emulator reports zero input-queue and UART drops.
+The receive counts and the capture clock still reflect JACK XRuns.
+
+| Renderer | Ahead periods | MIDI received | Client XRuns | Missing PCM periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Callback paced | 0 | 2,409 | 21 | 1,849 | 2.048 |
+| MIDI wire reservation | 453 | 2,413 | 26 | 1,867 | 2.034 |
+| MIDI wire reservation | 451 | 2,409 | 22 | 2,151 | 2.212 |
+| Callback paced | 0 | 2,409 | 26 | 1,854 | 2.064 |
+
+### Repeated JACK timestamps
+
+A repeated clock position reuses the period's PCM if available. The next
+distinct position resumes the same guest clock. The clock test covers two
+consecutive repeats, a 32-bit wrap, a forward skip and a backwards reset.
+
+Using Blackfin `9018f4c`, the two-kit capture starts two periods ahead,
+receives 60 of 61 messages and records 29 client XRuns, 449 missing
+PCM periods and a 1.790 ms render p99. The dense capture starts 432 periods
+ahead, receives 2,401 of 2,413 messages and records 35 client XRuns,
+1,781 missing PCM periods and a 2.099 ms render p99. Both runs report
+zero input-queue drops and zero UART drops. Against the uninterrupted
+reference, the two-kit capture differs in 836 of 7,571 periods and the
+dense capture differs in 5,225 of 7,565 periods. The live stereo and timing
+gates remain open.
+
+### More linked firmware regions for dense MIDI
+
+Use the same firmware 1.02, ROM and dense DarkKit2 and Rock14 MIDI capture
+on logical CPU 3 with Blackfin `9018f4c`. The old rehearsal ranks 96 edges
+and links up to five regions. The expanded rehearsal ranks 192 edges and
+links up to twelve regions of at most twelve spans each. All four replays
+produce identical float PCM across 494,208 stereo frames and match all
+7,722 guest state samples. No native blocks compile during measurement.
+
+| Rehearsal plan | Total render time (s) | Offline render p99 (ms) | Renders above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Five regions | 9.699 | 1.986 | 1,178 |
+| Twelve regions | 9.030 | 1.983 | 513 |
+| Twelve regions repeat | 9.219 | 2.173 | 735 |
+| Five regions repeat | 9.627 | 2.154 | 1,078 |
+
+Trials with sixteen or twenty-four spans per region use 9.086 and 9.035
+seconds respectively. Keep the twelve-span bound for native code size.
+
+In a single live pair at 44.1 kHz and 64 frames, the five-region build
+receives 2,409 of 2,413 MIDI events and records 31 XRuns, 1,505 missing
+PCM periods and a 2.077 ms render p99. The twelve-region build receives
+all 2,413 MIDI events and records 41 XRuns, 1,365 missing PCM periods and
+a 2.102 ms render p99. Both runs have zero queue drops, UART drops and
+live preparations.
+
+Two control runs use the same stereo capture graph and a minimal JACK
+client with real-time callback priority 20. The client writes a short
+PCM pulse at each received MIDI offset. Its receives are 2,389 and 2,385
+events, and it records 136 and 94 XRuns. The source's JACK output buffer
+accepts all 2,413 events in each run. The controls show MIDI losses in the
+host graph even when the firmware renderer is absent.
+
+An instrumented twelve-region build stores the UART delivery cycle and
+value of each accepted input byte in a preallocated buffer and writes the
+trace after capture.
+The source sends 2,413 events. The emulator receives 2,409 and schedules
+7,232 bytes. The offline replay using the sender timestamps differs in
+2,533 of 7,561 captured periods. Replaying the actual accepted bytes at
+their recorded guest cycles leaves 898 differences, all silent. Every
+captured non-silent period matches bit for bit in this comparison.
+The capture has 42 clock discontinuities; MIDI delivery and uninterrupted
+stereo playback still fail live qualification.
+
+The regular twelve-region build receives all 61 two-kit messages with
+zero input-queue and UART drops. It measures a 1.849 ms render p99,
+41 XRuns and 549 missing PCM periods. Of 7,568 captured periods, 497
+differ from the reference and 496 of those differences are silent.
+
+### MIDI recovery and lead before the JACK deadline
+
+With the twelve-region renderer and a 20-frame prefill, a dense capture
+sent 2,413 MIDI events and the emulator accepted 2,417. The JACK clock
+repeated at a period with four simultaneous Note On messages. Preserve
+the accepted offsets, payloads and occurrence counts for any repeated
+callback. The unit test covers distinct new packets, legitimate repeated
+strikes within one callback, reordered packets and SysEx payloads.
+
+A separate timing trace records callback entry, renderer work and the
+time each complete PCM block is offered to JACK. In the dense 20- and
+28-frame runs, the callback p99 is 8 µs. Renderer p99 wall and thread
+CPU times agree to 0.01 ms at 2.11 and 2.04 ms respectively. Millisecond
+delays accumulate while the renderer still has previous periods to finish.
+
+Compare both leads with MIDI repeat handling active, using the same
+firmware, ROM, cache and dense DIN replay at 44.1 kHz and 64 frames.
+The source sends 2,413 MIDI events in every run. Queue drops, UART
+drops and preparation periods are zero throughout the series.
+
+| Prefill (frames) | MIDI received | Repeated MIDI filtered | XRuns | Missing PCM periods | Render p99 (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 2,401 | 0 | 42 | 890 | 2.017 |
+| 28 | 2,413 | 0 | 27 | 778 | 2.012 |
+| 28 | 2,405 | 0 | 55 | 587 | 1.959 |
+| 20 | 2,401 | 4 | 99 | 840 | 1.950 |
+
+Eight additional prefill frames add 0.181 ms of presentation delay.
+The 28-frame uninterrupted reference detects all 64 dry-pad offsets
+at 4.921 ms p99. The physical JACK capture detects 54 offsets with
+continuous onset windows. It receives all 132 input events and records
+31 XRuns and 150 missing PCM periods. The live p99 remains unverified.
+
+The Release binary with the new prefill receives all 61 events in the
+two-kit replay at 44.1 kHz and 64 frames. The run records 45 XRuns,
+380 missing PCM periods and a 1.898 ms render p99. Of 7,567 captured
+periods, 371 differ from the reference and 367 of those differences are
+silent.

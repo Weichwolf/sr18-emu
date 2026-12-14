@@ -38,6 +38,19 @@ def percentile(hits):
     return float(np.quantile(hits, .99) * 1000 / RATE)
 
 
+def captured_onset(starts, levels, at):
+    """Measure only windows backed by contiguous, unrepeated capture periods."""
+    before = at - RATE // 200
+    end = at + RATE // 10
+    first_block = np.searchsorted(starts, before - PERIOD + 1)
+    last_block = np.searchsorted(starts, end)
+    window = starts[first_block:last_block]
+    if np.any(np.diff(window) != PERIOD):
+        return None
+    frames = (window[:, None] + np.arange(PERIOD)).ravel()
+    return onset(frames, levels[first_block:last_block].ravel(), at)
+
+
 def compare_reference(audio, starts, reference, notes, hits):
     """Keep the reference on the emulator clock, including its initial silent block."""
     if (reference.shape != (int(starts[-1]) + PERIOD, 2) or reference.dtype != np.dtype("<f4")
@@ -75,8 +88,8 @@ def analyze(audio, events, log, reference=None):
     uart = re.findall(r"^JACK MIDI timing: (din|packets); dropped UART bytes: (\d+)$", log, re.M)
     if log.count("JACK MIDI timing:") != len(uart) or len(uart) > 1:
         raise ValueError("invalid UART counters")
-    if len(audio) != PERIODS or not np.isfinite(audio["pcm"]).all():
-        raise ValueError("expected a complete finite stereo capture")
+    if not 0 < len(audio) <= PERIODS or not np.isfinite(audio["pcm"]).all():
+        raise ValueError("invalid stereo capture")
     expected = [(5056 + i * 3000, 240) for i in range(4)]
     for offset in range(PERIOD):
         note = 21056 + offset * 22017
@@ -84,11 +97,10 @@ def analyze(audio, events, log, reference=None):
     if len(events) != len(expected):
         raise ValueError("expected four setup messages and 64 note pairs")
     starts = (audio["start"].astype(np.int64) - first) % WRAP
-    if starts[0] >= periods * PERIOD or np.any(np.diff(starts) < PERIOD):
+    if starts[0] >= periods * PERIOD or np.any(np.diff(starts) < 0):
         raise ValueError("capture starts outside the session or has unordered timestamps")
     gaps = int(np.count_nonzero(np.diff(starts) != PERIOD))
-    frames = (starts[:, None] + np.arange(PERIOD)).ravel()
-    levels = np.max(np.abs(audio["pcm"]), axis=2).ravel()
+    levels = np.max(np.abs(audio["pcm"]), axis=2)
     notes = []
     hits = []
     discontinuities = 0
@@ -102,7 +114,7 @@ def analyze(audio, events, log, reference=None):
         if status != 153:
             continue
         notes.append(at)
-        hits.append(onset(frames, levels, at))
+        hits.append(captured_onset(starts, levels, at))
     detected = [v for v in hits if v is not None]
     p99 = percentile(hits)
     extra = {}
@@ -110,11 +122,12 @@ def analyze(audio, events, log, reference=None):
         extra.update(midi_timing=uart[0][0], dropped_uart_bytes=int(uart[0][1]))
     if reference is not None:
         extra["reference"] = compare_reference(audio, starts, reference, notes, hits)
-    passed = (p99 is not None and p99 <= 5 and received == len(expected)
+    passed = (len(audio) == PERIODS and p99 is not None and p99 <= 5 and received == len(expected)
               and not any((gaps, discontinuities, xruns, missing, dropped, prepared, jumps))
-              and not extra.get("dropped_uart_bytes") and frames[-1] < periods * PERIOD
+              and not extra.get("dropped_uart_bytes") and starts[-1] + PERIOD <= periods * PERIOD
               and (reference is None or extra["reference"]["differing_periods"] == 0))
     return dict(offset_probe_passed=passed, detected=len(detected), latency_frames=hits,
+                captured_periods=len(audio),
                 p99_ms=p99, timestamp_gaps=gaps, schedule_errors=discontinuities,
                 xruns=xruns, frame_discontinuities=jumps, missing_periods=missing,
                 received=received, dropped=dropped,
@@ -129,7 +142,8 @@ def main():
     folder = args.directory
     try:
         filename = folder / "capture.bin"
-        if filename.stat().st_size != BLOCK.itemsize * PERIODS:
+        size = filename.stat().st_size
+        if size == 0 or size % BLOCK.itemsize or size > BLOCK.itemsize * PERIODS:
             raise ValueError("unexpected capture size")
         events = [tuple(map(int, line.split())) for line in (folder / "events.tsv").read_text().splitlines()]
         reference = None

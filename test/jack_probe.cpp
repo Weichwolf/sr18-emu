@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "jack_stimulus.hpp"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <jack/jack.h>
@@ -47,8 +49,9 @@ struct Probe {
   jack_port_t *midi{};
   jack_port_t *left{};
   jack_port_t *right{};
-  std::vector<Block> audio = std::vector<Block>(periods);
-  std::vector<Event> events = stimulus();
+  std::vector<Block> audio;
+  std::vector<MidiRow> rows;
+  std::vector<Event> events;
   std::atomic<bool> armed, done, failed;
   unsigned elapsed{}, sent{}, captured{};
 };
@@ -62,9 +65,10 @@ int send(jack_nframes_t count, void *owner) noexcept {
     p.failed = true;
     return 0;
   }
-  auto &event = p.events[p.sent];
-  const auto offset = event.frame - p.elapsed;
-  if (offset < count) {
+  while (p.sent < p.events.size()) {
+    auto &event = p.events[p.sent];
+    const auto offset = event.frame - p.elapsed;
+    if (offset >= count) { break; }
     if (jack_midi_event_write(port, offset, event.message.data(), event.message.size()) != 0) {
       p.failed = true;
       return 0;
@@ -91,7 +95,7 @@ int receive(jack_nframes_t count, void *owner) noexcept {
   const auto l = channel(p.left);
   const auto r = channel(p.right);
   for (unsigned i = 0; i < count; ++i) { block.samples[i] = {l[i], r[i]}; }
-  if (p.captured == periods) { p.done = true; }
+  if (p.captured == p.audio.size()) { p.done = true; }
   return 0;
 }
 
@@ -125,7 +129,10 @@ void capture(Probe &p) {
   }
   p.armed = true;
   constexpr auto poll_interval = std::chrono::milliseconds(20);
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(1);
+  const auto capture_time = std::chrono::seconds(p.audio.size() * period / rate);
+  constexpr auto grace = std::chrono::seconds(12);
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::max(std::chrono::seconds(60), capture_time + grace);
   while (!p.done && !p.failed && std::chrono::steady_clock::now() < deadline) {
     std::this_thread::sleep_for(poll_interval);
   }
@@ -134,26 +141,58 @@ void capture(Probe &p) {
     throw std::runtime_error("Incomplete capture or failed MIDI write");
   }
 }
+
+void load_stimulus(Probe &probe, const std::filesystem::path &path) {
+  probe.rows = read_midi_rows(path);
+  if (!std::ranges::is_sorted(probe.rows, {}, &MidiRow::frame) ||
+      probe.rows.back().frame >= capture_frame_limit - rate - period) {
+    throw std::runtime_error("Stimulus frames must be in order and within the capture limit");
+  }
+  probe.events.reserve(probe.rows.size());
+  for (const auto &row : probe.rows) {
+    probe.events.push_back({.frame = row.frame, .message = row.message});
+  }
+  const auto end = probe.rows.back().frame + rate;
+  probe.audio.resize((end + period - 1) / period);
+}
 }
 }
 
 int main(int argc, char **argv) try {
-  if (argc != 2) { throw std::runtime_error("Usage: sr18-jack-probe NEW_CAPTURE | --rehearsal"); }
+  const bool custom = argc == 4 && std::string_view(argv[2]) == "--stimulus";
+  if (argc != 2 && !custom) {
+    throw std::runtime_error(
+        "Usage: sr18-jack-probe NEW_CAPTURE [--stimulus MIDI_EVENTS] | --rehearsal");
+  }
   if (std::string_view(argv[1]) == "--rehearsal") {
+    if (custom) { throw std::runtime_error("Use the rehearsal from the custom stimulus"); }
     sr18::probe::rehearsal();
     return std::cout.good() ? 0 : 1;
   }
+  sr18::probe::Probe probe;
+  if (custom) {
+    sr18::probe::load_stimulus(probe, argv[3]);
+  } else {
+    probe.events = sr18::probe::stimulus();
+    probe.audio.resize(sr18::probe::periods);
+  }
   std::ofstream file(argv[1], std::ios::binary | std::ios::noreplace);
   file.exceptions(std::ios::badbit | std::ios::failbit);
-  sr18::probe::Probe probe;
   capture(probe);
   auto audio = std::as_bytes(std::span(probe.audio));
   file.write(reinterpret_cast<const char *>(audio.data()),
              static_cast<std::streamsize>(audio.size()));
   file.close();
   for (const auto &event : probe.events) {
-    std::cout << event.timestamp << ' ' << event.frame % sr18::probe::period << ' '
-              << static_cast<unsigned>(event.message.front()) << '\n';
+    std::cout << event.timestamp;
+    if (custom) {
+      std::cout << ' ' << event.message.size();
+      for (const auto byte : event.message) { std::cout << ' ' << static_cast<unsigned>(byte); }
+    } else {
+      std::cout << ' ' << event.frame % sr18::probe::period << ' '
+                << static_cast<unsigned>(event.message.front());
+    }
+    std::cout << '\n';
   }
   return 0;
 } catch (const std::exception &e) {

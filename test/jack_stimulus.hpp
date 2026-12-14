@@ -2,15 +2,22 @@
 #pragma once
 #include <array>
 #include <bit>
+#include <filesystem>
+#include <fstream>
+#include <istream>
 #include <jack/midiport.h>
 #include <jack/types.h>
+#include <limits>
 #include <span>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace sr18::probe {
 inline constexpr jack_nframes_t period = 64;
 inline constexpr jack_nframes_t rate = 44100;
 inline constexpr auto periods = 23000U;
+inline constexpr auto capture_frame_limit = 2 * periods * period;
 inline constexpr auto first = 21056U;
 inline constexpr auto spacing = 22017U;
 inline constexpr auto gate = 17200U;
@@ -32,6 +39,35 @@ struct Event {
   std::span<const Byte> message;
   jack_nframes_t timestamp{};
 };
+
+struct MidiRow {
+  unsigned frame;
+  std::vector<Byte> message;
+};
+
+inline std::vector<MidiRow> read_midi_rows(const std::filesystem::path &path) {
+  std::ifstream input(path);
+  if (!input) { throw std::runtime_error("Cannot open MIDI events"); }
+  std::vector<MidiRow> rows;
+  while (input >> std::ws && !input.eof()) {
+    unsigned frame{};
+    unsigned count{};
+    if (!(input >> frame >> count) || count == 0) {
+      throw std::runtime_error("Invalid MIDI event header");
+    }
+    MidiRow row{.frame = frame, .message = {}};
+    for (unsigned i = 0; i < count; ++i) {
+      unsigned value{};
+      if (!(input >> value) || value > std::numeric_limits<Byte>::max()) {
+        throw std::runtime_error("Invalid MIDI byte");
+      }
+      row.message.push_back(static_cast<Byte>(value));
+    }
+    rows.push_back(std::move(row));
+  }
+  if (!input.eof() || rows.empty()) { throw std::runtime_error("Invalid MIDI event list"); }
+  return rows;
+}
 
 // Channel 10, drum pad 1, multisample 10. Bypass effects and center the dry pad.
 inline std::vector<Event> stimulus() {

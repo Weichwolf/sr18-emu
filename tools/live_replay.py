@@ -28,29 +28,46 @@ STRIKES = (
     (4440, 10, 38, 100, 100),
 )
 
+DENSE_VOICES = (
+    ((10, 36), (10, 42), (10, 47), (1, 48)),
+    ((10, 38), (10, 44), (10, 51), (1, 55)),
+)
 
-def schedule():
+
+def dense_strikes():
+    for step in range(150):
+        attack = 640 + 24 * step
+        for voice, (channel, note) in enumerate(DENSE_VOICES[step % len(DENSE_VOICES)]):
+            velocity = 67 + (step * 11 + voice * 17) % 61
+            yield attack, channel, note, velocity, 45
+
+
+def schedule(dense=False):
     events = [(120, property_message({60: 1}))]
     for start, program in ((550, 13), (5650, 67)):
         events.extend((start + offset, message)
                       for offset, message in preset_schedule(10, program, (1,)))
-        for offset, channel, note, velocity, gate in STRIKES:
+        strikes = dense_strikes() if dense else STRIKES
+        for offset, channel, note, velocity, gate in strikes:
             attack = start + offset
             events.append((attack, bytes((0x90 + channel - 1, note, velocity))))
             events.append((attack + gate, bytes((0x80 + channel - 1, note, 0))))
     return sorted(events, key=lambda event: event[0])
 
 
-def write_replay(output):
-    events = schedule()
+def write_replay(output, dense=False):
+    events = schedule(dense)
     jack = []
     uart = []
+    next_byte = BOOT_CYCLES
     for milliseconds, message in events:
         frame = (milliseconds * RATE + 500) // 1000
         jack.append(" ".join(map(str, (frame, len(message), *message))))
-        cycle = BOOT_CYCLES + milliseconds * (CORE_RATE // 1000)
-        uart.extend(f"{cycle + offset * DIN_BYTE_CYCLES} {byte}"
-                    for offset, byte in enumerate(message, start=1))
+        first_byte = BOOT_CYCLES + milliseconds * (CORE_RATE // 1000) + DIN_BYTE_CYCLES
+        next_byte = max(first_byte, next_byte)
+        for byte in message:
+            uart.append(f"{next_byte} {byte}")
+            next_byte += DIN_BYTE_CYCLES
     output.mkdir(parents=True, exist_ok=False)
     (output / "jack-events.txt").write_text("\n".join(jack) + "\n", encoding="ascii")
     (output / "uart-events.txt").write_text("\n".join(uart) + "\n", encoding="ascii")
@@ -60,9 +77,11 @@ def write_replay(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New replay directory")
+    parser.add_argument("--dense", action="store_true",
+                        help="Sustained overlapping drum and bass strikes in both kits")
     args = parser.parse_args()
     try:
-        count = write_replay(args.output)
+        count = write_replay(args.output, args.dense)
     except OSError as error:
         parser.error(str(error))
     print(f"{count} MIDI events at {RATE} Hz, offline stop cycle {STOP_CYCLE}")
