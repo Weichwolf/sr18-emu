@@ -15666,6 +15666,61 @@ at −79.9 dBFS. The hardware stays near −98 dBFS
 and the firmware dry comparison is below −200 dBFS
 in the same window.
 
+Repeat the isolated band comparison at sensitivity
+54 on pads 5 and 6. Reverb is off and compressor
+makeup is fixed at 8 dB. Normalize the recordings
+to sensitivity 28 before applying the comparison
+threshold. On the short-decay pad, the low shelf
+alone reproduces 16.330 dB of tail error. The flat
+setting and each other individual band stay below
+0.252 dB. On the long-decay pad, the low shelf alone
+gives 2.793 dB of tail error. Each other band alone
+stays below 0.580 dB. Fits to the early response
+place the hardware and firmware shelf near 90.3 Hz,
+with gains of about 9.95 and 9.75 dB respectively.
+
+Trial `9b5ed62a` reduces incoherent high-frequency
+energy in the quiet portion of `Gg`, retaining the
+late low-frequency waveform. It increases the tail
+error on program 03 drum pad 6 from 1.683 to
+12.936 dB with stock effects. Keep the preceding
+native-rate reconstruction.
+
+Force the same stored record to silence after
+410 ms while retaining its frame count. The
+late EQ output disappears on the short-decay pad.
+In two separate precision trials, keep the
+38,800 Hz storage rate and fit the measured
+tail at higher PCM gain, with a compensating
+layer level of 52 or 64. On the same short-decay
+pad, all four comparisons pass with both
+layer levels. The 52 trial has a maximum tail
+error of 0.389 dB and the 64 trial has a
+maximum of 0.441 dB. Their shared capture
+includes stock, dry, EQ-only and reverb-only
+takes.
+
+The combined rock trial `a5cecc20` uses
+the level-52 fit for sound 205 and the updated
+decays for 270 and 277. The packed effect and
+program records and the 8,100 standard selections
+compare exactly to the prior isolated rock trial.
+On the 12-strike effect isolation set, all six dry
+and EQ-only comparisons pass, as do all three
+reverb-only comparisons and the short stock strike.
+The two long stock strikes still exceed the tail
+limit by reaching 1.551 dB on program 03 and
+1.764 dB on program 54. Their respective EQ-only
+tail errors are 0.406 and 0.179 dB.
+An independent stock capture covers all 15 factory
+pad assignments of 205 at velocities 48, 80 and 112.
+All 45 strikes meet the note and dominant-band limits,
+with maxima of 0.460 and 0.613 dB. Fourteen meet
+the tail limit. The largest tail error is 17.906 dB.
+Some failures are still in the 1,100–1,200 ms window
+where the hardware is below −95 dBFS and the
+firmware output rises above −80 dBFS with stock effects.
+
 ### Shared sounds in Rock02
 
 The complete 81-strike factory comparison for program
@@ -15730,6 +15785,14 @@ programs 70 and 74 still exceed the tail limit by
 the right channel in the 2,200–2,250 ms block.
 The program 48 strike also passes.
 
+A separate four-strike retake covers programs 70
+and 74 at velocity 112, once stock and once dry.
+In `7bd58f2f`, shorten the reconstructed `Ic`
+endpoint to about 2,220 ms at its original rate.
+The program 74 stock tail error drops from 1.904
+to 0.462 dB. The other three comparisons already
+pass and keep their scores to the reported precision.
+
 Trial `1ecf0d2a` also fits the long dry recordings
 of sound 270 into `IL`, `IM` and `IN` at
 4,450 Hz. Below −80 dBFS, all three recordings
@@ -15749,6 +15812,40 @@ The combined image changes the six tail records
 and the two storage refits. All packed program
 headers, pad bytes, effect bytes and 8,100
 standard selections compare exactly to `282bd11c`.
+The separate 12-strike stock holdout for both pads
+in Rock01 and Rock02 passes on `1ecf0d2a`. Its
+largest note, tail and band errors are 0.084,
+0.346 and 0.061 dB respectively.
+A new stock holdout on the combined `2c934df7`
+image covers the seven other program-pad assignments
+of sound 270 at velocities 48, 80 and 112. Twenty
+of those 21 comparisons pass. Program 74 drum pad 8
+at velocity 112 reaches 1.535 dB in the left channel
+at 1,050–1,100 ms. Its note and dominant-band
+errors are 0.039 and 0.004 dB. The same capture
+repeats the two sound 277 strikes on programs 70
+and 74 with a 600 ms gate. Their stock tail errors
+are 0.253 and 0.386 dB.
+
+Another retake tests sound 270 on program 74 with
+450 and 600 ms gates. The stock tail error remains
+about 1.61 dB. The dry, EQ-only and reverb-only
+errors all stay below 0.168 dB. The corresponding
+600 ms control on program 70 passes in all four states.
+
+On drum pad 11 of programs 55 and 64, collect 16
+strikes in stock, dry, EQ-only and EQ-plus-compressor
+states. The control passes 11. All five failures occur
+with EQ on in program 55. The dry attacks there have
+less energy in the 12–15 kHz band, which carries about
+40–45% of the attack power after the program's EQ.
+In `730e6fef`, apply a small response correction to
+the head of the 33,000 Hz `Ld` PCM. Fade the correction
+from 130 to 240 ms. The record after frame 7,920 is
+byte-identical. The same 16 strikes now pass, with
+maxima of 0.052 dB for note, 0.455 dB for tail and
+0.162 dB for the dominant band. The updated head
+still needs an independent stock holdout.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
@@ -15762,6 +15859,40 @@ and 5,058 bass targets. Rock01 has 1,488 gaps and Metal46 has
 pads, 224 have only the three anchor velocities. These are
 ROM routing counts. Their audio acceptance uses independent
 hardware takes.
+
+#### Tom sounds 270 and 277 across MIDI velocities 1–127
+
+Sweep both indices dry at 44.1 kHz and 512 frames.
+All 254 strikes have a measurable attack, with no
+clipping, XRuns or dropped MIDI events. The 200 ms
+gate targets the attack and the first part of the decay.
+The depth-8 pitch model brings all 66 strikes in
+43–50, 77–84 and 111–127 into agreement with their
+independent references at 48, 80 and 112. Both 60 ms
+windows correlate above 0.99985. After the preamp
+gain measured at the anchors and velocity scaling,
+each gain error
+is below 0.005 dB.
+
+In `8a112e3c`, set these three velocity ranges and
+apply the depth-8 pitch control. Offset the pitch
+setting of each layer so its original anchor tuning
+stays exact. The full image differs only in the
+six affected layer slots, adds 540 selections across
+18 factory pads, and preserves the 8,100 anchor
+selections and all PCM. A stock holdout is separate
+from these dry fits.
+
+For the gaps between those ranges, compare strikes
+on either side of each predicted depth-15 start change.
+After applying the pitch model and allowing a wider
+alignment, both windows correlate above 0.996 at all
+13 tested changes on sound 270, and at 11 of 13 on
+sound 277. The larger steps are consistent with a
+storage rate near 22 kHz. The two quietest changes
+on sound 277 remain unresolved in this sweep. Long
+dry retakes at velocity 127 provide material to fit
+the source before the firmware's start offset.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
