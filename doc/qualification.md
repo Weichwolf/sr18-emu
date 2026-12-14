@@ -16778,6 +16778,14 @@ the scoring floor in the comparison window. Trial `22fca9e2`
 sets the eight measured Decay bytes to 99 and retains all
 PCM records and assignments.
 
+Replay the 16 affected takes with both ROMs. The maximum
+short-versus-held change in the 60–190 ms interval after
+the short gate drops from at least 71 dB on each pad to
+0.055 dB or less. The hardware changes by at most 0.052 dB
+in the same interval. Several individual decays still exceed
+the full-tail limit, including program 00 percussion pads
+10 and 11, where the packed sample ends early.
+
 #### Kick, snare and tom layer boundaries in the Rock kits
 
 Capture 51 dry survey strikes on indices 21, 75 and 276, then
@@ -16809,8 +16817,24 @@ strikes on presets 01, 44 and 72, both dry and with stock
 effects, with tuned snare and tom pads and strikes adjacent
 to all five boundaries. All 26 captures meet the post-gate
 window requirement and pass the hardware receipt checks.
-Compact reconstruction and the firmware replay remain in
-progress.
+
+In the previous bank, 23 of these 26 strikes have no
+playable layer at the selected velocity. Two 32 MiB trials
+retain all 8,100 assignments and the other PCM records.
+Trial `f7a7f72f` adds the complete kick and snare maps
+with 2,226 bytes free. All 16 kick and snare strikes play,
+and nine pass the level, band and tail limits. All 16 pass
+the note and dominant-band limits. The remaining errors
+include audible tails beyond the original cuts on the
+kick and the +5-semitone snare.
+
+Trial `1501a177` adds the two tom layers with 10,352 bytes
+free. All ten tom strikes pass, including the -3-semitone
+pad. The maximum note, band and tail errors are 0.311,
+0.314 and 0.466 dB, rounded up. A local phase-slope
+comparison of the main sustained partial measures a worst
+pitch error of 0.032 cent. Test the longer kick and snare
+tails with the tom layers in the same image.
 
 #### A shared mono source for 211 and 213
 
