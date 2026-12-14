@@ -15720,6 +15720,11 @@ the tail limit. The largest tail error is 17.906 dB.
 Some failures are still in the 1,100–1,200 ms window
 where the hardware is below −95 dBFS and the
 firmware output rises above −80 dBFS with stock effects.
+The control passes 23 of the same 45 strikes. The trial
+gains three velocity-48 passes on pad 6 and loses twelve
+passes on pad 5 across programs 09, 57, 59 and 61.
+Keep the control record and layer level for sound 205
+in the next combined stock image.
 
 ### Shared sounds in Rock02
 
@@ -15826,6 +15831,8 @@ errors are 0.039 and 0.004 dB. The same capture
 repeats the two sound 277 strikes on programs 70
 and 74 with a 600 ms gate. Their stock tail errors
 are 0.253 and 0.386 dB.
+The corresponding control passes 15 of these 23
+strikes. The updated records add seven passes.
 
 Another retake tests sound 270 on program 74 with
 450 and 600 ms gates. The stock tail error remains
@@ -15846,6 +15853,14 @@ byte-identical. The same 16 strikes now pass, with
 maxima of 0.052 dB for note, 0.455 dB for tail and
 0.162 dB for the dominant band. The updated head
 still needs an independent stock holdout.
+The cross-kit session records 39 new stock strikes
+of the shared `Ld` on 13 further factory pads at the
+three standard velocities. It also repeats the
+unfinished velocity-50 strike of sound 277 in program
+55 with a 5 s window. All 40 takes are usable, with
+zero XRuns and no dropped MIDI events. The comparison
+image combines the `Ld` head and the measured tom
+ranges with the control record for sound 205.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
@@ -15880,8 +15895,13 @@ setting of each layer so its original anchor tuning
 stays exact. The full image differs only in the
 six affected layer slots, adds 540 selections across
 18 factory pads, and preserves the 8,100 anchor
-selections and all PCM. A stock holdout is separate
-from these dry fits.
+selections and all PCM. Of the 24 new stock strikes
+on programs 54 and 55, 23 have complete tails in the
+first capture. Twenty-two pass. The only measured
+failure is program 55 drum pad 9 at velocity 127.
+Its right-channel tail error is 1.399 dB at
+2,600–2,650 ms. The note and dominant-band errors
+are below 0.004 dB on that strike.
 
 For the gaps between those ranges, compare strikes
 on either side of each predicted depth-15 start change.
@@ -15893,6 +15913,16 @@ storage rate near 22 kHz. The two quietest changes
 on sound 277 remain unresolved in this sweep. Long
 dry retakes at velocity 127 provide material to fit
 the source before the firmware's start offset.
+The long session records 30 usable dry strikes at
+velocities 8, 43, 77, 112 and 127. Compare the dense
+sweep against the averaged 127 strikes with a shared
+alignment across two windows. Both windows exceed
+0.99 correlation for 125 of 127 strikes of sound 270
+and 123 of 127 of sound 277. The inferred effective
+rates at 127 are 22,990 and 23,039 Hz. The p95 start
+residual is below 24 frames for both fits. The compact
+replay fixture uses one 23,000 Hz record per sound
+with start depth 15 and pitch depth 8.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
