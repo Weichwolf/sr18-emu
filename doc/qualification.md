@@ -16564,6 +16564,18 @@ its attack power. A separate diagnostic fixture `952d0531`
 keeps 122,570 stereo frames at 43,403 Hz, the firmware player
 reference rate. It uses 16 temporary PCM placeholders for
 instruments outside the factory grid.
+In the isolated hardware takes on program 50, dry audio
+has 29% of its first-60-ms power above 11.2 kHz. The EQ-only
+and stock takes both have about 73% in that band. For the
+compressor-only and reverb-only takes the fraction stays at
+29%. Replay the 20 isolated-effect takes through the
+full-band fixture. Fourteen pass. Program 50's stock
+dominant-band error is 0.127 dB, rounded up, and its
+13–15 kHz attack power is within 0.005 dB. Its worst tail
+block, after Note Off, still differs by 2.120 dB. The five
+program-89 takes all miss at least one limit. The pad is
+transposed by one semitone. Its 13–15 kHz attack power
+is about 2.6 dB low in every effect mode, including dry.
 
 #### A shared mono source for 211 and 213
 
@@ -16632,6 +16644,29 @@ No placeholder PCM is needed in this bank. A fresh
 independent comparison for 499 records 14 usable stock
 strikes across its two factory assignments in programs
 07 and 93, with zero XRuns and dropped MIDI.
+The combined bank reproduces the 392 fixture's 15 passes
+and the same dry velocity-80 miss on the recorded schedule.
+All eight stock takes pass.
+
+The first stock replay puts the note RMS about 5.1 dB
+above the hardware on both programs. Apply the established
+−5.201 dB source calibration to the 499 PCM. Bank `e0135164`
+changes only record `Oa` and retains the same free space.
+It passes all twelve stock takes from velocity 24 to 127.
+The largest note, dominant-band and tail errors on those
+takes are 0.212, 0.308 and 0.456 dB, rounded up. At
+velocity 8, program 07 has 1.150 dB of tail error and program
+93 is below the scoring threshold at sensitivity 28.
+
+Repeat both assignments at 8, 16, 24 and 112 at sensitivity
+75. All 16 takes are usable with zero XRuns and dropped MIDI.
+At 112, the measured preamp increment is 22.621–22.635 dB
+across channels and repeats. Align the higher-gain captures
+and refer both signals to sensitivity 28 for scoring.
+Thirteen takes pass, including both velocity-8 takes on 07.
+On 93, both velocity-8 takes are below the note scoring floor.
+One velocity-24 take has 2.434 dB of block error. The other
+velocity-24 take has 0.243 dB, rounded up.
 
 #### Simultaneous head and tail playback
 
