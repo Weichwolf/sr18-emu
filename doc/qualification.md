@@ -16027,6 +16027,10 @@ controls. Nineteen paired comparisons across sounds
 the first 60 ms. Use 12.625 dB in `c4a22d02`
 for the two new PCM records. The other changes
 and the ROM space match `fe6a09dc`.
+All 23 stock strikes in the Rock01 and Rock02 range
+holdout still pass. With the measured gain, the worst
+note and dominant-band errors fall below 0.021 and
+0.022 dB. The worst tail error is 0.512 dB.
 
 On the same 14 dry strikes of sounds 270 and 277,
 `c4a22d02` passes eleven. All note and band errors
@@ -16042,6 +16046,13 @@ above 0.998 in the interval from 10 to 5 ms before
 Note Off. The firmware begins to attenuate earlier
 on these two strikes. Short and
 sustained paired takes can isolate the release timing.
+Collect three short and held pairs at velocities 17
+and 68 for each of 270, 277 and 290. The two measurable
+pairs at velocity 17 and all three at 68 for sound 270
+have release crossing errors below 0.250 ms. All six
+pairs for 277 have errors below 0.205 ms. On the
+complete image with `J7`, the three confirmed sound
+290 pairs at velocity 68 release 5.0–5.9 ms early.
 
 At velocity 127, slow the dry waveform of sound 290
 by 50 cents and align it to the dry waveform of 291.
@@ -16067,6 +16078,33 @@ three program records currently have pad 9 decay set
 to 0. The shared native source still needs the same
 stock check, and a separate dry gate probe tests the
 factory decay behavior.
+
+On the hardware, compare 150 and 2,100 ms gates at
+velocity 112 on drum pad 9 of programs 14, 19, 20
+and 50 with factory effects bypassed. Every short note
+sustains through the longer note's decay. The largest
+tail difference between the two hardware gates is
+0.164 dB. In `5c3351a3`, set those four pads to decay
+99 on the shared native fixture. All other bytes and
+all 8,100 standard mappings stay identical to
+`ee79b061`. The same complete stock MIDI schedule
+tests this volume envelope at the three sound-290
+pads. Program 20 has a separate stock check pending.
+
+### Additional shared drum sources
+
+Record 48 dry strikes of 272, 273, 295 and 296 across
+twelve velocities at 44.1 kHz. In the paired waveforms
+for 272 and 273, the first two windows are above 0.9999
+without tuning across the eight observed velocities
+through 95. The three observed upper strikes at 111,
+112 and 127 need 20 or 30 cents of pitch correction
+and about 4.71 dB of gain compensation. The 295 and
+296 pairs at 111, 112 and 127 correlate above 0.9997
+with the same pitch and a 1.808 dB gain difference.
+Earlier starts still need to be fitted at lower
+velocities before sharing the source throughout
+the velocity range.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
