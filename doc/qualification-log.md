@@ -17765,13 +17765,16 @@ run had 432 client XRuns and the live qualification remains open.
 
 ### DMA comparison and native compiler trials
 
-The Blofeld board batches DSP DMA requests and decodes channel layouts and
-request routes when programmed. Its DSP56300 core tests the visibility of
-externally initialized memory, and its CPU12 core tests repeated device reads
-within a bounded execution grant. The SR-18 board likewise owns DMA scheduling
-and batches eligible RAM transfers. Its mapped memory callbacks synchronize
-intermediate reads and writes, and reaching executable DMA destinations
-restores per-beat service. The SR-18 MDMA deadline follows its system clock.
+The Blofeld board owns the DSP DMA channels, uses tables for address layouts,
+and updates request routes when programmed. DSP56300 tests the visibility of
+externally initialized memory. CPU12 tests repeated device reads and exact
+execution boundaries under bounded grants. The SR-18 board owns its DMA
+scheduling and batches eligible RAM transfers. Its mapped memory callbacks
+synchronize intermediate reads and writes. Reaching executable DMA
+destinations restores per-beat service. The SR-18 MDMA deadline follows its
+system clock. A regression test checks that a batched prefix stays within its
+deadline, the final beat sees an intervening CPU write to the source, and the
+completion interrupt arrives with that final beat.
 
 A trial reused the cached MDMA deadline after register writes that did not
 change the DMA schedule. It used 13.72–13.85 s of thread CPU time compared
@@ -17890,3 +17893,68 @@ priorities 1 and 20.
 An earlier integrated run received 60 of 61 sent events during 362 client
 XRuns. The paired runs still miss audio periods and exceed the reserve
 target of about 0.73 ms. Live qualification remains open.
+
+### Native instruction profiling and retirement trials
+
+Map sampled host instruction addresses to the entry points and symbol
+sizes of their AOT objects. Over the two-kit replay after the first two
+host seconds, generated code accounts for 62.6% of sampled user cycles.
+The 32 most sampled objects account for 42.5% of all samples. Within the
+generated code, memory instructions and comparisons account for 23.4%
+and 14.5% of all samples, respectively. Several of the most sampled sites
+compare an effective address with the selected RAM window's bounds.
+
+The first four trials rebuild 256 hot AOT objects each. All reproduce the
+timestamped SPORT stream and reach the reference guest cycle and PC.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Publish relative cycle progress at callbacks and native exits | 12.77–13.00 | 12.52–12.68 | 115.308 |
+| Linear pointer updates when the circular length is zero | 12.77–13.00 | 12.64–12.80 | 114.550 |
+| Cache ASTAT in native code | 12.66–13.17 | 12.79–12.92 | 114.418 |
+| Cache ASTAT and R0–R7 in native code | 12.66–13.17 | 14.10–14.11 | 125.526 |
+
+The controls retire 114.504 billion host instructions. Flushing and
+reloading the full data register set around observable operations increases
+both CPU time and retired instructions in this workload.
+
+### Stack frames inside guarded instruction runs
+
+The direct RAM table trial indexes 4 KiB pages with separate read and
+write permissions. It keeps the live DMA access bounds and sends partial
+pages through the scalar memory path. The alternative includes `LINK`
+and `UNLINK` in guarded instruction runs. A stack access that requires
+the scalar path retires the preceding instructions before retrying the
+frame operation. A fault test observes the completed prefix at its exact
+guest PC and cycle and verifies the first stored word.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, two runs | 13.12–13.22 | 114.504 |
+| Direct RAM page table, all artifacts rebuilt | 13.10–13.22 | 120.562 |
+| Guarded stack frames, 248 hot artifacts rebuilt | 12.20–12.43 | 110.886 |
+
+All six runs load 3,562 artifacts, reproduce the timestamped SPORT stream
+byte for byte, and stop at the same guest cycle and PC. The branch keeps
+guarded stack frames. The replay uses 3.16% fewer retired host instructions
+in the trial.
+
+Rebuild all 3,562 AOT artifacts and link the candidate into the release
+build. The paired replay uses 13.024 s of thread CPU time and 114.505 billion
+host instructions for the control, and 12.425 s and 110.748 billion for the
+candidate. That is 4.6% less thread CPU time and 3.3% fewer retired host
+instructions. Both binaries reproduce the full timestamped SPORT stream and
+reach guest cycle 5,400,000,008 at the same PC.
+
+In consecutive JACK replays at 44.1 kHz and 64 frames, both builds receive
+all 61 MIDI events with zero client input or UART drops. The renderer uses
+`SCHED_RR` priority 1 and the callback uses priority 20.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 1.925 | 985 | 267 | 4,864 |
+| Guarded stack frames | 1.876 | 643 | 420 | 4,238 |
+
+The candidate misses fewer audio periods and has more client XRuns in this
+pair. Both runs exceed the approximately 0.73 ms render p99 reserve target.
+Live qualification remains open.

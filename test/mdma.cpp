@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <blackfin/memory.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -48,6 +49,7 @@ PeripheralClock clock(std::uint64_t cycles) noexcept {
 
 struct Memory {
   std::array<std::uint16_t, 32> values{};
+  std::size_t copied_words{};
 
   [[nodiscard]] static auto index(std::uint32_t guest) noexcept {
     return (guest - address) / sizeof(std::uint16_t);
@@ -170,10 +172,59 @@ bool reject_misaligned_source() {
          dma.write(source1 + irq_status, halfword, error, end) && dma.interrupts() == 0U;
 }
 
+bool linear_transfer_boundaries() {
+  constexpr std::array<std::uint16_t, 4> samples{11, 12, 31, 32};
+  constexpr auto stride = sizeof(samples.front());
+  constexpr auto changed_sample = std::uint16_t{73};
+  const auto start = clock(90);
+  sr18::Mdma dma;
+  if (!dma.write(source1 + start_address, word, source_samples, start) ||
+      !dma.write(destination1 + start_address, word, gathered_samples, start) ||
+      !dma.write(source1 + x_count, halfword, samples.size(), start) ||
+      !dma.write(destination1 + x_count, halfword, samples.size(), start) ||
+      !dma.write(source1 + x_modify, halfword, stride, start) ||
+      !dma.write(destination1 + x_modify, halfword, stride, start) ||
+      !dma.write(source1 + configuration, halfword, stop_read, start) ||
+      !dma.write(destination1 + configuration, halfword, stop_write_with_interrupt, start)) {
+    return false;
+  }
+
+  const auto copy = [](void *owner, sr18::Mdma::RamCopy transfer) noexcept {
+    auto &memory = *static_cast<Memory *>(owner);
+    const auto words = transfer.bytes / stride;
+    memory.copied_words += words;
+    std::ranges::copy_n(memory.values.begin() + Memory::index(transfer.source),
+                        static_cast<std::ptrdiff_t>(words),
+                        memory.values.begin() + Memory::index(transfer.destination));
+    return true;
+  };
+  Memory memory;
+  auto *const source_begin = memory.values.begin() + Memory::index(source_samples);
+  std::ranges::copy(samples, source_begin);
+  auto *const gathered = memory.values.begin() + Memory::index(gathered_samples);
+  const blackfin::Io access{.owner = &memory, .read = Memory::read, .write = Memory::write};
+  const auto first = dma.deadline(start);
+  const auto transfer = dma.linear_transfer(start);
+  if (!first || !transfer || dma.advance(clock(*first - 1), access, copy) || *gathered != 0 ||
+      dma.advance(clock(transfer->completion - 1), access, copy) ||
+      memory.copied_words != samples.size() - 1 ||
+      !std::equal(samples.begin(), samples.end() - 1, gathered) ||
+      gathered[samples.size() - 1] != 0 || dma.interrupts() != 0 ||
+      dma.deadline(clock(transfer->completion - 1)) != transfer->completion) {
+    return false;
+  }
+
+  // A CPU write between beats must be visible when the final word is read.
+  source_begin[samples.size() - 1] = changed_sample;
+  const auto end = clock(transfer->completion);
+  return dma.advance(end, access, copy) && gathered[samples.size() - 1] == changed_sample &&
+         !dma.deadline(end) && dma.interrupts() == stream1_sic;
+}
+
 }
 
 int main() {
-  if (!gather_and_scatter() || !reject_misaligned_source()) {
+  if (!gather_and_scatter() || !reject_misaligned_source() || !linear_transfer_boundaries()) {
     std::cerr << "Incorrect MDMA descriptor transfer, status or interrupt\n";
     return EXIT_FAILURE;
   }
