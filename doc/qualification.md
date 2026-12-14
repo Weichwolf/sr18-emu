@@ -16353,6 +16353,13 @@ An isolated 22,162 Hz comparison fixture `ba1303f4`
 retains 39,012 frames. Its three temporary placeholders
 are outside the factory kit grid.
 
+The compact trial passes all 18 lower-layer mode takes
+with the original firmware. The largest note error is
+0.112 dB, the largest dominant-band error is 0.024 dB,
+and the largest tail error is 0.570 dB, rounded up.
+This covers stock and both dry Decay settings, each
+with the 150 and 1,800 ms gates.
+
 #### Stereo source for indices 203 and 204
 
 After the factory rate comparison flags `S203V080`,
@@ -16391,6 +16398,22 @@ frames, about 2,945 ms, and uses three temporary
 placeholders outside the factory kit grid. Both PCM planes
 start and end at zero. Replay the stock and effect-pair
 receipts to compare the two lengths with the existing bank.
+
+Screen the fitted PCM using the decoded interpolation step
+and independent repeats of 203 at velocity 80 and 204 at
+velocities 80 and 112. The two new PCM lengths give the
+same results within 0.001 dB in this dry model. Compared
+with the preceding 32,750 Hz record, the worst tail error
+drops from 1.46 to 0.114 dB, rounded up. The two new lengths are still
+under input and effect replay with the original firmware.
+
+Full ROM `ca78cef0` combines the compact `S203V080`
+and `JF` trials. Both records match their separate
+trial byte for byte. Every other PCM record matches
+`f73a5af7`. The image leaves 2,656 bytes after the last
+record. It retains all 8,100 standard selections and
+passes the zero and phase checks on all 1,169 PCM
+planes and 79 loop crossings.
 
 ### Programs 62 and 66 with recorded effect initialization
 
