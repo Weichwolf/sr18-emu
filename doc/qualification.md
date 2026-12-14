@@ -15851,8 +15851,7 @@ the head of the 33,000 Hz `Ld` PCM. Fade the correction
 from 130 to 240 ms. The record after frame 7,920 is
 byte-identical. The same 16 strikes now pass, with
 maxima of 0.052 dB for note, 0.455 dB for tail and
-0.162 dB for the dominant band. The updated head
-still needs an independent stock holdout.
+0.162 dB for the dominant band.
 The cross-kit session records 39 new stock strikes
 of the shared `Ld` on 13 further factory pads at the
 three standard velocities. It also repeats the
@@ -15861,6 +15860,19 @@ unfinished velocity-50 strike of sound 277 in program
 zero XRuns and no dropped MIDI events. The comparison
 image combines the `Ld` head and the measured tom
 ranges with the control record for sound 205.
+
+On `9fd06ba0`, 34 of 39 `Ld` stock strikes pass.
+The right-channel tails of programs 59 and 67 at
+velocity 112 reach 1.694 and 1.719 dB. All three
+strikes of program 00 miss the note limit by reaching
+about 9.73 dB. Replaying the same hardware captures
+with program 10 selected before the recorded schedule
+reduces those note errors to at most 0.174 dB. Two
+strikes pass and the velocity-112 tail reaches 1.368 dB.
+The added program change is a diagnostic for the
+startup effect state. On program 55, the longer retake
+at velocity 50 of sound 277 passes with a 0.182 dB
+tail error.
 
 ### Drum and percussion velocity coverage beyond the three anchors
 
@@ -15948,6 +15960,53 @@ pairs from `J5`, `J6` and `J7` of sound 290 correlate
 above 0.9978. These are candidates for reconstructing
 shared source recordings. Keep the release and routing
 measurements separate from this PCM screen.
+
+Sweep sounds 290 and 291 dry with the same gate,
+sample rate and JACK period. All 254 takes are usable,
+with zero XRuns and no dropped MIDI events. Compare
+each strike to the earlier held velocity-112 take
+of its sound. Two aligned windows exceed 0.995 at
+126 of 127 velocities for each sound with pitch depths
+10 and 5 respectively. The best alternative depth
+accounts for at most 64 velocities for either sound.
+Sound 290 has no measurable start steps. Its fitted
+start offsets stay within a p95 residual of 30 frames
+after removing one common delay. Sound 291 shows
+large start steps near the predicted depth-25
+boundaries. The held velocity-127 reference confirms
+the depth-25 model in both windows at 122 of 127
+velocities. The effective rate at velocity 127 is
+45,423 Hz, with a p95 start residual of 31 frames.
+The tails still need to pass on the firmware.
+
+In `fe6a09dc`, retain `J7` byte for byte, select it
+at all velocities for sound 290 and compensate for
+the depth-10 pitch at velocity 112. Retire `J5` and
+`J6`. Use the calibrated single records and start
+controls for sounds 270 and 277. This fits both
+sources into the complete 32 MiB image, retains
+`M2`, and leaves 34,940 bytes after the last record.
+All other PCM records, factory program and effect
+records are identical to `9fd06ba0`. The 8,100
+standard targets preserve their pad, sound and
+mapping status. Across the full velocity grid the
+image adds 2,064 mapped selections across 21 pads.
+All 127 nonzero velocities select PCM for each of
+the three sounds.
+Replay the 23 usable stock strikes from programs 54
+and 55 through the complete image. All 23 pass, with
+maxima of 0.382 dB for note, 0.835 dB for tail and
+0.382 dB for the dominant band. The formerly failing
+velocity-127 strike on program 55 drum pad 9 falls
+from 1.399 to 0.503 dB in the tail.
+
+Measure the gain from preamp sensitivity 28 to 54
+using archived and fresh dry takes with the same
+controls. Nineteen paired comparisons across sounds
+270, 277, 290 and 291 give 12.621–12.634 dB in
+the first 60 ms. Use 12.625 dB in `c4a22d02`
+for the two new PCM records. The other changes
+and the ROM space match `fe6a09dc`.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
