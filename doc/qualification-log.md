@@ -18174,3 +18174,63 @@ native code. The architectural cycle counter and core timer are both
 enabled in all 143,648 post-boot samples. The interrupt latch intersects
 the interrupt mask in 623 of those samples. The instrumented run also
 reproduces the reference SPORT stream and guest stop.
+
+### Deferred architectural cycle counter
+
+Test a Blackfin build that represents the active architectural counter as
+an offset from nominal cycle progress for the duration of a core run.
+Guest `CYCLES` reads still latch the high word. The trial publishes the
+counter before external callbacks and on return. Core tests check that a
+native lookup sees the wrapped count and that a mapped write callback sees
+the count at the write. The 21 Blackfin and 13 SR-18 release tests pass.
+
+| Build | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.413–11.582 | 106.377 |
+| Deferred counter | 11.569–11.734 | 106.420 |
+
+The paired two-kit replay loads all 3,562 native objects without compiling.
+Both builds reach cycle 5,400,000,008 at `0xffa0a184` and produce an identical
+timestamped SPORT stream. Deferral increases mean CPU time by 1.3%. Keep the
+current counter updates.
+
+Repeat with four smaller changes. Each trial recompiles the 256 hottest
+native objects from the same control set. The replay loads all 3,562 objects
+and matches the guest stop and the full SPORT stream in every run.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Favor the enabled counter path | 11.254–11.693 | 11.301–11.460 | 106.368 |
+| Favor the timer path with no expiry | 11.254–11.693 | 11.520–11.858 | 106.847 |
+| Update the upper word only on carry | 11.470–11.508 | 11.550–11.689 | 106.434 |
+| Select a zero increment when the counter is disabled | 11.470–11.508 | 11.474–11.534 | 106.177 |
+
+The branch layout and zero-increment results overlap the controls. The
+timer and carry trials increase mean CPU time. Keep the current lowering.
+
+### Live cost after program selection
+
+Use the release control build at 44.1 kHz and 64 frames. Pin the JACK
+engine, emulator callback, capture clients and renderer to four physical
+cores. The renderer uses `SCHED_RR` priority 1 and the emulator callback
+uses priority 20. Filter the same replay to measure idle operation, the
+SysEx that enables Program Change (property 60), and the bank and program
+messages for the drum and bass channels. The single-kit runs send the
+selection at the same frame. Every scheduled MIDI message reaches the
+emulator, with zero client input drops and zero dropped UART bytes.
+
+| Messages sent | Received | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Idle | 0 | 1.607 | 251 | 429 |
+| Enable Program Change only | 1 | 1.605 | 407 | 483 |
+| Bank and Program Change without enable | 12 | 1.403 | 247 | 230 |
+| Enable and select DarkKit2 (013), no notes | 7 | 1.616 | 474 | 3,776 |
+| Enable and select Rock14 (067), no notes | 7 | 1.718 | 253 | 3,891 |
+| Enable and select both kits, no notes | 13 | 1.788 | 196 | 3,971 |
+| Full two-kit stereo replay | 61 | 2.142 | 846 | 3,832 |
+
+Each enabled kit selection reproduces thousands of missed render deadlines
+with no Note On messages. The full replay produces nonzero audio in both
+recorded channels. Capture discontinuities leave digital equivalence
+unverified. JACK returns to its original CPU affinity at the end of each
+run. The live acceptance criteria remain open.
