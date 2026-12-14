@@ -16233,6 +16233,14 @@ The effect-pair session records 20 usable takes with
 zero XRuns and dropped MIDI. It covers each pair of
 effects and two stock controls on program 48 pads 7
 and 8 and drum pad 6 in programs 63 and 70.
+With the unfiltered source, the program-48 pad 7 tail
+miss persists at 15.176 dB with EQ and compressor enabled
+and reverb bypassed. Both pairs that retain reverb on
+that pad pass. On programs 63 and 70, note and band
+errors with reverb and compressor active are at most
+0.209 dB and 0.208 dB. The conditions that include EQ
+exceed the note and band limits. This comparison uses
+the 32,750 Hz `S203V080` record.
 
 Record ten additional held strikes of sound 291
 at OCTA-CAPTURE sensitivity 62 to improve late-tail
@@ -16311,6 +16319,39 @@ The stock session records 36 usable takes from all
 nine pads using these sounds, at velocities 40, 79, 80
 and 112, with three note lengths. It has zero XRuns
 and zero dropped MIDI at 44,100 Hz and 512 frames.
+The Decay trial and its source-only control keep the
+same 12 passes. The Decay trial adds 12 passes at the
+upper layer of 295. Twelve lower-layer strikes at
+velocities 40 and 79 still miss the tail limit, on both
+drum pads in programs 06, 08 and 37. Program 05 passes
+all eight takes on 296. On the 12 bypassed gate takes,
+the Decay trial improves eleven failures to passes.
+
+On three affected lower-layer pads, record six stock
+strikes, six with all effects bypassed, and six with
+effects bypassed and Decay explicitly set to 99. Each
+setting uses 150 and 1,800 ms gates at velocity 79.
+All 18 takes are usable, with zero XRuns and dropped MIDI.
+All nine hardware gate pairs pass. The tail of the
+factory and explicit-99 dry takes agrees to within
+0.299 dB at the same gate.
+
+In `023ce0bc`, fit the six held lower-layer strikes
+on the existing 4,450 Hz grid. Preserve the exact first
+720 ms of `JF` and blend to the measured tail through
+1,030 ms. The fitted and existing attack correlation
+after alignment is 0.99995. The record retains 7,856
+frames through about 1,765 ms, with zero endpoints.
+Pack the multisample bodies in 51,856 bytes, recovering
+2,534 bytes. Each placement preserves every live slot,
+the zero first byte of each inactive sample name, and
+the complete trailer. Independently decode and compare
+all active slots, program records and 8,100 standard
+selections. `JF` is the only PCM change and the full
+ROM has 1,884 unused bytes after the last record.
+An isolated 22,162 Hz comparison fixture `ba1303f4`
+retains 39,012 frames. Its three temporary placeholders
+are outside the factory kit grid.
 
 #### Stereo source for indices 203 and 204
 
@@ -16328,6 +16369,28 @@ above 0.9994 after alignment, with gain differences below
 velocity-112 take remain coherent through the 2,400–2,450
 ms block across four repeats. Keep the stereo decay in
 the source fit.
+
+With input energy below 45 Hz attenuated for the coherence
+calculation, the repeat correlation on 203 at velocity 112
+is 0.805 at 2,550–2,575 ms and 0.660 at 2,600–2,625 ms.
+The 2,600 ms block is about −80.1 dBFS at sensitivity 59.
+Capture a separate dense dry sweep of 203 and 204. All
+254 strikes are usable at 44,100 Hz and 512 frames, with
+zero XRuns and dropped MIDI.
+
+Measure the residual of the firmware's linear interpolation
+fit in two windows per index at velocity 112. The narrow
+minimum is at 32,097 Hz, with mean normalized residual
+0.0968, compared with 0.1655 at 32,000 Hz and 0.1623 at
+32,200 Hz. Fit the source phase as well as the PCM on this
+grid. The full-bank trial `806ca5ce` changes only the
+shared `S203V080` record and retains 81,684 stereo frames,
+about 2,545 ms. It leaves 1,316 bytes after the last record.
+A separate tail fixture `7ecbfed4` retains 94,522 stereo
+frames, about 2,945 ms, and uses three temporary
+placeholders outside the factory kit grid. Both PCM planes
+start and end at zero. Replay the stock and effect-pair
+receipts to compare the two lengths with the existing bank.
 
 ### Programs 62 and 66 with recorded effect initialization
 
