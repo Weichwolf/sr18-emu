@@ -19013,3 +19013,41 @@ two-kit replay at 44.1 kHz and 64 frames. The run records 45 XRuns,
 380 missing PCM periods and a 1.898 ms render p99. Of 7,567 captured
 periods, 371 differ from the reference and 367 of those differences are
 silent.
+
+### Blackfin linked span index
+
+Build the JACK renderer against the indexed Blackfin core and create a
+fresh AOT cache for its compiler identity. Two dense offline replays
+match all 494,208 stereo frames and all 7,722 guest state samples of the
+reference, with zero native compilations during the measured intervals.
+The second replay uses 9.188 seconds of render time and a 2.151 ms render
+p99. [Blackfin span index and benchmark comparisons](https://github.com/Weichwolf/blackfin/pull/247)
+
+At 44.1 kHz and 64 frames the renderer uses `SCHED_RR` priority 1. The
+capture source sends all expected events and the live renderer performs
+no native preparation. The two-kit DIN replay uses DarkKit2 (013) and
+Rock14 (067).
+
+| JACK replay | MIDI received | XRuns | Missing PCM periods | Over-budget renders | Render p99 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Two kits | 61 / 61 | 38 | 472 | 391 | 1.947 |
+| Dense | 2,410 / 2,413 | 49 | 905 | 807 | 2.096 |
+
+The emulator receives every event in the two-kit run. Both captures
+fail the live continuity requirement, and the dense capture reports
+three dropped MIDI events. The period budget is 1.451 ms.
+
+The separate 64-offset probe uses JACK packet input. All 132 MIDI events
+arrive, and 58 of 64 onset windows remain continuous. The emulator records
+45 XRuns and 117 missing PCM periods. The uninterrupted offline reference
+finds all 64 onsets at 4.921 ms p99. The live p99 remains unverified. Of the
+captured comparison periods, 83 differ from the reference and 80 of those
+are silent.
+
+Sample host CPU cycles during the identical dense offline replay. Among
+763 sampled renders above budget, the largest increase in cycles per
+period is in the native function starting at guest address `ffa086a0`,
+followed by the core dispatch loop and the native function starting at
+`ffa0b4e8`. Runtime dispatch, the board's native lookup and the memory DMA
+copy callback also contribute. The instrumented run reproduces all
+494,208 stereo frames and 7,722 guest state samples.
