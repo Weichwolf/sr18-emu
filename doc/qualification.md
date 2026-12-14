@@ -16628,12 +16628,23 @@ factory assignments and uses reconstructed audio in every
 PCM record.
 All 1,158 PCM planes have zero endpoints and all 79 loop
 planes have phase-matched crossings.
+The full-bank trial passes 14 of 30 independent stock takes
+across the ten programs using sound 389. The earlier stereo
+tail trial passes four on the same schedule. All 30 note RMS
+errors in the full-bank trial are at most 0.132 dB, rounded
+up. All three velocities pass on programs 66, 77 and 89.
+The remaining failures are band or tail errors.
+
 Record independent stock strikes for the shared sources
 on programs 12, 18, 40, 79 and 91. The initial 3,050 ms
 windows yield ten usable strikes. All five shorter captures
 with unfinished tails are replaced by usable 7,200 ms takes
 with the same velocities and gates and zero dropped MIDI or
-XRuns.
+XRuns. The full-bank trial resolves all 15 attacks. Its
+dominant-band errors are at most 0.142 dB. Tail errors remain
+above 1 dB. Three affected pads on programs 18, 40 and 91
+store Decay 0. Local diagnostic bank `f94d2fba` changes
+those three bytes to 99 and retains every PCM record.
 
 #### A shared mono source for 211 and 213
 
