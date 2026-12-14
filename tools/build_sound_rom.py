@@ -3,6 +3,7 @@
 """Pack selections from local PCM WAVs into the SR-18's native sound ROM."""
 
 import argparse
+from collections import defaultdict, deque
 from fractions import Fraction
 from functools import partial
 from hashlib import file_digest
@@ -17,6 +18,7 @@ from sound_rom import (
     ENTRY, LAYER, LAYER_COUNT,
     MULTISAMPLE_BYTES, MULTISAMPLE_SECTION, NO_LOOP, PROGRAM_BYTES,
     PATTERN_CAPACITY, PATTERN_EVENT, PATTERN_HEADER_BYTES, PATTERN_LENGTH_OFFSET,
+    PATTERN_METER, PATTERN_METER_OFFSET,
     PATTERN_SECTION, PATTERN_TRACK, PATTERN_TRACK_COUNT,
     PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, PROGRAM_PAD_CAPACITY,
     PROGRAM_SECTIONS, ROM_BYTES, SAMPLE, SAMPLE_PLAYBACK_CAPACITY,
@@ -266,7 +268,7 @@ def with_benchmark_pattern(plan):
     if plan.get("patterns"):
         raise ValueError("benchmark pattern would replace existing patterns")
     header = bytearray(PATTERN_HEADER_BYTES)
-    header[16:24] = bytes.fromhex("b004040480010000")
+    PATTERN_METER.pack_into(header, PATTERN_METER_OFFSET, 1200, 4, 4, 1)
     header[28:45] = b"TESTDRUM\0TESTBASS"
     tracks = [{"header_word": 0, "events": []} for _ in range(PATTERN_TRACK_COUNT)]
     tracks[0]["events"] = [
@@ -376,6 +378,55 @@ def pack_multisamples(entries, *, overlap):
     return min((regular, short, interleaved), key=lambda layout: len(layout[1]))
 
 
+def pack_sparse_multisamples(entries):
+    """Place live layers, empty-name terminators and trailers without conflicts."""
+    trailer = LAYER_COUNT * LAYER.size
+    groups = defaultdict(deque)
+    for data in dict.fromkeys(data for _, data in entries):
+        live = sum(bool(data[pos]) for pos in range(0, trailer, LAYER.size)) * LAYER.size
+        fixed = (*range(live), *range(live, trailer, LAYER.size), *range(trailer, len(data)))
+        nonzero = tuple(pos for pos in fixed if data[pos])
+        zero_mask = sum(1 << pos for pos in fixed if not data[pos])
+        nonzero_mask = sum(1 << pos for pos in nonzero)
+        groups[live, nonzero, zero_mask, nonzero_mask].append(data)
+    if not groups:
+        return {}, bytearray()
+
+    # Place the most constrained bodies first when several fit at one offset.
+    order = sorted(groups, key=lambda key: (-len(key[1]), -len(groups[key]), key))
+    bodies, offsets = bytearray(), {}
+    offset = previous_size = 0
+    zeros = occupied = 0
+    while order:
+        for advance in range(previous_size, MULTISAMPLE_BYTES + 1, 2):
+            earlier_zeros, earlier_nonzero = zeros >> advance, occupied >> advance
+            for shape in order:
+                _, _, fixed_zeros, fixed_nonzero = shape
+                # Reject any shared nonzero byte. Empty layer names only require
+                # their first byte to stay zero in the firmware's string lookup.
+                if (fixed_nonzero & (earlier_zeros | earlier_nonzero)
+                        or fixed_zeros & earlier_nonzero):
+                    continue
+                break
+            else:
+                continue
+            break
+
+        size = shape[0]
+        data = groups[shape].popleft()
+        if not groups[shape]:
+            order.remove(shape)
+        offset += advance
+        bodies.extend(bytes(offset + MULTISAMPLE_BYTES - len(bodies)))
+        bodies[offset:offset + size] = data[:size]
+        bodies[offset + trailer:offset + MULTISAMPLE_BYTES] = data[trailer:]
+        offsets[data] = offset
+        zeros = earlier_zeros | fixed_zeros
+        occupied = earlier_nonzero | fixed_nonzero
+        previous_size = max(LAYER.size, size)
+    return {name: offsets[data] for name, data in entries}, bodies
+
+
 def pack_two_character_layers(entries, offsets, bodies):
     """Interleave three short and two longer voices in each 296-byte cycle."""
     short, long = [], []
@@ -443,13 +494,16 @@ def multisample_layout(entries, *, overlap, dense, interleave=False):
     return {name: offsets[data] for name, data in entries}, bodies
 
 
-def build(plan, directory, *, align_pcm=False):
+def build(plan, directory, *, align_pcm=False, packed_samples=None):
     compact = plan.get("compact", False)
     if not isinstance(compact, bool):
         raise ValueError("compact must be a boolean")
     overlap = plan.get("overlap_empty_slots", False)
     if not isinstance(overlap, bool) or (overlap and not compact):
         raise ValueError("overlap_empty_slots must be a boolean and requires compact mode when enabled")
+    sparse = plan.get("pack_sparse_multisamples", False)
+    if not isinstance(sparse, bool) or (sparse and not overlap):
+        raise ValueError("pack_sparse_multisamples must be a boolean and requires overlap_empty_slots")
     overlap_bass = plan.get("overlap_bass_pads", False)
     if not isinstance(overlap_bass, bool) or (overlap_bass and not compact):
         raise ValueError("overlap_bass_pads must be a boolean and requires compact mode when enabled")
@@ -477,8 +531,13 @@ def build(plan, directory, *, align_pcm=False):
         for field, limit in limits.items():
             if field in header and type(header[field]) is int and header[field] > limit:
                 raise ValueError(f"program {program['name']} uses missing {field} {header[field]}")
+    def encode_sample(spec):
+        if packed_samples is not None:
+            return bytes(packed_samples[spec["name"]])
+        return wave_record(spec, directory, align_pcm=align_pcm)
+
     tables = [
-        (SAMPLE_SECTION, samples, lambda spec: wave_record(spec, directory, align_pcm=align_pcm), 0),
+        (SAMPLE_SECTION, samples, encode_sample, 0),
         (MULTISAMPLE_SECTION, multisamples, lambda spec: multisample_record(spec, sample_names), 0),
     ]
     for group, section in PROGRAM_SECTIONS.items():
@@ -511,6 +570,10 @@ def build(plan, directory, *, align_pcm=False):
     for section, entries, _ in records:
         if compact and section == MULTISAMPLE_SECTION:
             voice_offsets, voice_data = pack_multisamples(entries, overlap=overlap)
+            if sparse:
+                offsets, bodies = pack_sparse_multisamples(entries)
+                if len(bodies) < len(voice_data):
+                    voice_offsets, voice_data = offsets, bodies
             data_bytes += len(voice_data)
         else:
             data_bytes += sum(aligned_size(data) for _, data in entries)

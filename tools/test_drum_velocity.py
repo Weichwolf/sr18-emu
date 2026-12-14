@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from drum_range_bank import selectors, verify as verify_ranges
 from drum_velocity import assign_ranges, audition, expand, share_anchors, verify, verify_audition
 from program_coverage import VELOCITIES, build_coverage
 from test_build_sound_rom import plan_fixture
@@ -135,6 +136,35 @@ class DrumVelocityTest(unittest.TestCase):
             self.assertEqual(report["changes"]["removed"], [])
             with self.assertRaisesRegex(ValueError, "sample changes"):
                 verify_audition(before, after, 1, "AMONO", ["ZSTEREO"])
+
+    def test_preserve_slots_at_measured_switches(self):
+        drum = voice()
+        drum["layers"][-1]["sample"] = "HARD"
+        self.assertEqual(selectors(drum, [(1, "AMONO"), (106, "HARD")]),
+                         [(1, "AMONO"), (80, "AMONO"), (106, "HARD")])
+        for ranges in ([(1, "HARD")], [(1, "AMONO")],
+                       [(1, "AMONO"), (81, "OTHER"), (91, "HARD")],
+                       [(1, "AMONO"), (106, "HARD"), (125, "OTHER")]):
+            with self.assertRaises(ValueError):
+                selectors(drum, ranges)
+
+    def test_range_bank_limits_edits_to_selected_slots(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan.update(programs={})
+            plan["multisamples"].insert(1, voice())
+            assignments = {1: selectors(voice(), [(1, "AMONO")])}
+            trial = assign_ranges(plan, assignments)
+            before, after = [build_coverage(p, root, [], VELOCITIES, False)[0]
+                             for p in (plan, trial)]
+            verify_ranges(before, after, assignments)
+            with self.assertRaisesRegex(ValueError, "unexpected"):
+                verify_ranges(before, before, assignments)
+            altered = bytearray(after)
+            altered[-1] ^= 1
+            with self.assertRaisesRegex(ValueError, "unexpected"):
+                verify_ranges(before, altered, assignments)
 
     def test_overlap_preserves_active_layers_and_all_unrelated_bytes(self):
         with TemporaryDirectory() as directory:

@@ -5,6 +5,7 @@
 import argparse
 import json
 from pathlib import Path
+import wave
 
 from capture_audio import capture_receipt
 from preset_capture import PAD_NOTES, acquisition
@@ -111,6 +112,37 @@ def compare(paths):
     return result
 
 
+def compare_gates(long_path, short_path):
+    """Check whether shortening Note On changes the hardware decay."""
+    from stock_replay import FIELDS, screen_gates
+
+    long_mode, first = verified_run(long_path)
+    short_mode, second = verified_run(short_path)
+    if long_mode != short_mode or any(first[k] != second[k] for k in ("preamp", "jack_period_frames")):
+        raise ValueError("different effects or capture settings")
+    result = []
+    seen = set()
+    for a, b in zip(first["samples"], second["samples"], strict=True):
+        if any(a[k] != b[k] for k in (*FIELDS, "channel", "midi_frame", "window_frames")):
+            raise ValueError("different targets or timing")
+        if a["note_off_frame"] <= b["note_off_frame"]:
+            raise ValueError("expected the longer gate first")
+        clips = []
+        for path, take in ((long_path, a), (short_path, b)):
+            if take["sha256"] in seen:
+                raise ValueError("reused hardware strike")
+            seen.add(take["sha256"])
+            with wave.open(str(path.parent / take["file"]), "rb") as clip:
+                clips.append(clip.readframes(clip.getnframes()))
+        row = {k: a[k] for k in FIELDS}
+        for label, take in (("long", a), ("short", b)):
+            row[label + "_gate_frames"] = take["note_off_frame"] - take["midi_frame"]
+            row[label + "_sha256"] = take["sha256"]
+        row.update(screen_gates(*clips, row["short_gate_frames"]))
+        result.append(row)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -123,12 +155,17 @@ def main():
     create.add_argument("--window-ms", type=int, default=3600)
     check = commands.add_parser("compare")
     check.add_argument("manifests", type=Path, nargs=9)
+    gates = commands.add_parser("gates")
+    gates.add_argument("long", type=Path)
+    gates.add_argument("short", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "plan":
             pads = [(int(p), layer, int(pad)) for p, layer, pad in args.pad]
             events, meta = plan(pads, args.disable, args.velocity, args.gate_ms, args.window_ms)
             write_plan(args.folder, events, meta, 10, 0, meta["program_change_channels"])
+        elif args.command == "gates":
+            print(json.dumps(compare_gates(args.long, args.short), indent=2, allow_nan=False))
         else:
             print(json.dumps(compare(args.manifests), indent=2, allow_nan=False))
     except (OSError, ValueError, KeyError) as exc:

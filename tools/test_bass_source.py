@@ -251,14 +251,23 @@ class BassSourceTest(unittest.TestCase):
             for size in (2, 3, 10, 31, 64):
                 prior = rng.normal(size=size)
                 step = (rate << 15) // 43403
-                frames = ((size - 1) << 15) // step
-                signal = rng.normal(size=frames)
-                positions = np.arange(frames) * step / 32768
-                weights = np.maximum(0, 1 - abs(positions[:, None] - np.arange(size)))
-                design = np.vstack((weights, 0.1 * np.eye(size)))
-                rhs = np.concatenate((signal, 0.1 * prior))
-                expected = np.linalg.lstsq(design, rhs, rcond=None)[0]
-                np.testing.assert_allclose(fit_source(signal, prior, rate), expected, atol=1e-11)
+                for phase in (0, 10922, 32767):
+                    frames = (((size - 1) << 15) - phase) // step
+                    signal = rng.normal(size=frames + 1)
+                    positions = (np.arange(frames) * step + phase) / 32768
+                    weights = np.maximum(0, 1 - abs(positions[:, None] - np.arange(size)))
+                    design = np.vstack((weights, 0.1 * np.eye(size)))
+                    rhs = np.concatenate((signal[:frames], 0.1 * prior))
+                    expected = np.linalg.lstsq(design, rhs, rcond=None)[0]
+                    np.testing.assert_allclose(fit_source(signal, prior, rate, phase=phase), expected, atol=1e-11)
+
+    def test_fit_rejects_phase_outside_one_source_frame(self):
+        import numpy as np
+        from bass_source import fit_source
+
+        for phase in (-1, 0.5, 32768):
+            with self.assertRaisesRegex(ValueError, "source phase"):
+                fit_source(np.zeros(3), np.zeros(3), 32004, phase=phase)
 
     def test_rejects_invalid_signal_before_conversion(self):
         import numpy as np

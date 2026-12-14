@@ -22,6 +22,7 @@
 #include <limits>
 #include <optional>
 #include <ostream>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -139,9 +140,9 @@ Board::Board(const BootOptions &options)
                      .bytes = std::vector<std::byte>(scratchpad_size)}},
       pll_divider_register_{
           .address = pll_divider, .width = MemoryWidth::halfword, .value = pll_div_reset},
+      sic_mask_register_{.address = sic_interrupt_mask, .width = MemoryWidth::word},
       registers_{
           Register{.address = pll_control, .width = MemoryWidth::halfword, .value = pll_ctl_reset},
-          Register{.address = sic_interrupt_mask, .width = MemoryWidth::word},
           Register{.address = sic_assignment0,
                    .width = MemoryWidth::word,
                    .value = sic_assignment0_reset},
@@ -175,8 +176,14 @@ Board::Board(const BootOptions &options)
       midi_out_(options.midi_out),
       sport_output_(options.sport_output) {
   ram_.reserve(memory_.size());
-  for (auto &region : memory_) {
-    if (region.data) { ram_.push_back({.first = region.base, .bytes = region.bytes}); }
+  for (auto &region : memory_ | std::views::reverse) {
+    // Firmware initializes SP in the scratchpad. Probe it before the other
+    // disjoint RAM windows on native loads and stores.
+    if (region.data) {
+      // Only the SDRAM data window can overlap the instruction write watch.
+      ram_.push_back(
+          {.first = region.base, .bytes = region.bytes, .notify_writes = region.base < sdram_size});
+    }
   }
 }
 
@@ -239,6 +246,9 @@ Board::Register *Board::find_register(std::uint32_t address, MemoryWidth width) 
   if (address == pll_divider_register_.address && width == pll_divider_register_.width) {
     return &pll_divider_register_;
   }
+  if (address == sic_mask_register_.address && width == sic_mask_register_.width) {
+    return &sic_mask_register_;
+  }
   for (auto &reg : registers_) {
     if (reg.address == address && reg.width == width) { return &reg; }
   }
@@ -291,13 +301,17 @@ std::optional<std::uint64_t> Board::peripheral_deadline() noexcept {
 
   auto next = sport_.front().transmit_deadline();
   if (const auto timer = timers_.deadline(); timer && (!next || *timer < *next)) { next = timer; }
-  if (const auto dma = mdma_.deadline(peripheral_clock()); dma && (!next || *dma < *next)) {
-    next = dma;
-  }
   if (const auto midi = midi_deadline(); midi && (!next || *midi < *next)) { next = midi; }
-  next_peripheral_ = next;
+  next_non_mdma_ = next;
+  update_mdma_deadline();
+  return next_peripheral_;
+}
+
+void Board::update_mdma_deadline() noexcept {
+  next_peripheral_ = next_non_mdma_;
+  const auto dma = mdma_.deadline(peripheral_clock());
+  if (dma && (!next_peripheral_ || *dma < *next_peripheral_)) { next_peripheral_ = dma; }
   peripheral_deadline_dirty_ = false;
-  return next;
 }
 
 std::optional<std::uint64_t>
@@ -313,7 +327,7 @@ std::uint32_t Board::peripheral_interrupts() const noexcept {
 }
 
 void Board::forward_peripheral_interrupts() {
-  const auto mask = find_register(sic_interrupt_mask, MemoryWidth::word)->value;
+  const auto mask = sic_mask_register_.value;
   const auto active = peripheral_interrupts() & mask;
   auto newly_active = active & ~forwarded_interrupts_;
   forwarded_interrupts_ = active;
@@ -381,7 +395,17 @@ void Board::advance_uart() {
 
 void Board::advance_peripherals() {
   const auto next = peripheral_deadline();
-  if (!next || *next > core_->progress().cycles) { return; }
+  if (!next) { return; }
+  const auto now = core_->progress().cycles;
+  if (*next > now) { return; }
+
+  // Memory DMA only touches RAM and the sound ROM. Keep other deadlines
+  // across its beats, but preserve service order on a tie or CPU overshoot.
+  if (!next_non_mdma_ || *next_non_mdma_ > now) {
+    advance_mdma();
+    update_mdma_deadline();
+    return;
+  }
 
   advance_timers();
   advance_mdma();
@@ -418,8 +442,8 @@ void Board::advance_mdma() {
                                   board.observe_instruction_write(width, address);
                                   return true;
                                 }};
-  mdma_.advance(clock, access);
-  forward_peripheral_interrupts();
+  // Only completion and error events can add an interrupt during a transfer.
+  if (mdma_.advance(clock, access)) { forward_peripheral_interrupts(); }
 }
 
 void Board::advance_audio() {

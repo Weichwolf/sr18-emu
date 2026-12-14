@@ -67,14 +67,16 @@ def solve_chain(diagonal, upper, rhs):
     return result
 
 
-def fit_source(observed, prior, rate):
-    """Invert the two-tap playback model with a small penalty for deviation from the sinc prior."""
+def fit_source(observed, prior, rate, *, phase=0):
+    """Invert the two-tap playback model from a Q15 fractional source position."""
     count = len(prior)
     step = rate * Q15 // PLAYER_RATE
     if count < 2 or step <= 0:
         raise ValueError("invalid source length or rate")
-    frames = min(len(observed), (count - 1) * Q15 // step)
-    index, part = np.divmod(np.arange(frames, dtype=np.int64) * step, Q15)
+    if type(phase) is not int or not 0 <= phase < Q15:
+        raise ValueError("expected a Q15 fractional source phase")
+    frames = min(len(observed), ((count - 1) * Q15 - phase) // step)
+    index, part = np.divmod(np.arange(frames, dtype=np.int64) * step + phase, Q15)
     high = part / Q15
     low = 1 - high
 

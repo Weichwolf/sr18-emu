@@ -215,19 +215,18 @@ bool Mdma::Channel::fetch(const blackfin::Io &memory, bool destination) noexcept
   return true;
 }
 
-void Mdma::Channel::consume() noexcept {
+bool Mdma::Channel::consume() noexcept {
   --columns;
   const bool end_row = columns == 0;
   const bool end_work = end_row && rows == 1;
-  if ((config & interrupt_enable) != 0 &&
-      (end_work || (end_row && (config & interrupt_on_row) != 0))) {
-    status |= done;
-  }
+  const bool signals_done = (config & interrupt_enable) != 0 &&
+                            (end_work || (end_row && (config & interrupt_on_row) != 0));
+  if (signals_done) { status |= done; }
   if (end_row && !end_work) {
     --rows;
     columns = count(x_count);
     address += displacement(y_modify);
-    return;
+    return signals_done;
   }
   address += displacement(x_modify);
   if (end_work) {
@@ -235,6 +234,7 @@ void Mdma::Channel::consume() noexcept {
     fetching = (config & flow_mask) == array_flow;
     running = fetching;
   }
+  return signals_done;
 }
 
 void Mdma::Channel::stop() noexcept {
@@ -284,18 +284,19 @@ void Mdma::Stream::stop() noexcept {
   next_cycle.reset();
 }
 
-void Mdma::Stream::step(const blackfin::Io &memory, std::uint64_t cycle) noexcept {
+bool Mdma::Stream::step(const blackfin::Io &memory, std::uint64_t cycle) noexcept {
   auto &[destination, source] = channels;
   if (destination.fetching || source.fetching) {
     const bool fetch_destination = destination.fetching;
     auto &channel = fetch_destination ? destination : source;
     const auto words = array_words(channel.config);
-    if (!channel.fetch(memory, fetch_destination) || !channel.running) {
+    const auto fetched = channel.fetch(memory, fetch_destination);
+    if (!fetched || !channel.running) {
       stop();
-      return;
+      return !fetched;
     }
     next_cycle = cycle + words + descriptor_to_data_delay;
-    return;
+    return false;
   }
 
   const auto width = source.width();
@@ -304,21 +305,22 @@ void Mdma::Stream::step(const blackfin::Io &memory, std::uint64_t cycle) noexcep
   if (source.address % bytes != 0 || !memory.read(memory.owner, source.address, width, value)) {
     source.fail();
     stop();
-    return;
+    return true;
   }
   if (destination.width() != width || destination.address % bytes != 0 ||
       !memory.write(memory.owner, destination.address, width, value)) {
     destination.fail();
     stop();
-    return;
+    return true;
   }
-  source.consume();
-  destination.consume();
+  const auto source_done = source.consume();
+  const auto destination_done = destination.consume();
   if (source.running && destination.running) {
     next_cycle = cycle + (width == MemoryWidth::word ? 2U : 1U);
   } else {
     next_cycle.reset();
   }
+  return source_done || destination_done;
 }
 
 std::optional<Mdma::Scheduled> Mdma::next_stream() const noexcept {
@@ -332,12 +334,15 @@ std::optional<Mdma::Scheduled> Mdma::next_stream() const noexcept {
   return next;
 }
 
-void Mdma::advance(PeripheralClock clock, const blackfin::Io &memory) noexcept {
+bool Mdma::advance(PeripheralClock clock, const blackfin::Io &memory) noexcept {
   const auto now = clock.system_cycles(clock.cycles);
+  bool signals_interrupt{};
   while (const auto next = next_stream()) {
     if (next->cycle > now) { break; }
-    streams_[next->stream].step(memory, next->cycle);
+    const auto signaled = streams_[next->stream].step(memory, next->cycle);
+    signals_interrupt = signals_interrupt || signaled;
   }
+  return signals_interrupt;
 }
 
 std::optional<std::uint64_t> Mdma::deadline(PeripheralClock clock) const noexcept {

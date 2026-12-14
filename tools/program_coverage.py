@@ -238,8 +238,21 @@ def sample_changes(before, after):
             "mono_reductions": mono_reductions(old_image, old_inventory, image, inventory)}
 
 
-def build_coverage(plan, directory, programs, velocities, align_pcm):
-    image, _ = build(plan, directory, align_pcm=align_pcm)
+def write_bank(plan, baseline, output, image, rebuilt):
+    effects = plan.get("effect_presets", {})
+    for table in (plan["samples"], *plan["programs"].values(), *effects.values()):
+        for item in table:
+            for key in ("record", "wav"):
+                if key in item:
+                    item[key] = str((baseline / item[key]).resolve())
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "pads.rom").write_bytes(image)
+    (output / "rom-plan.json").write_text(json.dumps(plan, indent=2))
+    (output / "coverage.json").write_text(json.dumps(rebuilt, indent=2))
+
+
+def build_coverage(plan, directory, programs, velocities, align_pcm, *, packed_samples=None):
+    image, _ = build(plan, directory, align_pcm=align_pcm, packed_samples=packed_samples)
     inventory = inspect(image)
     assignments = {}
     for group, table in inventory["program_tables"].items():
@@ -414,6 +427,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path, help="Sound ROM build plan")
     parser.add_argument("--zero-crossings", action="store_true", help="Use the aligned ROM build")
+    parser.add_argument("--all-velocities", action="store_true",
+                        help="Audit all MIDI velocities 1–127 instead of the three stock anchors")
     parser.add_argument("--rate-baseline", type=Path,
                         help="Verify that only playback rates differ from this ROM and list affected mappings")
     parser.add_argument("--envelope-baseline", type=Path, metavar="ROM",
@@ -424,7 +439,8 @@ def main():
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
-        report = program_coverage(plan, args.plan.parent, range(100), VELOCITIES,
+        velocities = range(1, 128) if args.all_velocities else VELOCITIES
+        report = program_coverage(plan, args.plan.parent, range(100), velocities,
                                   align_pcm=args.zero_crossings,
                                   rate_baseline=args.rate_baseline.read_bytes() if args.rate_baseline else None,
                                   sample_baseline=args.sample_baseline,

@@ -51,6 +51,37 @@ class ReleaseAudioTest(unittest.TestCase):
             self.assertEqual(window["firmware_band_dbfs"][1], -300)
             self.assertEqual(window["error_db"][1], 0)
 
+    def test_short_strike_measures_two_audible_parts(self):
+        import numpy as np
+        from release_audio import pad_strike_errors
+
+        hop = RATE // 200
+        time = np.arange(round(.120 * RATE)) / RATE
+        tone = np.sin(2 * np.pi * time[:, None] * [1000, 4000])
+        quiet = 1e-5 * np.cos(np.pi * RATE * time)[:, None]
+        hardware = np.repeat(quiet, 2, axis=1)
+        hardware[:8 * hop] = .1 * tone[:8 * hop]
+        firmware = np.zeros_like(hardware)
+        firmware[:8 * hop] = hardware[:8 * hop]
+        firmware[4 * hop:8 * hop, 0] *= .5
+
+        result = pad_strike_errors(hardware, firmware, RATE // 20, audible_transients=True)
+        self.assertEqual(result["spectral_windows"], ((0, 4 * hop), (4 * hop, 8 * hop)))
+        self.assertEqual(result["audible_octaves"][0]["error_db"], [0, 0])
+        self.assertAlmostEqual(result["audible_octaves"][1]["error_db"][0], 6.0206, places=4)
+        self.assertGreater(result["octaves"][1]["error_db"][0], 50)
+
+    def test_insufficient_reference_keeps_the_fixed_spectrum(self):
+        import numpy as np
+        from release_audio import pad_strike_errors
+
+        transient = np.zeros((round(.120 * RATE), 2))
+        transient[:3 * (RATE // 200)] = .1
+        result = pad_strike_errors(transient, transient, RATE // 20, audible_transients=True)
+        self.assertEqual(result["spectral_windows"], ())
+        self.assertEqual(result["audible_octaves"], [])
+        self.assertEqual(len(result["octaves"]), 2)
+
     def test_pad_windows_keep_both_sides_of_note_off_and_partial_tail(self):
         import numpy as np
         from release_audio import pad_window_errors

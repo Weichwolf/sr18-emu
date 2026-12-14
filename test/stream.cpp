@@ -217,14 +217,17 @@ bool check_colliding_entries(std::uint32_t stride) {
   return changed.stop == sr18::BootStop::preparation_required && changed.pc == final_pc;
 }
 
+constexpr auto destination_config = 0xffc00e08U;
+constexpr auto source_config = 0xffc00e48U;
+constexpr auto destination_count = 0xffc00e10U;
+constexpr auto source_count = 0xffc00e50U;
+
 bool check_dma_deadline_changes() {
   sr18::Board board({});
   const auto io = board.io();
   blackfin::Core core(board.memory_binding(), &io);
   board.set_core(core);
 
-  constexpr auto destination_config = 0xffc00e08U;
-  constexpr auto source_config = 0xffc00e48U;
   constexpr auto pll_divider = 0xffc00004U;
   constexpr auto halfword = blackfin::MemoryWidth::halfword;
   const auto write = [&](auto address, auto value) {
@@ -240,6 +243,39 @@ bool check_dma_deadline_changes() {
       board.execution_deadline(std::nullopt) != *initial / 5 || board.execution_deadline(1) != 1 ||
       !write(source_config, 0U)) {
     return false;
+  }
+  return !board.execution_deadline(std::nullopt);
+}
+
+bool check_dma_and_midi_deadlines() {
+  sr18::Board board({});
+  const auto io = board.io();
+  blackfin::Core core(board.memory_binding(), &io);
+  board.set_core(core);
+  constexpr auto entry = 0x1000U;
+  constexpr std::array<std::byte, 128> nops{};
+  const std::array spans{blackfin::CodeSpan{.address = entry, .bytes = nops}};
+  const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
+  const auto image = blackfin::Core::compile({.identity = "dma-midi", .variants = variants});
+  if (!image) { return false; }
+  core.install(*image, 0);
+  const auto write = [&](auto address, auto value) {
+    return io.write(io.owner, address, blackfin::MemoryWidth::halfword, value);
+  };
+  // Four halfwords at cycles 25, 30, 35 and 40. The MIDI queue shares the
+  // second deadline and outlives the final transfer.
+  constexpr std::array queued{sr18::MidiByte{.cycle = 30, .value = 0x90},
+                              sr18::MidiByte{.cycle = 45, .value = 36}};
+  if (!board.queue_midi(queued) || !write(source_count, 4U) || !write(destination_count, 4U) ||
+      !write(source_config, 5U) || !write(destination_config, 7U)) {
+    return false;
+  }
+  core.reset(entry);
+  for (const auto cycle : {25U, 30U, 35U, 40U, 45U}) {
+    if (board.execution_deadline(std::nullopt) != cycle) { return false; }
+    static_cast<void>(core.run_until(cycle));
+    if (core.progress().cycles != cycle) { return false; }
+    board.advance_peripherals();
   }
   return !board.execution_deadline(std::nullopt);
 }
@@ -267,6 +303,10 @@ int main() {
   }
   if (!check_dma_deadline_changes()) {
     std::cerr << "The board deadline did not follow memory DMA configuration and PLL_DIV\n";
+    return EXIT_FAILURE;
+  }
+  if (!check_dma_and_midi_deadlines()) {
+    std::cerr << "Memory DMA lost a coincident or pending MIDI deadline\n";
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

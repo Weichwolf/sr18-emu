@@ -12,6 +12,22 @@ from preset_capture import acquisition, mapped_targets, pending_targets
 
 
 class PresetCaptureTest(unittest.TestCase):
+    def test_initial_reload_uses_both_channels_without_rescheduling_strikes(self):
+        channels = {"drum": 10, "percussion": 10, "bass": 1}
+        for restore in (0, 45):
+            args = ([45], channels, [1], [43], [112], 1, 2600, 650, restore, list(channels))
+            original, baseline = acquisition(*args)
+            events, meta = acquisition(*args, restore_first=True)
+            self.assertEqual(meta, baseline | {"restore_first": True})
+            self.assertNotIn("restore_first", baseline)
+            self.assertEqual(events[12:], original)
+            self.assertEqual([e[1:] for e in events[:12]], [e[1:] for e in events[-12:]])
+            alternate = 0 if restore else 10
+            self.assertEqual([e[2:] for e in events[:12] if e[1] == 2],
+                             [(201, alternate), (192, alternate), (201, restore), (192, restore)])
+            self.assertEqual([events[i][0] for i in (0, 6, 12)], [4410, 17640, 44100])
+            self.assertTrue(all(a[0] < b[0] for a, b in zip(events, events[1:])))
+
     def test_factory_strikes_precede_each_pads_temporary_decay_edits(self):
         from pad_decay_capture import plan
         from sample_capture import property_message

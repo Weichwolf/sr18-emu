@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Exercise SR-18 backup framing, page assembly and kit records."""
+"""Exercise SR-18 backup framing, page assembly, kits and patterns."""
 
 from struct import pack
 import unittest
 
 from inspect_backup import inspect_backup, read_uart
+from preset_pattern import preset_pattern
+from sound_rom import PATTERN_METER, PATTERN_METER_OFFSET
 
 
 def message(command, payload):
@@ -94,6 +96,56 @@ class InspectBackupTest(unittest.TestCase):
         decoded, = kit["pads"]
         self.assertEqual((decoded["layer"], decoded["attack"], decoded["release"]), ("bass", 10, 49))
         self.assertEqual((decoded["tune"], decoded["assignment_mode"]), (-2, 2))
+
+    def test_user_pattern_tracks_and_tagged_ticks(self):
+        header = bytearray(34)
+        header[0] = 1
+        header[10:18] = b"Probe\0\0\0"
+        tracks = pack("<HH4sH4s", 2, 1, b"\x00\x50\x0c\x00", (96 << 2) | 3, b"\x02\x23\x04\x00")
+        tracks += pack("<HH4s", 1, (192 << 2) | 1, b"\x01\x50\x0c\x00")
+        tracks += bytes(20)
+        pattern, = inspect_backup(backup(file_pages(2, 12, bytes(header) + tracks)))["user_patterns"]
+        self.assertEqual((pattern["slot"], pattern["name"], pattern["header_hex"]), (12, "Probe", header.hex()))
+        self.assertEqual(len(pattern["tracks"]), 12)
+        self.assertEqual(pattern["tracks"][0], {"track": 0, "events": [
+            {"tick": 0, "tag": 1, "payload_hex": "00500c00"},
+            {"tick": 96, "tag": 3, "payload_hex": "02230400"},
+        ]})
+        self.assertEqual(pattern["tracks"][1]["events"], [{"tick": 192, "tag": 1, "payload_hex": "01500c00"}])
+        self.assertTrue(all(not track["events"] for track in pattern["tracks"][2:]))
+
+    def test_copied_pattern_converts_to_preset_track_order(self):
+        header = bytearray(34)
+        header[:6] = pack("<BBBBH", 1, 5, 8, 3, 109)
+        header[10:18] = b"OddMeter"
+        tracks = b"".join(pack("<HH4s", 1, (tick << 2) | 1, bytes([tick, 80, 12, 0]))
+                          for tick in range(12))
+        source, = inspect_backup(backup(file_pages(2, 5, bytes(header) + tracks)))["user_patterns"]
+        pattern = preset_pattern(source, "KIT26", "BASS14")
+        native = bytes.fromhex(pattern["header_hex"])
+        self.assertEqual(pattern["name"], "OddMeter")
+        self.assertEqual(PATTERN_METER.unpack_from(native, PATTERN_METER_OFFSET), (1090, 5, 8, 3))
+        self.assertEqual(native[0x1c:0x2e], b"KIT26\0\0\0\0BASS14\0\0\0")
+        self.assertEqual([t["events"] for t in pattern["tracks"]], [
+            [{"tick": tick, "payload_hex": bytes([tick, 80, 12, 0]).hex()}]
+            for tick in (0, 1, 2, 3, 4, 8, 5, 6, 7, 9, 10, 11)
+        ])
+        source["tracks"][8]["events"][0]["tag"] = 3
+        with self.assertRaisesRegex(ValueError, "User track 8"):
+            preset_pattern(source, "KIT26", "BASS14")
+
+        header[22] = 2
+        transposed, = inspect_backup(backup(file_pages(2, 5, bytes(header) + tracks)))["user_patterns"]
+        with self.assertRaisesRegex(ValueError, "User transpose"):
+            preset_pattern(transposed, "KIT26", "BASS14")
+
+    def test_user_pattern_requires_complete_tracks(self):
+        header = b"\x01" + bytes(33)
+        for data, error in ((header + b"\x01\x00", "truncated events"),
+                            (header + bytes(22), "incomplete track count"),
+                            (header + bytes(25), "trailing data")):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                inspect_backup(backup(file_pages(2, 5, data)))
 
     def test_empty_backup(self):
         result = inspect_backup(backup([]))

@@ -66,6 +66,14 @@ def _attack_samples(path, take, clip_frames, calibration_gain):
         raw = wav.readframes(frames)
     if len(raw) != frames * 2 * PCM_WIDTH:
         raise ValueError(f"incomplete recording in {wav_path}")
+    return attack_samples(raw, clip_frames, calibration_gain)
+
+
+def attack_samples(raw, clip_frames=CLIP_FRAMES, calibration_gain=1.0):
+    """Locate the onset in stereo PCM24 with the same pre-roll as an extracted take."""
+    if len(raw) % (2 * PCM_WIDTH) or not np.isfinite(calibration_gain) or calibration_gain == 0:
+        raise ValueError("expected complete PCM24 frames and finite nonzero calibration gain")
+    frames = len(raw) // (2 * PCM_WIDTH)
     if frames < PRE_ROLL + clip_frames:
         raise MissingAttack("recording ends inside the comparison window")
     samples = np.asarray(stereo_pcm(raw), dtype=np.float32).T / FULL_SCALE
@@ -73,10 +81,12 @@ def _attack_samples(path, take, clip_frames, calibration_gain):
         samples = samples.astype(np.float64) * calibration_gain
     bin_width = RATE // 1000
     span = samples[: min(len(samples), RATE // 2) // bin_width * bin_width]
+    # A constant channel offset should not raise the threshold for a transient.
+    span = span - samples[:PRE_ROLL].mean(axis=0)
     powers = np.mean(span.reshape(-1, bin_width, 2) ** 2, axis=(1, 2))
     first_bin = (PRE_ROLL + bin_width - 1) // bin_width
     response = powers[first_bin:]
-    quiet = np.mean(samples[:PRE_ROLL] ** 2)
+    quiet = np.mean(span[:PRE_ROLL] ** 2)
     threshold = max(FLOOR**2, 16 * quiet, 0.0004 * np.max(response))
     crossings = np.flatnonzero((response[1:] >= threshold) & (response[:-1] >= threshold))
     if not len(crossings):

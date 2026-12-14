@@ -59,6 +59,8 @@ struct WavOutput::Impl {
   bool write(std::span<const float> samples) noexcept;
 
   std::ofstream file;
+  SportOutput pcm_input;
+  WavRenderStats stats;
   std::uint32_t payload{};
 };
 
@@ -70,6 +72,8 @@ bool WavOutput::Impl::write(std::span<const float> samples) noexcept {
     const auto count = std::min(samples.size(), buffer.size() / sample_bytes);
     for (std::size_t index = 0; index < count; ++index) {
       const auto rounded = std::nearbyint(static_cast<double>(samples[index]) * full_scale);
+      stats.clipped_samples +=
+          static_cast<std::uint64_t>(rounded < -full_scale || rounded >= full_scale);
       const auto value =
           static_cast<std::int32_t>(std::clamp(rounded, -full_scale, full_scale - 1));
       write_little(bytes.subspan(index * sample_bytes, sample_bytes),
@@ -107,7 +111,18 @@ WavOutput &WavOutput::operator=(WavOutput &&) noexcept = default;
 WavOutput::~WavOutput() = default;
 
 SportOutput WavOutput::input() noexcept {
-  return pcm_.input();
+  impl_->pcm_input = pcm_.input();
+  return {.owner = impl_.get(), .emit = [](void *owner, SportWord word) noexcept {
+            auto &impl = *static_cast<Impl *>(owner);
+            if (impl.stats.sport_words++ == 0) { impl.stats.first_word_cycle = word.cycle; }
+            impl.pcm_input.emit(impl.pcm_input.owner, word);
+          }};
+}
+
+WavRenderStats WavOutput::stats() const noexcept {
+  auto result = impl_->stats;
+  result.frames = impl_->payload / frame_bytes;
+  return result;
 }
 
 std::expected<void, std::string> WavOutput::finish() {

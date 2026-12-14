@@ -47,7 +47,7 @@ struct CachedBlock {
   std::uint32_t address{};
   std::uint32_t window_end{};
   blackfin::NativeImage image;
-  std::array<std::byte, block_bytes> bytes{};
+  std::vector<std::byte> bytes;
 
   [[nodiscard]] bool version_matches() const noexcept {
     // Only spans with a bank counter receive a nonzero verified version.
@@ -76,8 +76,10 @@ struct CachedBlock {
                         ? blackfin::Core::compile(program, options)
                         : native_preparation.prepare(native_preparation.owner, program, options);
     if (!prepared) { return std::unexpected(prepared.error()); }
-    source = code.first(prepared->prepared_span_size({.variant = 0, .address = pc}));
-    std::ranges::copy(source, bytes.begin());
+    const auto prepared_source =
+        code.first(prepared->prepared_span_size({.variant = 0, .address = pc}));
+    bytes.assign(prepared_source.begin(), prepared_source.end());
+    source = prepared_source;
     address = pc;
     window_end = Board::instruction_window_end(pc, source.size());
     bank_version = board.instruction_bank_version(pc, source.size());

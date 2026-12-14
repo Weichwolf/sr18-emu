@@ -121,7 +121,7 @@ class PadSourceTest(unittest.TestCase):
 
     def test_average_dry_repeats_aligns_before_encoding(self):
         import numpy as np
-        from pad_source import average_anchor, fit_anchor
+        from pad_source import aligned_repeats, average_anchor, compensate_envelope, fit_anchor
 
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -151,6 +151,11 @@ class PadSourceTest(unittest.TestCase):
                 pcm = average_anchor(manifest, hashes, 32000, 0, 150, stereo=stereo)
                 expected = fit_anchor(manifest, takes[0], 32000, 0, stereo, 150)
                 np.testing.assert_allclose(pcm, expected, atol=1)
+                _, mean = aligned_repeats(manifest, hashes, 150, stereo=stereo)
+                corrected = average_anchor(manifest, hashes, 32000, 0, 150, stereo=stereo, compensate=True)
+                np.testing.assert_array_equal(corrected, compensate_envelope(mean, pcm, 32000, 0))
+                np.testing.assert_array_equal(corrected[[0, -1]], 0)
+                self.assertGreater(np.linalg.norm(corrected.astype(float)), np.linalg.norm(pcm.astype(float)))
             filtered = average_anchor(manifest, hashes, 32000, 0, 150, stereo=True, highpass_hz=20)
             with self.assertRaisesRegex(ValueError, "high-pass"):
                 average_anchor(manifest, hashes, 32000, 0, 150, highpass_hz=0)

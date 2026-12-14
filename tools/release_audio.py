@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Score calibrated 44.1 kHz stereo signals relative to scheduled Note Off."""
 
+from functools import cache
+
 import numpy as np
 
 from sample_capture import RATE
@@ -71,12 +73,8 @@ def pad_window_errors(reference, rendered, gate):
     return windows
 
 
-def pad_strike_errors(reference, rendered, gate):
-    """Score one aligned stereo strike, including the spectrum of both 60 ms windows."""
-    blocks = pad_window_errors(reference, rendered, gate)
-    width = round(0.060 * RATE)
-    if len(reference) < 2 * width:
-        raise ValueError("expected at least 120 ms of aligned pad audio")
+@cache
+def _octave_geometry(width):
     centers = np.array([63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000])[:, None]
     frequencies = np.fft.rfftfreq(width, 1 / RATE)
     bands = (frequencies >= centers / np.sqrt(2)) & (frequencies < centers * np.sqrt(2))
@@ -84,15 +82,20 @@ def pad_strike_errors(reference, rendered, gate):
     # Parseval for the one-sided FFT, corrected for the Hann window's power.
     # DC is outside every band. The top band includes the unpaired Nyquist bin.
     scale = 2 / (width * np.sum(taper ** 2))
+    return centers, bands, taper, scale
+
+
+def _octave_errors(reference, rendered, ranges):
     windows = []
-    for start in (0, width):
+    for start, stop in ranges:
+        centers, bands, taper, scale = _octave_geometry(stop - start)
         powers = []
         nyquist_power = []
         for signal in (reference, rendered):
-            spectrum = np.fft.rfft(signal[start:start + width] * taper, axis=0)
+            spectrum = np.fft.rfft(signal[start:stop] * taper, axis=0)
             bins = np.abs(spectrum) ** 2
             powers.append(bands @ bins)
-            nyquist_power.append(bins[-1])
+            nyquist_power.append(bins[-1] if (stop - start) % 2 == 0 else 0)
         # Measure the same band in both signals, separately for left and right.
         strongest = powers[0].argmax(axis=0), np.arange(2)
         hardware, firmware = (np.maximum(power[strongest], 1e-30) for power in powers)
@@ -100,14 +103,48 @@ def pad_strike_errors(reference, rendered, gate):
                   "error_db": np.abs(10 * np.log10(firmware / hardware)).tolist()}
         for label, signal, power, nyquist in zip(
                 ("hardware", "firmware"), (reference, rendered), powers, nyquist_power, strict=True):
-            samples = signal[start:start + width]
+            samples = signal[start:stop]
             band_power = power[strongest] - 0.5 * bands[strongest[0], -1] * nyquist
             window[label + "_band_dbfs"] = (10 * np.log10(np.maximum(band_power * scale, 1e-30))).tolist()
             rms_power = np.mean(np.square(samples, dtype=np.float64), axis=0)
             window[label + "_rms_dbfs"] = (10 * np.log10(np.maximum(rms_power, 1e-30))).tolist()
         windows.append(window)
-    return {"note_db": _stereo_errors(reference, rendered, 0, len(reference)),
-            "blocks": blocks, "octaves": windows}
+    return windows
+
+
+def _audible_ranges(reference, fixed):
+    def audible(first, last):
+        return np.any(np.mean(reference[first:last] ** 2, axis=0) >= AUDIBLE_POWER)
+
+    if all(audible(*r) for r in fixed):
+        return fixed
+    hop = RATE // 200
+    stop = fixed[-1][1] // hop * hop
+    powers = np.mean(reference[:stop].reshape(-1, hop, 2) ** 2, axis=1)
+    heard = np.flatnonzero(np.any(powers >= AUDIBLE_POWER, axis=1))
+    if len(heard) < 4:
+        return ()
+    first, last = int(heard[0]) * hop, (int(heard[-1]) + 1) * hop
+    middle = (first + last) // 2
+    ranges = ((first, middle), (middle, last))
+    return ranges if all(audible(*r) for r in ranges) else ()
+
+
+def pad_strike_errors(reference, rendered, gate, *, audible_transients=False):
+    """Score one aligned stereo strike and optionally compare its audible transient."""
+    blocks = pad_window_errors(reference, rendered, gate)
+    width = round(0.060 * RATE)
+    if len(reference) < 2 * width:
+        raise ValueError("expected at least 120 ms of aligned pad audio")
+    fixed = ((0, width), (width, 2 * width))
+    octaves = _octave_errors(reference, rendered, fixed)
+    result = {"note_db": _stereo_errors(reference, rendered, 0, len(reference)),
+              "blocks": blocks, "octaves": octaves}
+    if audible_transients:
+        ranges = _audible_ranges(reference, fixed)
+        result["spectral_windows"] = ranges
+        result["audible_octaves"] = octaves if ranges == fixed else _octave_errors(reference, rendered, ranges)
+    return result
 
 
 def window_errors(reference, rendered, gate, ranges):

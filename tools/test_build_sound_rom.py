@@ -270,6 +270,38 @@ class BuildSoundRomTest(unittest.TestCase):
                     _, used = build(dict(plan, overlap_empty_slots=True), root)
                     self.assertEqual(end - used, saved)
 
+    def test_sparse_multisamples_preserve_live_slots_and_trailers(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan["samples"][0]["name"] = "L1"
+            layer = dict(plan["multisamples"][1]["layers"][0], sample="L1", tuning_cents=-25)
+            voices = [dict(name=f"M{i}", kind="drum",
+                           layers=[dict(layer, level=i + j) for j in range(1 if i < 24 else 4)])
+                      for i in range(60)]
+            voices.extend((dict(voices[0], name="COPY"),
+                           dict(voices[0], name="START", velocity_to_start=9),
+                           dict(voices[1], name="BASS", kind="bass")))
+            plan.update(compact=True, overlap_empty_slots=True, programs={}, multisamples=voices)
+            plain, before = build(plan, root)
+            packed, after = build(dict(plan, pack_sparse_multisamples=True), root)
+            for invalid in (dict(plan, pack_sparse_multisamples=1),
+                            dict(plan, overlap_empty_slots=False, pack_sparse_multisamples=True)):
+                with self.assertRaisesRegex(ValueError, "pack_sparse_multisamples"):
+                    build(invalid, root)
+        self.assertLess(after, before)
+        decoded = inspect(packed)["multisamples"]
+        self.assertEqual(decoded[0]["offset"], decoded[60]["offset"])
+        self.assertTrue(all(voice["offset"] % 2 == 0 for voice in decoded))
+        for original, candidate in zip(inspect(plain)["multisamples"], decoded, strict=True):
+            for voice in (original, candidate):
+                del voice["offset"]
+                for slot in voice["layers"]:
+                    if slot["sample_index"] is None:
+                        self.assertEqual(slot["name"], "")
+                voice["layers"] = [slot for slot in voice["layers"] if slot["sample_index"] is not None]
+            self.assertEqual(original, candidate)
+
     def test_sample_count_at_firmware_playback_limit(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -608,6 +640,8 @@ class BuildSoundRomTest(unittest.TestCase):
             image, _ = build(benchmark, root)
         pattern, = inspect(image)["patterns"]
         self.assertEqual(pattern["length"], 114)
+        self.assertEqual((pattern["tempo_tenths_bpm"], pattern["beats_per_bar"],
+                          pattern["beat_unit"], pattern["bars"]), (1200, 4, 4, 1))
         events = pattern["tracks"][0]["events"]
         self.assertEqual([(e["tick"], e["payload_hex"]) for e in events],
                          [(0, "00500c00"), (96, "00500c00"), (192, "01500c00")])
@@ -618,7 +652,7 @@ class BuildSoundRomTest(unittest.TestCase):
             plan = plan_fixture(root)
             (root / "kit.bin").write_bytes(bytes(504))
             header = bytearray(48)
-            header[16:24] = bytes.fromhex("b004040480010000")
+            header[16:24] = bytes.fromhex("b004040402000000")
             header[28:37] = b"CHECK\0\0\0\0"
             tracks = [{"header_word": 0, "events": []} for _ in range(12)]
             tracks[0] = {"header_word": 0x4321, "events": [
@@ -637,6 +671,7 @@ class BuildSoundRomTest(unittest.TestCase):
         self.assertEqual((pattern["name"], pattern["length"], pattern["directory_word_04"]),
                          ("TIMING", 114, 114))
         self.assertEqual(image[start + 24:start + 28], b"\x72\0\0\0")
+        self.assertEqual(pattern["bars"], 2)
         self.assertEqual(image[start + 48:start + 64], bytes.fromhex("21430200000000500c006000015a1800"))
         self.assertEqual(image[start + 104:start + 114], bytes.fromhex("000001004800b9020304"))
         self.assertEqual(pattern["tracks"][0]["events"][1]["tick"], 96)

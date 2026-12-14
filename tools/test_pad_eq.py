@@ -11,8 +11,10 @@ class PadEqTest(unittest.TestCase):
     def test_recover_isolated_bands(self):
         frequencies = np.maximum(np.arange(RATE + 1) / 2, 0.01)
         power = np.column_stack((1 / (1 + frequencies / 4000), np.ones_like(frequencies)))
-        for band, hz, gain, quality in ((28, 80, 9, 1.41), (30, 5600, 3, 1),
-                                        (33, 8500, 4, 1), (36, 10100, 12, 1.41)):
+        for band, hz, gain, quality in ((28, 80, 9, 1.41), (30, 5600, 3, 1), (30, 1500, 5, 6),
+                                        (30, 4000, 2, 100), (33, 5500, 2, 50),
+                                        (33, 8500, 4, 1), (36, 10100, 12, 1.41),
+                                        (36, 11100, -20, 1.42)):
             with self.subTest(band=band):
                 db = response(frequencies, band, hz, gain, quality)
                 self.assertAlmostEqual(db[2 * hz], gain if band in (30, 33) else gain / 2)

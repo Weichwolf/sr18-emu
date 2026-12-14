@@ -37,6 +37,8 @@ PROGRAM_PAD_BYTES = 20
 PROGRAM_PAD_CAPACITY = 24
 PROGRAM_BYTES = PROGRAM_HEADER_BYTES + PROGRAM_PAD_CAPACITY * PROGRAM_PAD_BYTES
 PATTERN_HEADER_BYTES = 48
+PATTERN_METER_OFFSET = 0x10
+PATTERN_METER = Struct("<HBBI")
 PATTERN_LENGTH_OFFSET = 0x18
 PATTERN_TRACK_COUNT = 12
 PATTERN_TRACK = Struct("<HH")
@@ -225,6 +227,7 @@ def read_effect_preset(image, index, entry):
 def read_pattern(image, index, entry):
     entry_offset, offset, word, name = entry
     header = read_at(image, offset, PATTERN_HEADER_BYTES)
+    tempo, beats, beat_unit, bars = PATTERN_METER.unpack_from(header, PATTERN_METER_OFFSET)
     length = U32.unpack_from(header, PATTERN_LENGTH_OFFSET)[0]
     record = read_at(image, offset, length)
     tracks = []
@@ -248,6 +251,10 @@ def read_pattern(image, index, entry):
         **describe_name(name),
         "offset": offset,
         "length": length,
+        "tempo_tenths_bpm": tempo,
+        "beats_per_bar": beats,
+        "beat_unit": beat_unit,
+        "bars": bars,
         "header_hex": header.hex(),
         "tracks": tracks,
     }

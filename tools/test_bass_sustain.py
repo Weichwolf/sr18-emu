@@ -120,6 +120,33 @@ class BassSustainTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare_partials(signal, invalid, gate)
 
+    def test_near_equal_partials_match_when_their_level_ranking_flips(self):
+        import numpy as np
+        from bass_sustain import compare_partials
+
+        time = np.arange(RATE) / RATE
+        # Center both tones on bins of the padded FFT so their level ranking
+        # is controlled by the test amplitudes.
+        frequencies = tuple(i * RATE / (1 << 17) for i in (300, 416))
+        low, high = (np.sin(2 * np.pi * hz * time) for hz in frequencies)
+        reference = np.repeat((low * 1.0004 + high)[:, None], 2, axis=1)
+        rendered = np.repeat((low + high * 1.0004)[:, None], 2, axis=1)
+        self.assertGreater(compare_partials(reference, rendered, RATE)[0]["error_cents"], 500)
+
+        rows = compare_partials(reference, rendered, RATE, co_dominant_db=.01)
+        self.assertEqual(len(rows), 4)
+        for row, hz in zip(rows, frequencies * 2, strict=True):
+            self.assertAlmostEqual(row["reference_hz"], hz, places=2)
+            self.assertAlmostEqual(row["error_cents"], 0, places=2)
+
+        rendered = np.repeat(low[:, None], 2, axis=1)
+        rows = compare_partials(reference, rendered, RATE, co_dominant_db=.01)
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertIsNone(row["error_cents"])
+            self.assertEqual(len(row["reference_hz"]), 2)
+            self.assertEqual(len(row["rendered_hz"]), 1)
+
     def test_late_channel_change_is_not_realigned_or_renormalized(self):
         import numpy as np
         from bass_sustain import compare_windows

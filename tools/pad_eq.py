@@ -35,7 +35,9 @@ def response(frequencies, band, hz, gain_db, quality):
 
 def estimate(active, neutral, band):
     """Fit stereo power ratios with less weight on weakly excited frequencies."""
-    width = 8 if band == 28 else 80
+    if band not in BANDS:
+        raise ValueError("invalid EQ band")
+    width = {28: 8, 30: 6, 33: 6, 36: 80}[band]
     count = (1200 if band == 28 else 42000) // width
     frequencies = (np.arange(count) + 0.5) * width / 2
 
@@ -51,13 +53,29 @@ def estimate(active, neutral, band):
     measured = 10 * np.log10(signal / reference)
     weights = (frequencies > 25) * np.minimum(1, np.sqrt(reference / scale))
 
-    def residual(parameters):
-        return (response(frequencies, band, *parameters) - measured) * weights
+    # For narrow peaks average the modeled power over the same FFT bins
+    # as the measurement. A response at the center alone biases the Q.
+    grid = np.arange(count * width) * .5
+    source = neutral[:count * width].mean(axis=1)
 
-    # Start on either side of the expected center to limit local minima.
+    def residual(parameters):
+        if band in (30, 33) and parameters[2] > 10:
+            transfer = 10 ** (response(grid, band, *parameters) / 10)
+            modeled = (source * transfer).reshape(count, width).mean(axis=1)
+            predicted = 10 * np.log10(modeled / reference)
+        else:
+            predicted = response(frequencies, band, *parameters)
+        return (predicted - measured) * weights
+
+    # Also seed narrow midrange filters at the largest measured change.
     best = np.inf
-    for center in ([70, 150] if band == 28 else [4500, 8000, 11000]):
-        params = np.array([center, 5., 1.])
+    centers = [70, 150] if band == 28 else [4500, 8000, 11000]
+    starts = [(center, 5., 1.) for center in centers]
+    if band in (30, 33):
+        peak = int(np.argmax(np.abs(measured) * weights))
+        starts.extend((frequencies[peak], measured[peak], q) for q in (1., 5.))
+    for initial in starts:
+        params = np.clip(initial, [20, -24, 0.15], [20000, 24, 150])
         for _ in range(20):
             error = residual(params)
             loss = error @ error
@@ -66,7 +84,7 @@ def estimate(active, neutral, band):
             steps = np.diag([0.01, 0.001, 0.001])
             jacobian = np.column_stack([(residual(params + d) - error) / d.max() for d in steps])
             delta = np.linalg.lstsq(jacobian, error, rcond=None)[0]
-            params = np.clip(params - delta, [20, -18, 0.15], [20000, 18, 10])
+            params = np.clip(params - delta, [20, -24, 0.15], [20000, 24, 150])
     hz, gain, quality = solution
     # A flat trace cannot identify either frequency or bandwidth.
     resolved = abs(gain) >= 0.5
@@ -75,10 +93,12 @@ def estimate(active, neutral, band):
                 residual_db=float(np.sqrt(best / (weights @ weights))))
 
 
-def power(path, take):
+def power(path, take, *, frames=51000):
+    if not RATE <= frames <= 2 * RATE:
+        raise ValueError("expected one to two seconds of EQ audio")
     with wave.open(str(path.parent / take["file"]), "rb") as wav:
-        audio = np.asarray(stereo_pcm(wav.readframes(51000)), dtype=float).T / FULL_SCALE
-    if len(audio) != 51000:
+        audio = np.asarray(stereo_pcm(wav.readframes(frames)), dtype=float).T / FULL_SCALE
+    if len(audio) != frames:
         raise ValueError("strike too short for EQ comparison")
     audio -= audio[:PRE_ROLL].mean(axis=0)
     audio[:1600] = 0

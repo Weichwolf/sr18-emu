@@ -33,11 +33,9 @@
 namespace sr18::host::jack {
 namespace {
 
-constexpr jack_nframes_t period_frames = 64;
+constexpr jack_nframes_t max_period_frames = 512;
 constexpr std::uint64_t core_rate = 400'000'000;
 constexpr std::uint64_t boot_cycles = 2 * core_rate;
-constexpr auto period_time = std::chrono::duration<double>(double(period_frames) / audio::pcm_rate);
-constexpr auto wait_limit = std::chrono::duration_cast<std::chrono::nanoseconds>(period_time);
 constexpr std::size_t midi_capacity = 4096;
 constexpr std::size_t audio_capacity = 16;
 static_assert(std::atomic<std::uint64_t>::is_always_lock_free);
@@ -101,16 +99,23 @@ private:
 
 struct AudioBlock {
   std::uint64_t frame{};
-  std::array<float, period_frames * audio::pcm_channels> pcm{};
+  std::array<float, max_period_frames * audio::pcm_channels> pcm{};
 };
 
 struct Runtime {
+  explicit Runtime(jack_nframes_t frames)
+      : period_frames(frames),
+        period_time(double(frames) / audio::pcm_rate),
+        block{.frame = frames} {}
+
   int process(jack_nframes_t frames) noexcept;
   void receive_midi(jack_nframes_t frames) noexcept;
   bool receive_audio(std::span<const float> pcm) noexcept;
   std::expected<void, std::string>
   render(Application &application, audio::PcmStream &pcm, std::uint64_t backlog);
 
+  const jack_nframes_t period_frames;
+  const std::chrono::duration<double> period_time;
   jack_client_t *client{};
   jack_port_t *midi_in{};
   jack_port_t *left_out{};
@@ -130,7 +135,7 @@ struct Runtime {
   // Emulator state, only accessed by the rendering thread.
   std::uint64_t rendered_frames{};
   RenderTiming timing;
-  AudioBlock block{.frame = period_frames};
+  AudioBlock block;
   std::size_t block_used{};
   std::vector<MidiByte> pending;
   bool pcm_ready{};
@@ -213,13 +218,13 @@ bool Runtime::receive_audio(std::span<const float> pcm) noexcept {
     block_used = audio::pcm_channels;
     return true;
   }
+  auto output = std::span(block.pcm).first(period_frames * audio::pcm_channels);
   while (!pcm.empty()) {
-    const auto count = std::min(pcm.size(), block.pcm.size() - block_used);
-    std::ranges::copy(pcm.first(count),
-                      block.pcm.begin() + static_cast<std::ptrdiff_t>(block_used));
+    const auto count = std::min(pcm.size(), output.size() - block_used);
+    std::ranges::copy(pcm.first(count), output.begin() + static_cast<std::ptrdiff_t>(block_used));
     pcm = pcm.subspan(count);
     block_used += count;
-    if (block_used == block.pcm.size()) {
+    if (block_used == output.size()) {
       if (block.frame >= periods.frames() && audio.space() != 0) { audio.push(block); }
       block.frame += period_frames;
       block_used = 0;
@@ -263,10 +268,6 @@ Runtime::render(Application &application, audio::PcmStream &pcm, std::uint64_t b
 
 std::expected<void, std::string> open_ports(Runtime &state) {
   auto *const client = state.client;
-  if (jack_get_sample_rate(client) != audio::pcm_rate ||
-      jack_get_buffer_size(client) != period_frames) {
-    return std::unexpected("Live mode requires JACK at 44.1 kHz and 64 frames");
-  }
   state.midi_in = jack_port_register(client, "midi_in", JACK_DEFAULT_MIDI_TYPE, JackPortIsInput, 0);
   state.left_out = jack_port_register(client, "left", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
   state.right_out =
@@ -308,12 +309,20 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
                                          aot::Cache *cache,
                                          std::span<const MidiByte> rehearsal,
                                          MidiTiming midi_timing) {
-  Runtime state;
-  state.midi_timing = midi_timing;
-  if (!state.midi || !state.audio) { return std::unexpected("Cannot allocate JACK queues"); }
+  std::optional<Runtime> runtime;
   std::unique_ptr<jack_client_t, decltype(&jack_client_close)> client(
       jack_client_open("sr18-emu", JackNoStartServer, nullptr), jack_client_close);
   if (!client) { return std::unexpected("Cannot open a client on the running JACK server"); }
+  const auto period_frames = jack_get_buffer_size(client.get());
+  if (jack_get_sample_rate(client.get()) != audio::pcm_rate) {
+    return std::unexpected("Live mode requires JACK at 44.1 kHz");
+  }
+  if (period_frames == 0 || period_frames > max_period_frames) {
+    return std::unexpected("The JACK period must be at most 512 frames");
+  }
+  auto &state = runtime.emplace(period_frames);
+  state.midi_timing = midi_timing;
+  if (!state.midi || !state.audio) { return std::unexpected("Cannot allocate JACK queues"); }
   state.client = client.get();
   if (const auto ports = open_ports(state); !ports) { return std::unexpected(ports.error()); }
   auto pcm =
@@ -350,12 +359,14 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   if (jack_activate(client.get()) != 0) {
     return std::unexpected("Cannot activate SR-18 JACK client");
   }
-  std::cerr << std::format("JACK live at 44100 Hz / 64 frames: {}:midi_in, {}:left, {}:right\n",
+  std::cerr << std::format("JACK live at 44100 Hz / {} frames: {}:midi_in, {}:left, {}:right\n",
+                           period_frames,
                            jack_get_client_name(client.get()),
                            jack_get_client_name(client.get()),
                            jack_get_client_name(client.get()));
 
   std::expected<void, std::string> status;
+  const auto wait_limit = std::chrono::duration_cast<std::chrono::nanoseconds>(state.period_time);
   while (status && interrupted == 0 && !state.shutdown.load(std::memory_order_relaxed) &&
          !state.clock_changed.load(std::memory_order_relaxed)) {
     const auto published = state.periods.frames();
@@ -370,7 +381,7 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   client.reset();
   if (!status) { return std::unexpected(status.error()); }
   if (state.clock_changed.load(std::memory_order_relaxed)) {
-    return std::unexpected("JACK stopped supplying 64-frame periods on the 44.1 kHz clock");
+    return std::unexpected("JACK changed the period or the 44.1 kHz clock during playback");
   }
   if (state.shutdown.load(std::memory_order_relaxed)) {
     return std::unexpected("JACK server shut down");
