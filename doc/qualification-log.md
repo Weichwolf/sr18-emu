@@ -18925,3 +18925,52 @@ zero input-queue drops and zero UART drops. Against the uninterrupted
 reference, the two-kit capture differs in 836 of 7,571 periods and the
 dense capture differs in 5,225 of 7,565 periods. The live stereo and timing
 gates remain open.
+
+### More linked firmware regions for dense MIDI
+
+Use the same firmware 1.02, ROM and dense DarkKit2 and Rock14 MIDI capture
+on logical CPU 3 with Blackfin `9018f4c`. The old rehearsal ranks 96 edges
+and links up to five regions. The expanded rehearsal ranks 192 edges and
+links up to twelve regions of at most twelve spans each. All four replays
+produce identical float PCM across 494,208 stereo frames and match all
+7,722 guest state samples. No native blocks compile during measurement.
+
+| Rehearsal plan | Total render time (s) | Offline render p99 (ms) | Renders above 1.451 ms |
+| --- | ---: | ---: | ---: |
+| Five regions | 9.699 | 1.986 | 1,178 |
+| Twelve regions | 9.030 | 1.983 | 513 |
+| Twelve regions repeat | 9.219 | 2.173 | 735 |
+| Five regions repeat | 9.627 | 2.154 | 1,078 |
+
+Trials with sixteen or twenty-four spans per region use 9.086 and 9.035
+seconds respectively. Keep the twelve-span bound for native code size.
+
+In a single live pair at 44.1 kHz and 64 frames, the five-region build
+receives 2,409 of 2,413 MIDI events and records 31 XRuns, 1,505 missing
+PCM periods and a 2.077 ms render p99. The twelve-region build receives
+all 2,413 MIDI events and records 41 XRuns, 1,365 missing PCM periods and
+a 2.102 ms render p99. Both runs have zero queue drops, UART drops and
+live preparations.
+
+Two control runs use the same stereo capture graph and a minimal JACK
+client with real-time callback priority 20. The client writes a short
+PCM pulse at each received MIDI offset. Its receives are 2,389 and 2,385
+events, and it records 136 and 94 XRuns. The source's JACK output buffer
+accepts all 2,413 events in each run. The controls show MIDI losses in the
+host graph even when the firmware renderer is absent.
+
+An instrumented twelve-region build stores the UART delivery cycle and
+value of each accepted input byte in a preallocated buffer and writes the
+trace after capture.
+The source sends 2,413 events. The emulator receives 2,409 and schedules
+7,232 bytes. The offline replay using the sender timestamps differs in
+2,533 of 7,561 captured periods. Replaying the actual accepted bytes at
+their recorded guest cycles leaves 898 differences, all silent. Every
+captured non-silent period matches bit for bit in this comparison.
+The capture has 42 clock discontinuities; MIDI delivery and uninterrupted
+stereo playback still fail live qualification.
+
+The regular twelve-region build receives all 61 two-kit messages with
+zero input-queue and UART drops. It measures a 1.849 ms render p99,
+41 XRuns and 549 missing PCM periods. Of 7,568 captured periods, 497
+differ from the reference and 496 of those differences are silent.

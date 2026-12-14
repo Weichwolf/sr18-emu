@@ -35,9 +35,9 @@ inline void TransferProfile::enter(std::uint32_t address) {
 }
 
 inline std::vector<TransferProfile::Region> TransferProfile::regions() const {
-  constexpr std::size_t edge_limit = 96;
+  constexpr std::size_t edge_limit = 192;
   constexpr std::size_t span_limit = 12;
-  constexpr std::size_t region_limit = 5;
+  constexpr std::size_t region_limit = 12;
   constexpr unsigned address_bits = 32;
 
   struct Edge {
