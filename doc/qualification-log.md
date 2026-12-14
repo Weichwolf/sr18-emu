@@ -18234,3 +18234,76 @@ with no Note On messages. The full replay produces nonzero audio in both
 recorded channels. Capture discontinuities leave digital equivalence
 unverified. JACK returns to its original CPU affinity at the end of each
 run. The live acceptance criteria remain open.
+
+### Factory effect load with silent voices
+
+Select each factory kit with the same bank and program messages as the
+single-kit JACK tests. Send only bank, program and effect controls. In
+separate offline runs, bypass each master effect with its firmware
+property or bypass all three. Run
+each case to guest cycle 2,400,000,000 with a warm native cache. The
+measurements include the same two-second guest boot in every case.
+
+| Control | DarkKit2 host instructions (billions) | Rock14 host instructions (billions) |
+| --- | ---: | ---: |
+| Factory | 46.795 | 47.031 |
+| Reverb bypassed | 43.919 | 43.944 |
+| Compressor bypassed | 46.802 | 46.996 |
+| EQ bypassed | 45.656 | 45.865 |
+| All master effects bypassed | 42.621 | 42.662 |
+
+The idle control retires 41.965 billion host instructions. The reverb
+accounts for 60% of the increase on DarkKit2 and 61% on Rock14. EQ
+accounts for a smaller increase in each kit. Bypass is a diagnostic
+condition. Live qualification uses the factory settings.
+
+Count guest instructions and sample host cycles from guest cycle
+1,200,000,000 until the requested stop. The instrumented build also
+produces the reference timestamped SPORT stream in the two-kit replay.
+
+| Control | Retired guest instructions (millions) | Host cycles estimated from samples (billions) |
+| --- | ---: | ---: |
+| Idle | 610.058 | 6.753 |
+| DarkKit2 factory | 703.547 | 9.160 |
+| DarkKit2 reverb bypassed | 664.171 | 7.206 |
+| DarkKit2 all master effects bypassed | 610.058 | 6.652 |
+| Rock14 factory | 711.771 | 9.490 |
+
+Native spans starting at `0xffa0a4e0` and `0xffa0a612` account for 334
+million sampled host cycles on DarkKit2 and 452 million on Rock14. With
+reverb bypassed, the sampler attributes zero cycles to those spans. Their
+Blackfin code uses `LSETUP` and repeated fixed-point MACs over the effect
+buffers.
+
+Recompile 256 hot AOT objects in each trial. Compare runs of up to 40
+guarded instructions within local hardware loops, the same limit for
+blocks with multiple standalone DSP products, loop-invariant code motion,
+and a single mapped range check for consecutive stack transfers.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Controls | 11.136–11.849 | 106.377 |
+| Longer groups inside hardware loops | 11.271 | 106.103 |
+| Longer groups in DSP blocks | 11.179–11.407 | 105.727 |
+| Loop-invariant code motion | 11.196 | 106.389 |
+| One mapped range for consecutive stack transfers | 11.057–11.094 | 106.344 |
+
+Each full replay loads 3,562 objects, reproduces the complete timestamped
+SPORT stream, and stops at cycle 5,400,000,008 at `0xffa0a184`. In the
+silent DarkKit2 replay, two runs with longer DSP groups retire 46.594
+billion host instructions compared with 46.795 billion for the controls.
+
+Run both the stack-range and longer-DSP candidates over the full stereo
+replay at 44.1 kHz and 64 frames, bracketed by two controls. Every run
+receives all 61 MIDI events with zero client input or UART drops.
+
+| Build | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: |
+| Control, first run | 1.502 | 187 | 3,911 |
+| One mapped range for consecutive stack transfers | 1.544 | 311 | 3,879 |
+| Longer groups in DSP blocks | 1.630 | 271 | 3,923 |
+| Control, last run | 1.491 | 178 | 3,935 |
+
+Both trials increase render p99 and client XRuns in this sequence. Keep
+the existing renderer and Blackfin compiler for the preview. The live
+acceptance gate remains open.
