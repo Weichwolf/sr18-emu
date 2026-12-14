@@ -133,7 +133,7 @@ original slot order and polarity. The two output options can be used independent
 
 Run JACK at 44.1 kHz. Live mode uses the server's current period, up to
 512 frames. Use 64 frames for live qualification. At this period size a
-20-frame PCM prefill lets the renderer hand off a complete JACK block before
+28-frame PCM prefill lets the renderer hand off a complete JACK block before
 the end of the guest render. The stereo reference includes the same prefill.
 Pass the sound ROM alongside the original application loader.
 Reuse the same `--aot-cache` directory for

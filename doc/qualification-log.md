@@ -18974,3 +18974,42 @@ The regular twelve-region build receives all 61 two-kit messages with
 zero input-queue and UART drops. It measures a 1.849 ms render p99,
 41 XRuns and 549 missing PCM periods. Of 7,568 captured periods, 497
 differ from the reference and 496 of those differences are silent.
+
+### MIDI recovery and lead before the JACK deadline
+
+With the twelve-region renderer and a 20-frame prefill, a dense capture
+sent 2,413 MIDI events and the emulator accepted 2,417. The JACK clock
+repeated at a period with four simultaneous Note On messages. Preserve
+the accepted offsets, payloads and occurrence counts for any repeated
+callback. The unit test covers distinct new packets, legitimate repeated
+strikes within one callback, reordered packets and SysEx payloads.
+
+A separate timing trace records callback entry, renderer work and the
+time each complete PCM block is offered to JACK. In the dense 20- and
+28-frame runs, the callback p99 is 8 µs. Renderer p99 wall and thread
+CPU times agree to 0.01 ms at 2.11 and 2.04 ms respectively. Millisecond
+delays accumulate while the renderer still has previous periods to finish.
+
+Compare both leads with MIDI repeat handling active, using the same
+firmware, ROM, cache and dense DIN replay at 44.1 kHz and 64 frames.
+The source sends 2,413 MIDI events in every run. Queue drops, UART
+drops and preparation periods are zero throughout the series.
+
+| Prefill (frames) | MIDI received | Repeated MIDI filtered | XRuns | Missing PCM periods | Render p99 (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 2,401 | 0 | 42 | 890 | 2.017 |
+| 28 | 2,413 | 0 | 27 | 778 | 2.012 |
+| 28 | 2,405 | 0 | 55 | 587 | 1.959 |
+| 20 | 2,401 | 4 | 99 | 840 | 1.950 |
+
+Eight additional prefill frames add 0.181 ms of presentation delay.
+The 28-frame uninterrupted reference detects all 64 dry-pad offsets
+at 4.921 ms p99. The physical JACK capture detects 54 offsets with
+continuous onset windows. It receives all 132 input events and records
+31 XRuns and 150 missing PCM periods. The live p99 remains unverified.
+
+The Release binary with the new prefill receives all 61 events in the
+two-kit replay at 44.1 kHz and 64 frames. The run records 45 XRuns,
+380 missing PCM periods and a 1.898 ms render p99. Of 7,567 captured
+periods, 371 differ from the reference and 367 of those differences are
+silent.

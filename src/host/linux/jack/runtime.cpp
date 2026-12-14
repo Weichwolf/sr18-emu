@@ -4,6 +4,7 @@
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
 #include "host/linux/jack/midi_clock.hpp"
+#include "host/linux/jack/midi_period.hpp"
 #include "host/linux/jack/period_clock.hpp"
 #include "host/linux/jack/playback_timing.hpp"
 #include "host/linux/jack/preparation.hpp"
@@ -255,7 +256,7 @@ struct Runtime {
         block{.frame = frames} {}
 
   int process(jack_nframes_t frames) noexcept;
-  void receive_midi(jack_nframes_t frames, std::uint64_t period_start) noexcept;
+  void receive_midi(jack_nframes_t frames, std::uint64_t period_start, bool repeated) noexcept;
   bool receive_audio(std::span<const float> pcm) noexcept;
   std::expected<void, std::string> render(Application &application,
                                           audio::PcmStream &pcm,
@@ -283,6 +284,7 @@ struct Runtime {
   AudioBlock ready;
   bool delivered{};
   MidiClock midi_clock;
+  MidiPeriod<2 * midi_capacity> midi_period;
   MidiTiming midi_timing{};
   RunStats stats;
   // Emulator state, only accessed by the rendering thread.
@@ -295,14 +297,27 @@ struct Runtime {
   bool collecting{};
 };
 
-void Runtime::receive_midi(jack_nframes_t frames, std::uint64_t period_start) noexcept {
+void Runtime::receive_midi(jack_nframes_t frames,
+                           std::uint64_t period_start,
+                           bool repeated) noexcept {
+  midi_period.begin(repeated);
   auto *const input = jack_port_get_buffer(midi_in, frames);
   stats.dropped_midi_events += jack_midi_get_lost_event_count(input);
   const auto events = jack_midi_get_event_count(input);
   for (std::uint32_t index = 0; index < events; ++index) {
     jack_midi_event_t event{};
-    if (jack_midi_event_get(&event, input, index) != 0 || event.time >= frames || event.size == 0 ||
-        event.size > midi.space()) {
+    if (jack_midi_event_get(&event, input, index) != 0 || event.time >= frames || event.size == 0) {
+      ++stats.dropped_midi_events;
+      continue;
+    }
+    const auto message = std::span(event.buffer, event.size);
+    using Event = decltype(midi_period)::Event;
+    const auto admission = midi_period.classify(event.time, message);
+    if (admission == Event::repeated) {
+      ++stats.repeated_midi_events;
+      continue;
+    }
+    if (admission == Event::unknown || event.size > midi.space()) {
       ++stats.dropped_midi_events;
       continue;
     }
@@ -310,13 +325,13 @@ void Runtime::receive_midi(jack_nframes_t frames, std::uint64_t period_start) no
     // JACK supplies the assembled message. Start within one sample of its timestamp so
     // a guest instruction that crossed the previous deadline cannot overtake the byte.
     const auto first_byte = boot_cycles + guest_cycles(period_start + event.time + 1);
-    const auto message = std::span(event.buffer, event.size);
     const auto schedule = midi_clock.schedule(first_byte, message, midi_timing);
     auto cycle = schedule.first;
     for (const auto value : message) {
       midi.push({.cycle = cycle, .value = value});
       cycle += schedule.spacing;
     }
+    midi_period.accepted(event.time, message);
   }
 }
 
@@ -345,12 +360,12 @@ int Runtime::process(jack_nframes_t frames) noexcept {
   if (period.repeated) {
     // The guest may have finished this period. Schedule any newly delivered
     // bytes in the following period and keep the output and render cursors fixed.
-    receive_midi(frames, period.start + frames);
+    receive_midi(frames, period.start + frames, true);
     if (delivered) { write_audio(); }
     periods.publish(period.start + frames, midi_clock.wire_free_cycle());
     return 0;
   }
-  receive_midi(frames, period.start);
+  receive_midi(frames, period.start, false);
 
   delivered = false;
   while (audio.available() != 0) {

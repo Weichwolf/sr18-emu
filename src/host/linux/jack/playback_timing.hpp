@@ -9,7 +9,7 @@ namespace sr18::host::jack {
 // This is PCM presentation time. MIDI and the guest cycle clock keep their origin.
 constexpr std::size_t playback_prefill_frames(std::size_t period) noexcept {
   constexpr std::size_t live_period = 64;
-  constexpr std::size_t prefill = 20;
+  constexpr std::size_t prefill = 28;
   return period == live_period ? prefill : 0;
 }
 

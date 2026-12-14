@@ -253,6 +253,10 @@ int execute_live(std::span<const std::byte> loader,
   std::cerr << std::format("JACK MIDI timing: {}; dropped UART bytes: {}\n",
                            files.jack_packets ? "packets" : "din",
                            result->dropped_midi_bytes);
+  if (result->repeated_midi_events != 0) {
+    std::cerr << std::format("JACK MIDI events ignored on repeated callbacks: {}\n",
+                             result->repeated_midi_events);
+  }
   const auto &render = result->render;
   if (render.periods != 0) {
     const auto *const bound =

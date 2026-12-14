@@ -2,6 +2,7 @@
 #include "host/linux/jack/render_timing.hpp"
 
 #include "host/linux/jack/midi_clock.hpp"
+#include "host/linux/jack/midi_period.hpp"
 #include "host/linux/jack/period_clock.hpp"
 
 #include <array>
@@ -46,6 +47,42 @@ bool check_midi_clock() {
          packets.schedule(later, note, MidiTiming::packets).first == later &&
          packets.schedule(later, truncated, MidiTiming::packets).spacing == wire &&
          packets.schedule(later, interleaved, MidiTiming::packets).spacing == wire;
+}
+
+bool check_midi_period() {
+  using sr18::host::jack::MidiPeriod;
+  using Event = MidiPeriod<16>::Event;
+  constexpr auto note = std::to_array<std::uint8_t>({0x99, 36, 100});
+  constexpr auto program = std::to_array<std::uint8_t>({0xc9, 10});
+  constexpr auto sysex = std::to_array<std::uint8_t>({0xf0, 0x7d, 0x11, 0x22, 0xf7});
+  constexpr auto other_sysex = std::to_array<std::uint8_t>({0xf0, 0x7d, 0x11, 0x23, 0xf7});
+  MidiPeriod<16> period;
+  period.begin(false);
+  period.accepted(4, program);
+  period.accepted(8, note);
+  if (period.classify(8, note) != Event::fresh) { return false; }
+  period.accepted(8, note);
+  period.accepted(8, sysex);
+
+  period.begin(true);
+  if (period.classify(4, program) != Event::repeated ||
+      period.classify(8, sysex) != Event::repeated || period.classify(8, note) != Event::repeated ||
+      period.classify(8, note) != Event::repeated || period.classify(9, note) != Event::fresh ||
+      period.classify(8, other_sysex) != Event::fresh) {
+    return false;
+  }
+  period.accepted(9, note);
+  if (period.classify(9, note) != Event::fresh) { return false; }
+  period.accepted(8, other_sysex);
+
+  period.begin(true);
+  if (period.classify(9, note) != Event::repeated ||
+      period.classify(8, other_sysex) != Event::unknown ||
+      period.classify(8, sysex) != Event::repeated) {
+    return false;
+  }
+  period.begin(false);
+  return period.classify(9, note) == Event::fresh;
 }
 
 bool check_period_clock() {
@@ -145,7 +182,7 @@ bool check_render_timing() {
 }
 
 int main() {
-  if (!check_midi_clock()) {
+  if (!check_midi_clock() || !check_midi_period()) {
     std::cerr << "Unexpected JACK MIDI byte schedule\n";
     return EXIT_FAILURE;
   }

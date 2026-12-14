@@ -151,6 +151,10 @@ it waits for the next callback and requests sleeps of up to 12 µs while idle.
 JACK can repeat its cycle timestamp during XRun recovery. A repeated callback
 can replay the stereo block for that timestamp. The next distinct timestamp
 still refers to the same guest and PCM period as it did before the repeat.
+The MIDI receiver remembers the accepted packets for that timestamp. It
+matches repeated packets by offset, bytes and occurrence count. Any fresh
+packet from the repeated callback becomes eligible in the following period.
+[JACK frame clock](https://jackaudio.org/api/group__TimeFunctions.html)
 
 The host audio stream pairs consecutive SPORT0 primary words into stereo frames
 and checks their cadence. It retains partial frames and resampler state across
