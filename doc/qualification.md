@@ -16173,6 +16173,17 @@ The ten rate changes have their own independent
 stock comparison because they affect 208 selections
 at the three standard velocities.
 
+Compare 28 new factory strikes of the ten refits with
+their original-rate counterparts, using the same
+capture hash, MIDI schedule and score in each pair.
+Fifteen pass at both rates and twelve miss the tail
+limit at both rates. Program 63 drum pad 6 at velocity
+80 passes at the original rate. Its note, dominant-band
+and tail errors go from 0.429, 0.879 and 0.511 dB to
+0.877, 1.803 and 1.112 dB with the 32,750 Hz version
+of `S203V080`. The rate reduction stays provisional
+pending a ROM budget that preserves this pad.
+
 Program 20's seven-strike full-bank replay and
 the smaller trimmed-source fixture produce identical
 WAV bytes. Record another 27 stock strikes around
@@ -16189,8 +16200,22 @@ repeatable phase after about 925–950 ms. In trial
 `0049f4bc`, keep the packed records through shared
 zero frames near 987 and 930 ms respectively. The
 two retained PCM prefixes are byte-identical and
-save another 11,418 bytes. The independent stock
-comparison is in progress.
+save another 11,418 bytes. All 27 independent stock
+strikes keep their previous result. The same 11 pass
+all three limits and the same 16 miss the tail limit.
+The worst tail windows on the program-48 pads often
+concentrate their residual below 70 Hz. A separate
+15-strike recording covers stock, reverb alone, EQ
+alone, compressor alone and dry at velocity 51 on
+program 48 pads 7 and 8 and program 60 pad 7. It uses
+a 635 ms gate and has zero XRuns or dropped MIDI.
+The trimmed ROM passes 13 of those 15 takes. Both
+misses are the stock settings of program 48, with
+tail errors of 14.232 and 12.757 dB. The single-effect
+and dry tail errors on those pads are at most 0.191 dB.
+All 15 pass note and dominant-band limits. The next
+comparison exercises each pair of effects and uses
+separate stock controls to check the interaction.
 
 Record ten additional held strikes of sound 291
 at OCTA-CAPTURE sensitivity 62 to improve late-tail
@@ -16201,8 +16226,16 @@ remains near zero, which confirms the existing end.
 In `24ce1636`, replace only the late part of `JA`
 with the average of these phase-aligned recordings.
 The prefix through frame 84,934 stays byte-identical.
-Isolate each of the four EQ bands in a separate
-twelve-strike hardware session for programs 14 and 20.
+The independent twelve-strike session on programs 14
+and 20 covers the full EQ, a flat EQ and each band in
+isolation. The original record passes eight strikes.
+The lower-noise record passes ten. On program 14 the
+full EQ tail error falls from 1.354 to 0.680 dB and
+the isolated low band falls from 1.390 to 0.706 dB.
+On program 20 those two settings still exceed the
+1 dB tail limit at 1.760 and 1.740 dB. Both versions
+pass the note and dominant-band limits on all twelve
+strikes. These comparisons isolate the EQ settings.
 
 For sounds 295 and 296, a second dense dry sweep
 contains 253 usable strikes. Velocity 1 of 296 has
@@ -16212,7 +16245,63 @@ held 127 reference with a start depth of 12. The
 fitted rate is 22,162 Hz. The 48 matching strikes
 of 295 span velocities 80–127, with no start step
 and about 1.808 dB more gain. The lower waveform
-of 295 needs a separate fit.
+of 295 matches its own reference in both comparison
+windows through velocity 79.
+
+Six additional dry strikes of 296 at velocity 127
+use sensitivity 62. Both input peaks remain near
+−7.87 dBFS. The 25 ms block from 2,050 ms has median
+repeat coherence of 0.980 at about −83.7 dBFS. The
+next block has coherence near zero at −100.3 dBFS.
+Fit the coherent portion at 22,162 Hz and retain
+45,892 mono frames with exact zero endpoints.
+
+Full ROM trial `7ec9cd50` retains the existing lower
+sample for 295 through velocity 79 and shares the
+new record between 295 at 80–127 and 296 at 1–127.
+Sound 295 uses level 99 and no velocity start step.
+Sound 296 uses level 98 and a velocity start depth
+of 12. The firmware table separates the levels by
+1.803 dB. To fit the full bank, remove 2,374 bytes
+of exact terminal zeros from the non-looped `HY`
+and `LW` records. Every retained PCM16 word in those
+records is identical. This shortens their silent
+voice occupancy, so the change is a ROM sizing trial.
+The 32 MiB image leaves 544 bytes after the last
+record. Decode all 971 records, check all 1,169 PCM
+plane endpoints and match the crossing direction on
+all 79 loop planes. All 8,100 standard factory targets
+retain their instrument assignments.
+
+At velocity 112, compare 150 ms and 1,800 ms Note
+Off on drum pads 7 and 8 of programs 06, 08 and 37.
+The hardware records 12 usable takes with EQ,
+compressor and reverb bypassed, zero XRuns and zero
+dropped MIDI. All six pairs agree within 0.001 dB
+note RMS, 0.002 dB in the dominant band and 0.152 dB
+in the tail. Their stored Decay is zero. Trial
+`7955ba2f` sets these six pads to 99. Binary comparison
+isolates the change to the six Decay bytes. The gate
+and stock firmware comparisons use separate receipts.
+The stock session records 36 usable takes from all
+nine pads using these sounds, at velocities 40, 79, 80
+and 112, with three note lengths. It has zero XRuns
+and zero dropped MIDI at 44,100 Hz and 512 frames.
+
+### Programs 62 and 66 with recorded effect initialization
+
+Record `10 → 00` before selecting the measured kit
+to initialize EQ and compression in the hardware and
+firmware replay. Both programs use selector 2, as does
+program 00. Capture all 27 drum, percussion and bass
+targets per kit at velocity 112 with the same gates
+as the archive. All 54 new strikes are usable at
+44,100 Hz and 512 frames with zero XRuns or dropped
+MIDI. Against the previous hardware takes, 51 meet
+the note, dominant-band and tail limits. Percussion
+pad 1 in both kits and percussion pad 11 in 66 miss
+only the tail limit. Keep the new MIDI lead-in with
+each receipt for the complete firmware comparison.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
