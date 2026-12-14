@@ -16577,6 +16577,45 @@ program-89 takes all miss at least one limit. The pad is
 transposed by one semitone. Its 13–15 kHz attack power
 is about 2.6 dB low in every effect mode, including dry.
 
+Record three held dry strikes each at −1, 0, +1 and +2
+semitones. All twelve are usable at 44,100 Hz and 512
+frames. Fit a stereo source from the untuned captures
+and predict the other three settings using the firmware
+interpolator. The inverse residual has a local minimum of
+0.0679 at 32,004–32,005 Hz, where both headers produce
+the same playback step. At +1 semitone the 13–15 kHz
+error in the dry model is 0.07 dB at 32,004 Hz and
+2.64 dB at 43,403 Hz. The 32,004 Hz model also stays
+within 0.28 dB in that band at −1 and +2 semitones.
+Fixture `a61c795c` uses the fitted phase and 90,541 stereo
+frames, with seven temporary PCM placeholders. It retains
+the complete 392 records and the calibrated 499 source.
+
+At velocities 48, 80 and 112, dry recordings of sound
+367 match 368 in both comparison windows above 0.9997.
+A separate long hold measures a 5.639 dB difference.
+Both channels remain above 0.994 correlation in the
+50 ms block from 1,800 ms. Retain the longer stereo
+record `LT` and assign 367 at firmware layer level 88.
+The table gives 5.557 dB of attenuation.
+
+The same three velocities of 403 match 406 above
+0.9995 in both windows. Separate long holds agree
+within 0.006 dB of the 6.279 dB difference expected
+from levels 86 and 99 in the early body. The common
+waveform remains correlated above 0.989 at 2,300 ms.
+Scale `S404V080` by 6.279 dB and compensate at level 86
+for 404 and 406. Assign 403 to the same source at level 99
+using the existing velocity-to-filter setting of 99.
+
+Full-bank trial `0f4ec7a6` recovers 240,336 bytes from
+the two redundant records. The native 389 stereo record
+adds 155,492 bytes and matches the fixture byte for byte.
+The trial has 106,322 bytes free, preserves all 8,100
+factory assignments and contains no placeholder PCM.
+All 1,158 PCM planes have zero endpoints and all 79 loop
+planes have phase-matched crossings.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.
