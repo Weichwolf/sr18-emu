@@ -171,6 +171,22 @@ desired audio inputs or playback ports. The program prints the actual port
 names after activation. The sound ROM determines the factory assignments
 available to the firmware.
 
+Generate the DarkKit2 and Rock14 sequence for a repeatable live or offline
+test. The JACK timeline contains 61 MIDI messages. The UART timeline uses
+the same sequence with DIN byte spacing.
+
+```sh
+python3 tools/live_replay.py build/local/live-replay
+build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
+  --sound-rom build/local/preview/pads.rom --aot-cache build/local/sr18-aot \
+  --midi-in build/local/live-replay/uart-events.txt --stop-cycle 5400000000 \
+  --sport-out build/local/live-replay/sport.txt
+```
+
+The UART timeline can also be passed to `--jack-prepare`. Compare the
+timestamped SPORT output before using a performance result from a changed
+renderer.
+
 On Linux the rendering thread requests `SCHED_RR` priority 1. Building with
 the libsystemd development package enables a RealtimeKit fallback for the
 renderer and for the JACK callback if JACK cannot promote it. The startup

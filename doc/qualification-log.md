@@ -17602,6 +17602,7 @@ the original program settings and all 8,100 existing selection rows.
 | Drum and percussion selection | 583 playable indices. 74,041 nonempty index and velocity combinations checked in the ROM. |
 | Bass selection | 50 playable indices over MIDI notes 36–71. 228,600 nonempty index, note and velocity combinations checked in the ROM. |
 | MIDI factory program selection | 100 of 100 confirmed by observing the firmware's selected drum and bass programs and the corresponding voice starts at velocities 1 and 127. |
+| MIDI sound selection | All 633 playable indices started the intended firmware voice at velocities 1, 80 and 127. 1,899 scheduled attacks were checked. |
 | Stereo WAV replay | DarkKit2 (013) and Rock14 (067) produced distinct 44.1 kHz stereo channels with zero clipped samples. |
 | JACK stereo playback | Open. An isolated run at 44.1 kHz and 512 frames received all 62 MIDI events with zero XRuns and zero dropped UART bytes. The renderer missed 905 audio periods. A repeat received all 62 MIDI events with two client XRuns and 902 missing audio periods. |
 
@@ -17623,3 +17624,25 @@ frame timestamp discontinuities and received all 61 MIDI events with zero
 JACK input or UART drops. The run recorded 68 client XRuns, 19 frame
 discontinuities and 7,211 missing audio blocks. Render p99 was 3.017 ms.
 The live playback and reserve targets remain open.
+
+Replay the same two kits offline with `tools/live_replay.py`. Recompile the
+32 hottest native entry points in separate caches. The direct RAM view
+trial and the larger LLVM optimization pipeline both reproduce the complete
+timestamped SPORT stream with SHA-256
+`01096d6561b04971c4f136fc29ca5945dce80c7feaa9fb2a7a81fa011b113d41`.
+The warm control runs use 14.79–14.98 seconds of thread CPU time. The trials
+use 14.69 and 14.61 seconds respectively. An additional board memory copy
+trial uses 15.11 seconds. Keep the existing lowering and copy path.
+
+After boot, the board records 44.37 million slices due only to memory DMA,
+1.01 million with another due peripheral and 0.76 million without a due
+event. All 51.25 million RAM-to-RAM beats in this replay use linear
+transfers between SDRAM and L1 data SRAM. Another 0.62 million beats
+copy from the sound ROM.
+
+The single-column fast path reduces the retired host instruction count
+from 140.58 to 137.85 billion. The warm CPU times overlap at 15.20–15.32
+seconds for the controls and 15.12–15.22 seconds for the trial. Delaying
+linear transfers behind guarded RAM accesses and copying due bytes in
+contiguous runs preserves the SPORT trace. That trial uses 15.89 seconds
+of CPU time. Keep the existing DMA path.
