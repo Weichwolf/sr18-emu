@@ -16089,7 +16089,38 @@ tail difference between the two hardware gates is
 all 8,100 standard mappings stay identical to
 `ee79b061`. The same complete stock MIDI schedule
 tests this volume envelope at the three sound-290
-pads. Program 20 has a separate stock check pending.
+pads.
+
+The native source with the old decay fails the tail
+limit on all eighteen sound-290 strikes. With the
+measured decay, ten pass. All eighteen meet the note
+and dominant-band limits, with maxima of 0.028 and
+0.047 dB. The worst remaining tail error is 14.880 dB.
+On program 20, one of seven new stock strikes of
+sound 291 passes with the same source and measured
+decay. All seven meet the note and band limits.
+
+Check the late stereo signal across three independent
+held velocity-127 takes of 291. In the 2,250–2,275 ms
+block the minimum pairwise correlations are 0.620 and
+0.850. The following block is uncorrelated at that
+level. In `4f250558`, keep the common source through
+2,275 ms and taper the last 4 ms to zero. This saves
+28,988 PCM bytes. On the same seven program-20
+strikes, three pass. The largest tail error drops from
+11.182 to 2.262 dB.
+On the eighteen sound-290 stock strikes, the trimmed
+fixture passes fourteen. Four tails remain above
+1 dB, at velocities 63 on programs 14 and 19, and 89
+and 127 on program 50. The worst error is 6.042 dB.
+
+Retake velocity 112 on programs 14, 19, 20 and 50
+in stock, dry, EQ-only and reverb-only states. The
+four dry tails stay within 0.155 dB. The four
+reverb-only tails stay within 0.436 dB. Programs 14,
+19 and 20 exceed the tail limit with EQ-only and
+with stock effects. The note and band scores meet
+their limits in all sixteen comparisons.
 
 ### Additional shared drum sources
 
@@ -16105,6 +16136,83 @@ with the same pitch and a 1.808 dB gain difference.
 Earlier starts still need to be fitted at lower
 velocities before sharing the source throughout
 the velocity range.
+
+The dense hardware sweep of 272 and 273 yields 254
+usable strikes at 44.1 kHz and 512 frames with zero
+XRuns and dropped MIDI. In both windows, the voices
+match directly through velocity 100 and switch at 101
+to the common upper waveform with distinct gains and
+tunings. The three lowest cross-voice comparisons are
+inconclusive. The lower source matches a depth-5 start
+model in 198 of 200 comparisons against a held take.
+The effective fitted rate is 22,166 Hz and the p95
+start residual is below 28 frames. On the upper layer,
+sound 272 is 20 cents higher through velocity 126 and
+30 cents higher at 127. Sound 273 is 4.713 dB louder.
+
+In `bdbe6d4f`, fit the shared lower sample at 22,170 Hz
+from four held velocity-95 takes. Assign it through
+velocity 100 with the measured start depth 5. Above
+100, use the same upper sample at levels 78 and 91,
+which differ by 4.7129 dB in the firmware table.
+Keep the measured upper tuning separate for each
+sound. The two records replace four and save 39,122
+PCM bytes. The factory program records are unchanged.
+
+The complete `8792e3ae` trial combines these shared
+mono records with the coherent native stereo record
+for 290 and 291. It retains the full `Le` and `M2`
+records. The four measured factory decay bytes carry
+over. Refit ten other samples so the complete bank
+fits in 32 MiB with 9,638 bytes after the last record.
+The decode checks zero endpoints on all 1,172 PCM
+planes and the crossing direction on all 79 loop
+planes. Each of 270, 272, 273, 277, 290 and 291
+has a packed selection at every nonzero velocity.
+The ten rate changes have their own independent
+stock comparison because they affect 208 selections
+at the three standard velocities.
+
+Program 20's seven-strike full-bank replay and
+the smaller trimmed-source fixture produce identical
+WAV bytes. Record another 27 stock strikes around
+the start steps and the velocity-101 switch for
+272 and 273. All 27 meet the note and dominant-band
+limits in `8792e3ae`, with maxima of 0.047 and
+0.016 dB. Eleven also meet the tail limit. The excess
+is on both program-48 pads. Sound 273 on program 60
+passes at all nine tested velocities.
+
+The lower source loses repeatable phase after about
+975 ms in four held takes. The upper source loses
+repeatable phase after about 925–950 ms. In trial
+`0049f4bc`, keep the packed records through shared
+zero frames near 987 and 930 ms respectively. The
+two retained PCM prefixes are byte-identical and
+save another 11,418 bytes. The independent stock
+comparison is in progress.
+
+Record ten additional held strikes of sound 291
+at OCTA-CAPTURE sensitivity 62 to improve late-tail
+signal to noise. The two input peaks remain below
+−3.25 dBFS. The measured gain relative to sensitivity
+54 is 3.863 dB. The median correlation after 2,275 ms
+remains near zero, which confirms the existing end.
+In `24ce1636`, replace only the late part of `JA`
+with the average of these phase-aligned recordings.
+The prefix through frame 84,934 stays byte-identical.
+Isolate each of the four EQ bands in a separate
+twelve-strike hardware session for programs 14 and 20.
+
+For sounds 295 and 296, a second dense dry sweep
+contains 253 usable strikes. Velocity 1 of 296 has
+no detectable attack in that capture. In both
+windows, all 126 measurable 296 strikes match the
+held 127 reference with a start depth of 12. The
+fitted rate is 22,162 Hz. The 48 matching strikes
+of 295 span velocities 80–127, with no start step
+and about 1.808 dB more gain. The lower waveform
+of 295 needs a separate fit.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
