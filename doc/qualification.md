@@ -17047,6 +17047,35 @@ are 0.125, 0.250 and 0.639 dB, rounded up. With the
 previous ROM, three dry strikes pass, one stock strike
 fails the tail limit and ten have no firmware attack.
 
+#### Sample origins for the three layers of sound 111
+
+Dry strikes that start further into the sample retain the
+same waveform as the highest-velocity strike in each
+layer after the initial transient. Compare the aligned
+attacks at the measured depth-15 offsets. The
+fit removes 613, 241 and 423 leading PCM frames from
+the lower, middle and upper layer respectively. The
+upper-layer cut also fits both repeats at velocity 104
+and keeps the early waveform at velocities 111 and 127
+intact. The three records retain their playback rates
+and zero endpoints. The velocity split and depth stay
+at the previously measured values.
+
+Trial `6cea9efc` leaves 87,442 bytes free. All 1,148 PCM
+planes have zero endpoints, including 71 phase-matched
+loop planes. All 27 strikes in the Rock replay now pass,
+including all four previous misses on 111. On the nine
+strikes of 111, the largest note, band and tail errors are
+0.033, 0.039 and 0.296 dB, rounded up.
+
+Record a further 22 strikes from program 07 with stock
+effects and program 05 with master effects bypassed.
+Vary the velocities and note lengths from the first
+capture. All 22 pass at 44,100 Hz. The largest note,
+band and tail errors are 0.034, 0.059 and 0.324 dB,
+rounded up. Acquisition has zero XRuns and zero dropped
+MIDI events with the 512-frame JACK period.
+
 #### Sound 499 and full-bank placement of sound 392
 
 The dry velocity sweep yields 123 usable strikes in 127
