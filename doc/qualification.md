@@ -16707,6 +16707,59 @@ source and the 357 source in 32 MiB. It retains the tested 389,
 8,100 standard assignments. All 1,154 PCM planes have zero
 endpoints. All 79 loop planes have phase-matched crossings.
 
+The capture audit resolves all 8,100 stock targets across
+the 100 programs with verified MIDI events and WAV hashes.
+The audio replay remains a separate comparison.
+
+Record 150 ms and 1,900 ms gates with effects bypassed on
+programs 18, 40, 41, 79 and 91. All ten takes are usable.
+After gain and fractional alignment, each hardware pair has
+at most 0.002 dB of note RMS error and 0.126 dB of tail
+error. The hardware tails continue past the short Note Off.
+Trial `e6e0041c` changes four Decay bytes from 0 to 99 on
+programs 18, 40, 41 and 91. It keeps the PCM and all
+assignments. Nine strikes pass in the calibrated firmware
+replay. The long program-40 strike has an attack correlation
+of 0.113 at the selected offset, 25.75 ms from the same
+pad's short-strike offset.
+The earlier bank passes three of the same ten strikes.
+In stock program 79, the full stereo decay in `41d0c4b3`
+passes all three independent velocities. The biggest
+note, band and tail errors are 0.024, 0.068 and 0.415 dB,
+rounded up. The six captures on programs 40 and 79 used
+the same ROM and their original stock MIDI schedule.
+
+The dry sweep of 351 selects the common 352 waveform
+from velocity 110 upward. Velocity 109 still plays the
+quieter source. At 110 playback starts about 118 capture
+frames farther into the upper waveform than at 111. This
+fits depth 15 and a source rate of 32,004 Hz. The shifts
+on the quieter source favor the same depth. All 18 strikes
+sampled across 352's range match the held waveform above
+0.99959, including velocity 1.
+
+Six held velocity-109 strikes resolve the quieter 351
+source. They agree above 0.99984 after fractional alignment.
+That source has measurable decay into the 2,650 ms block
+and reaches the noise floor in the following block. The
+inverse fit selects 32,004–32,005 Hz and retains 86,498 mono
+frames. The first 86 frames are zero because velocity 109
+already skips them. Boost the stored source and compensate
+at layer level 40 to preserve low-level PCM precision.
+Bank `4cd6fe43` selects this record at velocities 1–109
+and the shared 352 source at level 89 at velocities 110–127.
+It saves a further 72,138 bytes and leaves 94,972 bytes free.
+All 1,153 PCM planes have zero endpoints and all 79 loop
+crossings match their phase.
+The independent factory holdout of `4cd6fe43` passes ten
+of eleven new strikes, including velocity 109 and 110
+on both programs 42 and 65 and all three strikes on
+program 46. On program 42 at velocity 80, the selected
+alignment has attack correlation 0.181 and a 3.192 dB
+block error. The direct dry interpolation screen for
+velocity 80 has an attack correlation of 0.995 and a
+maximum block error of 0.136 dB on its separate recording.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.
