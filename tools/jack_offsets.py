@@ -17,7 +17,8 @@ THRESHOLD = 1e-4  # -80 dBFS
 SUMMARY = re.compile(
     r"JACK first frame: (\d+); periods: (\d+); XRuns: (\d+); missing audio periods: (\d+); "
     r"MIDI events: (\d+); dropped MIDI events: (\d+); over-budget renders: (\d+); "
-    r"max render: (\d+) us; preparation periods: (\d+)"
+    r"max render: (\d+) us; preparation periods: (\d+)(?:; frame discontinuities: (\d+))?$",
+    re.M,
 )
 
 
@@ -68,7 +69,9 @@ def analyze(audio, events, log, reference=None):
     matches = SUMMARY.findall(log)
     if len(matches) != 1 or log.count("JACK live at 44100 Hz / 64 frames:") != 1:
         raise ValueError("expected one complete 44.1 kHz / 64-frame emulator log")
-    first, periods, xruns, missing, received, dropped, over, maximum, prepared = map(int, matches[0])
+    first, periods, xruns, missing, received, dropped, over, maximum, prepared, jumps = (
+        int(value or 0) for value in matches[0]
+    )
     uart = re.findall(r"^JACK MIDI timing: (din|packets); dropped UART bytes: (\d+)$", log, re.M)
     if log.count("JACK MIDI timing:") != len(uart) or len(uart) > 1:
         raise ValueError("invalid UART counters")
@@ -108,12 +111,13 @@ def analyze(audio, events, log, reference=None):
     if reference is not None:
         extra["reference"] = compare_reference(audio, starts, reference, notes, hits)
     passed = (p99 is not None and p99 <= 5 and received == len(expected)
-              and not any((gaps, discontinuities, xruns, missing, dropped, prepared))
+              and not any((gaps, discontinuities, xruns, missing, dropped, prepared, jumps))
               and not extra.get("dropped_uart_bytes") and frames[-1] < periods * PERIOD
               and (reference is None or extra["reference"]["differing_periods"] == 0))
     return dict(offset_probe_passed=passed, detected=len(detected), latency_frames=hits,
                 p99_ms=p99, timestamp_gaps=gaps, schedule_errors=discontinuities,
-                xruns=xruns, missing_periods=missing, received=received, dropped=dropped,
+                xruns=xruns, frame_discontinuities=jumps, missing_periods=missing,
+                received=received, dropped=dropped,
                 over_budget=over, max_render_us=maximum, preparation_periods=prepared, **extra)
 
 

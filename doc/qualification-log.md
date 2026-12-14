@@ -17604,3 +17604,22 @@ the original program settings and all 8,100 existing selection rows.
 | MIDI factory program selection | 100 of 100 confirmed by observing the firmware's selected drum and bass programs and the corresponding voice starts at velocities 1 and 127. |
 | Stereo WAV replay | DarkKit2 (013) and Rock14 (067) produced distinct 44.1 kHz stereo channels with zero clipped samples. |
 | JACK stereo playback | Open. An isolated run at 44.1 kHz and 512 frames received all 62 MIDI events with zero XRuns and zero dropped UART bytes. The renderer missed 905 audio periods. A repeat received all 62 MIDI events with two client XRuns and 902 missing audio periods. |
+
+### Live scheduler and render reserve
+
+Live qualification uses 64-frame periods at 44.1 kHz. Each period has
+1.451 ms available. The render p99 target is about 0.73 ms for roughly
+twofold throughput. The host benchmark uses DarkKit2 and Rock14 at their
+factory settings.
+
+An instrumented run at 512 frames spent an average of 13.11 ms of thread CPU
+time in the guest and about 0.07 ms in PCM conversion after program selection.
+The 512-frame deadline is 11.61 ms. The load increase preceded the first
+Note On.
+
+With the 64-frame hardware clock, the kernel reported `SCHED_RR` priority 1
+for rendering and 20 for the JACK callback. The client stayed active through
+frame timestamp discontinuities and received all 61 MIDI events with zero
+JACK input or UART drops. The run recorded 68 client XRuns, 19 frame
+discontinuities and 7,211 missing audio blocks. Render p99 was 3.017 ms.
+The live playback and reserve targets remain open.

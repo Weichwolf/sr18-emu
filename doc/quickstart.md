@@ -132,7 +132,8 @@ original slot order and polarity. The two output options can be used independent
 ## JACK live input and output
 
 Run JACK at 44.1 kHz. Live mode uses the server's current period, up to
-512 frames. Pass the sound ROM alongside the original application loader.
+512 frames. Use 64 frames for live qualification. Pass the sound ROM
+alongside the original application loader.
 Reuse the same `--aot-cache` directory for
 offline renders and live sessions. Before activation, the client loads
 matching blocks from previous runs and reports the additional block count.
@@ -170,16 +171,23 @@ desired audio inputs or playback ports. The program prints the actual port
 names after activation. The sound ROM determines the factory assignments
 available to the firmware.
 
+On Linux the rendering thread requests `SCHED_RR` priority 1. Building with
+the libsystemd development package enables a RealtimeKit fallback for the
+renderer and for the JACK callback if JACK cannot promote it. The startup
+log reports the renderer's scheduler and priority. With RealtimeKit support
+it also reports the callback's scheduler and priority.
+
 For MIDI kit selection, enable `PRG CHNG` in the firmware. You can enable
 it by sending the SysEx message `F0 00 00 0E 2D 07 02 3C 01 00 00 F7` to
 the MIDI input. Send Bank Select MSB 0 and LSB 0, then Program Change 0–99.
 The factory MIDI routes use channel 10 for drums and percussion and channel
 1 for bass.
 
-Use `Ctrl+C` to close the client and view counts
-for XRuns, unavailable audio periods, lost MIDI events, and over-budget
-renders. The preparation period count reports how many renders needed
-additional native blocks after activation. The summary also gives the first
+Use `Ctrl+C` to close the client and view counts for XRuns, frame
+discontinuities, unavailable audio periods, lost MIDI events, and over-budget
+renders. The client keeps rendering through JACK timestamp discontinuities
+and records them in the summary. The preparation period count reports how
+many renders needed additional native blocks after activation. The summary also gives the first
 JACK frame to anchor a MIDI replay.
 
 The render summary counts completed periods only. A late start means JACK

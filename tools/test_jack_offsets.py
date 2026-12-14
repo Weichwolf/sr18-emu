@@ -68,6 +68,10 @@ class JackOffsetsTest(unittest.TestCase):
         for field in ("XRuns", "missing audio periods", "dropped MIDI events", "preparation periods"):
             self.log = original.replace(field + ": 0", field + ": 1")
             self.assertFalse(self.score()["offset_probe_passed"], field)
+        self.log = original.rstrip() + "; frame discontinuities: 1\n"
+        result = self.score()
+        self.assertFalse(result["offset_probe_passed"])
+        self.assertEqual(result["frame_discontinuities"], 1)
 
     def test_reference_origin_and_silent_onset(self):
         import numpy as np

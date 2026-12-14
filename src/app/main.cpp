@@ -239,7 +239,7 @@ int execute_live(std::span<const std::byte> loader,
   std::cerr << std::format(
       "JACK first frame: {}; periods: {}; XRuns: {}; missing audio periods: {}; MIDI events: {}; "
       "dropped MIDI events: {}; over-budget renders: {}; max render: {} us; preparation periods: "
-      "{}\n",
+      "{}; frame discontinuities: {}\n",
       result->first_frame,
       result->periods,
       result->xruns,
@@ -248,7 +248,8 @@ int execute_live(std::span<const std::byte> loader,
       result->dropped_midi_events,
       result->render.over_budget,
       result->render.max_us,
-      result->preparation_periods);
+      result->preparation_periods,
+      result->frame_discontinuities);
   std::cerr << std::format("JACK MIDI timing: {}; dropped UART bytes: {}\n",
                            files.jack_packets ? "packets" : "din",
                            result->dropped_midi_bytes);
@@ -268,7 +269,8 @@ int execute_live(std::span<const std::byte> loader,
     return EXIT_FAILURE;
   }
   return result->xruns == 0 && result->missing_audio_periods == 0 &&
-                 result->dropped_midi_events == 0 && result->dropped_midi_bytes == 0
+                 result->frame_discontinuities == 0 && result->dropped_midi_events == 0 &&
+                 result->dropped_midi_bytes == 0
              ? EXIT_SUCCESS
              : EXIT_FAILURE;
 #else

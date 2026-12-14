@@ -23,12 +23,25 @@
 #include <jack/jack.h>
 #include <jack/midiport.h>
 #include <jack/ringbuffer.h>
+#include <jack/thread.h>
 #include <jack/types.h>
 #include <memory>
 #include <optional>
+#include <sched.h>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
+
+#if defined(__GLIBC__) && __has_include(<bits/types/struct_sched_param.h>)
+#include <bits/types/struct_sched_param.h>
+#endif
+
+#ifdef SR18_HAS_RTKIT
+#include <sys/resource.h>
+#include <systemd/sd-bus.h>
+#include <unistd.h>
+#endif
 
 namespace sr18::host::jack {
 namespace {
@@ -38,7 +51,13 @@ constexpr std::uint64_t core_rate = 400'000'000;
 constexpr std::uint64_t boot_cycles = 2 * core_rate;
 constexpr std::size_t midi_capacity = 4096;
 constexpr std::size_t audio_capacity = 16;
+#ifdef SCHED_RESET_ON_FORK
+constexpr int reset_on_fork = SCHED_RESET_ON_FORK;
+#else
+constexpr int reset_on_fork = 0;
+#endif
 static_assert(std::atomic<std::uint64_t>::is_always_lock_free);
+static_assert(std::atomic<int>::is_always_lock_free);
 static_assert(std::atomic<bool>::is_always_lock_free);
 
 std::uint64_t guest_cycles(std::uint64_t frame) noexcept {
@@ -66,6 +85,132 @@ struct Signals {
   using Handler = void (*)(int);
   Handler previous_int;
   Handler previous_term;
+};
+
+class RenderPriority {
+public:
+  RenderPriority()
+      : original_policy_(::sched_getscheduler(0)), minimum_(::sched_get_priority_min(SCHED_RR)) {
+    if (original_policy_ >= 0 && minimum_ >= 0 && ::sched_getparam(0, &original_) == 0) {
+      promote();
+    }
+  }
+
+  ~RenderPriority() { lower(); }
+
+  void lower() {
+    if (promoted_ && ::sched_setscheduler(0, original_policy_, &original_) == 0) {
+      promoted_ = false;
+    }
+  }
+
+  void promote() {
+    if ((original_policy_ & ~reset_on_fork) != SCHED_OTHER || minimum_ < 0 || promoted_) { return; }
+    const sched_param request{.sched_priority = minimum_};
+    promoted_ =
+        ::sched_setscheduler(0, SCHED_RR | (original_policy_ & reset_on_fork), &request) == 0;
+#ifdef SR18_HAS_RTKIT
+    if (!promoted_) {
+      promoted_ = apply_rtkit(::gettid(), minimum_);
+      // Preserve RealtimeKit's reset-on-fork flag when dropping priority.
+      if (promoted_) { original_policy_ |= reset_on_fork; }
+    }
+#endif
+  }
+
+  void allow_blocking() {
+    if (pause_interval_ == std::chrono::microseconds::zero() || !promoted_) { return; }
+    const auto now = std::chrono::steady_clock::now();
+    if (now < next_pause_) { return; }
+    // Reset the kernel's RT CPU timer even if the render loop cannot catch up.
+    constexpr auto pause = std::chrono::microseconds(50);
+    std::this_thread::sleep_for(pause);
+    next_pause_ = std::chrono::steady_clock::now() + pause_interval_;
+  }
+
+  static void report(const char *thread, int tid = 0) {
+    sched_param actual{};
+    const auto scheduler = ::sched_getscheduler(tid);
+    if (scheduler < 0 || ::sched_getparam(tid, &actual) != 0) { return; }
+    const char *name = "other";
+    switch (scheduler & ~reset_on_fork) {
+      case SCHED_RR: name = "SCHED_RR"; break;
+      case SCHED_FIFO: name = "SCHED_FIFO"; break;
+      case SCHED_OTHER: name = "SCHED_OTHER"; break;
+      default: break;
+    }
+    std::cerr << std::format(
+        "JACK {} scheduling: {}, priority {}\n", thread, name, actual.sched_priority);
+  }
+
+#ifdef SR18_HAS_RTKIT
+  void promote_callback(jack_client_t *client, int tid) {
+    const auto scheduler = ::sched_getscheduler(tid);
+    const auto requested = jack_client_real_time_priority(client);
+    if (scheduler >= 0 && (scheduler & ~reset_on_fork) == SCHED_OTHER && requested > minimum_) {
+      static_cast<void>(apply_rtkit(tid, requested));
+    }
+    report("callback", tid);
+  }
+#endif
+
+private:
+#ifdef SR18_HAS_RTKIT
+  bool apply_rtkit(int tid, int priority) {
+    constexpr auto service = "org.freedesktop.RealtimeKit1";
+    constexpr auto path = "/org/freedesktop/RealtimeKit1";
+    if (!bus_) {
+      sd_bus *bus{};
+      if (sd_bus_open_system(&bus) < 0) { return false; }
+      bus_.reset(bus);
+      std::int64_t maximum{};
+      rlimit limit{};
+      if (sd_bus_get_property_trivial(
+              bus_.get(), service, path, service, "RTTimeUSecMax", nullptr, 'x', &maximum) < 0 ||
+          sd_bus_get_property_trivial(bus_.get(),
+                                      service,
+                                      path,
+                                      service,
+                                      "MaxRealtimePriority",
+                                      nullptr,
+                                      'i',
+                                      &rtkit_priority_limit_) < 0 ||
+          rtkit_priority_limit_ < minimum_ || maximum <= 0 ||
+          ::getrlimit(RLIMIT_RTTIME, &limit) != 0) {
+        bus_.reset();
+        return false;
+      }
+      limit.rlim_max = std::min(limit.rlim_max, static_cast<rlim_t>(maximum));
+      limit.rlim_cur = std::min(limit.rlim_cur, limit.rlim_max);
+      if (limit.rlim_cur < 4 || ::setrlimit(RLIMIT_RTTIME, &limit) != 0) {
+        bus_.reset();
+        return false;
+      }
+      pause_interval_ = std::chrono::microseconds(limit.rlim_cur / 4);
+    }
+    next_pause_ = std::chrono::steady_clock::now() + pause_interval_;
+    return sd_bus_call_method(
+               bus_.get(),
+               service,
+               path,
+               service,
+               "MakeThreadRealtime",
+               nullptr,
+               nullptr,
+               "tu",
+               static_cast<std::uint64_t>(tid),
+               static_cast<std::uint32_t>(std::min(priority, rtkit_priority_limit_))) >= 0;
+  }
+
+  std::unique_ptr<sd_bus, decltype(&sd_bus_unref)> bus_{nullptr, sd_bus_unref};
+  std::int32_t rtkit_priority_limit_{};
+#endif
+  int original_policy_;
+  const int minimum_;
+  sched_param original_{};
+  bool promoted_{};
+  std::chrono::microseconds pause_interval_{};
+  std::chrono::steady_clock::time_point next_pause_;
 };
 
 template <typename T> class Ring {
@@ -111,8 +256,10 @@ struct Runtime {
   int process(jack_nframes_t frames) noexcept;
   void receive_midi(jack_nframes_t frames) noexcept;
   bool receive_audio(std::span<const float> pcm) noexcept;
-  std::expected<void, std::string>
-  render(Application &application, audio::PcmStream &pcm, std::uint64_t backlog);
+  std::expected<void, std::string> render(Application &application,
+                                          audio::PcmStream &pcm,
+                                          std::uint64_t backlog,
+                                          RenderPriority &priority);
 
   const jack_nframes_t period_frames;
   const std::chrono::duration<double> period_time;
@@ -126,6 +273,10 @@ struct Runtime {
   std::atomic<std::uint64_t> xruns;
   std::atomic<bool> clock_changed;
   std::atomic<bool> shutdown;
+#ifdef SR18_HAS_RTKIT
+  std::atomic<int> callback_tid;
+#endif
+  std::atomic<bool> playing;
   // Process callback state, read by the caller after deactivating the client.
   std::optional<jack_nframes_t> previous_frame;
   std::uint64_t period_start{};
@@ -176,14 +327,16 @@ int Runtime::process(jack_nframes_t frames) noexcept {
     clock_changed.store(true, std::memory_order_relaxed);
     return 0;
   }
+  if (!playing.load(std::memory_order_acquire)) { return 0; }
   const auto frame = jack_last_frame_time(client);
   if (previous_frame) {
     const jack_nframes_t delta = frame - *previous_frame;
-    if (delta < frames || delta % frames != 0) {
-      clock_changed.store(true, std::memory_order_relaxed);
-      return 0;
-    }
-    period_start += delta;
+    if (delta != frames) { ++stats.frame_discontinuities; }
+    // JACK can adjust its frame timestamp after an xrun. Keep the guest on
+    // whole periods and retain forward skips when they align with the block size.
+    constexpr auto half_range = jack_nframes_t{1} << 31;
+    const bool aligned = delta >= frames && delta < half_range && delta % frames == 0;
+    period_start += aligned ? delta : frames;
   } else {
     stats.first_frame = frame;
   }
@@ -233,8 +386,10 @@ bool Runtime::receive_audio(std::span<const float> pcm) noexcept {
   return true;
 }
 
-std::expected<void, std::string>
-Runtime::render(Application &application, audio::PcmStream &pcm, std::uint64_t backlog) {
+std::expected<void, std::string> Runtime::render(Application &application,
+                                                 audio::PcmStream &pcm,
+                                                 std::uint64_t backlog,
+                                                 RenderPriority &priority) {
   const auto measured_from = std::chrono::steady_clock::now();
   rendered_frames += period_frames;
   const auto deadline = boot_cycles + guest_cycles(rendered_frames);
@@ -255,7 +410,9 @@ Runtime::render(Application &application, audio::PcmStream &pcm, std::uint64_t b
   auto stop = application.run_until(deadline, CodePreparation::prepared_only);
   if (stop.stop == BootStop::preparation_required) {
     ++stats.preparation_periods;
+    priority.lower();
     stop = application.run_until(deadline);
+    priority.promote();
   }
   if (stop.stop != BootStop::requested_cycle) {
     return std::unexpected(std::format("Firmware stopped at 0x{:08x} ({})", stop.pc, stop.detail));
@@ -293,12 +450,44 @@ std::expected<void, std::string> open_ports(Runtime &state) {
       jack_set_xrun_callback(client, xrun, &state) != 0) {
     return std::unexpected("Cannot register SR-18 JACK callbacks");
   }
+#ifdef SR18_HAS_RTKIT
+  const auto thread_init = [](void *owner) {
+    static_cast<Runtime *>(owner)->callback_tid.store(::gettid(), std::memory_order_release);
+  };
+  if (jack_set_thread_init_callback(client, thread_init, &state) != 0) {
+    return std::unexpected("Cannot register the SR-18 JACK thread initializer");
+  }
+#endif
   jack_on_shutdown(
       client,
       [](void *owner) {
         static_cast<Runtime *>(owner)->shutdown.store(true, std::memory_order_relaxed);
       },
       &state);
+  return {};
+}
+
+std::expected<void, std::string> start_playback(Runtime &state,
+                                                [[maybe_unused]] RenderPriority &priority) {
+  auto *const client = state.client;
+  RenderPriority::report("renderer");
+  if (jack_activate(client) != 0) { return std::unexpected("Cannot activate SR-18 JACK client"); }
+#ifdef SR18_HAS_RTKIT
+  constexpr auto callback_timeout = std::chrono::milliseconds(20);
+  const auto deadline = std::chrono::steady_clock::now() + callback_timeout;
+  int callback_tid{};
+  while ((callback_tid = state.callback_tid.load(std::memory_order_acquire)) == 0 &&
+         std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  if (callback_tid != 0) { priority.promote_callback(client, callback_tid); }
+#endif
+  state.playing.store(true, std::memory_order_release);
+  std::cerr << std::format("JACK live at 44100 Hz / {} frames: {}:midi_in, {}:left, {}:right\n",
+                           state.period_frames,
+                           jack_get_client_name(client),
+                           jack_get_client_name(client),
+                           jack_get_client_name(client));
   return {};
 }
 
@@ -356,14 +545,10 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   state.pending.reserve((guest_cycles(period_frames + 1) / MidiClock::packet) + 1);
   interrupted = 0;
   const Signals signals;
-  if (jack_activate(client.get()) != 0) {
-    return std::unexpected("Cannot activate SR-18 JACK client");
+  RenderPriority priority;
+  if (const auto started = start_playback(state, priority); !started) {
+    return std::unexpected(started.error());
   }
-  std::cerr << std::format("JACK live at 44100 Hz / {} frames: {}:midi_in, {}:left, {}:right\n",
-                           period_frames,
-                           jack_get_client_name(client.get()),
-                           jack_get_client_name(client.get()),
-                           jack_get_client_name(client.get()));
 
   std::expected<void, std::string> status;
   const auto wait_limit = std::chrono::duration_cast<std::chrono::nanoseconds>(state.period_time);
@@ -372,11 +557,13 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
     const auto published = state.periods.frames();
     if (state.rendered_frames < published) {
       const auto pending = (published - state.rendered_frames) / period_frames;
-      status = state.render(*application, *pcm, pending - 1);
+      priority.allow_blocking();
+      status = state.render(*application, *pcm, pending - 1, priority);
     } else {
       state.periods.wait(published, wait_limit);
     }
   }
+  priority.lower();
   if (!state.shutdown.load(std::memory_order_relaxed)) { jack_deactivate(client.get()); }
   client.reset();
   if (!status) { return std::unexpected(status.error()); }
