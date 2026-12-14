@@ -16778,6 +16778,40 @@ the scoring floor in the comparison window. Trial `22fca9e2`
 sets the eight measured Decay bytes to 99 and retains all
 PCM records and assignments.
 
+#### Kick, snare and tom layer boundaries in the Rock kits
+
+Capture 51 dry survey strikes on indices 21, 75 and 276, then
+62 more around their apparent layer changes. The dense sweep
+and another 16 long holds at normal pitch and down an octave
+are usable at 44,100 Hz with zero XRuns and zero dropped MIDI
+events. Both passes use OCTA-CAPTURE inputs 5 and 6 at
+sensitivity 58 with attack zero and master effects bypassed.
+
+Compare three attack and early-body windows with a common
+fractional delay per strike. Index 21 changes waveform at
+velocities 90 and 111. Index 75 changes at 91 and 106. Index
+276 changes at 113. The minimum correlation to the matching
+waveform is 0.99988 across the dense sweep. In particular,
+the two middle layers of 21 and 75 are missing from the
+legacy 48/80/112 anchor grid. The upper layer of 276 begins
+one velocity above that grid. The three voices are assigned
+to 39 factory pads in total.
+
+The octave captures retain all audible decays. At normal
+pitch the last active 50 ms bins end by 400 ms on 21, by
+350 ms on 75 and by 1,500 ms on 276. The stereo outputs of
+21 and 276 closely match between channels. Retain both
+channels for 75, where the early-body left/right correlation
+ranges from 0.915 to 0.929. The octave traces show a strong
+interpolation minimum near a 44.1 kHz source rate for the
+eight measured waveforms. Record 26 independent Rock kit
+strikes on presets 01, 44 and 72, both dry and with stock
+effects, with tuned snare and tom pads and strikes adjacent
+to all five boundaries. All 26 captures meet the post-gate
+window requirement and pass the hardware receipt checks.
+Compact reconstruction and the firmware replay remain in
+progress.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.
