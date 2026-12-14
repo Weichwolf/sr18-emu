@@ -15930,6 +15930,24 @@ at velocity 8 gives 0.855 and 0.972. The note gain
 is about 5.2 dB high for both sounds. Use the prior
 mono calibration in the next replay to check the levels
 and tails on the same strikes.
+The calibrated fixture `e4947475` passes eleven of
+the fourteen strikes. All fourteen meet the note and
+dominant-band limits. The remaining tail errors are
+1.346 and 1.296 dB at velocities 8 and 17 of sound
+270, and 2.848 dB at velocity 68 of sound 277.
+The fixture uses a temporary placeholder for `M2`
+to fit the two larger tom records. `M2` is unused
+by the replay. A complete ROM still needs the space
+for all three records.
+
+Screen paired PCM records at a common 22,050 Hz
+analysis rate in two windows, allowing pitch and start
+alignment. Both pairs `J8`/`J9` and `J9`/`JA` of sound
+291 correlate above 0.9988 in both windows. All three
+pairs from `J5`, `J6` and `J7` of sound 290 correlate
+above 0.9978. These are candidates for reconstructing
+shared source recordings. Keep the release and routing
+measurements separate from this PCM screen.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
