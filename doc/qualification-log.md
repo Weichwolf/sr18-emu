@@ -18436,3 +18436,49 @@ the capture clock. Live qualification remains open.
 The verifier accepts a contiguous reference capture of 7,800 periods and
 flags one differing period after flipping one sample bit. All 13 CTest
 checks pass, including firmware boot and memory DMA.
+
+### Native transfer lookup and code bank versions
+
+The user-cycle profile samples the dependent loads of the installed image,
+its first variant and its entry address on Blackfin's transfer path. The
+SR-18 lookup callback also follows each cached block's version pointer.
+Try a single unsigned range check for the primary span and then a separate
+trial that embeds the primary variant in the native image. On the board
+side, read the version directly from the code bank. Only the SDRAM
+prefix and L1 instruction RAM can carry a verified version. Deferred DMA
+writes to SDRAM start above that prefix. The final variant selects the
+bank using the PC and uses a separate resolver when a stop PC is set.
+
+Compare each variant in an A/B/B/A sequence. All runs load 3,562 artifacts
+with no new compilation and reproduce the complete timestamped SPORT
+stream at guest cycle 5,400,000,008 and PC `0xffa0a184`.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Unsigned range check for the primary span | 11.274–11.769 | 11.405–11.553 | 107.816 |
+| Primary variant stored inline | 11.331–11.392 | 11.469–11.609 | 106.543 |
+| Direct code bank version | 11.377–11.474 | 11.221–11.328 | 105.816 |
+| Select the bank from the PC and specialize the stop check | 11.428–11.431 | 11.255–11.292 | 105.586 |
+
+The first three comparisons use controls with the current lookup and
+106.377 billion retired host instructions. The final comparison uses the
+direct code bank version as its control. Both Blackfin layout trials add
+host instructions and show no CPU-time improvement.
+
+Compare the PC-based code bank lookup with the current build on JACK at
+44.1 kHz and 64 frames. Use renderer priority 1, JACK callback priority 20,
+and the same thread placement in all four runs. The emulator receives all
+61 MIDI messages in each run with zero input drops, dropped UART bytes or
+on-demand preparations. Restore the JACK engine's original CPU affinity
+after the run.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 34 | 3,810 | 1.735 | 6,747 / 7,566 | 3,542 | 29 |
+| PC-based version lookup | 9 | 4,138 | 1.857 | 6,407 / 7,575 | 3,874 | 7 |
+| PC-based version lookup repeat | 32 | 3,769 | 1.851 | 3,508 / 7,567 | 3,506 | 31 |
+| Control repeat | 51 | 3,510 | 1.899 | 3,426 / 7,559 | 3,425 | 55 |
+
+The candidate reduces client XRuns in this sequence. Render p99 overlaps
+the controls, and the mean missing-period count rises by about 294. The strict
+stereo comparison fails every run. Keep the current lookup for live use.
