@@ -16760,6 +16760,24 @@ block error. The direct dry interpolation screen for
 velocity 80 has an attack correlation of 0.995 and a
 maximum block error of 0.136 dB on its separate recording.
 
+In `4cd6fe43`, every one of the 583 playable indexed drum
+and percussion voices and all 50 bass voices has PCM
+coverage. At key 64, 372 drum and percussion voices have
+layers for every velocity from 1 through 127. At bass notes
+43, 52 and 60, 25 bass voices have layers for that full
+velocity range at all three notes.
+
+Record another ten short and held pairs on programs 00,
+03 and 05 with master effects bypassed. All 20 takes are
+usable. On program 03 drum pads 7, 8 and 9, program 05
+drum pad 10, and program 00 percussion pads 4, 8, 10 and
+11, the audible post-gate signal agrees across both gates.
+The maximum tail error on those pairs is 0.538 dB,
+rounded up. The other two pads have post-gate levels below
+the scoring floor in the comparison window. Trial `22fca9e2`
+sets the eight measured Decay bytes to 99 and retains all
+PCM records and assignments.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.
