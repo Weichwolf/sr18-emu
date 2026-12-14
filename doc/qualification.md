@@ -16646,6 +16646,15 @@ above 1 dB. Three affected pads on programs 18, 40 and 91
 store Decay 0. Local diagnostic bank `f94d2fba` changes
 those three bytes to 99 and retains every PCM record.
 
+Six new held strikes per sound at velocity 127 extend
+the source measurements for 368 and 403. All twelve
+are complete, with zero XRuns and dropped MIDI. Sound
+368 still has repeat coherence of 0.526 at 3,300 ms.
+Sound 403 has coherence of 0.984 at 3,050 ms and
+reaches the capture noise floor by the 3,300 ms block.
+The current records in the trial run for 2.435 s
+and 2.9 s respectively.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.
