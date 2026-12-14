@@ -17602,5 +17602,70 @@ the original program settings and all 8,100 existing selection rows.
 | Drum and percussion selection | 583 playable indices. 74,041 nonempty index and velocity combinations checked in the ROM. |
 | Bass selection | 50 playable indices over MIDI notes 36–71. 228,600 nonempty index, note and velocity combinations checked in the ROM. |
 | MIDI factory program selection | 100 of 100 confirmed by observing the firmware's selected drum and bass programs and the corresponding voice starts at velocities 1 and 127. |
+| MIDI sound selection | All 633 playable indices started the intended firmware voice at velocities 1, 80 and 127. 1,899 scheduled attacks were checked. |
 | Stereo WAV replay | DarkKit2 (013) and Rock14 (067) produced distinct 44.1 kHz stereo channels with zero clipped samples. |
 | JACK stereo playback | Open. An isolated run at 44.1 kHz and 512 frames received all 62 MIDI events with zero XRuns and zero dropped UART bytes. The renderer missed 905 audio periods. A repeat received all 62 MIDI events with two client XRuns and 902 missing audio periods. |
+
+### Live scheduler and render reserve
+
+Live qualification uses 64-frame periods at 44.1 kHz. Each period has
+1.451 ms available. The render p99 target is about 0.73 ms for roughly
+twofold throughput. The host benchmark uses DarkKit2 and Rock14 at their
+factory settings.
+
+An instrumented run at 512 frames spent an average of 13.11 ms of thread CPU
+time in the guest and about 0.07 ms in PCM conversion after program selection.
+The 512-frame deadline is 11.61 ms. The load increase preceded the first
+Note On.
+
+With the 64-frame hardware clock, the kernel reported `SCHED_RR` priority 1
+for rendering and 20 for the JACK callback. The client stayed active through
+frame timestamp discontinuities and received all 61 MIDI events with zero
+JACK input or UART drops. The run recorded 68 client XRuns, 19 frame
+discontinuities and 7,211 missing audio blocks. Render p99 was 3.017 ms.
+The live playback and reserve targets remain open.
+
+Replay the same two kits offline with `tools/live_replay.py`. Recompile the
+32 hottest native entry points in separate caches. The direct RAM view
+trial and the larger LLVM optimization pipeline both reproduce the complete
+timestamped SPORT stream with SHA-256
+`01096d6561b04971c4f136fc29ca5945dce80c7feaa9fb2a7a81fa011b113d41`.
+The warm control runs use 14.79–14.98 seconds of thread CPU time. The trials
+use 14.69 and 14.61 seconds respectively. An additional board memory copy
+trial uses 15.11 seconds. Keep the existing lowering and copy path.
+
+After boot, the board records 44.37 million slices due only to memory DMA,
+1.01 million with another due peripheral and 0.76 million without a due
+event. All 51.25 million RAM-to-RAM beats in this replay use linear
+transfers between SDRAM and L1 data SRAM. Another 0.62 million beats
+copy from the sound ROM.
+
+The single-column fast path reduces the retired host instruction count
+from 140.58 to 137.85 billion. The warm CPU times overlap at 15.20–15.32
+seconds for the controls and 15.12–15.22 seconds for the trial. Delaying
+linear transfers behind guarded RAM accesses and copying due bytes in
+contiguous runs preserves the SPORT trace. That trial uses 15.89 seconds
+of CPU time. Keep the existing DMA path.
+
+In a JACK graph control at 44.1 kHz and 64 frames, a silent stereo client
+received all 61 replay messages. It used real-time callback priority 20.
+The source and recorder used priority 15. The client and recorder reported
+zero XRuns, and the recorder captured 485,056 frames with no scheduling
+errors. This establishes the clock and routing control for that session.
+
+An exact-deadline trial called the board from the Blackfin execution loop
+for each scheduled event. It preserved the timestamped SPORT stream and
+used 15.48 seconds of CPU time for the two-kit replay, which was slower
+than the board-driven control.
+
+A separate prototype kept direct native RAM accesses and intercepted
+accesses to RAM ranges with pending DMA. It coalesced linear transfers
+while preserving the same byte-for-byte timestamped SPORT output. With
+warm native caches, the prototype used 13.84 seconds of CPU time compared
+with 14.84–14.96 seconds for the controls.
+
+In one 64-frame JACK run with the prototype, the render p99 was 1.967 ms
+and all 61 MIDI events arrived. The run recorded 78 client XRuns, eight
+frame discontinuities and 7,024 missing audio periods. This measurement
+also used different host CPU affinity from the baseline. The live
+playback and reserve targets remain open.

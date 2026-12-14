@@ -21,6 +21,7 @@ struct RunStats {
   std::uint32_t first_frame{};
   std::uint64_t periods{};
   std::uint64_t xruns{};
+  std::uint64_t frame_discontinuities{};
   std::uint64_t missing_audio_periods{};
   std::uint64_t midi_events{};
   std::uint64_t dropped_midi_events{};
