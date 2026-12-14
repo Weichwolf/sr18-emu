@@ -201,6 +201,54 @@ def strike_alignment(reference, playback, onset):
     return result
 
 
+def body_alignment(reference, playback, onset):
+    """Recover a common lag when the attack detectors pick different transients."""
+    width = RATE // 100
+    first = ALIGNMENT
+    count = min(12, (len(reference) - first) // width)
+    end = first + count * width
+    radius = RATE * 60 // 1000
+    lag = onset - ALIGNMENT
+    shifts = np.arange(max(lag - radius, -first), min(lag + radius, len(playback) - end) + 1)
+    if len(shifts) < 3 or count < 2:
+        return None
+
+    size = 1 << (len(playback) + width - 1).bit_length()
+    hz = np.fft.rfftfreq(size, 1 / RATE)
+    band = 1 / np.sqrt((1 + (150 / np.maximum(1, hz))**10) * (1 + (hz / 6500)**10))
+    spectrum = np.fft.rfft(playback, size, axis=0) * band[:, None]
+    target = np.fft.irfft(np.fft.rfft(reference, size, axis=0) * band[:, None], size, axis=0)
+    filtered = np.fft.irfft(spectrum, size, axis=0)
+    total_power = np.r_[0, np.cumsum(np.sum(filtered**2, axis=1))]
+    regions = target[first:end].reshape(count, width, 2)
+    power = np.sum(regions**2, axis=(1, 2))
+    audible = power >= max(1.2e-9 * width, .014 * max(power))
+    if np.count_nonzero(audible) < 2:
+        return None
+
+    correlations = []
+    for index in np.flatnonzero(audible):
+        at = first + index * width + shifts
+        products = spectrum * np.fft.rfft(regions[index], size, axis=0).conj()
+        dots = np.fft.irfft(products.sum(axis=1), size)[at]
+        observed = total_power[at + width] - total_power[at]
+        correlations.append(dots / np.sqrt(np.maximum(power[index] * observed, 1e-24)))
+    curves = np.asarray(correlations)
+    # A peak near the detected onset can disagree even when the body matches.
+    shared = np.median(curves, axis=0)
+    peak = int(np.argmax(shared))
+    if peak in (0, len(shifts) - 1) or shared[peak] < .95 or np.count_nonzero(curves[:, peak] > .95) < 2:
+        return None
+    # A sustained periodic signal can offer several similarly good lags.
+    separate = np.abs(shifts - shifts[peak]) >= RATE // 1000
+    if np.any(separate) and shared[peak] - np.max(shared[separate]) < .001:
+        return None
+    left, middle, right = shared[peak - 1:peak + 2]
+    curvature = left + right - 2 * middle
+    fraction = .5 * (left - right) / curvature if curvature < 0 else 0
+    return ALIGNMENT + float(shifts[peak] + fraction), float(shared[peak])
+
+
 def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, spectrum=False,
                    aligned_pair=None, audible_transients=False):
     if len(hw) != len(emu):
@@ -213,7 +261,11 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
             return dict(unresolved=label, reason=str(error))
     (hardware, hardware_onset), (firmware, firmware_onset) = recordings
     start = hardware_onset - ALIGNMENT
-    offset, attack, second = strike_alignment(hardware[start:start + CLIP_FRAMES], firmware, firmware_onset)
+    attack_window = hardware[start:start + CLIP_FRAMES]
+    offset, attack, second = strike_alignment(attack_window, firmware, firmware_onset)
+    body = body_alignment(attack_window, firmware, firmware_onset) if min(attack, second) < .96 else None
+    if body is not None:
+        offset, body_correlation = body
     reference = aligned(hw, 1.0, hardware_onset)
     playback = aligned(emu, playback_gain, offset)
     count = min(len(reference), len(playback))
@@ -241,6 +293,9 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
                   band_db=max(max(w["error_db"]) for w in errors["octaves"]),
                   attack=attack, second=None if np.isnan(second) else second,
                   raw_delta_ms=1000 * (offset - hardware_onset) / RATE, frames=count)
+    if body is not None:
+        result["body_alignment_correlation"] = body_correlation
+        result["detector_delta_ms"] = 1000 * (firmware_onset - hardware_onset) / RATE
     if audible_transients:
         result["fixed_band_db"] = result.pop("band_db")
         result["spectral_windows"] = errors["spectral_windows"]

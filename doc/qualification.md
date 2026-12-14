@@ -16908,6 +16908,90 @@ velocities 56, 91 and 117, the worst held error falls from
 program 47 note 43 pass the tail limit with both ROMs.
 The two earlier tail misses remain open.
 
+#### Four more Rock voices through the full velocity range
+
+Capture a coarse survey, adjacent boundary strikes and
+long dry holds on indices 111, 116, 354 and 386. All 35
+long takes and 20 additional strikes around the lower
+boundary of 111 are usable. Acquisition is at 44,100 Hz
+on OCTA-CAPTURE inputs 5 and 6, with centered pan, minimum
+attack and master effects bypassed.
+
+The two switches of 111 are at velocities 71 and 101.
+The waveform at 68 is the same lower layer as at 67,
+with the source start about 520 capture frames later at
+67. The shifts near 93–94 and 101–102 are about 348 and
+174 frames. Together these match start depth 15 on a
+22,050 Hz record. For the lower two layers, capture the
+highest playable velocity and prepend the corresponding
+number of source frames so the firmware selects the
+measured waveform at the intended offset.
+
+For 354, the shifts between velocities 80, 86 and 114
+match depth 15 on a roughly 32 kHz source. The upper
+waveform starts at 115. Index 116 uses ranges 1–100,
+101–112 and 113–127. Index 386 switches at 106. Both of
+these latter voices keep the same waveform start within
+each layer after the capture timing offset is removed.
+
+Trial `b322f1c9` adds the four ranges with 1,926 bytes
+free in 32 MiB. All 8,100 assignments remain and 379 of
+the 583 drum and percussion indices carry a layer at
+every playable velocity. All 1,150 PCM planes have zero
+endpoints, with 72 phase-matched loop planes. Capture
+34 independent strikes around the layer changes with
+stock effects and with master effects bypassed. Only
+one of those velocities plays on the previous ROM.
+
+All 34 strikes play with `b322f1c9`. Eleven pass the
+original audio screen, including all six strikes of 116.
+The remaining comparisons include short cymbal tails and
+an onset detector that can choose a later transient in
+one path. Check for a common lag across audible 10 ms
+windows when the onset match is weak. Require at least two
+corroborating windows and a distinct correlation peak. Save
+the detector delta alongside the lag used for audio scoring.
+The separate onset and rise checks retain the MIDI schedule.
+
+The short and long dry pairs on program 01 drum pads 10
+and 12 confirm natural release. For the three paired
+velocities, the hardware levels in the 60–190 ms interval
+after the short gate differ by at most 0.024 dB. Decay 0
+in the firmware replay changes the same interval by at
+least 78 dB. Set both pads to Decay 99.
+
+The repeat-aligned dry recordings show that signal from
+354 and 386 remains coherent beyond the capture threshold
+used for the shorter fits. The two-waveform pairs extend
+to 1,900 and 2,500 ms on 354 and to 1,900 and 2,550 ms on
+386. Carry those intervals into the sample reconstruction.
+
+An additional mono trial for B619N060 frees 46,874 bytes
+with its loop position, period and playback rate preserved.
+Six programs provide 16 independent held strikes. Both
+versions pass the note, band and tail checks on the same
+13 strikes. The three tail misses belong to program 08.
+The largest change in the tail score is 0.033 dB and the
+largest change in held pitch is 0.003 cent, rounded up.
+The aligned residual is below −82.7 dBFS. The largest
+absolute pitch error is about 0.819 cent in both versions.
+
+Trial `af3fe1b7` uses this loop, extends the four cymbal
+waveforms through their coherent decays and applies the
+two measured Decay changes. It reuses the previously
+tested compact tom sources to fit in 32 MiB with 2,666
+bytes free. The 54 earlier kick, snare and tom comparisons
+still pass at 44.1 kHz. The worst note, band and tail
+errors are 0.315, 0.317 and 0.467 dB, rounded up.
+
+On the first independent 27-strike replay of the extended
+bank, 20 comparisons pass. All four strikes each of
+386, 116 and 276 pass. Three of six strikes of 354 and
+five of nine of 111 pass. The remaining failures include
+cases where the first strong transient and the waveform
+body give different alignment estimates. The source
+and capture receipts remain available for re-scoring.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.

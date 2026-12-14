@@ -136,6 +136,24 @@ class StockReplayTest(unittest.TestCase):
         self.assertGreater(result["second"], .999)
         self.assertLess(result["tail_db"], .001)
 
+    def test_body_alignment_recovers_after_a_separate_early_transient(self):
+        attack = np.random.default_rng(29).normal(0, .04, (RATE // 5, 2))
+        hardware = np.zeros((RATE // 2, 2))
+        firmware = np.zeros_like(hardware)
+        start = PRE_ROLL + RATE * 34 // 1000
+        delay = 220
+        hardware[start + delay:start + delay + len(attack)] = attack
+        firmware[start:start + len(attack)] = attack
+        early = PRE_ROLL + RATE // 500
+        firmware[early:early + RATE // 200] = .009
+
+        result = screen(pcm(hardware), pcm(firmware / GAIN), RATE // 4)
+
+        self.assertGreater(result["body_alignment_correlation"], .999)
+        self.assertAlmostEqual(result["raw_delta_ms"], -1000 * delay / RATE, places=2)
+        self.assertLess(result["detector_delta_ms"], -25)
+        self.assertLess(result["tail_db"], .002)
+
     def test_gate_settings_compare_at_unity_gain(self):
         signal = np.zeros((RATE // 2, 2))
         signal[PRE_ROLL + 1000:] = np.random.default_rng(8).normal(0, .05, (len(signal) - PRE_ROLL - 1000, 2))
