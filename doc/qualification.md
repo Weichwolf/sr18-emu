@@ -16436,7 +16436,10 @@ takes on programs 63 and 70 now pass, and the ten on
 program 48 retain their passes. Across 63 and 70 the
 largest note, dominant-band and tail errors are 0.032,
 0.1421 and 0.536 dB, rounded up. The independent
-32-strike replay is in progress.
+32-strike replay passes 29 takes with the level trial.
+Two program-11 stock tails still fail. That kit uses the
+separate source for sound 209. The third miss is the
+velocity-80 dry strike on program 45.
 
 Full ROM `ca78cef0` combines the compact `S203V080`
 and `JF` trials. Both records match their separate
@@ -16481,6 +16484,43 @@ the upper layer, averaged across channels. The upper layer is
 still near −70.7 dBFS at sensitivity 75 in that block. These
 captures extend beyond the existing source records.
 
+The inverse interpolation residual has a narrow minimum at
+32,004–32,005 Hz for both held sources. The two header values
+produce the same firmware phase step. At 32,004 Hz the
+normalized residual is 0.0674 for the lower source and 0.0597
+for the upper source, using separate short fit windows.
+Six pairs at sensitivities 28 and 75 give 22.633 dB of preamp
+gain with less than 0.003 dB variation.
+
+The isolated ROM `87dea7f4` fits the two source phases and PCM
+at 32,004 Hz, with 178,800 and 188,644 mono frames. Use start
+depth 20 and assign velocities 1–100 and 101–127 respectively.
+The lower record includes 347 zero frames before the first
+frame addressed at velocity 100. Each source starts and ends
+at zero. Increase PCM precision and compensate at layer level
+48 using the firmware gain table. Keeping the measured lengths
+adds 263,404 bytes to the PCM records. The fixture substitutes
+16 records outside the factory grid to make room. All 8,100
+standard instrument assignments retain their IDs.
+
+In the dry interpolation model, compare six independent held
+strikes at velocities 48, 80 and 112. The new sources have at
+most 0.048 dB note error, 0.082 dB dominant-band error and
+0.345 dB tail error. The preceding records reach 80.232 dB of
+tail error in those comparisons. A separate 16-strike session
+on program 34 drum pad 11 covers both sides of the velocity
+switch, with the factory effects enabled and bypassed. All
+takes are usable at 44,100 Hz and 512 frames with zero XRuns
+and dropped MIDI. Both stock gate pairs and the dry 112 pair
+pass the hardware-to-hardware comparison. The dry velocity-80
+pair differs in its first 50 ms, before either Note Off.
+Trial `8392bb71` changes only the Decay byte on that pad
+to 99. It passes all eight independent stock takes and
+seven of eight bypassed takes under firmware 1.02. The
+remaining bypassed failure is the short velocity-80 strike.
+It differs in the same first window as the hardware gate
+comparison. The stock tail error is at most 0.717 dB.
+
 Trial `77910a1b` shares a single stereo source across the three
 standard velocities of 389. Combine eight held takes at their
 measured relative gains. Keep the previous attack with a linked
@@ -16490,6 +16530,73 @@ decay between 950 and 1,180 ms. The fit retains 51,668 frames at
 18,400 Hz, about 2.81 s, and both endpoints are zero. The full
 bank has 2,720 bytes free. Only `Lz` and `M0` change and all
 8,100 standard instrument assignments are retained.
+
+Average four strikes per velocity from 1 through 15 at
+sensitivity 95 with dry pad level 99. At velocity 1, three
+windows have correlations of 0.985, 0.971 and 0.978 against
+velocity 15 after alignment. The gain is within 0.182 dB of
+the velocity ratio. For 2–15 the minimum window correlation is
+0.994. For 16–127, every dense strike matches the velocity-127
+reference above 0.988 in one of the two window placements.
+
+The full-bank plan `6e03fd27` maps velocities 1–127 to the
+same stereo sound, adding 1,240 selections across its ten
+factory assignments. The packed PCM bytes and the 8,100
+standard selections match `77910a1b`. The first stock capture
+had one XRun. Its repeat yields all 30 planned independent
+strikes with zero XRuns and dropped MIDI. Bank `fb597299`
+combines the expanded 389 range with the calibrated 203/204
+source level and retains 2,720 bytes after the last record.
+The stereo tail trial passes four of the 30 stock takes.
+Programs 50, 52 and 87 share EQ/compressor selector 3 and
+have roughly 10 dB of attack-band error across velocities.
+Record dry, stock and isolated master effects on programs
+14, 50, 66 and 89. All 20 takes are usable with zero XRuns
+and dropped MIDI. The original PCM control also uses the
+same recorded stock MIDI schedule for comparison.
+
+#### A shared mono source for 211 and 213
+
+Capture ten held dry strikes per index at sensitivity 58.
+After fractional alignment, 211 at velocities 112 and 127
+matches 213 in two attack windows above 0.9998 with a
+7.004 dB level difference. The wider dense sweep of both
+indices records 254 strikes with no XRuns or dropped MIDI.
+At the 0.988 correlation threshold, 123 of 127 strikes on
+211 and all 127 on 213 match the reference. The 211 offsets
+fit start depth 10. Sound 213 lacks the stepped offset.
+The firmware level table gives the measured gain difference
+between levels 84 and 99.
+
+Average ten aligned 213 strikes. The side signal is more than
+42 dB below the mid signal through the first 1.5 s. The mono
+decay remains coherent through the 2,400 ms block with
+correlation 0.879. The inverse playback fit has its narrow
+minimum at 22,052 Hz. Use the measured fractional phase in
+the two-tap fit and retain 55,505 mono frames with zero
+endpoints. Assign 211 to the source at level 84 and depth
+10. Assign 213 at level 99 with no start modulation.
+
+The complete trial `2e442379` replaces four records with
+one and recovers 185,230 PCM bytes. It leaves 187,998 bytes
+free and preserves all standard instrument assignments.
+This reduces the space still needed for both 392 sources to
+about 75 kB. The new 211/213 source has its own independent
+factory-pad comparisons.
+
+#### Simultaneous head and tail playback
+
+In a local probe, split the existing mono `JF` record into
+an attack and delayed tail whose PCM16 sum matches the
+original sample exactly. Keep both records at the original
+rate and layer level. Assign overlapping velocity ranges
+so both play through firmware 1.02. Replay single hits and
+closely spaced hits with and without the factory effects.
+Across three windows the largest RMS difference is less
+than 0.00004 dB, and the largest RMS residual is 76.7 dB
+below the original signal. This establishes playback of
+both drum layers. Dense voice-allocation comparisons are
+open before using this layout for shared factory tails.
 
 ### Programs 62 and 66 with recorded effect initialization
 
