@@ -45,7 +45,7 @@ python3 tools/inspect_backup.py 'build/local/downloads/SR18 TIO dump Version 1.0
 ```
 
 This Alesis archive describes its own Trigger I/O User kits. See
-[backup format and qualification](qualification.md#user-memory-backups).
+[backup format and qualification](qualification-log.md#user-memory-backups).
 
 Inspect the update and extract the original loader stream for offline analysis.
 
@@ -167,7 +167,7 @@ p99 uses nearest rank in whole microseconds rounded down, with the last
 bucket reported as `>=16384 us`. The maximum remains uncapped.
 
 Live MIDI begins at guest cycle 800,000,000. The live path is under
-[qualification](qualification.md#live-qualification).
+[qualification](qualification-log.md#live-qualification).
 
 ## Offline audio conversion and board state
 

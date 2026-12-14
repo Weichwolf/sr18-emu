@@ -6,4 +6,5 @@ native Blackfin core, and traces the board accesses. The panel, sequencer,
 MIDI and audio remain under development.
 
 [Quickstart](doc/quickstart.md) · [Architecture](doc/architecture.md) ·
-[Objective](OBJECTIVE.md) · [Hardware qualification](doc/qualification.md) · [License](LICENSE)
+[Objective](OBJECTIVE.md) · [Qualification tables](doc/qualification.md) ·
+[Hardware qualification log](doc/qualification-log.md) · [License](LICENSE)

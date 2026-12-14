@@ -1,7 +1,7 @@
 id	function	stimulus_and_required_observation	status
 BOOT	Original firmware and startup display	Power on a documented board revision and compare the firmware version and ready display	pending
 PANEL	Pads and controls	Replay pad, button and encoder input and compare display and LED updates	pending
-PATTERN	Patterns, fills and songs	Compare ordered A/B transitions, fills, song changes, swing, mutes and timed events	pending
+SEQUENCER	Sequencer behavior with test patterns	Compare ordered transitions, fills, swing, mutes and timed events with user test patterns	pending
 MIDI	Notes, clock, transport and SysEx	Compare message order, channel, key, velocity, clock, program selection and backup responses	pending
 NVM	User kits, patterns and songs	Save and power-cycle, then compare recalled state and backup data	pending
 SOUND-ROM	Firmware sample format and table layout	Trace address windows, directory offsets, samples and multisample mappings in v1.02 and exercise them under the firmware reader	pending
@@ -10,5 +10,5 @@ FACTORY-KITS	All 100 factory kits	At 44,100 Hz compare factory programs 00–99 
 CALIBRATION	Hardware and emulator capture-chain timing	Measure gain, stereo polarity and each path's MIDI-to-audio offset independently of the audio holdout	pending
 ONSET	Drum, percussion and bass timing	After each path's fixed offset is removed from the comparison, require relative onset and gate error within 1 ms and 10–90% rise within 5 ms. Allow earlier absolute response on the emulator	pending
 AUDIO	Stereo levels, spectra and decay	Compare note RMS within 0.5 dB, audible tail within 1 dB, dominant partial or band within 1.5 dB and tonal pitch within 0.5 cent	pending
-HOLDOUT	Generalization beyond sampled inputs	Use a fresh hardware capture with different velocities, pitches, note lengths, repeated hits, kits and patterns	pending
+HOLDOUT	Generalization beyond sampled inputs	Use a fresh hardware capture with different velocities, pitches, note lengths, repeated hits and kits	pending
 LIVE	JACK live execution and digital equivalence	At 44,100 Hz and 64 frames compare live and offline PCM bit for bit and test all frame offsets and dense load with no xruns or dropped MIDI and p99 MIDI-to-PCM at most 5 ms	pending

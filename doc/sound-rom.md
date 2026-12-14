@@ -208,7 +208,7 @@ python3 tools/bass_step.py build/local/plan.json build/local/step.json \
 python3 tools/build_sound_rom.py --zero-crossings build/local/step.json build/local/step.rom
 ```
 
-See the [hardware and mixer comparisons](qualification.md#bass-610-pitched-playback).
+See the [hardware and mixer comparisons](qualification-log.md#bass-610-pitched-playback).
 
 ## Output sample clock
 
@@ -422,7 +422,7 @@ Use `tools/preset_capture.py --profile bypass` to retain the selected kit's
 pad controls with the reverb, compressor and EQ master enables cleared. Pair
 these takes with a `preset-dry` session at the same note, velocity and preamp
 settings. Both profiles restore the selected factory kit at the end of a
-session. The [stock pass](qualification.md#sample-capture) supplies the
+session. The [stock pass](qualification-log.md#sample-capture) supplies the
 reference for the complete effects-enabled sound.
 
 For factory kit selection, enable `PRG CHNG` and send Bank Select MSB 0,
@@ -658,7 +658,7 @@ two-byte rate fields in a copy of the baseline and requires byte equality
 with the candidate. The `playback_changes` report lists the baseline
 hash, changed records and all explicit grid positions using those
 records. Check every listed key, including roots shared with other
-programs. See the [shared bass trial](qualification.md#shared-bass-playback-rates).
+programs. See the [shared bass trial](qualification-log.md#shared-bass-playback-rates).
 
 ## Local verification
 
@@ -805,7 +805,7 @@ With the same dry settings, fresh 250 ms gates attenuated the 350–400 ms
 window much more than 1,000 ms holds. The factory-pad comparison for
 programs `75` and `76` recovered that tail by applying the pad's Decay
 setting in the firmware. The two program edits preserved the indexed PCM.
-See [factory pad comparisons](qualification.md#sample-capture).
+See [factory pad comparisons](qualification-log.md#sample-capture).
 
 An isolated index 1 replay with the same 250 ms gate as the hardware stayed
 within 0.022 dB per channel for the first 120 ms. With attack alignment and
@@ -958,7 +958,7 @@ Programs sharing the same mapping need only one proposal. To use
 different anchors in the same batch, omit `--anchor` and specify an
 integer `anchor` in every request. For example, index 602 uses velocity
 112 to test 48 and 80, while index 619 uses 48 to test 80. See the
-[hardware comparison](qualification.md#bass-velocities-from-different-anchors).
+[hardware comparison](qualification-log.md#bass-velocities-from-different-anchors).
 
 The tool resolves every anchor against the original plan. It checks
 overlap and the 16-slot limit against the accumulated output. A proposed
@@ -977,7 +977,7 @@ The 997-record bank has no unreferenced sample names or identical sets
 of PCM planes. Five additional records would exceed the firmware limit.
 The following procedure uses three new sources and retires one old
 record. All five sources were checked at the recorded key with 7,400 ms
-gates. See the [preset comparisons](qualification.md#firmware-playback-on-both-sides-of-five-bass-switches).
+gates. See the [preset comparisons](qualification-log.md#firmware-playback-on-both-sides-of-five-bass-switches).
 
 Use the original dry indexed WAV at 44,100 Hz with its manifest. For
 each new source, run the following from the repository root, substituting
@@ -1107,7 +1107,7 @@ records. Keep the root-60 B600N060 record and upper B633N043 layers
 unchanged.
 
 These tests establish an attack match only. Check sustained pitch,
-level and release separately using [firmware playback](qualification.md#bass-key-transposition).
+level and release separately using [firmware playback](qualification-log.md#bass-key-transposition).
 
 ### Sharing the key-60 bass source
 
@@ -1147,7 +1147,7 @@ complete 50 ms windows, stopping at least 50 ms before scheduled Note
 Off. The report gives the weakest waveform correlation and the largest
 gain deviation from the attack, with their window starts. A silent
 channel leaves the comparison unresolved. Use the separate
-[firmware comparison](qualification.md#shared-bass-source-at-key-60)
+[firmware comparison](qualification-log.md#shared-bass-source-at-key-60)
 to assess the actual bank.
 
 ### Low bass repeats at keys 43 and 52
@@ -1185,7 +1185,7 @@ The new image has 999 records and 4,174 unused bytes. All 997 existing
 sample records match the prior image byte for byte when resolved by name.
 A second build reproduced SHA-256
 `39d77d36f3fbdbbf389832b0f0d7f2708c22940a8964bb86513ecd9e42c3e026`.
-See the [independent comparison](qualification.md#low-bass-comparison-at-keys-43-and-52).
+See the [independent comparison](qualification-log.md#low-bass-comparison-at-keys-43-and-52).
 
 ### Shared percussion at indices 408 and 411
 
@@ -1226,7 +1226,7 @@ report keeps 5,929 mapped cases and lists 66 as `shared_pcm`, 1,941 without
 an explicit assignment and 164 with missing layers. Select provisional
 cases separately with `preset_capture.py --shared-from REPORT`.
 `--mapped-from` continues to select only mapped cases.
-See the [hardware comparison](qualification.md#percussion-pad-7-at-indices-408-and-411).
+See the [hardware comparison](qualification-log.md#percussion-pad-7-at-indices-408-and-411).
 
 ### Five further pairs of pad sounds
 
@@ -1285,7 +1285,7 @@ The 992-record image has 16,168 unused bytes and SHA-256
 `5d66ad1efe0d68ee09fa9ba62dba0ffd470e3d8c0c2fdf230fdede45d35ff1c8`.
 The 8,100 targets include 5,929 mapped, 129 provisional, 1,878 without
 an explicit assignment and 164 missing layers. See the
-[comparison with hardware](qualification.md#five-additional-pad-pairs).
+[comparison with hardware](qualification-log.md#five-additional-pad-pairs).
 
 ### Tuned percussion pad 8
 
@@ -1335,7 +1335,7 @@ are byte-identical. The resulting image has 136 bytes free and SHA-256
 `25b1af635fb9829c3cd60feb60a68f1ff4bfe8407a29c7289f4b019912c541cd`.
 Of 8,100 targets, 6,010 are mapped, 129 have provisional shared PCM,
 1,797 lack an explicit assignment and 164 lack a matching layer.
-See the [independent comparison](qualification.md#tuned-percussion-pad-8).
+See the [independent comparison](qualification-log.md#tuned-percussion-pad-8).
 
 ### Tuned percussion pad 12
 
@@ -1379,7 +1379,7 @@ Leave programs 08 and 27 at tune 0 and decay 0. The resulting image
 with the previous PCM has SHA-256
 `008fadd7f63445136be7484da875ed59e7eadecd6a8b6a4514bc6f6184b4c2ff`.
 
-The [independent gate tests](qualification.md#percussion-pad-12-with-index-457)
+The [independent gate tests](qualification-log.md#percussion-pad-12-with-index-457)
 showed that the existing PCM ended too early. Fit two longer mono records
 with `tools/pad_source.py`. Keep the name D457V080 for the second slot,
 which serves velocities 80 and 112. Its new source is a louder velocity-112
@@ -1454,7 +1454,7 @@ Build with zero-crossing alignment. The image has SHA-256
 `6d942e42964eb71696416613b6ea93afa66cb17805a33d3fc00b2d16829179ab`
 and 200 bytes free. All 992 other sample bodies match the compact bank.
 All 993 records have zero endpoints and zero at each declared loop
-start. The [hardware comparison](qualification.md#drum-pad-2-with-index-91)
+start. The [hardware comparison](qualification-log.md#drum-pad-2-with-index-91)
 covers the 15 newly mapped cases. The 8,100 targets now include 6,048
 mapped, 129 provisional shared PCM, 1,761 without assignments and 162
 missing a layer.
@@ -1521,7 +1521,7 @@ Exactly 54 target rows gain assignments. The 8,100 cases include 6,102
 mapped, 129 provisional shared PCM, 1,707 without assignments and 162
 missing a layer.
 
-The [hardware comparison](qualification.md#drum-pads-7-to-9-with-active-decay)
+The [hardware comparison](qualification-log.md#drum-pads-7-to-9-with-active-decay)
 found an excess gain on the shared velocity-48 recording J0034992.
 The older record had no source trim. As a diagnostic set the layer
 level to 89 instead of 99 at velocity 48 on indices 272 and 273. The
@@ -1587,7 +1587,7 @@ All 993 PCM records are byte-identical to the preceding image and
 6,286 bytes remain free. Exactly 54 previously unassigned targets gain
 mappings. Across 100 programs, 6,156 targets are mapped, 1,653 have no
 assignment, 162 lack a velocity layer and 129 have provisional shared PCM.
-See the [independent replay](qualification.md#six-more-tom-groups) for
+See the [independent replay](qualification-log.md#six-more-tom-groups) for
 the separate audio checks.
 
 ### Mixed factory programs with active decay
@@ -1649,7 +1649,7 @@ for byte. Every channel begins and ends at zero and has a zero value
 at any declared loop start. The image still has 6,286 free bytes.
 Of 8,100 targets, 6,234 are mapped, 1,575 have no assignment, 162 lack
 a layer and 129 use provisional shared PCM. Only the 78 new mappings
-change. The [hardware measurements](qualification.md#mixed-factory-programs-with-active-decay)
+change. The [hardware measurements](qualification-log.md#mixed-factory-programs-with-active-decay)
 evaluate audio quality separately.
 
 #### Corrections from longer windows
@@ -1781,7 +1781,7 @@ channel. Both new loops cross upwards at their starts and ends.
 | 626 | 28665 | 20400–22000 | 16.272803030820947 | 21996 | 50372 | 14297 |
 
 For 626 include the 2.167 dB correction already measured for
-[program 46](qualification.md#packed-bass-programs-2999).
+[program 46](qualification-log.md#packed-bass-programs-2999).
 Set tuning to +1 cent for key 43 only. Keep the existing key-60 layers.
 Set channels to one for B625N052 and S306V112. Stereo correlations are
 0.999942 and 0.999983 with level differences under 0.003 dB. Preserve
@@ -1836,7 +1836,7 @@ With aligned PCM, compact layout and overlapping empty slots, the first
 image has SHA-256
 `bee1a3861135929ac4340324086a8e15bc5d0a866c42b953d8cd4189f2e02044`.
 
-The [hardware comparison](qualification.md#shared-drums-and-bass-610)
+The [hardware comparison](qualification-log.md#shared-drums-and-bass-610)
 exposed a short tail on D300V080. Refit indexed dry sample 300 at
 velocity 80 with `pad_source.prepare` using 5,200 mono frames at 4,450 Hz
 and 8.264416361832138 dB gain. Source SHA-256 is
@@ -1856,7 +1856,7 @@ All 993 other surviving records are byte-identical to the starting bank.
 
 ### Three key 60 bass roots
 
-Start from the [bass 610 pitch correction](qualification.md#bass-610-pitched-playback)
+Start from the [bass 610 pitch correction](qualification-log.md#bass-610-pitched-playback)
 image `4c4d4f7c7e31c3d52da70d0d6311f5a35134cb09ca93ba0f32dd544b465001d2`.
 Set `channels` to 1 on B587N052, B616N052 and B622N052. Their stereo
 channels correlate above 0.9999 with less than 0.004 dB RMS difference.
@@ -1879,7 +1879,7 @@ and add individual layers at velocities 48, 80 and 112.
 The local 32 MiB image has 999 records, 12,940 bytes free and SHA-256
 `486d1e9570a0c0568305b5fbddb86360770e614135201235883d9a6428fa848d`.
 The rates and levels describe this reconstruction. See the
-[hardware comparisons](qualification.md#three-key-60-bass-roots).
+[hardware comparisons](qualification-log.md#three-key-60-bass-roots).
 
 ### Screening the remaining drum pairs
 
@@ -1896,7 +1896,7 @@ both signals stayed below threshold throughout.
 All five full-record matches have at least one window above 1 dB.
 For example, D264V080 still measures −75.41 dBFS in the final 747
 frames while D292V048 has already ended. This screen uses unpitched,
-unscaled PCM. The [program comparisons](qualification.md#additional-drum-and-percussion-pairs)
+unscaled PCM. The [program comparisons](qualification-log.md#additional-drum-and-percussion-pairs)
 measure both alternatives through the firmware against the same hardware
 strikes, including pad tuning, gain and decay.
 
@@ -1982,7 +1982,7 @@ Exactly 33 drum targets gain assignments. All 12 drum pads in program
 13 now have explicit mappings at velocities 48, 80 and 112. Across
 100 programs there are 6,306 mapped targets, 1,542 without assignments,
 123 missing layers and 129 provisional shared PCM cases. See the
-[independent comparison](qualification.md#program-13-drum-holdouts)
+[independent comparison](qualification-log.md#program-13-drum-holdouts)
 for audio accuracy.
 
 #### Extending two short sounds
@@ -2079,7 +2079,7 @@ a binary image and rejects any change outside playback rate fields.
 
 Fourteen records changed, 982 remain byte-identical and one was removed.
 The only changed selection by name is pad 11 at velocity 48. The
-[paired comparison](qualification.md#program-13-stereo-decay-comparison)
+[paired comparison](qualification-log.md#program-13-stereo-decay-comparison)
 covers all 18 affected targets. Coverage remains 6,306 mapped, 1,542
 unassigned, 123 missing layers and 129 provisional shared PCM cases.
 
@@ -2101,7 +2101,7 @@ when building the ROM.
 
 The first aligned image has SHA-256
 `ebfff78889f6b0ffacd2e92cb75d1bcde86dd77f32b32bd979c3bc31108166d8`.
-The [gate comparison](qualification.md#gate-comparison-for-indices-529-and-530)
+The [gate comparison](qualification-log.md#gate-comparison-for-indices-529-and-530)
 led to five subsequent Decay edits from 0 to 99. For index 529 change
 program 40 percussion pad 6, program 41 percussion pad 2 and program
 83 drum pad 12. For index 530 change program 84 drum pad 11 and
@@ -2162,7 +2162,7 @@ with `pad_source.prepare` in mono at 22,600 Hz for 3,390 frames
 with a 20 Hz high-pass and no envelope compensation. Use gains
 12.70126156657738, 8.264416361832138 and 5.341612341406989 dB in
 velocity order. The new 150 ms selection retains more of the quiet
-ending after transposition by nine semitones. The [comparison](qualification.md#program-13-percussion-tail-recheck)
+ending after transposition by nine semitones. The [comparison](qualification-log.md#program-13-percussion-tail-recheck)
 still finds a spectral mismatch on pad 1. These settings describe
 the reconstructed image only.
 
@@ -2203,7 +2203,7 @@ comparing with the same-program matcher. Only 524 of these two indices
 passed at all three velocities. Minimum correlations across channels
 and both 60 ms windows were 0.99583, 0.99957 and 0.99914. This test
 distinguishes the two candidates at half speed. It leaves a discrepancy
-at the [factory tuning](qualification.md#program-13-percussion-comparison).
+at the [factory tuning](qualification-log.md#program-13-percussion-comparison).
 
 The aligned image SHA-256 is
 `e16d02765e531aa1c1db0d0ff020a44dd71729b3c8babde21afc44c3eddaa0f9`.
@@ -2215,7 +2215,7 @@ assigned. Bass remains open.
 
 ### Longer source for index 409
 
-The [program 01 gate sweep](qualification.md#release-of-percussion-index-409)
+The [program 01 gate sweep](qualification-log.md#release-of-percussion-index-409)
 supports decay 99 for this one-shot. Apply it to the 56 remaining
 untransposed pads with decay 0. Program 20 already uses 99. Verify that
 exactly 56 bytes change from 0 to 99 and that the image SHA-256 is
@@ -2304,7 +2304,7 @@ Of 993 sample records, 990 remain byte-identical by name. All endpoints
 and loop starts are zero. The image has 55,584 bytes free. Program 15
 adds two mapped positions at velocity 112, leaving 6,012 mapped, 162
 missing layers, 129 provisional and 1,797 without assignments.
-See the [playback measurements](qualification.md#upper-bass-keys-of-index-632).
+See the [playback measurements](qualification-log.md#upper-bass-keys-of-index-632).
 
 ### Checking the bass capture pre-roll
 
@@ -2333,7 +2333,7 @@ above 16 counts in either channel and require both sides of the crossing
 to be quiet. If the search finds no such loud frame, keep the original
 guard limit. Reject cuts with insufficient pre-loop data by returning
 zero. Compare multiple gate lengths before adopting a cut. See the
-[bass 610 release trials](qualification.md#bass-610-release-and-sustain-drift).
+[bass 610 release trials](qualification-log.md#bass-610-release-and-sustain-drift).
 
 Only the first frame of the WAV selection moves. Its end and absolute
 loop frame remain fixed. The tool checks both packed records with
@@ -2342,7 +2342,7 @@ rejects a loud packed prefix, a shifted loop relative to the waveform,
 nonzero endpoints or a change to any retained frame after the initial
 zero. Keep the original plan for comparison. Identical loop PCM alone
 does not guarantee the same attack or sustain after firmware playback.
-See the [hardware trial](qualification.md#bass-capture-pre-roll).
+See the [hardware trial](qualification-log.md#bass-capture-pre-roll).
 
 ### Reusing PCM across velocity layers
 
@@ -3151,7 +3151,7 @@ Keep the stereo gain correction and source WAV unchanged. Of the 993
 sample bodies only D091V080 changes. The new bank has 3,880 bytes free
 and SHA-256
 `7e74b0a1cbbfb347ab624eab9f1cb1d4d09cf737ec5ebe0d85231bbedb6eede7`.
-The [paired hardware comparison](qualification.md#higher-storage-rate-for-drum-index-91)
+The [paired hardware comparison](qualification-log.md#higher-storage-rate-for-drum-index-91)
 uses the same 15 independent strikes for both images. The storage rate
 is a reconstruction choice. The factory rate remains unknown.
 
@@ -3224,11 +3224,11 @@ Both the first pass and the wrap cross zero in the same direction.
 The two additions leave 3,268 bytes free with 998 samples and SHA-256
 `da469c004530a8e23d4063d205a12b911b626ce4e07a89463d3d548e2d8bda68`.
 The previous 996 sample records remain byte-identical. See the
-[held-note comparison](qualification.md#bass-note-52-in-programs-02-and-03).
+[held-note comparison](qualification-log.md#bass-note-52-in-programs-02-and-03).
 
 ### Key 43 for bass indices 603 and 615
 
-Start from the [factory envelope image](qualification.md#factory-bass-envelopes-in-programs-02-and-03).
+Start from the [factory envelope image](qualification-log.md#factory-bass-envelopes-in-programs-02-and-03).
 Two additional roots require a free directory entry beyond the one
 remaining and room for their PCM. Screen the preceding image with
 `python3 tools/drum_pairs.py --cross-rate "$ROM"`. This option tests
@@ -3268,7 +3268,7 @@ retained sample records match by name and content. The image has
 999 records, 10,292 bytes free and SHA-256
 `f9d12ad7b8928f673cee8b8d6efbbc2dd70272c79965ef22d7d77aa5f907a9aa`.
 These choices apply to the reconstruction. See the
-[hardware checks](qualification.md#key-43-and-drum-pad-9).
+[hardware checks](qualification-log.md#key-43-and-drum-pad-9).
 
 ### PCM storage before the directory
 
@@ -3867,7 +3867,7 @@ Of 8,100 targets, 6,768 are mapped, 1,092 have no explicit assignment,
 
 #### Distinguishing adjacent decay codes
 
-Use the [hardware comparison](qualification.md#direct-decay-comparisons)
+Use the [hardware comparison](qualification-log.md#direct-decay-comparisons)
 to resolve two ambiguous assignments. Set attack zero on both and
 retain the other fields from the preceding pass.
 
@@ -3917,7 +3917,7 @@ Keep the plan gain at −5.200579569706381 dB. The intermediate image
 has SHA-256 `36883866ebe082930dccbebc69e22dcc330b1fc23611030de3fb5daeccf3a1a4`.
 For the six reused sources the old packed prefix matches up to the
 last zero to six frames. Retain the original programs and layers for
-the [gate comparisons](qualification.md#one-shot-tails-at-three-gate-lengths).
+the [gate comparisons](qualification-log.md#one-shot-tails-at-three-gate-lengths).
 
 For the final image raise the plan gain of D192V112 by 0.45 dB.
 Set the J0056912 layers of 442 to level 75 and those of 444 to 89.
@@ -4032,7 +4032,7 @@ a single velocity range from 1 through 127. All 999 sample records,
 loops and existing multisample definitions are unchanged. The grid
 has 6,870 mapped rows, 990 without an explicit assignment, 129 with
 provisional shared PCM and 111 missing a layer. See the
-[independent comparisons](qualification.md#independent-pad-checks-for-programs-2936).
+[independent comparisons](qualification-log.md#independent-pad-checks-for-programs-2936).
 
 ### Checking reference gain and short records in programs 31 and 34
 
@@ -4257,7 +4257,7 @@ velocity 80. These settings target the sampled velocities only.
 Set decay from 0 to 99 on drum pad 11 of programs 19, 20, 21, 32,
 43, 50, 77 and 87, drum pad 7 of program 23 and drum pad 9 of
 program 48. With decay 0 those recordings lost the release after
-note-off. The [paired hardware comparison](qualification.md#paired-tests-of-the-six-extended-drum-sounds) tests the
+note-off. The [paired hardware comparison](qualification-log.md#paired-tests-of-the-six-extended-drum-sounds) tests the
 new settings with longer gates.
 
 The resulting aligned image has SHA-256
@@ -4744,7 +4744,7 @@ The 997 sample records are unchanged. Eleven new assignments have
 one compatible index and seven retain multiple identical alternatives.
 The resulting grid has 7,080 mapped, 279 shared, 636 unassigned and
 105 missing layer cases. These counts describe available playback.
-See [hardware comparisons](qualification.md#paired-controls-and-extended-tails)
+See [hardware comparisons](qualification-log.md#paired-controls-and-extended-tails)
 for the remaining audio differences.
 
 Refit the two mono sources below with `pad_source.py` in anchor mode
@@ -4893,7 +4893,7 @@ The aligned image
 `f238c711e58c14e4687dac5f025073e4c948674ce817bf80532225b14acc47de`
 has 818 bytes free. The 14 modified PCM records affect 310 anchor
 targets. The decay edits also affect velocity 112 on programs 18 and
-98. See [qualification](qualification.md) for the hardware comparison.
+98. See [qualification](qualification-log.md) for the hardware comparison.
 
 ### Drum tail and Note Off reconstruction
 
@@ -5324,7 +5324,7 @@ assignment and 99 missing bass layers.
 
 Only these two records change among the 997 samples. Both retain
 zero endpoints and a zero loop entry with matching crossing direction.
-The [held-note comparison](qualification.md#bass-programs-02-and-19-at-keys-43-52-and-60)
+The [held-note comparison](qualification-log.md#bass-programs-02-and-19-at-keys-43-52-and-60)
 rejects the candidate. Keep the preceding image for playback.
 
 ### Detuned bass pairs for program 19
@@ -5385,7 +5385,7 @@ Exactly six of 8,100 standard targets change. Each selects the
 same sample index twice, 23 at key 43 and 24 at key 52. Preserve
 both entries when auditing playback. There are 7,086 direct
 selections, 279 shared pad selections, 636 without explicit
-assignment and 99 missing bass layers. The [hardware check](qualification.md#two-simultaneous-layers-for-program-19)
+assignment and 99 missing bass layers. The [hardware check](qualification-log.md#two-simultaneous-layers-for-program-19)
 samples five velocities in the new range. Intermediate velocities
 are inferred and velocities outside that range remain unassigned.
 
@@ -5456,7 +5456,7 @@ Retain the returned frame count and loop before zero-crossing
 alignment. The independent playback rate override gives steps
 36745, 36914 and 37082 for lower, single and upper voices.
 
-The [firmware and hardware comparisons](qualification.md#doubled-voices-in-programs-19-and-28)
+The [firmware and hardware comparisons](qualification-log.md#doubled-voices-in-programs-19-and-28)
 use aligned ROM SHA-256
 `61723e8be5c754bcdc166a276811d2354bb068ebd78ad44afca3d2712ab16e82`.
 Use this image as the next local baseline. It contains 995 samples
@@ -5541,7 +5541,7 @@ root 60 and tuning +10 and +9 cents respectively. On key 52
 use V619N052 with root 52 and tuning +18 cents. Set the program
 06 bass pad to level 72, decay 59, release 23 and filter 29.
 Intermediate velocities are inferred. The key 43 boundary remains
-provisional in the [hardware comparison](qualification.md#bass-velocity-switch-and-filter-in-program-06).
+provisional in the [hardware comparison](qualification-log.md#bass-velocity-switch-and-filter-in-program-06).
 
 Set `source_gain_db` for both new samples to
 `20 * log10(g[99] / g[98])` from the firmware level table,
@@ -5569,7 +5569,7 @@ matching loop entry and wrap directions. Of 8,100 standard
 targets, five change from missing to mapped at velocity 112.
 There are now 7,097 direct selections, 279 shared pad selections,
 636 without explicit assignment and 88 missing bass layers.
-See the [program comparisons](qualification.md#comparing-the-two-new-sources-in-programs-06-and-23)
+See the [program comparisons](qualification-log.md#comparing-the-two-new-sources-in-programs-06-and-23)
 for the remaining timing differences.
 
 ### Shared detuning in programs 18, 23 and 28
@@ -7412,7 +7412,7 @@ Final local image
 has 7,707 direct, 288 shared and 105 unassigned grid entries.
 Check all 8,100 targets against #484. Only the 15 selections above
 change. All packed sample records remain byte-identical. See the
-[hardware comparisons](qualification.md#searching-the-dry-archive-and-testing-kit-12-486)
+[hardware comparisons](qualification-log.md#searching-the-dry-archive-and-testing-kit-12-486)
 for unresolved tails on 377 and 462.
 
 ### Recovering quiet tails at higher pad levels (#488)
@@ -7485,7 +7485,7 @@ These are fitted settings for the reconstructed bank.
 ### Four pad assignments in kits 84 and 88 (#490)
 
 Start from the six decay corrections in #488. Use the paired
-[hardware substitutions](qualification.md#aligning-pitched-substitutions-in-programs-84-and-88-490)
+[hardware substitutions](qualification-log.md#aligning-pitched-substitutions-in-programs-84-and-88-490)
 to check the archive candidates. For each pad capture six more
 strikes at 112 with cumulative temporary edits. Start with stock
 pad controls and effects bypassed, then set level 72 and pan 50
@@ -7610,7 +7610,7 @@ is unchanged. Final image SHA-256
 ### Percussion pad 11 and sound 422 (#494)
 
 Start with the corrected decay image from #492. Use the
-[paired recordings](qualification.md#comparing-quiet-strikes-on-percussion-pad-11-494)
+[paired recordings](qualification-log.md#comparing-quiet-strikes-on-percussion-pad-11-494)
 to verify ten more uses of 422. All velocities select the same
 record Mf. Fit the centered comparison at 112 with the firmware
 level and pan ratios. Pack attack 0, decay 99 and filter 99 for
@@ -7639,7 +7639,7 @@ without an explicit assignment (13 pads).
 
 ### Multi-velocity substitutions in programs 05 and 25 (#496)
 
-The [comparison grid](qualification.md#checking-rival-substitutions-across-velocities-496)
+The [comparison grid](qualification-log.md#checking-rival-substitutions-across-velocities-496)
 selects 457 for program 05 percussion pad 12 and 187 for
 program 25 drum pad 4. The measured level is 89 for both.
 Pan is 29 and 19 respectively, with tuning +1 and 0. Use filter
@@ -7680,7 +7680,7 @@ calibrated input gain of −0.8546922515622093 dB. Keep the plan
 gain unchanged. The resulting M3 has 53,319 frames per channel.
 Both M3 and L6 start and end at zero in the packed stereo image.
 
-Use the [paired substitutions](qualification.md#single-candidate-substitutions-across-six-programs-498)
+Use the [paired substitutions](qualification-log.md#single-candidate-substitutions-across-six-programs-498)
 and separate control runs to recover the following settings.
 
 | Program | Pad | Index | Level | Pan | Tune |
@@ -7726,7 +7726,7 @@ targets remain across programs 42, 45, 63 and 65.
 
 ### Routing all standard program targets (#500)
 
-The [repeated substitutions](qualification.md#repeated-substitutions-in-programs-42-45-63-and-65-500)
+The [repeated substitutions](qualification-log.md#repeated-substitutions-in-programs-42-45-63-and-65-500)
 reproduce the four remaining drum pads. Recover level and pan
 from the individual control runs of #496 and #498, including
 the +1 retune in program 45. Use filter frequency 99 for the
@@ -7762,7 +7762,7 @@ or the original binary contents of the missing ROM.
 ### Isolating compressor makeup gain (#502)
 
 The image in #500 has no factory effect banks. Its stock and
-bypassed replays in the [switch experiment](qualification.md#master-effect-switches-502)
+bypassed replays in the [switch experiment](qualification-log.md#master-effect-switches-502)
 produce identical SPORT output. Hardware measurements give
 makeup gains of 9 dB in 42 and 8 dB in 45, 63 and 65 on the
 tested pads. Verify the values with property 25 before
@@ -8083,7 +8083,7 @@ three on 372 and one on 378. There are 7,812 direct mappings,
 
 ### Factory EQ candidates from a common excitation (#516)
 
-Use the [kit effect probes](qualification.md#separating-routing-and-kit-gain).
+Use the [kit effect probes](qualification-log.md#separating-routing-and-kit-gain).
 Compare the first two 60 ms windows of the same transient at
 velocity 112 with reverb and compression disabled. Start with
 42, 45 and 63 from #506. In ascending program order, take the
@@ -8170,7 +8170,7 @@ Candidate SHA-256 is
 #### Extending drum decays for the 51-kit control (#516)
 
 Start with the decay-only image `784856ac` described in
-`qualification.md`. Use the dry hardware anchors in the table.
+`qualification-log.md`. Use the dry hardware anchors in the table.
 The rates refer to the current packed samples. They are
 reconstruction choices, not measurements of the missing ROM.
 Capture and comparison remain at 44,100 Hz.
@@ -8269,7 +8269,7 @@ Setting zero therefore leaves roughly eight capture frames
 of delay. When a reflection is louder than the dry attack,
 using the largest peak as the alignment origin can introduce
 a full minimum-delay error. See the two-reference experiment
-in [qualification](qualification.md#reverb-predelay-516).
+in [qualification](qualification-log.md#reverb-predelay-516).
 
 #### Early reflection network (#516)
 
