@@ -154,6 +154,24 @@ class StockReplayTest(unittest.TestCase):
         self.assertLess(result["detector_delta_ms"], -25)
         self.assertLess(result["tail_db"], .002)
 
+    def test_body_alignment_recovers_when_hardware_detects_noise_before_the_strike(self):
+        attack = np.random.default_rng(84).normal(0, .04, (RATE // 5, 2))
+        hardware = np.zeros((RATE // 2, 2))
+        firmware = np.zeros_like(hardware)
+        start = PRE_ROLL + RATE // 200
+        delay = 1700
+        firmware[start:start + len(attack)] = attack
+        hardware[start + delay:start + delay + len(attack)] = attack
+        noise = PRE_ROLL + RATE // 500
+        hardware[noise:noise + RATE // 200] = .009
+
+        result = screen(pcm(hardware), pcm(firmware / GAIN), RATE // 4)
+
+        self.assertGreater(result["body_alignment_correlation"], .999)
+        self.assertAlmostEqual(result["raw_delta_ms"], -1000 * delay / RATE, places=2)
+        self.assertGreater(result["detector_delta_ms"], 0)
+        self.assertLess(result["tail_db"], .02)
+
     def test_gate_settings_compare_at_unity_gain(self):
         signal = np.zeros((RATE // 2, 2))
         signal[PRE_ROLL + 1000:] = np.random.default_rng(8).normal(0, .05, (len(signal) - PRE_ROLL - 1000, 2))

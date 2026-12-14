@@ -263,10 +263,20 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
     start = hardware_onset - ALIGNMENT
     attack_window = hardware[start:start + CLIP_FRAMES]
     offset, attack, second = strike_alignment(attack_window, firmware, firmware_onset)
-    body = body_alignment(attack_window, firmware, firmware_onset) if min(attack, second) < .96 else None
-    if body is not None:
-        offset, body_correlation = body
-    reference = aligned(hw, 1.0, hardware_onset)
+    reference_at = hardware_onset
+    body_correlation = None
+    if min(attack, second) < .96:
+        body = body_alignment(attack_window, firmware, firmware_onset)
+        if body is not None:
+            offset, body_correlation = body
+        else:
+            # An early hardware detection can place its match before the firmware clip.
+            start = firmware_onset - ALIGNMENT
+            body = body_alignment(firmware[start:start + CLIP_FRAMES], hardware, hardware_onset)
+            if body is not None:
+                reference_at, body_correlation = body
+                offset = firmware_onset
+    reference = aligned(hw, 1.0, reference_at)
     playback = aligned(emu, playback_gain, offset)
     count = min(len(reference), len(playback))
     if count <= gate:
@@ -292,8 +302,8 @@ def _compare_audio(hw, emu, gate, playback_gain, first_label, second_label, *, s
     result = dict(note_db=max(note), tail_db=tail, worst_frame=frame, worst_block=worst, attack_gain_db=gain,
                   band_db=max(max(w["error_db"]) for w in errors["octaves"]),
                   attack=attack, second=None if np.isnan(second) else second,
-                  raw_delta_ms=1000 * (offset - hardware_onset) / RATE, frames=count)
-    if body is not None:
+                  raw_delta_ms=1000 * (offset - reference_at) / RATE, frames=count)
+    if body_correlation is not None:
         result["body_alignment_correlation"] = body_correlation
         result["detector_delta_ms"] = 1000 * (firmware_onset - hardware_onset) / RATE
     if audible_transients:

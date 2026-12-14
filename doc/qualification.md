@@ -17099,6 +17099,23 @@ Program 71 at velocity 25 exceeds the tail limit by
 measures −76.87 dBFS on hardware in that window. The
 capture has zero XRuns and dropped MIDI events.
 
+Repeat program 71 with all effects on, all bypassed,
+EQ alone and reverb alone. Both stock velocity-25 strikes
+exceed 1 dB in the 200–250 ms window. The five dry strikes
+stay within 0.096 dB in every scored tail window. With EQ
+alone the maximum is 0.166 dB, and with reverb alone it is
+0.072 dB, rounded up.
+
+One reverb-only take crosses the hardware onset detector
+about 13 ms before the musical attack. At the body lag,
+the matching point falls before the firmware clip. When
+the hardware-centered body search fails, try the same
+window check centered on the firmware onset. This recovers
+the lag with correlation 0.99765 and leaves the original
+detector delta in the report. The largest tail error on
+that strike falls from 1.690 to 0.017 dB. The two stock
+velocity-25 misses remain after the replay.
+
 #### Sound 499 and full-bank placement of sound 392
 
 The dry velocity sweep yields 123 usable strikes in 127
