@@ -17602,7 +17602,7 @@ the original program settings and all 8,100 existing selection rows.
 | Drum and percussion selection | 583 playable indices. 74,041 nonempty index and velocity combinations checked in the ROM. |
 | Bass selection | 50 playable indices over MIDI notes 36–71. 228,600 nonempty index, note and velocity combinations checked in the ROM. |
 | MIDI factory program selection | 100 of 100 confirmed by observing the firmware's selected drum and bass programs and the corresponding voice starts at velocities 1 and 127. |
-| MIDI sound selection | All 633 playable indices started the intended firmware voice at velocities 1, 80 and 127. 1,899 scheduled attacks were checked. |
+| MIDI sound selection | All 633 playable indices started the intended firmware voice at every velocity from 1 to 127. 80,391 scheduled attacks were checked. |
 | Stereo WAV replay | DarkKit2 (013) and Rock14 (067) produced distinct 44.1 kHz stereo channels with zero clipped samples. |
 | JACK stereo playback | Open. An isolated run at 44.1 kHz and 512 frames received all 62 MIDI events with zero XRuns and zero dropped UART bytes. The renderer missed 905 audio periods. A repeat received all 62 MIDI events with two client XRuns and 902 missing audio periods. |
 
@@ -17786,3 +17786,54 @@ time. Keeping the PC in generated code until runtime callbacks and exits used
 13.13–13.47 s. Each trial reproduced the timestamped SPORT stream and reached
 the reference guest cycle and PC. The branch keeps the existing native code
 generation. The most recent integrated 64-frame result is above.
+
+### Parallel Blackfin MAC lanes
+
+Compare two vector lowerings and a scalar change in the same complete
+two-kit replay with 3,562 warm AOT artifacts. Disassembly confirms packed
+host multiplication in the first vector lowering. The second also packs
+40-bit accumulator updates and saturation when neither lane writes back
+to a data register.
+
+| Lowering | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, four runs | 12.98–13.81 | 117.003 |
+| 32-bit scalar products, two runs | 13.26–13.70 | 115.547 |
+| Packed products, four runs | 13.03–13.22 | 115.755 |
+| Packed products and accumulators, two runs | 12.94–12.99 | 116.365 |
+
+Every run reaches the same guest cycle and PC and reproduces the reference
+timestamped SPORT stream. An additional differential check compares 124,416
+input states for dual MAC operations, including signed, unsigned and mixed
+operands. The scalar and packed product trials match the reference register
+state and retired cycles in every case.
+
+Thread CPU timings overlap. Keep the narrower scalar products and omit the
+40-bit saturation check for an assigned halfword product, whose scaled
+result fits in 33 bits. The change reduces retired host instructions by
+1.24% in the replay. Add and subtract still saturate against the 40-bit
+accumulator limits.
+
+The integrated build reproduces the reference SPORT stream with all 3,562
+artifacts rebuilt and loaded. It uses 13.061 s of thread CPU time and
+115.547 billion host instructions. In one JACK run at 44.1 kHz and 64
+frames, the renderer ran with `SCHED_RR` priority 1 and the callback with
+priority 20. All 61 MIDI events arrived, with zero dropped UART bytes.
+The run recorded 207 client XRuns, 5,288 missing audio periods, and a
+1.950 ms render p99. Live qualification remains open.
+
+### Exhaustive velocity replay for the v0.1 preview
+
+Run the original firmware with the preview ROM and observe its voice start
+routine. First verify every velocity for a five-sound pilot. Then use four
+independent boots to cover all 583 drum and percussion indices and all 50
+bass indices. Write each sound to the selected pad and replay Note On and
+Note Off over the emulated MIDI UART with four milliseconds between
+attacks. Match the firmware's descriptor and velocity to the scheduled
+time window. The four runs verify 20,193, 20,066, 20,066 and 20,066 attacks
+respectively, covering all 80,391 distinct sound and velocity pairs.
+
+The preview package records the firmware and ROM hashes and the checksums
+of the MIDI streams, expected voice windows and observed voice logs. This
+replay qualifies MIDI response across the preview bank. The hardware audio
+comparison and 64-frame JACK playback have their own acceptance results.
