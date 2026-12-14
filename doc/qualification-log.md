@@ -17646,3 +17646,26 @@ seconds for the controls and 15.12–15.22 seconds for the trial. Delaying
 linear transfers behind guarded RAM accesses and copying due bytes in
 contiguous runs preserves the SPORT trace. That trial uses 15.89 seconds
 of CPU time. Keep the existing DMA path.
+
+In a JACK graph control at 44.1 kHz and 64 frames, a silent stereo client
+received all 61 replay messages. It used real-time callback priority 20.
+The source and recorder used priority 15. The client and recorder reported
+zero XRuns, and the recorder captured 485,056 frames with no scheduling
+errors. This establishes the clock and routing control for that session.
+
+An exact-deadline trial called the board from the Blackfin execution loop
+for each scheduled event. It preserved the timestamped SPORT stream and
+used 15.48 seconds of CPU time for the two-kit replay, which was slower
+than the board-driven control.
+
+A separate prototype kept direct native RAM accesses and intercepted
+accesses to RAM ranges with pending DMA. It coalesced linear transfers
+while preserving the same byte-for-byte timestamped SPORT output. With
+warm native caches, the prototype used 13.84 seconds of CPU time compared
+with 14.84–14.96 seconds for the controls.
+
+In one 64-frame JACK run with the prototype, the render p99 was 1.967 ms
+and all 61 MIDI events arrived. The run recorded 78 client XRuns, eight
+frame discontinuities and 7,024 missing audio periods. This measurement
+also used different host CPU affinity from the baseline. The live
+playback and reserve targets remain open.
