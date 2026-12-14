@@ -18088,3 +18088,89 @@ capture clients, and renderer pinned to four separate physical cores.
 All 61 MIDI events arrive with no client input or UART drops. The run
 records 670 client XRuns, 3,841 missing audio periods and 1.817 ms render
 p99. The JACK engine's original affinity is restored after the run.
+
+### Callback windows and block publication
+
+Record callback entry, MIDI publication, render start, PCM completion
+and queue disposition with a monotonic host clock. The playback-device
+tests use 44.1 kHz and 64 frames, with the JACK engine, emulator callback,
+capture clients and renderer on separate physical cores. All three runs
+receive all 61 MIDI events. The engine's original CPU affinity is restored.
+
+| Run | Callback interval p1 / p50 (µs) | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Regular playback, first run | 950 / 1,183 | 1.955 | 668 | 3,906 |
+| One extra output period, diagnostic | 932 / 1,034 | 1.961 | 435 | 374 |
+| Regular playback, second run | 940 / 1,023 | 1.853 | 380 | 4,122 |
+
+In the regular runs, 3,282 and 3,509 blocks took less than the nominal
+1.451 ms to render but exceeded the actual window between MIDI publication
+and the next callback's audio check. The PCM tail after guest execution
+takes a median of 16 µs in both runs. The audio queue never fills.
+
+The delay trial shifts only presentation by 64 frames. It measures the
+effect of an extra output period with the same render schedule and MIDI
+timestamps. Audio gaps and client XRuns still occur. Live qualification
+continues to use the regular playback timing.
+
+A separate trial defers the renderer's short real-time watchdog sleeps
+to idle periods when possible. It moves the count of sleeps before a
+render from 220 to 7 and records 198 sleeps while waiting for a period.
+The two runs measure 2.036 and 2.122 ms render p99, respectively. The
+trial receives 60 of the 61 sent MIDI events and records 1,068 XRuns.
+These results give no basis for changing the watchdog schedule.
+
+Use the two recorded callback traces to estimate the required CPU margin.
+Model a single renderer starting as soon as its input and the previous
+render allow. Scale only the recorded guest execution durations and keep
+the PCM tail and callback timestamps fixed. With the measured durations,
+the model counts 3,894 and 4,111 late blocks. At 1.25 times guest throughput
+it counts 1,357 and 1,486, and at twice guest throughput it counts 79 and 83.
+The estimate isolates render deadlines on those traces. JACK XRuns are
+separate runtime measurements.
+
+### Native mapped-memory branch layout
+
+Favor mapped RAM on a successful page lookup and the direct-access path
+when a load or store falls outside the live observer range. The same
+permission, bounds and observation checks run before a direct access.
+Keep the existing layout for selecting among the linear RAM windows.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, three runs | 11.783–12.128 | 106.665 |
+| Mapped-memory branch layout, two runs | 11.423–11.686 | 106.310 |
+| Additional LLVM global value numbering | 12.412 | 106.868 |
+| Aggressive LLVM machine code generation | 12.251 | 106.665 |
+
+Each trial rebuilds the 256 most sampled native objects. All runs load
+3,562 artifacts and reach the reference guest stop with byte-identical
+timestamped SPORT output. In the final pair the layout trial uses 2.7%
+less thread CPU time.
+
+Rebuild all 3,562 objects and run the complete replay with the release
+binaries. The control uses 11.859 s of thread CPU time and the candidate
+uses 11.342 s, a reduction of 4.4%. Retired host instructions are 106.665
+and 106.377 billion, respectively. Both reproduce the reference SPORT
+stream and reach the same guest cycle and PC.
+
+In the paired playback-device test at 44.1 kHz and 64 frames, both builds
+receive all 61 MIDI events with zero client input or UART drops. The JACK
+engine, emulator callback, recorder and renderer use separate physical
+cores. The renderer uses real-time priority 1 and the emulator callback
+uses priority 20.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 1.846 | 487 | 431 | 4,089 |
+| Mapped-memory branch layout | 1.703 | 292 | 531 | 3,827 |
+
+The candidate misses fewer audio periods and records more XRuns in this
+pair. Live qualification and the approximately 0.73 ms reserve target
+remain open. The JACK engine's original CPU affinity is restored.
+
+An instrumented release replay samples one in 1,024 attempts to enter
+native code. The architectural cycle counter and core timer are both
+enabled in all 143,648 post-boot samples. The interrupt latch intersects
+the interrupt mask in 623 of those samples. The instrumented run also
+reproduces the reference SPORT stream and guest stop.
