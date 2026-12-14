@@ -39,6 +39,7 @@ public:
   std::span<std::byte> loader_memory(std::uint32_t address, std::size_t size);
   // Instruction storage has a fixed address and size for the lifetime of the board.
   [[nodiscard]] std::span<const std::byte> instructions(std::uint32_t address) const noexcept;
+  // Versioned spans are outside every deferred DMA destination.
   [[nodiscard]] const std::uint64_t *instruction_bank_version(std::uint32_t address,
                                                               std::size_t size) const noexcept;
 

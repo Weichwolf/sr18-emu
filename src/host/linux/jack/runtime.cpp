@@ -526,9 +526,6 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   constexpr auto tail_cycles = core_rate / 10;
   auto application = prepare_session(loader, options, rehearsal, tail_cycles);
   if (!application) { return std::unexpected(application.error()); }
-  if (!rehearsal.empty()) {
-    std::cerr << std::format("Prepared {} MIDI bytes before live boot\n", rehearsal.size());
-  }
   const auto boot = application->run_until(boot_cycles);
   if (boot.stop != BootStop::requested_cycle) {
     return std::unexpected(std::format("Live boot stopped at 0x{:08x} ({})", boot.pc, boot.detail));
@@ -539,6 +536,13 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
     const auto loaded = cache->preload(*application);
     std::cerr << std::format("Preloaded {} additional native blocks before JACK activation\n",
                              loaded);
+  }
+  const auto regions = application->prepare_native_regions();
+  if (!rehearsal.empty()) {
+    std::cerr << std::format(
+        "Prepared {} MIDI bytes and {} linked native regions before JACK activation\n",
+        rehearsal.size(),
+        regions);
   }
   application->index_prepared_entries();
   state.collecting = true;

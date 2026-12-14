@@ -159,11 +159,11 @@ from boot. Schedule the first byte after cycle 800,000,000 to exercise
 the same initialized device as live input. Include the setup messages,
 notes and releases you expect to play.
 
-The optional pass runs silently through 100 ms after the last byte.
-It adds startup time. The emulator then reboots with the original flash
-seed, retains the native code and activates JACK. The rehearsal does
-not send MIDI to the hardware or apply its kit edits to the live board.
-Previously unvisited paths may still require preparation.
+The optional pass runs silently through 100 ms after the last byte and
+records frequently used transfers between native blocks. The emulator
+reboots with the original flash seed, links groups of those blocks and
+activates JACK. The AOT cache can reuse the linked regions in later
+sessions. Previously unvisited paths may still require preparation.
 
 After the firmware initializes audio, connect a JACK MIDI source to
 `sr18-emu:midi_in` and route `sr18-emu:left` and `sr18-emu:right` to the

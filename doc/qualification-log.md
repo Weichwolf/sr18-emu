@@ -18687,3 +18687,57 @@ Both candidate runs exceed the 1.451 ms render budget at p99 and fail
 stereo continuity. Their render p99 and missing-period counts fall
 within the control ranges. Keep these variants as private trials. JACK
 returns to its original CPU affinity after the comparison.
+
+### Linked native regions from MIDI preparation
+
+Join the most frequent firmware transfers into disjoint native spans.
+Branches within a region share one native entry and the same guest cycle
+and instruction budgets. Check the firmware bytes against the instruction
+bank versions when entering a region, and request a yield if a write
+invalidates its code.
+
+In the private comparison, the five largest regions cover 50 entries.
+Compiling them once takes 10.44 s. Warm runs load their native objects
+in 4.25–4.33 ms. The prototype control uses the same executable and
+region lookup with an empty plan. The release control uses the original
+single-block path.
+
+| Prepared regions | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Release control | 11.248 | 105.879 |
+| Prototype control | 11.480–11.617 | 108.419 |
+| One region, 3 entries | 11.457 | 108.596 |
+| Three regions, 8 entries | 11.291–11.328 | 107.329 |
+| Five regions, 50 entries | 10.561–10.704 | 101.302 |
+
+The five-region runs use 5.5% less CPU time on average than the release
+control. All runs reach cycle 5,400,000,008 at `0xffa0a184`, reproduce the
+timestamped SPORT stream byte for byte and compile zero firmware blocks
+during warm execution.
+
+The integrated JACK preparation records transfers during the MIDI
+rehearsal and selects groups before activation. It uses the Blackfin
+compile and load interfaces for linked spans. Region artifacts are cached
+separately from the single-block artifacts. The rebuilt core reproduces
+the same complete offline SPORT stream both with individually compiled
+blocks and when loading all five regions. The final single-block replay
+retires 105.170 billion host instructions with all 3,562 blocks loaded
+from the cache.
+
+At 44.1 kHz and 64 frames, compare the regular executable with and
+without MIDI rehearsal. Both rehearsal runs form five regions. The
+second run reuses the same five AOT files without rewriting them. All
+four runs receive the 61 MIDI events with zero input drops, UART drops
+or on-demand preparations. The JACK engine returns to its original CPU
+affinity after the comparison.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 3 | 4,047 | 1.742 | 6,757 / 7,578 | 3 |
+| Rehearsal regions | 18 | 3,465 | 1.613 | 6,753 / 7,574 | 15 |
+| Rehearsal regions, warm cache | 18 | 3,528 | 1.430 | 6,755 / 7,576 | 23 |
+| Control repeat | 11 | 3,962 | 1.756 | 6,754 / 7,574 | 10 |
+
+The linked regions reduce the mean render p99 and missing-period count
+by about 13% in this comparison. Client XRuns increase, and both stereo
+captures with linked regions still fail the live continuity check.
