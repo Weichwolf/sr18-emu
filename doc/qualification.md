@@ -16456,9 +16456,18 @@ the gain agrees with the velocity ratio within 0.005 dB. Its
 stereo side is only 3.9 dB below the mid signal in a block near
 1,900 ms, where repeat correlation is 0.893. Keep both channels.
 This decay extends past the existing longest 1.84 s record.
-The same test separates three waveforms on 392 at velocities 48,
-80 and 112, with the velocity-127 take matching the 112 waveform
-after a start offset.
+
+The short alignment initially separates the 48 and 80 strikes
+of sound 392. With the larger start search, the same decay
+matches at an offset of 2,864 capture frames in two windows,
+with a minimum correlation of 0.99953. Across the separate dense
+sweep, 99 of the first 100 velocities match this lower source
+above 0.988. All 27 strikes from 101 through 127 match a separate
+upper source. Both groups fit a velocity-to-start depth of 20.
+The effective fitted rates are 32,063 and 32,501 Hz, with p95
+residuals of 43.5 and 5.4 capture frames. Velocity 1 remains below
+the match threshold. Record a longer reference at velocity 100
+to include the earliest accessible portion of the lower source.
 
 Trial `77910a1b` shares a single stereo source across the three
 standard velocities of 389. Combine eight held takes at their
