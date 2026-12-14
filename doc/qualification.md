@@ -16590,6 +16590,18 @@ within 0.28 dB in that band at −1 and +2 semitones.
 Fixture `a61c795c` uses the fitted phase and 90,541 stereo
 frames, with seven temporary PCM placeholders. It retains
 the complete 392 records and the calibrated 499 source.
+The same 20-take replay passes 13 takes for the shorter-attack
+control, 14 for the 43,403 Hz fixture and 15 for the 32,004 Hz
+fixture. On program 89 the 32,004 Hz fixture passes the stock,
+dry, EQ-only and compressor-only takes. The stock note,
+dominant-band and tail errors are at most 0.134, 0.281 and
+0.606 dB, rounded up. The reverb-only tail still fails.
+Programs 14 and 50 have low attack correlation on the stock
+and EQ-only takes at the automatically selected offset.
+In a diagnostic alignment with a wider window, the stock
+and EQ-only offsets on each program agree within 0.06 frames.
+The band errors then fall below 0.351 dB. Program 50's stock
+tail error is still 1.746 dB in that diagnostic.
 
 At velocities 48, 80 and 112, dry recordings of sound
 367 match 368 in both comparison windows above 0.9997.
@@ -16612,9 +16624,16 @@ Full-bank trial `0f4ec7a6` recovers 240,336 bytes from
 the two redundant records. The native 389 stereo record
 adds 155,492 bytes and matches the fixture byte for byte.
 The trial has 106,322 bytes free, preserves all 8,100
-factory assignments and contains no placeholder PCM.
+factory assignments and uses reconstructed audio in every
+PCM record.
 All 1,158 PCM planes have zero endpoints and all 79 loop
 planes have phase-matched crossings.
+Record independent stock strikes for the shared sources
+on programs 12, 18, 40, 79 and 91. The initial 3,050 ms
+windows yield ten usable strikes. All five shorter captures
+with unfinished tails are replaced by usable 7,200 ms takes
+with the same velocities and gates and zero dropped MIDI or
+XRuns.
 
 #### A shared mono source for 211 and 213
 
