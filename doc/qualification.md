@@ -15923,6 +15923,13 @@ rates at 127 are 22,990 and 23,039 Hz. The p95 start
 residual is below 24 frames for both fits. The compact
 replay fixture uses one 23,000 Hz record per sound
 with start depth 15 and pitch depth 8.
+Its first firmware replay (`a96695bf`) covers fourteen
+dry strikes from the two sessions. Both aligned windows
+correlate above 0.998 on thirteen strikes. Sound 270
+at velocity 8 gives 0.855 and 0.972. The note gain
+is about 5.2 dB high for both sounds. Use the prior
+mono calibration in the next replay to check the levels
+and tails on the same strikes.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
