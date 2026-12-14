@@ -102,6 +102,41 @@ bool rejects_broken_cadence() {
   return !stream->process() && !stream->finish() && !stream->error().empty() && capture.used == 0;
 }
 
+bool publishes_when_output_is_ready(std::span<const std::int32_t> words) {
+  Capture triggered;
+  Capture manual;
+  auto stream = PcmStream::create(triggered.output(), PcmMode::live);
+  auto reference = PcmStream::create(manual.output(), PcmMode::live);
+  if (!stream || !reference) { return false; }
+  const auto input = stream->input();
+  const auto control = reference->input();
+  constexpr std::array request_sizes{1U, 17U, 64U, 9U};
+  constexpr std::size_t output_phase = 15876;
+  constexpr std::size_t input_step = 15625;
+  std::size_t request_index{};
+  auto requested = request_sizes[0];
+  std::size_t delivered{};
+  stream->process_after_frames(requested);
+  for (std::size_t i = 0; i < words.size(); ++i) {
+    const sr18::SportWord word{.cycle = (i + 1) * cadence,
+                               .primary = std::bit_cast<std::uint32_t>(words[i]),
+                               .secondary = {}};
+    input.emit(input.owner, word);
+    control.emit(control.owner, word);
+    const auto complete_frames = (i + 1) / pcm_channels;
+    const auto ready = ((complete_frames * output_phase) + input_step - 1) / input_step;
+    if (ready >= delivered + requested) {
+      delivered = ready;
+      request_index = (request_index + 1) % request_sizes.size();
+      requested = request_sizes[request_index];
+      stream->process_after_frames(requested);
+    }
+    if (triggered.used != delivered * pcm_channels) { return false; }
+  }
+  return stream->finish() && reference->finish() && triggered.used == manual.used &&
+         std::ranges::equal(std::as_bytes(std::span(triggered.samples).first(triggered.used)),
+                            std::as_bytes(std::span(manual.samples).first(manual.used)));
+}
 }
 
 int main() {
@@ -121,7 +156,8 @@ int main() {
       !matches_reference(words, irregular_cut) || !matches_reference(words, words.size()) ||
       !matches_reference(words, 1, PcmMode::live) ||
       !matches_reference(words, irregular_cut, PcmMode::live) ||
-      !matches_reference(words, words.size(), PcmMode::live) || !rejects_broken_cadence()) {
+      !matches_reference(words, words.size(), PcmMode::live) ||
+      !publishes_when_output_is_ready(words) || !rejects_broken_cadence()) {
     std::cerr << "Streaming SPORT0 PCM differs from the offline reference\n";
     return EXIT_FAILURE;
   }

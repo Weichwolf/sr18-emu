@@ -18794,3 +18794,98 @@ The revised runs miss fewer periods and their render p99 overlaps
 the control range. Client XRuns, missing periods and stereo
 differences leave live qualification open. The JACK engine returns
 to its original CPU affinity after the runs.
+
+### Flush when the next stereo block is ready
+
+Before each render, give the live PCM converter the number of frames still
+needed by the next JACK block. The converter uses its rational phase to
+flush on the first complete SPORT frame that can fill that block. Remaining
+samples are converted at the end of the render. The PCM test checks that
+the callback fires at the predicted input frame and that the streamed float
+samples match the ordinary conversion byte for byte.
+
+Compare the normal output timing at 44.1 kHz and 64 frames on the same
+Blackfin build. Both runs receive all 61 two-kit MIDI messages with zero
+input drops, UART drops or on-demand preparations.
+
+| PCM publication | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: |
+| At the end of the firmware render | 17 | 3,183 | 1.649 |
+| As soon as the block is ready | 8 | 2,680 | 1.678 |
+
+### Callback timing trials with 20 extra output frames
+
+Repeat the two-kit DIN replay with a diagnostic 20-frame prebuffer and
+early PCM publication. The two wake methods preserve the same guest MIDI
+schedule. All four runs receive 61 MIDI messages with zero input drops,
+UART drops or preparation periods.
+
+| Renderer wake | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Short sleep | 12 | 420 | 1.782 |
+| After JACK graph signal | 17 | 514 | 1.723 |
+| After JACK graph signal repeat | 8 | 328 | 1.547 |
+| Short sleep repeat | 8 | 487 | 1.698 |
+
+Run the dry-pad fixture with packet timing and waking after the graph
+signal. The emulator receives all 132 events without MIDI drops.
+The independent capture contains 22,997 periods, three clock
+discontinuities and 63 measurable onsets between 201 and 209 frames.
+The uninterrupted reference yields 4.739 ms at p99 across all 64 offsets.
+The emulator records six XRuns and 91 missing periods. The live p99
+and stereo continuity gates remain open.
+
+Separately, let the audio callback check the queue for up to 96 µs when
+the requested block is late. Keep the same 20-frame diagnostic prebuffer
+and use the regular short-sleep renderer in all four runs.
+
+| Callback queue check | Recovered late blocks | Client XRuns | Missing periods | Render p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Immediate | 0 | 3 | 187 | 1.476 |
+| Up to 96 µs | 104 | 8 | 217 | 1.630 |
+| Up to 96 µs repeat | 106 | 19 | 200 | 1.623 |
+| Immediate repeat | 0 | 9 | 249 | 1.606 |
+
+The extra polling recovers some blocks. Its higher XRun counts keep the
+repeated check in the diagnostic build.
+
+### Sustained DarkKit2 and Rock14 load
+
+Generate the dense replay with `tools/live_replay.py --dense`. Each kit
+alternates four-note groups at 24 ms intervals and holds notes for 45 ms.
+The schedule includes 1,200 note pairs, eight overlapping MIDI notes
+and setup messages. The UART rehearsal serializes every byte at the
+DIN rate. The original 61-event replay is also available.
+
+Rehearse all 7,244 UART bytes and repeat at 44.1 kHz and 64 frames.
+Both builds use phase-based early PCM publication and an immediate
+audio queue check. Both receive all 2,413 JACK MIDI events with zero
+input drops, dropped UART bytes or live preparations.
+
+| PCM prefill | Client XRuns | Missing periods | Render p99 (ms) |
+| ---: | ---: | ---: | ---: |
+| 0 frames | 22 | 4,391 | 1.997 |
+| 20 frames | 10 | 1,588 | 1.862 |
+
+Use the 20-frame prefill for the 64-frame playback profile and its
+offline reference. It reduces deadline misses in both replay workloads.
+JACK continuity and the render reserve still require qualification.
+
+### Verification of the 64-frame output profile
+
+Run the regular Release executable with the early PCM flush and 20-frame
+prefill. The renderer reports `SCHED_RR` priority 1 and the JACK callback
+reports priority 20. Each cell in the MIDI column gives received and
+scheduled events. The client reports zero input drops, UART drops and
+live preparations in all three runs.
+
+| Workload | MIDI | Client XRuns | Missing periods | Render p99 (ms) | Differing stereo periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DarkKit2 and Rock14 | 61 / 61 | 17 | 232 | 1.573 | 205 / 7,575 | 204 | 22 |
+| Dense DarkKit2 and Rock14 | 2,413 / 2,413 | 16 | 1,086 | 1.819 | 1,055 / 7,574 | 1,054 | 15 |
+| Dry pad at every frame offset | 132 / 132 | 7 | 83 | 1.261 | 3,290 / 22,995 | 72 | 5 |
+
+The 63 measurable dry-pad attacks take 201 to 209 frames from MIDI to
+PCM. A missing or discontinuous observation window prevents the all-offset
+live p99 calculation. The independent uninterrupted reference measures
+4.739 ms at p99. The live acceptance gate remains open.

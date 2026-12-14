@@ -132,8 +132,10 @@ original slot order and polarity. The two output options can be used independent
 ## JACK live input and output
 
 Run JACK at 44.1 kHz. Live mode uses the server's current period, up to
-512 frames. Use 64 frames for live qualification. Pass the sound ROM
-alongside the original application loader.
+512 frames. Use 64 frames for live qualification. At this period size a
+20-frame PCM prefill lets the renderer hand off a complete JACK block before
+the end of the guest render. The stereo reference includes the same prefill.
+Pass the sound ROM alongside the original application loader.
 Reuse the same `--aot-cache` directory for
 offline renders and live sessions. Before activation, the client loads
 matching blocks from previous runs and reports the additional block count.
@@ -187,6 +189,14 @@ The UART timeline can also be passed to `--jack-prepare`. Compare the
 timestamped SPORT output before using a performance result from a changed
 renderer.
 
+For sustained live load, run
+`python3 tools/live_replay.py --dense build/local/live-replay-dense`.
+Use that directory in the same rehearsal, capture and reference commands.
+The dense replay schedules 2,413 events, including 1,200 note pairs. Its four
+simultaneous strikes alternate between drum and bass groups and reach
+eight overlapping MIDI notes. The UART rehearsal serializes simultaneous
+messages at the DIN byte rate.
+
 To compare the two-kit replay at the JACK ports, start the emulator at
 44.1 kHz and 64 frames with `--jack-prepare` and the generated UART
 timeline. Build `sr18-jack-probe` and `sr18-jack-reference`, then capture
@@ -213,9 +223,32 @@ build/release/sr18-jack-reference "$FIRMWARE" "$ROM" "$CACHE" "$FIRST_FRAME" \
 
 The verifier compares stereo float samples bit for bit at the recorded
 JACK frame numbers and checks that the capture clock is continuous. Check
-that the probe sent 61 messages and that the emulator received all 61
-with zero XRuns, missing audio periods, lost MIDI events and dropped UART
-bytes.
+that the emulator received the full stimulus, 61 or 2,413 messages, with
+zero XRuns, missing audio periods, lost MIDI events and dropped UART bytes.
+
+For the 64-offset latency test, generate the built-in probe rehearsal.
+Start a fresh emulator session with `--jack-packets` and
+`--jack-prepare "$RUN/rehearsal.txt"`, writing its output to
+`"$RUN/emulator.log"`.
+
+```sh
+RUN=build/local/jack-offsets
+mkdir -p "$RUN"
+build/release/sr18-jack-probe --rehearsal > "$RUN/rehearsal.txt"
+```
+
+Once JACK playback is ready, run the probe with its built-in stimulus.
+Stop the emulator after capture and read the first JACK frame from its log.
+The verifier uses NumPy to measure onsets and compare the stereo blocks.
+
+```sh
+build/release/sr18-jack-probe "$RUN/capture.bin" > "$RUN/events.tsv"
+# Stop the emulator before reading its final counters.
+FIRST_FRAME=$(awk '/^JACK first frame:/ { sub(/;$/, "", $4); print $4; exit }' "$RUN/emulator.log")
+build/release/sr18-jack-reference "$FIRMWARE" "$ROM" "$CACHE" "$FIRST_FRAME" \
+  "$RUN/events.tsv" "$RUN/capture.bin" --jack-packets --profile "$RUN/reference"
+python3 tools/jack_offsets.py "$RUN" --reference "$RUN/reference/reference.f32"
+```
 
 On Linux the rendering thread requests `SCHED_RR` priority 1. Building with
 the libsystemd development package enables a RealtimeKit fallback for the

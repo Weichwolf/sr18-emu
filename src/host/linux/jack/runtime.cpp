@@ -5,6 +5,7 @@
 #include "host/audio/pcm.hpp"
 #include "host/linux/jack/midi_clock.hpp"
 #include "host/linux/jack/period_clock.hpp"
+#include "host/linux/jack/playback_timing.hpp"
 #include "host/linux/jack/preparation.hpp"
 #include "host/linux/jack/render_timing.hpp"
 #include "vi/boot.hpp"
@@ -367,8 +368,10 @@ bool Runtime::receive_audio(std::span<const float> pcm) noexcept {
   pcm_ready = true;
   if (!collecting) {
     // Carry one frame through activation to cover the fractional SPORT/PCM boundary.
-    std::ranges::copy(pcm.last(audio::pcm_channels), block.pcm.begin());
-    block_used = audio::pcm_channels;
+    const auto offset = playback_prefill_frames(period_frames) * audio::pcm_channels;
+    std::ranges::copy(pcm.last(audio::pcm_channels),
+                      block.pcm.begin() + static_cast<std::ptrdiff_t>(offset));
+    block_used = offset + audio::pcm_channels;
     return true;
   }
   auto output = std::span(block.pcm).first(period_frames * audio::pcm_channels);
@@ -407,6 +410,7 @@ std::expected<void, std::string> Runtime::render(Application &application,
   if (!application.queue_midi(pending)) {
     return std::unexpected("Live MIDI arrived after its guest cycle");
   }
+  pcm.process_after_frames(period_frames - (block_used / audio::pcm_channels));
   auto stop = application.run_until(deadline, CodePreparation::prepared_only);
   if (stop.stop == BootStop::preparation_required) {
     ++stats.preparation_periods;

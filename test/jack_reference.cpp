@@ -2,6 +2,7 @@
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
 #include "host/linux/jack/midi_clock.hpp"
+#include "host/linux/jack/playback_timing.hpp"
 #include "jack_stimulus.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
@@ -167,11 +168,12 @@ std::vector<float> render(std::span<const std::byte> firmware,
     }
   };
   advance(0);
-  // Match the one-period JACK pipeline and carry the last boot frame.
+  // Match the JACK pipeline and carry the last boot frame.
   auto &samples = out.samples;
   if (samples.size() < 2) { throw std::runtime_error("No boot PCM"); }
   const Frame last{samples[samples.size() - 2], samples.back()};
-  samples.assign(period * host::audio::pcm_channels, 0.F);
+  const auto first = period + host::jack::playback_prefill_frames(period);
+  samples.assign(first * host::audio::pcm_channels, 0.F);
   samples.insert(samples.end(), last.begin(), last.end());
   if (profile != nullptr) {
     profile->reserve((end / period) + 1);
