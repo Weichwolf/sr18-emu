@@ -16436,7 +16436,8 @@ takes on programs 63 and 70 now pass, and the ten on
 program 48 retain their passes. Across 63 and 70 the
 largest note, dominant-band and tail errors are 0.032,
 0.1421 and 0.536 dB, rounded up. The independent
-32-strike replay passes 29 takes with the level trial.
+32-strike replay passes 29 takes with the level trial and
+two with the unadjusted bank on the same MIDI schedule.
 Two program-11 stock tails still fail. That kit uses the
 separate source for sound 209. The third miss is the
 velocity-80 dry strike on program 45.
@@ -16520,6 +16521,8 @@ seven of eight bypassed takes under firmware 1.02. The
 remaining bypassed failure is the short velocity-80 strike.
 It differs in the same first window as the hardware gate
 comparison. The stock tail error is at most 0.717 dB.
+With that Decay byte at 0, the same two-source fixture
+passes none of the 16 takes on the same MIDI schedule.
 
 Trial `77910a1b` shares a single stereo source across the three
 standard velocities of 389. Combine eight held takes at their
@@ -16553,7 +16556,14 @@ have roughly 10 dB of attack-band error across velocities.
 Record dry, stock and isolated master effects on programs
 14, 50, 66 and 89. All 20 takes are usable with zero XRuns
 and dropped MIDI. The original PCM control also uses the
-same recorded stock MIDI schedule for comparison.
+same recorded stock MIDI schedule and passes none of the
+30 takes. In program 50 at velocity 80, the stereo tail trial
+has 10.12 dB less power above 11.2 kHz during the first
+60 ms. The hardware power in that range is about 70% of
+its attack power. A separate diagnostic fixture `952d0531`
+keeps 122,570 stereo frames at 43,403 Hz, the firmware player
+reference rate. It uses 16 temporary PCM placeholders for
+instruments outside the factory grid.
 
 #### A shared mono source for 211 and 213
 
@@ -16582,7 +16592,46 @@ one and recovers 185,230 PCM bytes. It leaves 187,998 bytes
 free and preserves all standard instrument assignments.
 This reduces the space still needed for both 392 sources to
 about 75 kB. The new 211/213 source has its own independent
-factory-pad comparisons.
+18-strike factory-pad comparison. Both banks pass all six
+strikes on program 46 and miss the limits on programs 35 and
+37. The shared source resolves all 18 attacks. The earlier bank
+resolves 12, reflecting its limited velocity selections.
+
+#### Sound 499 and full-bank placement of sound 392
+
+The dry velocity sweep yields 123 usable strikes in 127
+attempts. Long-window matches against separate held
+references at 48, 80, 96, 112 and 127 identify a common
+waveform. The measured shifts for 48, 80 and 96 agree
+with depth 15, which advances the source by 1,736, 520
+and 173 frames respectively. The inverse playback fit has
+its narrow minimum at 22,052 Hz. At matched velocities,
+the gain difference between OCTA-CAPTURE preamp indices
+28 and 80 is 25.067 dB from three earlier dry strikes.
+
+Six held strikes at sensitivity 80 agree above 0.99999
+over the early body after fractional alignment. At 50 ms
+the stereo side is 59 dB below the mid signal. The
+mean has measurable decay in the 1,700–1,750 ms block
+and reaches the input noise floor in the following block.
+Bank `83e3d310` uses one mono record of 38,812 frames
+with zero endpoints for velocities 1–127. It recovers
+96,822 PCM bytes. The dry playback model passes all
+13 independent usable held strikes. The largest note,
+dominant-band and tail errors are 0.097, 0.041 and
+0.463 dB, rounded up.
+
+Bank `c9a29100` incorporates both complete 392 source
+records byte for byte and the program-34 Decay setting
+of 99. The 32 MiB image retains all 8,100 standard
+instrument assignments, the original PCM bytes for
+every unaffected record, and 21,464 bytes of free space.
+All 1,161 PCM planes in its 964 records start and end
+at zero. The 79 loop planes have phase-matched crossings.
+No placeholder PCM is needed in this bank. A fresh
+independent comparison for 499 records 14 usable stock
+strikes across its two factory assignments in programs
+07 and 93, with zero XRuns and dropped MIDI.
 
 #### Simultaneous head and tail playback
 
