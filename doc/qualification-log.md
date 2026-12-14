@@ -18592,3 +18592,44 @@ missing-period counts and render p99 overlap the controls. All four runs
 have capture clock discontinuities and fail the strict stereo comparison.
 These results give no basis for adopting the additional lookup cache. The
 JACK engine's original CPU affinity was restored.
+
+### Blackfin hardware loop grants
+
+Blackfin can execute several complete turns of a straight-line hardware
+loop with one deadline and instruction-budget check. Direct RAM accesses
+still check their addresses. An observed or unmapped access retires the
+completed turns and the preceding instructions, then resumes at the exact
+guest PC. The emulator uses the public Core and Memory interfaces.
+
+Rebuild all 3,562 AOT artifacts for firmware 1.02 and replay DarkKit2 and
+Rock14 in two alternating pairs. All runs load the 3,562 artifacts with
+zero on-demand compilation, reproduce the timestamped SPORT stream byte
+for byte and reach cycle 5,400,000,008 at `0xffa0a184`.
+
+| Build | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.326 | 106.377 |
+| Hardware loop grants | 11.346 | 105.882 |
+| Hardware loop grants repeat | 11.430 | 105.882 |
+| Control repeat | 11.288 | 106.377 |
+
+The full firmware replay retires 0.47% fewer host instructions. Mean
+thread CPU time rises 0.71% in these pairs. On the standalone core, FIR,
+FFT, checked copy and FIR with interrupts take 21–30% less time.
+
+Repeat the two-kit replay over JACK at 44.1 kHz and 64 frames with
+`SCHED_RR` renderer priority 1 and callback priority 20. Every run receives
+all 61 messages with zero MIDI input drops, UART drops or on-demand
+preparations. Compare the captured stereo periods against the offline
+reference using the recorded MIDI timestamps.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 26 | 3,971 | 1.832 | 6,750 / 7,570 | 3,690 | 22 |
+| Hardware loop grants | 21 | 3,901 | 1.794 | 6,753 / 7,573 | 3,643 | 24 |
+| Hardware loop grants repeat | 27 | 3,790 | 1.565 | 6,750 / 7,571 | 3,523 | 25 |
+| Control repeat | 20 | 3,868 | 1.778 | 6,755 / 7,575 | 3,616 | 22 |
+
+Both candidate runs exceed the 1.451 ms render budget at p99. The stereo
+comparison fails in all four runs. The live gate remains open. JACK
+returns to its original CPU affinity at the end of the comparison.
