@@ -16359,6 +16359,11 @@ with the original firmware. The largest note error is
 and the largest tail error is 0.570 dB, rounded up.
 This covers stock and both dry Decay settings, each
 with the 150 and 1,800 ms gates.
+The control with the previous lower-layer PCM misses
+the tail limit on all 18 takes, reaching 40.453 dB.
+The higher-rate fixture also passes all 18, with a
+maximum tail error of 0.528 dB. It retains slightly
+closer note levels in this comparison.
 
 #### Stereo source for indices 203 and 204
 
@@ -16407,6 +16412,20 @@ with the preceding 32,750 Hz record, the worst tail error
 drops from 1.46 to 0.114 dB, rounded up. The two new lengths are still
 under input and effect replay with the original firmware.
 
+In the recorded effect-pair replay on programs 63 and 70,
+the compact and long PCM fits give the same band and tail
+errors. With the stock controls, the compact fit reduces
+the dominant-band errors from about 1.8 dB to 0.67 dB.
+Both programs retain about 0.63 dB of note error and
+1.12–1.13 dB of tail error. The two modes with EQ off
+also have lower playback levels than hardware. Make a
+linked +0.6 dB level trial in `271bdcff` using program 63
+as calibration. This changes only the two PCM planes of
+`S203V080`. A separate 32-strike session covers its seven
+factory assignments and the related sound on program 11
+at multiple velocities and with effects bypassed. All
+32 captures are usable with zero XRuns and dropped MIDI.
+
 Full ROM `ca78cef0` combines the compact `S203V080`
 and `JF` trials. Both records match their separate
 trial byte for byte. Every other PCM record matches
@@ -16414,6 +16433,36 @@ trial byte for byte. Every other PCM record matches
 record. It retains all 8,100 standard selections and
 passes the zero and phase checks on all 1,169 PCM
 planes and 79 loop crossings.
+
+#### Testing shared tails before merging source records
+
+Screen long one-shots in the packed bank for related waveforms.
+Compare the proposed pairs with newly recorded held dry strikes
+at velocities 48, 80, 112 and 127. The two sessions have 56
+usable strikes at 44,100 Hz and 512 frames with zero XRuns or
+dropped MIDI. The 203 and 209 pair shares the late decay, but
+differs in the first 30 ms. The 333 and 334 pair likewise has
+distinct first 30 ms waveforms. Keep the source attacks separate.
+
+Sound 389 matches the velocity-127 reference at all four measured
+velocities. The 55–230 ms correlations are at least 0.99925 and
+the gain agrees with the velocity ratio within 0.005 dB. Its
+stereo side is only 3.9 dB below the mid signal in a block near
+1,900 ms, where repeat correlation is 0.893. Keep both channels.
+This decay extends past the existing longest 1.84 s record.
+The same test separates three waveforms on 392 at velocities 48,
+80 and 112, with the velocity-127 take matching the 112 waveform
+after a start offset.
+
+Trial `77910a1b` shares a single stereo source across the three
+standard velocities of 389. Combine eight held takes at their
+measured relative gains. Keep the previous attack with a linked
+gain increase for PCM precision and compensate with layer level
+60 using the firmware's level table. Blend to the new stereo
+decay between 950 and 1,180 ms. The fit retains 51,668 frames at
+18,400 Hz, about 2.81 s, and both endpoints are zero. The full
+bank has 2,720 bytes free. Only `Lz` and `M0` change and all
+8,100 standard instrument assignments are retained.
 
 ### Programs 62 and 66 with recorded effect initialization
 

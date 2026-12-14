@@ -270,6 +270,38 @@ class BuildSoundRomTest(unittest.TestCase):
                     _, used = build(dict(plan, overlap_empty_slots=True), root)
                     self.assertEqual(end - used, saved)
 
+    def test_sparse_multisamples_preserve_live_slots_and_trailers(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = plan_fixture(root)
+            plan["samples"][0]["name"] = "L1"
+            layer = dict(plan["multisamples"][1]["layers"][0], sample="L1", tuning_cents=-25)
+            voices = [dict(name=f"M{i}", kind="drum",
+                           layers=[dict(layer, level=i + j) for j in range(1 if i < 24 else 4)])
+                      for i in range(60)]
+            voices.extend((dict(voices[0], name="COPY"),
+                           dict(voices[0], name="START", velocity_to_start=9),
+                           dict(voices[1], name="BASS", kind="bass")))
+            plan.update(compact=True, overlap_empty_slots=True, programs={}, multisamples=voices)
+            plain, before = build(plan, root)
+            packed, after = build(dict(plan, pack_sparse_multisamples=True), root)
+            for invalid in (dict(plan, pack_sparse_multisamples=1),
+                            dict(plan, overlap_empty_slots=False, pack_sparse_multisamples=True)):
+                with self.assertRaisesRegex(ValueError, "pack_sparse_multisamples"):
+                    build(invalid, root)
+        self.assertLess(after, before)
+        decoded = inspect(packed)["multisamples"]
+        self.assertEqual(decoded[0]["offset"], decoded[60]["offset"])
+        self.assertTrue(all(voice["offset"] % 2 == 0 for voice in decoded))
+        for original, candidate in zip(inspect(plain)["multisamples"], decoded, strict=True):
+            for voice in (original, candidate):
+                del voice["offset"]
+                for slot in voice["layers"]:
+                    if slot["sample_index"] is None:
+                        self.assertEqual(slot["name"], "")
+                voice["layers"] = [slot for slot in voice["layers"] if slot["sample_index"] is not None]
+            self.assertEqual(original, candidate)
+
     def test_sample_count_at_firmware_playback_limit(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

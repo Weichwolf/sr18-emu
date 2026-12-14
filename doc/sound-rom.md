@@ -579,6 +579,9 @@ when the bank would otherwise overflow. Omit it to reproduce older images.
 See [compact packing](#compact-packing) for the firmware replay checks.
 For more space, compact plans can also set `"overlap_empty_slots": true`
 to [share unused slots](#overlapping-unused-slots) between drum records.
+Add `"pack_sparse_multisamples": true` to try a denser placement of
+the live layers and retain the smaller of the two layouts. It requires
+unused-slot overlap.
 
 Use `--zero-crossings` when finishing reconstructed sample cuts. The option
 requires NumPy and applies to the packed PCM16, including any resampling or
@@ -5108,6 +5111,24 @@ The packing-only SHA-256 is
 `4682d46b7ba3a618ed7ecf129b981a05f48c883fbdf3d946271c008dc40a1199`.
 All 997 packed sample headers and PCM payloads match by sorted index.
 All 635 voices retain their active slots, controls and sample indices.
+
+### Packing around live slots and trailers
+
+The sparse layout treats each live 18-byte layer and all four
+trailer bytes as fixed. Each inactive name keeps its zero first
+byte. The other inactive bytes can hold part of a neighboring
+record. For each successive halfword offset, test the fixed zero
+and nonzero bytes of every candidate against the previous placements.
+The directory keeps its original order and shares identical bodies.
+
+Compare the same complete sound plan with and without this option.
+`31c523e5` leaves 2,544 bytes free, up from 122 in `7ba656f7`.
+All PCM records, resolved layers, voice trailers and active
+program pads compare exactly. Replay eight drum, percussion and
+bass strikes across five factory programs with unmodified firmware
+1.02. Both banks produce the same 792,805 stereo frames at 44,100 Hz
+with WAV SHA-256
+`d3bb0af4b3f07303a6d86cda4cc64637a478e7c3547d57fe5d9d2f516b0ee39f`.
 
 ### Joining two held takes of drum 353
 
