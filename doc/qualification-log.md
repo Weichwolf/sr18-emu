@@ -17695,3 +17695,34 @@ the trial reported 65 client XRuns and 6,946 missing audio periods. The
 sender transmitted all 61 MIDI events in each run. The control received
 61 and the trial received 60. Both live qualification and the 0.73 ms
 reserve target remain open.
+
+### Native transfer profile
+
+Count resolved block transitions after the two-second firmware boot in the
+same two-kit replay. The 64 most frequent ordered pairs account for 116.37
+million of 139.38 million transitions. Several of the hottest pairs cross
+between SDRAM and L1 instruction RAM. The most frequent pair returns from
+an integer shift routine and accounts for 6.43 million transitions.
+
+A private native compiler trial joins five groups of discontiguous spans
+in separate generated host functions. Its output and guest stop match the
+reference. The trial uses 24.97 s of thread CPU time, including compilation
+of the joined functions, and retires 170.53 billion host instructions. A
+single three-span group still uses 15.46 s, including 0.46 s to compile that
+group. Its instrumented control without a joined group uses 15.26 s.
+
+A separate trial allows forward conditionals inside guarded instruction
+runs and retires the prefix when a branch transfers control. Recompiling
+96 frequently executed blocks keeps the SPORT stream byte-identical. In
+warm A/B/B/A runs, the trial uses 14.11–14.23 s of thread CPU time compared
+with 13.93–14.16 s for the controls. Host instructions rise from 117.87 to
+118.39 billion. An instruction-watch shortcut reduces host instructions to
+116.45 billion, with overlapping CPU timings of 13.72–14.28 s for the trial
+and 14.06–14.20 s for its controls. The render branch retains the current
+compiler and block lookup.
+
+A follow-up 64-frame JACK run pinned the server processing thread and
+the renderer to separate physical cores. All 61 MIDI messages reached
+the emulator. It still recorded 96 client XRuns and 6,727 missing audio
+periods, with a 2.211 ms render p99. The server affinity was restored after
+the run. This placement does not qualify live playback.
