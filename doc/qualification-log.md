@@ -18633,3 +18633,57 @@ reference using the recorded MIDI timestamps.
 Both candidate runs exceed the 1.451 ms render budget at p99. The stereo
 comparison fails in all four runs. The live gate remains open. JACK
 returns to its original CPU affinity at the end of the comparison.
+
+### Direct RAM views across hardware loop turns
+
+The private Blackfin trial binds a host RAM view for the complete address
+range of a hardware-loop grant. The compiler derives the range from
+linear pointer updates. For a DAG index with a circular buffer, the
+grant requires that the admitted turns stay before the wrap. Unmapped,
+unaligned or observed accesses take the existing precise path.
+
+The second variant keeps the ordinary mapped loop as a fallback for
+short grants or when a direct view cannot be used. After proving both
+accesses direct, it can also execute a parallel packet with a store
+followed by a load. The third variant recognizes runs of zero word
+stores and clears the proven RAM views in four-word chunks. This uses
+the same guest loop count, instruction count and cycle progress.
+
+Rebuild the 384 most frequently sampled AOT artifacts for each variant.
+In each alternating pair, pin the replay to logical CPU 3. Every run
+loads 3,562 artifacts with zero on-demand compilation, reproduces the
+timestamped SPORT stream byte for byte and stops at guest cycle
+5,400,000,008 at `0xffa0a184`.
+
+| Variant | Control CPU time (s) | Trial CPU time (s) | Control host instructions (billions) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: | ---: |
+| One RAM view per access range | 11.215–11.414 | 11.438–11.565 | 105.879 | 106.613 |
+| Views with a fallback to checked loops | 11.112–11.252 | 11.148–11.161 | 105.879 | 105.743 |
+| Four-word clear added to the second variant | 11.099–11.617 | 11.308–11.354 | 105.743 | 105.705 |
+
+The first variant lowers the standalone checked copy from 14.52 to
+10.04 ms and FIR from 63.88 to 60.41 ms. Its firmware replay uses more
+CPU time. The second variant lowers the standalone FIR from 64.55 to
+59.10 ms. The narrower firmware trials retire fewer host instructions,
+with CPU times inside their paired control ranges. The full kernel
+checks reproduce output and progress for all three variants, including
+13,209 interrupts in K6.
+
+Run the four-word clear variant and the release control over JACK at
+44.1 kHz and 64 frames with the same MIDI schedule and CPU affinity.
+The renderer uses `SCHED_RR` priority 1 and the callback priority 20.
+Each run receives all 61 MIDI events with zero input drops, UART drops
+or on-demand preparations. The stereo comparator uses the recorded
+MIDI timestamps and the release build as the reference.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release control | 7 | 4,037 | 1.783 | 6,754 / 7,575 | 3,740 | 8 |
+| Four-word clear | 4 | 3,989 | 1.745 | 6,757 / 7,578 | 3,768 | 5 |
+| Four-word clear repeat | 25 | 3,833 | 1.762 | 6,753 / 7,570 | 3,640 | 21 |
+| Release control repeat | 20 | 3,803 | 1.490 | 6,754 / 7,575 | 3,552 | 24 |
+
+Both candidate runs exceed the 1.451 ms render budget at p99 and fail
+stereo continuity. Their render p99 and missing-period counts fall
+within the control ranges. Keep these variants as private trials. JACK
+returns to its original CPU affinity after the comparison.
