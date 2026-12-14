@@ -17586,3 +17586,21 @@ replays suspended. Host instructions fall from 104.134 to
 2.817–2.947 ms to 3.083–3.212 ms, with more than 5,290 periods
 above the 1.451 ms deadline in each replay. Keep the current
 Blackfin span lengths for live playback.
+
+## v0.1 preview bank and playback
+
+The preview uses the original v1.02 application loader. The loader SHA-256
+is `52488e8dd5e2cf06f917bc309edf5eea95fe93270535f7bd6382dfa02f706805`.
+The reconstructed 32 MiB sound ROM SHA-256 is
+`3f64087c7886660fa80a61b913c9fff4fe2b7803816f024be421f75638a77ffb`.
+The bank builder verifies byte equality for all 958 sample records,
+including the frame offsets and PCM of 71 looped records. It also verifies
+the original program settings and all 8,100 existing selection rows.
+
+| Check | Result |
+| --- | --- |
+| Drum and percussion selection | 583 playable indices. 74,041 nonempty index and velocity combinations checked in the ROM. |
+| Bass selection | 50 playable indices over MIDI notes 36–71. 228,600 nonempty index, note and velocity combinations checked in the ROM. |
+| MIDI factory program selection | 100 of 100 confirmed by observing the firmware's selected drum and bass programs and the corresponding voice starts at velocities 1 and 127. |
+| Stereo WAV replay | DarkKit2 (013) and Rock14 (067) produced distinct 44.1 kHz stereo channels with zero clipped samples. |
+| JACK stereo playback | Open. An isolated run at 44.1 kHz and 512 frames received all 62 MIDI events with zero XRuns and zero dropped UART bytes. The renderer missed 905 audio periods. A repeat received all 62 MIDI events with two client XRuns and 902 missing audio periods. |

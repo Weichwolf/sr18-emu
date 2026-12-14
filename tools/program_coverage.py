@@ -238,8 +238,21 @@ def sample_changes(before, after):
             "mono_reductions": mono_reductions(old_image, old_inventory, image, inventory)}
 
 
-def build_coverage(plan, directory, programs, velocities, align_pcm):
-    image, _ = build(plan, directory, align_pcm=align_pcm)
+def write_bank(plan, baseline, output, image, rebuilt):
+    effects = plan.get("effect_presets", {})
+    for table in (plan["samples"], *plan["programs"].values(), *effects.values()):
+        for item in table:
+            for key in ("record", "wav"):
+                if key in item:
+                    item[key] = str((baseline / item[key]).resolve())
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "pads.rom").write_bytes(image)
+    (output / "rom-plan.json").write_text(json.dumps(plan, indent=2))
+    (output / "coverage.json").write_text(json.dumps(rebuilt, indent=2))
+
+
+def build_coverage(plan, directory, programs, velocities, align_pcm, *, packed_samples=None):
+    image, _ = build(plan, directory, align_pcm=align_pcm, packed_samples=packed_samples)
     inventory = inspect(image)
     assignments = {}
     for group, table in inventory["program_tables"].items():

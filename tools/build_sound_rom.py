@@ -494,7 +494,7 @@ def multisample_layout(entries, *, overlap, dense, interleave=False):
     return {name: offsets[data] for name, data in entries}, bodies
 
 
-def build(plan, directory, *, align_pcm=False):
+def build(plan, directory, *, align_pcm=False, packed_samples=None):
     compact = plan.get("compact", False)
     if not isinstance(compact, bool):
         raise ValueError("compact must be a boolean")
@@ -531,8 +531,13 @@ def build(plan, directory, *, align_pcm=False):
         for field, limit in limits.items():
             if field in header and type(header[field]) is int and header[field] > limit:
                 raise ValueError(f"program {program['name']} uses missing {field} {header[field]}")
+    def encode_sample(spec):
+        if packed_samples is not None:
+            return bytes(packed_samples[spec["name"]])
+        return wave_record(spec, directory, align_pcm=align_pcm)
+
     tables = [
-        (SAMPLE_SECTION, samples, lambda spec: wave_record(spec, directory, align_pcm=align_pcm), 0),
+        (SAMPLE_SECTION, samples, encode_sample, 0),
         (MULTISAMPLE_SECTION, multisamples, lambda spec: multisample_record(spec, sample_names), 0),
     ]
     for group, section in PROGRAM_SECTIONS.items():

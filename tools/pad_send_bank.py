@@ -9,7 +9,7 @@ from pathlib import Path
 from capture_audio import file_hash
 from pad_send import curve, identify
 from preset_coverage import VELOCITIES
-from program_coverage import build_coverage
+from program_coverage import build_coverage, write_bank
 from sound_rom import PROGRAM_HEADER_BYTES, PROGRAM_PAD_BYTES, inspect
 
 
@@ -87,18 +87,6 @@ def build(baseline, measurements, output):
     verify_sends(inventory["program_tables"][table]["programs"], report)
     write_bank(plan, baseline, output, image, rebuilt)
     return dict(sha256=file_hash(output / "pads.rom"), changed_bytes=changed, measured=len(values))
-
-
-def write_bank(plan, baseline, output, image, rebuilt):
-    for table in (plan["samples"], *plan["programs"].values(), *plan["effect_presets"].values()):
-        for item in table:
-            for key in ("record", "wav"):
-                if key in item:
-                    item[key] = str((baseline / item[key]).resolve())
-    output.mkdir(parents=True, exist_ok=False)
-    (output / "pads.rom").write_bytes(image)
-    (output / "rom-plan.json").write_text(json.dumps(plan, indent=2))
-    (output / "coverage.json").write_text(json.dumps(rebuilt, indent=2))
 
 
 if __name__ == "__main__":

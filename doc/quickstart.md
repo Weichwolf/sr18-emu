@@ -56,6 +56,21 @@ python3 tools/firmware.py --extract
 The LDR file is written to `build/local/firmware/`. See [firmware.md](firmware.md)
 for the update's address range, entry point and hardware evidence.
 
+## Preview sound ROM
+
+Place a reconstructed bank with its `pads.rom`, `rom-plan.json`,
+`coverage.json` and referenced program and effect records under
+`build/local/baseline/`. Use that bank to generate the v0.1 preview ROM.
+
+```sh
+python3 tools/preview_bank.py build/local/baseline build/local/preview
+```
+
+The tool fills open velocity ranges from the nearest recorded layer and
+extends the bass key ranges across MIDI notes 36–71. It checks the existing
+layer selections, factory program settings and all packed PCM records,
+including loop points.
+
 ## Application startup
 
 ```sh
@@ -116,15 +131,16 @@ original slot order and polarity. The two output options can be used independent
 
 ## JACK live input and output
 
-Run JACK at 44.1 kHz with a 64-frame period. Pass the sound ROM alongside the
-original application loader. Reuse the same `--aot-cache` directory for
+Run JACK at 44.1 kHz. Live mode uses the server's current period, up to
+512 frames. Pass the sound ROM alongside the original application loader.
+Reuse the same `--aot-cache` directory for
 offline renders and live sessions. Before activation, the client loads
 matching blocks from previous runs and reports the additional block count.
 A new input sequence can still require native compilation during playback.
 
 ```sh
 build/release/sr18-emu --firmware build/local/firmware/sr18-v1.02.ldr \
-  --sound-rom build/local/sr18-sound.rom --aot-cache build/local/sr18-aot --jack
+  --sound-rom build/local/preview/pads.rom --aot-cache build/local/sr18-aot --jack
 ```
 
 For a faster response to a JACK controller, append `--jack-packets`.
@@ -152,7 +168,15 @@ After the firmware initializes audio, connect a JACK MIDI source to
 `sr18-emu:midi_in` and route `sr18-emu:left` and `sr18-emu:right` to the
 desired audio inputs or playback ports. The program prints the actual port
 names after activation. The sound ROM determines the factory assignments
-available to the firmware. Use `Ctrl+C` to close the client and view counts
+available to the firmware.
+
+For MIDI kit selection, enable `PRG CHNG` in the firmware. You can enable
+it by sending the SysEx message `F0 00 00 0E 2D 07 02 3C 01 00 00 F7` to
+the MIDI input. Send Bank Select MSB 0 and LSB 0, then Program Change 0–99.
+The factory MIDI routes use channel 10 for drums and percussion and channel
+1 for bass.
+
+Use `Ctrl+C` to close the client and view counts
 for XRuns, unavailable audio periods, lost MIDI events, and over-budget
 renders. The preparation period count reports how many renders needed
 additional native blocks after activation. The summary also gives the first

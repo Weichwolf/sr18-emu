@@ -1,9 +1,8 @@
 # sr18-emu
 
-Emulator for the Alesis SR-18 drum machine in development. The executable
-loads the original v1.02 application, runs its early initialization on the
-native Blackfin core, and traces the board accesses. The panel, sequencer,
-MIDI and audio remain under development.
+Emulator for the Alesis SR-18 drum machine in development. It runs the original
+v1.02 application on the standalone Blackfin core and uses a reconstructed
+sound ROM for MIDI replay, stereo WAV export and experimental JACK playback.
 
 [Quickstart](doc/quickstart.md) · [Architecture](doc/architecture.md) ·
 [Objective](OBJECTIVE.md) · [Qualification tables](doc/qualification.md) ·
