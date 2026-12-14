@@ -18540,3 +18540,55 @@ all 61 events with zero input drops, dropped UART bytes and preparations.
 The additional PCM delay reduces deadline misses. Four-frame batching
 misses more periods at the same delay. The live acceptance gate remains
 open. The JACK engine's CPU affinity is restored after the trials.
+
+### Shared RAM checks and cached L1 transfers
+
+Use one mapped RAM check for nearby loads from the same unchanged base
+register in a guarded run. The check covers alignment, the full address
+span, and any DMA observer. When it fails, execution resumes with scalar
+loads at the first instruction of the span after retiring the preceding
+instructions. In the full two-kit replay, the trial rebuilds 256 artifacts.
+It changes 45 artifacts and shrinks them by 19,896 bytes in total. The
+original artifact inventory is held fixed across the comparisons.
+
+Also cache resolved Blackfin entries in the L1 instruction banks. A hit
+requires the same memory revision and a clean board deadline and code
+state. Writing L1 instructions or replacing a prepared image invalidates
+the cache. The core still checks interrupt eligibility at transfers, and
+the board still resolves targets outside L1. A second variant rejects
+addresses outside L1 before the cache check and derives the primary span
+from the cached variant.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Shared RAM check | 11.374–11.408 | 11.438–11.520 | 106.185 |
+| Cached L1 transfers | 11.640–11.706 | 11.501–11.523 | 108.913 |
+| Cached L1 transfers with address filter | 11.498–11.513 | 11.343–11.597 | 107.134 |
+
+All runs load the same 3,562-entry working set with zero compilation,
+produce the byte-for-byte SPORT stream and end at guest cycle
+5,400,000,008 at `0xffa0a184`. The controls retire 106.378 billion host
+instructions. The shared RAM check reduces code size without improving
+CPU time in this comparison. The first L1 variant saves about 1.4% of
+thread CPU time in its paired runs. The address-filter variant overlaps
+its controls.
+
+The first L1 variant passes all 26 loader and board tests, including the
+test that writes already executed code via DMA in both L1 and SDRAM.
+Compare that variant with the control at 44.1 kHz and 64 frames. All four
+runs receive 61 MIDI messages with zero input drops, dropped UART bytes,
+or on-demand preparations. The renderer runs at priority 1 and the JACK
+callback at priority 20.
+
+| Run | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 33 | 3,824 | 1.808 | 6,296 / 7,572 | 3,579 | 45 |
+| Cached L1 transfers | 20 | 3,897 | 1.838 | 3,627 / 7,576 | 3,627 | 21 |
+| Cached L1 transfers repeat | 21 | 3,981 | 1.779 | 4,347 / 7,575 | 3,707 | 24 |
+| Control repeat | 24 | 4,031 | 1.878 | 5,147 / 7,569 | 3,783 | 22 |
+
+The cache variant reduces the client XRun count in this sequence. The
+missing-period counts and render p99 overlap the controls. All four runs
+have capture clock discontinuities and fail the strict stereo comparison.
+These results give no basis for adopting the additional lookup cache. The
+JACK engine's original CPU affinity was restored.
