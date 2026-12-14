@@ -16304,7 +16304,9 @@ note RMS, 0.002 dB in the dominant band and 0.152 dB
 in the tail. Their stored Decay is zero. Trial
 `7955ba2f` sets these six pads to 99. Binary comparison
 isolates the change to the six Decay bytes. The gate
-and stock firmware comparisons use separate receipts.
+replay of `7955ba2f` passes all twelve takes, with at
+most 0.016 dB note, 0.015 dB dominant-band and 0.259 dB
+tail error. The stock comparison uses separate receipts.
 The stock session records 36 usable takes from all
 nine pads using these sounds, at velocities 40, 79, 80
 and 112, with three note lengths. It has zero XRuns
@@ -16317,7 +16319,8 @@ record both indices dry at velocities 80 and 112 with
 3,500 ms holds. The four pilot takes at sensitivity 28
 and sixteen held takes at sensitivity 59 all pass the
 capture checks at 44,100 Hz and 512 frames. The high-gain
-recordings peak at −5.17 dBFS across both channels.
+recordings peak at −5.17 dBFS across both channels. The
+measured gain relative to sensitivity 28 is 15.048 dB.
 Left and right have correlation near −0.065 in the first
 200 ms. Across 203 and 204, the attack correlations are
 above 0.9994 after alignment, with gain differences below
