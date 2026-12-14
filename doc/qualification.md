@@ -15874,6 +15874,17 @@ startup effect state. On program 55, the longer retake
 at velocity 50 of sound 277 passes with a 0.182 dB
 tail error.
 
+A second hardware session selects program 10 before
+program 00. With the same transitions in the firmware
+replay, all three stock note errors stay below 0.176 dB.
+At velocity 112 the stock tail remains at 1.267 dB and
+the dry tail is 0.211 dB. Program 59's stock retake
+passes at 0.952 dB in the tail. Program 67 reaches
+1.437 dB with stock effects and stays below 0.612 dB
+with dry, EQ-only or reverb-only settings. The two
+stock velocity-127 retakes of sound 277 on program
+55 pass at 0.343 and 0.327 dB in the tail.
+
 ### Drum and percussion velocity coverage beyond the three anchors
 
 Run `tools/program_coverage.py PLAN --zero-crossings --all-velocities`
@@ -15977,7 +15988,16 @@ boundaries. The held velocity-127 reference confirms
 the depth-25 model in both windows at 122 of 127
 velocities. The effective rate at velocity 127 is
 45,423 Hz, with a p95 start residual of 31 frames.
-The tails still need to pass on the firmware.
+Build one 45,420 Hz stereo record for sound 291 with
+start depth 25 and pitch depth 5, using three held
+velocity-127 repeats. In fixture `12778a43`, six of
+seven dry strikes meet all limits. Both comparison
+windows correlate above 0.996 on every strike. The
+remaining 1.222 dB tail error on velocity 17 begins
+after the 200 ms Note Off. The fixture uses temporary
+placeholders for `Le` and `M2`, which this schedule
+does not select. A complete bank still needs those
+records and room for the native-rate source.
 
 In `fe6a09dc`, retain `J7` byte for byte, select it
 at all velocities for sound 290 and compensate for
@@ -16007,6 +16027,46 @@ controls. Nineteen paired comparisons across sounds
 the first 60 ms. Use 12.625 dB in `c4a22d02`
 for the two new PCM records. The other changes
 and the ROM space match `fe6a09dc`.
+
+On the same 14 dry strikes of sounds 270 and 277,
+`c4a22d02` passes eleven. All note and band errors
+meet their limits. The two tail failures at velocity
+17 of 270 and velocity 68 of 277 start in the first
+block after the 200 ms gate. On sound 290 the five
+held dry strikes at velocities 8, 48, 80, 112 and 127
+pass, with a largest tail error of 0.368 dB. The two
+200 ms strikes of 290 meet the note and band limits.
+Their tail errors are 4.352 and 13.789 dB in the first
+block after Note Off. The waveform remains correlated
+above 0.998 in the interval from 10 to 5 ms before
+Note Off. The firmware begins to attenuate earlier
+on these two strikes. Short and
+sustained paired takes can isolate the release timing.
+
+At velocity 127, slow the dry waveform of sound 290
+by 50 cents and align it to the dry waveform of 291.
+Both windows correlate above 0.997 and 291 is about
+5.2 dB louder. The firmware level-89 value is
+5.196 dB below level 99. A shared-source fixture
+uses the native `JA` record for both sounds, preserves
+their separate pitch and start controls, and stores
+the level difference in the layer for sound 290.
+On `ee79b061`, all seven tested dry strikes of sound
+290 pass. The largest note, tail and dominant-band
+errors are 0.017, 0.593 and 0.013 dB. This includes
+the two short-gate velocities that missed the tail
+limit with `J7`.
+
+The complete `c4a22d02` image with `J7` fails the tail
+limit on all 18 independent stock strikes of sound
+290 across programs 14, 19 and 50. Note errors reach
+1.567 dB. On program 14 at velocity 17, the hardware
+right channel still reaches −66.4 dBFS at 2.0 s,
+while the firmware output is below −190 dBFS. All
+three program records currently have pad 9 decay set
+to 0. The shared native source still needs the same
+stock check, and a separate dry gate probe tests the
+factory decay behavior.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
