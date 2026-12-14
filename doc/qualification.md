@@ -16655,6 +16655,58 @@ reaches the capture noise floor by the 3,300 ms block.
 The current records in the trial run for 2.435 s
 and 2.9 s respectively.
 
+#### Packing the measured 368 and 403 decays
+
+Three additional strikes at OCTA-CAPTURE sensitivity 28
+measure the gain to the held references. The channel mean
+is 14.568 dB for 403 at sensitivity 58 and 19.679 dB for
+368 at sensitivity 69. The calibrated 403 inverse fit has
+its local minimum at 22,050–22,051 Hz, which share a
+playback step. Replace `S404V080` with 71,323 mono frames
+at 22,050 Hz and keep all three voice assignments and
+levels. The 3.235 s record reaches the measured end and
+saves 66,154 bytes. Bank `0b5122f8` passes all ten
+independent program-12 bypass takes at velocities 32–127.
+The maximum note, dominant-band and tail errors are 0.090,
+0.176 and 0.199 dB, rounded up.
+
+Separate dry tuning sessions for 368 at −1, +1 and +2
+semitones give nine usable strikes. The joint rate survey
+has a local minimum near 32,100 Hz. The refined root window
+selects the playback step shared by 32,098 and 32,099 Hz.
+Fit the held stereo mean with its measured phase. The 123,589
+frames at 32,098 Hz retain about 3.85 s and add 336,568
+bytes to `LT`. Repeated captures show a stereo side signal
+close in level to the mid signal through the decay.
+
+At velocity 112 the high source of 349 also matches 351
+and 352. At 48, 80 and 112, 352 matches the 112 strike of
+351 with a minimum two-window correlation of 0.99972,
+after accounting for velocity. Independent velocity-127
+holds again match 352 above 0.99996 in the early body on
+both 349 and 351. Applying the measured preamp offsets
+gives level differences of about 14.01 and 5.20 dB. Use
+levels 65, 89 and 99 for the three assignments, retaining
+each voice's existing velocity boundaries. The 101,976-frame
+mono source fits at 32,004 Hz and saves 152,554 bytes across
+the three records.
+
+The 357 sweep selects start depth 25. In the dry interpolation
+model, the 32,006 Hz mono source passes six independent held
+takes at 48 and 80. Their largest note, dominant-band and
+tail errors are 0.035, 0.077 and 0.153 dB, rounded up. The
+2.284 s record replaces three shorter records and saves 34,292
+bytes. At sensitivity 95, the follow-up records 40 of 54
+usable strikes at velocities 1–18. The missing attacks were
+in the 1–5 range.
+
+Bank `41d0c4b3` fits the full reconstructed 367/368 stereo
+decay, the longer 403/404/406 mono record, the shared 349/351/352
+source and the 357 source in 32 MiB. It retains the tested 389,
+392 and 499 records, leaves 22,818 bytes free and preserves all
+8,100 standard assignments. All 1,154 PCM planes have zero
+endpoints. All 79 loop planes have phase-matched crossings.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.
