@@ -17762,3 +17762,27 @@ audio queue never filled. Median publication slack was −310 µs. The nominal
 period is 1,451 µs, while the measured callback intervals had a median of
 1,040 µs and a first percentile of 953 µs. All 61 MIDI events arrived. The
 run had 432 client XRuns and the live qualification remains open.
+
+### DMA comparison and native compiler trials
+
+The Blofeld board batches DSP DMA requests and decodes channel layouts and
+request routes when programmed. Its DSP56300 core tests the visibility of
+externally initialized memory, and its CPU12 core tests repeated device reads
+within a bounded execution grant. The SR-18 board likewise owns DMA scheduling
+and batches eligible RAM transfers. Its mapped memory callbacks synchronize
+intermediate reads and writes, and reaching executable DMA destinations
+restores per-beat service. The SR-18 MDMA deadline follows its system clock.
+
+A trial reused the cached MDMA deadline after register writes that did not
+change the DMA schedule. It used 13.72–13.85 s of thread CPU time compared
+with 13.16–13.22 s for its paired controls. The board keeps the existing
+deadline calculation.
+
+Direct native block chaining increased thread CPU time. Guarded arithmetic
+regions and regions with direct RAM access improved CPU time by about 1–2%
+when applied to 96 hot entries. Deferring cycle-counter writes regressed CPU
+time. Keeping the PC in generated code until runtime callbacks and exits used
+13.23–13.25 s with all 3,562 artifacts rebuilt. Its warm A/B/B/A controls used
+13.13–13.47 s. Each trial reproduced the timestamped SPORT stream and reached
+the reference guest cycle and PC. The branch keeps the existing native code
+generation. The most recent integrated 64-frame result is above.
