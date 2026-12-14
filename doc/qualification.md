@@ -16897,6 +16897,17 @@ tom pitch error is 0.019 cent. The 32 MiB image retains the
 planes have zero endpoints and all 72 loop planes have
 matching phase at entry and wrap.
 
+For program 33 note 43, the current loop is close to the
+early measured pitch and about 0.65 cent sharp in the
+later held window. Set the stored playback rate from
+43,413 to 43,405 Hz in `228a4207`. The PCM and phase
+seam stay byte-identical. On three new hardware strikes at
+velocities 56, 91 and 117, the worst held error falls from
+0.674 to 0.357 cent, rounded up. The tail error stays below
+0.555 dB on all three. Eight fresh control strikes on
+program 47 note 43 pass the tail limit with both ROMs.
+The two earlier tail misses remain open.
+
 #### A shared mono source for 211 and 213
 
 Capture ten held dry strikes per index at sensitivity 58.
