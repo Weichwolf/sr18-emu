@@ -18307,3 +18307,54 @@ receives all 61 MIDI events with zero client input or UART drops.
 Both trials increase render p99 and client XRuns in this sequence. Keep
 the existing renderer and Blackfin compiler for the preview. The live
 acceptance gate remains open.
+
+### JACK callback wake-up and audio deadlines
+
+Time the JACK callback through its final clock publication, including any
+notification of the renderer. Replay both kits at 44.1 kHz and 64 frames
+without routing the test playback to the monitor
+outputs. All runs below receive all 61 MIDI events with zero input and
+UART drops.
+
+| Handoff | Callback p99 (µs) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: |
+| Wake inside the callback, first control | 1,316 | 529 | 3,757 |
+| Wake inside the callback, engine on the USB interrupt core | 1,330 | 624 | 3,824 |
+| Renderer polls with short sleeps | 7 | 6 | 3,893 |
+| Renderer polls continuously | 4 | 8 | 4,061 |
+| Wake inside the callback, last control | 1,384 | 898 | 4,628 |
+| Wake after signaling the JACK graph | 8 | 19 | 2,874 |
+
+With the engine on the USB interrupt core, frame publication and wake-up
+take more than 500 µs in 830 periods. Both polling runs keep callback
+times below 500 µs. The JACK server log attributes the errors to unfinished
+graph clients. The trial that moves the wake out of the graph uses JACK's
+process thread API and calls `jack_cycle_signal` before waking the renderer.
+[JACK process thread API](https://jackaudio.org/api/group__NonCallbackAPI.html)
+
+Use the short sleep in the renderer and publish with one atomic store
+from the callback. Two release runs at `SCHED_RR` priorities 1 and 20
+record 17 and 43 client XRuns and 4,035 and 3,429 missing audio periods,
+respectively. All 13 release tests pass. The complete offline replay
+loads 3,562 native objects, reaches the reference guest stop and
+reproduces the timestamped SPORT stream byte for byte. The live
+benchmark uses one output period.
+
+Additional output periods reduce the number of blocks that miss their
+presentation time. Polling with two output periods records two XRuns
+and 21 missing periods. Polling with three records 67 XRuns and zero
+missing periods. Waking after the graph signal with two output periods
+records zero XRuns and 156 missing periods. The two-period experiments
+also put several isolated kit attacks beyond 5 ms at the JACK output,
+at a −80 dBFS detection threshold. These trials leave the one-period
+output timing in the release build.
+
+The synchronous JACK trial at the original 64-frame rate and depth
+records two XRuns and 3,285 missing periods. The measured p99 render
+time is 2.292 ms. Restore the original engine mode after the run.
+
+A deadline model reuses the callback timestamps and PCM processing times
+from the short-sleep trial and scales only guest execution durations.
+It predicts 20 late blocks at 1.5 times guest throughput and three at
+twice throughput. The model estimates audio deadlines on that recorded
+timeline. The live test still requires a fresh stereo replay.

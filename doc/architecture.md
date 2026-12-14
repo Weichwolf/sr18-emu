@@ -142,12 +142,10 @@ session count. A nonzero count fails the live run and the offline
 reference. Host queue losses are reported separately.
 
 After handling MIDI and stereo output, the JACK callback publishes the
-completed frame count. On Linux it wakes an idle renderer through a private
-futex, following the playback design in blofeld-emu. The renderer arms the
-wait and rechecks the count before sleeping. The callback clears the wait
-word before waking the renderer. A timeout of one period lets the renderer
-check for shutdown even if callbacks stop. Other platforms poll at 50 µs.
-Only the published count advances the render schedule.
+completed frame count with a lock-free atomic store. The renderer checks
+this count and, while idle, requests sleeps of up to 12 µs. This keeps
+renderer wake-ups out of the JACK graph callback. Only the published
+count advances the render schedule.
 
 The host audio stream pairs consecutive SPORT0 primary words into stereo frames
 and checks their cadence. It retains partial frames and resampler state across
