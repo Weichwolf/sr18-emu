@@ -125,12 +125,13 @@ std::expected<blackfin::NativeImage, blackfin::PreparationError> Cache::resolve(
     const blackfin::CodeImage &image, blackfin::CompileOptions options, bool compile_missing) {
   const auto span = image.variants.front().spans.front();
   const auto stop = options.stop_before ? std::format("{:08x}", *options.stop_before) : "none";
-  const auto path = directory_ / std::format("{:08x}-{:016x}-{:x}-{:x}-{}.bfa",
+  const auto path = directory_ / std::format("{:08x}-{:016x}-{:x}-{:x}-{}{}.bfa",
                                              span.address,
                                              locator(span.bytes),
                                              static_cast<unsigned>(options.selection),
                                              options.block_instruction_limit,
-                                             stop);
+                                             stop,
+                                             options.use_ram_page_table ? "-pages" : "");
   // The filename locates a candidate. Blackfin validates its full identity and contents.
   if (const auto artifact = read_artifact(path); !artifact.empty()) {
     if (auto loaded = blackfin::Core::load(image, options, artifact)) {

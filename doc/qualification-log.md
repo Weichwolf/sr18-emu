@@ -17726,3 +17726,39 @@ the renderer to separate physical cores. All 61 MIDI messages reached
 the emulator. It still recorded 96 client XRuns and 6,727 missing audio
 periods, with a 2.211 ms render p99. The server affinity was restored after
 the run. This placement does not qualify live playback.
+
+### Native RAM page lookup
+
+The SR-18 build selects an eligible Blackfin RAM window with a lookup
+indexed by the high 16 bits of the guest address. The native path still
+checks permissions, alignment, the access width and pending DMA ranges.
+The scalar bus handles ambiguous pages. Blackfin's default compilation
+mode keeps the linear lookup.
+
+The complete two-kit replay loads 3,562 native artifacts and produces the
+reference timestamped SPORT stream. With the page lookup enabled for
+96 hot blocks, two runs used 13.25–13.46 s of thread CPU time, compared with
+14.01–14.44 s for the DMA-optimized controls. Enabling it for all blocks
+used 13.10–13.17 s in two prototype runs and 13.12 s in the integrated
+build. The integrated build retired 20.67 billion host branches against
+21.99 billion in the controls and stopped at the same guest cycle and PC.
+
+The integrated build was exercised again with all 100 factory Program
+Changes and 1,899 voice starts across all 633 instruments at velocities
+1, 80 and 127. The same ROM rebuild verified 74,041 drum and percussion
+selections, 228,600 bass selections and all 71 authored loops. The preview
+uses the verified firmware and ROM hashes above.
+
+At 44.1 kHz and 64 frames, the integrated build received all 61 MIDI events.
+It reported 265 client XRuns, 5,094 missing audio periods, and a 2.070 ms
+render p99. The backlog peaked at 19 periods. The offline SPORT cadence
+and boot resampler phase predict at least one surplus frame per 64-frame
+deadline throughout the 11-second replay, including the activation carry.
+
+An instrumented repeat timestamps each completed stereo block and the JACK
+callback where it is due. Of 4,962 missing audio periods, 4,960 finished after
+their callback had started and two did not finish during the recording. The
+audio queue never filled. Median publication slack was −310 µs. The nominal
+period is 1,451 µs, while the measured callback intervals had a median of
+1,040 µs and a first percentile of 953 µs. All 61 MIDI events arrived. The
+run had 432 client XRuns and the live qualification remains open.

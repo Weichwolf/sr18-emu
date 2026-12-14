@@ -71,7 +71,8 @@ struct CachedBlock {
     const blackfin::CodeImage program{.identity = "sr18-application", .variants = variants};
     const blackfin::CompileOptions options{.selection = blackfin::CodeSelection::extended_blocks,
                                            .block_instruction_limit = block_instruction_limit,
-                                           .stop_before = stop_before};
+                                           .stop_before = stop_before,
+                                           .use_ram_page_table = true};
     auto prepared = native_preparation.prepare == nullptr
                         ? blackfin::Core::compile(program, options)
                         : native_preparation.prepare(native_preparation.owner, program, options);
