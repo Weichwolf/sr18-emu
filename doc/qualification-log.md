@@ -18741,3 +18741,9 @@ affinity after the comparison.
 The linked regions reduce the mean render p99 and missing-period count
 by about 13% in this comparison. Client XRuns increase, and both stereo
 captures with linked regions still fail the live continuity check.
+
+A final run of the committed build prepares the same five regions and
+receives all 61 MIDI events with zero drops or preparation periods. It
+records five client XRuns, 3,481 missing periods and a 1.666 ms render
+p99. The comparator reports 6,755 differences in 7,576 stereo periods
+and three capture clock discontinuities. The live gate remains open.
