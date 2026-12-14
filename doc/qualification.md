@@ -16876,8 +16876,26 @@ planes at the existing rates and keeps their loop indices,
 periods and phase-matched zero crossings. The largest
 per-loop PCM change is 1.768 LSB RMS, rounded up. All
 8,100 factory assignments are identical. The affected
-factory bass strikes still need replay before reallocating
-that space.
+factory replay covers 46 strikes with 1,300 ms holds. Both
+banks pass the note, band and tail limits on the same 44
+strikes. The program 47 note-43 tails at velocities 48
+and 80 fail in both banks. Program 33 note 43 still
+exceeds 0.5 cent in the second held window at all three
+velocities. The stereo-to-mono change in measured pitch
+is at most 0.011 cent. The aligned held residual is below
+−86.8 dBFS and the largest onset displacement is 0.185 ms,
+rounded up.
+
+Use the recovered space in trial `ee8fac52`. Store the
+kick layers at 20 and 22.05 kHz, the lower stereo snare
+and lower tom at 32 kHz, and the two upper stereo snare
+layers and upper tom at 44.1 kHz. All 54 Rock strikes
+still pass, with maximum note, band and tail errors of
+0.236, 0.183 and 0.464 dB, rounded up. The largest sustained
+tom pitch error is 0.019 cent. The 32 MiB image retains the
+8,100 assignments and has 1,722 bytes free. All 1,149 PCM
+planes have zero endpoints and all 72 loop planes have
+matching phase at entry and wrap.
 
 #### A shared mono source for 211 and 213
 
