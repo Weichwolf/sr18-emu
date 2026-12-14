@@ -16213,9 +16213,26 @@ The trimmed ROM passes 13 of those 15 takes. Both
 misses are the stock settings of program 48, with
 tail errors of 14.232 and 12.757 dB. The single-effect
 and dry tail errors on those pads are at most 0.191 dB.
-All 15 pass note and dominant-band limits. The next
-comparison exercises each pair of effects and uses
-separate stock controls to check the interaction.
+All 15 pass note and dominant-band limits.
+
+Trial `8398b5db` retains the first 360 ms of both PCM
+records byte for byte. It then fades in suppression
+of the late component below 55 Hz by 540 ms, with a
+cosine transition from 55 to 105 Hz. The record lengths
+and factory controls stay identical. The same 15 takes
+all pass with this change. Program 48's stock tail
+errors fall to 0.160 and 0.114 dB. The same edit fits
+with the 295–296 source and Decay trial in `f73a5af7`.
+On the full 27-strike holdout, 15 additional takes pass,
+for 26 total. All nine program-60 takes still pass and
+17 of 18 program-48 takes now pass. The remaining miss
+is drum pad 7 at velocity 127, with 1.522 dB tail error
+at 700–750 ms. That block also contains a residual in
+the 1–5 kHz range.
+The effect-pair session records 20 usable takes with
+zero XRuns and dropped MIDI. It covers each pair of
+effects and two stock controls on program 48 pads 7
+and 8 and drum pad 6 in programs 63 and 70.
 
 Record ten additional held strikes of sound 291
 at OCTA-CAPTURE sensitivity 62 to improve late-tail
@@ -16246,7 +16263,12 @@ fitted rate is 22,162 Hz. The 48 matching strikes
 of 295 span velocities 80–127, with no start step
 and about 1.808 dB more gain. The lower waveform
 of 295 matches its own reference in both comparison
-windows through velocity 79.
+windows through velocity 79. Six new held velocity-79
+recordings at sensitivity 62 peak near −10.9 dBFS.
+The 25 ms block at 1,600 ms is still coherent at
+0.996. By 1,775 ms the median repeat correlation is
+near zero. The current lower record stays in the ROM
+while the longer capture is evaluated for a new fit.
 
 Six additional dry strikes of 296 at velocity 127
 use sensitivity 62. Both input peaks remain near
@@ -16288,6 +16310,22 @@ nine pads using these sounds, at velocities 40, 79, 80
 and 112, with three note lengths. It has zero XRuns
 and zero dropped MIDI at 44,100 Hz and 512 frames.
 
+#### Stereo source for indices 203 and 204
+
+After the factory rate comparison flags `S203V080`,
+record both indices dry at velocities 80 and 112 with
+3,500 ms holds. The four pilot takes at sensitivity 28
+and sixteen held takes at sensitivity 59 all pass the
+capture checks at 44,100 Hz and 512 frames. The high-gain
+recordings peak at −5.17 dBFS across both channels.
+Left and right have correlation near −0.065 in the first
+200 ms. Across 203 and 204, the attack correlations are
+above 0.9994 after alignment, with gain differences below
+0.001 dB at both velocities. Both channels of the 203
+velocity-112 take remain coherent through the 2,400–2,450
+ms block across four repeats. Keep the stereo decay in
+the source fit.
+
 ### Programs 62 and 66 with recorded effect initialization
 
 Record `10 → 00` before selecting the measured kit
@@ -16302,6 +16340,11 @@ the note, dominant-band and tail limits. Percussion
 pad 1 in both kits and percussion pad 11 in 66 miss
 only the tail limit. Keep the new MIDI lead-in with
 each receipt for the complete firmware comparison.
+On the `8792e3ae` firmware replay, program 62 passes
+24 of 27 takes and program 66 passes 16 of 27. Across
+both kits four miss the note limit, one misses the
+dominant-band limit and thirteen miss the tail limit.
+These counts include takes that miss multiple limits.
 
 #### Indices 349 and 359 across MIDI velocities 1–127
 
