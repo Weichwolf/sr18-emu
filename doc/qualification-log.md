@@ -17958,3 +17958,74 @@ all 61 MIDI events with zero client input or UART drops. The renderer uses
 The candidate misses fewer audio periods and has more client XRuns in this
 pair. Both runs exceed the approximately 0.73 ms render p99 reserve target.
 Live qualification remains open.
+
+### Stack register transfers and cycle guards
+
+Compile the 256 most sampled native blocks with scoped alias metadata for
+guest RAM and CPU state. The compiler emits identical objects. Combining
+the core and timer deadlines into a single bound changes the native code
+but uses the same CPU time in the complete replay.
+
+Another trial groups stack pushes and pops with neighboring instructions.
+It admits ordinary register transfers and checks the full mapped range for
+a register-list transfer. Observed accesses and faults use the scalar path
+after the completed prefix retires. A single pop may use a stable register
+view only while its deadline covers the cycle of the pop. A regression test
+places the expiry exactly after the first instruction of the group. A
+second case checks that a register-list push retains its first word and
+faults at the correct PC and cycle when the second word is unmapped.
+
+| Trial | Thread CPU time (s) | Retired host instructions (billions) |
+| --- | ---: | ---: |
+| Control, two runs | 12.113–12.301 | 110.748 |
+| Combined cycle bounds, 256 hot artifacts rebuilt | 12.206–12.309 | 111.581 |
+| Grouped stack register transfers, 256 hot artifacts rebuilt | 11.883–11.888 | 108.627 |
+
+All six runs load 3,562 artifacts and reproduce the timestamped SPORT
+stream, guest stop cycle and PC. The paired trial with stack register
+transfers uses about 2.6% less CPU time on average.
+
+With both release binaries linked from source and all 3,562 candidate
+artifacts rebuilt, the control uses 12.057 s of thread CPU time and
+110.748 billion host instructions. The candidate uses 11.738 s and
+108.617 billion. Thread CPU time falls by 2.6% and retired instructions by
+1.9%. The complete timestamped SPORT output and guest stop match.
+After sharing stack lowering between the scalar and guarded paths, rebuild
+all 3,562 artifacts again. Every ELF payload matches the measured build,
+and the replay reproduces the reference SPORT output and guest stop.
+A second paired run uses 12.729 s of thread CPU time for the control and
+12.413 s for the final build, a reduction of 2.5%.
+
+At 44.1 kHz and 64 frames, both JACK runs receive all 61 MIDI events with
+zero client input or UART drops. Both use renderer priority 1 and JACK
+callback priority 20 under `SCHED_RR`.
+
+| Build | Render p99 (ms) | Renders over 1.451 ms | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 2.033 | 574 | 316 | 4,333 |
+| Grouped stack register transfers | 1.847 | 239 | 335 | 3,994 |
+
+The candidate reduces the count of renders above the period budget and
+the count of missing audio periods. This run has more client XRuns. The
+render p99 exceeds the 1.451 ms period and the approximately 0.73 ms reserve
+target. Live qualification remains open.
+
+A repeat with the final build receives all 61 MIDI events and records zero
+client input or UART drops. It measures 2.031 ms render p99, 1,071 client
+XRuns and 3,986 missing audio periods. The variation in p99 and XRuns
+persists across runs with identical generated code. A subsequent control
+with a silent stereo JACK client receives the same 61 MIDI events, with
+zero XRuns in the client and recorder and zero recorder errors.
+
+A separate warm run with no MIDI input reaches the same requested cycle
+limit in 8.860 s of thread CPU time and retires 89.907 billion host
+instructions. Its 998,264 post-boot SPORT records contain zero sample
+words with nonzero values. The two-kit replay adds about 2.88 s of CPU
+time. Starting from the two-kit AOT cache, the first silent run compiles
+30 additional native blocks.
+
+Sample user-mode cycles after the first two host seconds in each workload.
+Generated code accounts for 55.7% of samples in the silent run and 62.2%
+in the two-kit replay. The two most sampled native entries in the silent
+run account for 15.6% of its samples and 8.3% in the two-kit replay.
+Both hot entries execute during silence and playback.
