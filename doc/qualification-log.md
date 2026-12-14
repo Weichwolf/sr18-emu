@@ -17766,20 +17766,30 @@ run had 432 client XRuns and the live qualification remains open.
 ### DMA comparison and native compiler trials
 
 The Blofeld board owns the DSP DMA channels, uses tables for address layouts,
-and updates request routes when programmed. DSP56300 tests the visibility of
-externally initialized memory. CPU12 tests repeated device reads and exact
-execution boundaries under bounded grants. The SR-18 board owns its DMA
-scheduling and batches eligible RAM transfers. Its mapped memory callbacks
-synchronize intermediate reads and writes. Reaching executable DMA
-destinations restores per-beat service. The SR-18 MDMA deadline follows its
-system clock. A regression test checks that a batched prefix stays within its
-deadline, the final beat sees an intervening CPU write to the source, and the
-completion interrupt arrives with that final beat.
+and updates request routes when programmed. It services requests with direct
+RAM access and advances the channel only after both operands succeed. The
+DSP56300 core tests the visibility of externally initialized memory. CPU12
+checks the time budget once per native block or group of loop turns, then
+uses an exact tail at the deadline. The SR-18 board owns its DMA scheduling
+and batches eligible RAM transfers up to the next observable deadline. Its
+mapped memory callbacks synchronize intermediate reads and writes. Reaching
+executable DMA destinations restores per-beat service. The SR-18 MDMA deadline
+follows its system clock. A regression test checks that a batched prefix stays
+within its deadline, the final beat sees an intervening CPU write to the
+source, and the completion interrupt arrives with that final beat.
 
 A trial reused the cached MDMA deadline after register writes that did not
 change the DMA schedule. It used 13.72–13.85 s of thread CPU time compared
 with 13.16–13.22 s for its paired controls. The board keeps the existing
 deadline calculation.
+
+Two user-space cycle profiles of the current build reproduce the reference
+SPORT stream and collect 11,554 and 11,344 samples. The MDMA implementation
+and its board callbacks account for 3.53% and 3.44% of sampled cycles. These
+figures cover the named functions and callbacks. Generated RAM guards and
+time spent returning from native blocks are attributed to their own symbols.
+The Blackfin run loop and the board's native lookup callback together
+account for 23.90% and 23.38%.
 
 Direct native block chaining increased thread CPU time. Guarded arithmetic
 regions and regions with direct RAM access improved CPU time by about 1–2%
@@ -18358,3 +18368,71 @@ from the short-sleep trial and scales only guest execution durations.
 It predicts 20 late blocks at 1.5 times guest throughput and three at
 twice throughput. The model estimates audio deadlines on that recorded
 timeline. The live test still requires a fresh stereo replay.
+
+### Native arithmetic flags and saturation
+
+Test how Blackfin lowers signed overflow and unsigned carry to host flags.
+For saturation, express the permitted result as one unsigned interval.
+Compare a branch that sends out-of-range values to the clamp with a
+conditional selection of the clamped value. Each trial recompiles 256
+hot blocks and runs the complete factory-kit replay at the original guest
+clock. Both kits retain their factory effects.
+
+| Trial | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control during the first compilation batch | 13.690–13.891 | 106.377 |
+| Overflow intrinsics for arithmetic flags | 13.641 | 106.102 |
+| Saturation with one range check and conditional selection | 13.617 | 106.098 |
+| Saturation with a branch to the clamp | 13.437 | 105.482 |
+
+Repeat the saturation branch after compilation has finished. Compare
+two other changes in the same sequence. The board trial skips watch
+updates for consecutive L1 spans with an empty SDRAM instruction
+window. The native entry trial uses a private caller-saved register
+convention and rebuilds all 3,562 objects.
+[Clang calling conventions](https://releases.llvm.org/19.1.0/tools/clang/docs/AttributeReference.html#preserve-none)
+
+| Trial | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.416–11.479 | 106.377 |
+| Skip redundant instruction-watch updates | 11.413–11.512 | 106.414 |
+| Saturation with a branch to the clamp | 11.335–11.497 | 105.482 |
+| Caller-saved native entry convention | 11.548–11.595 | 104.809 |
+
+Combine the overflow intrinsics and the branch to the clamp. After
+rebuilding all 3,562 objects, the two control runs use 11.376–11.574 s
+of CPU time and retire 106.377 billion host instructions. The combined
+build uses 11.238–11.359 s and retires 105.097 billion instructions.
+Mean CPU time falls by 1.5%, and retired host instructions fall by 1.2%.
+Every replay produces the reference timestamped SPORT stream byte for
+byte and stops at guest cycle 5,400,000,008 at `0xffa0a184`.
+
+Repeat the comparison on JACK at 44.1 kHz and 64 frames. Capture both
+stereo float outputs and the actual JACK timestamp and bytes of each MIDI
+packet. Compare each recorded period with the offline render at its frame
+number. All four runs receive 61 MIDI messages with zero JACK input or
+UART drops and zero preparation periods.
+
+| Run | XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 58 | 3,143 | 1.678 | 3,061 / 7,552 | 3,059 | 51 |
+| Combined | 8 | 4,218 | 1.893 | 5,241 / 7,576 | 3,906 | 5 |
+| Combined repeat | 16 | 3,985 | 1.820 | 3,721 / 7,575 | 3,720 | 16 |
+| Control repeat | 37 | 3,574 | 1.601 | 3,336 / 7,567 | 3,335 | 35 |
+
+The combined build misses more audio periods and raises render p99 in both
+comparisons. Keep the current arithmetic lowering. Clock discontinuities
+also break the correspondence between some recorded frames and the offline
+timeline. The bitwise comparison is a strict continuity check and cannot
+assign a cause to those sample differences.
+
+The checked-in `sr18-jack-probe` and `sr18-jack-reference` now accept the
+two-kit replay. A separate run with these tools sends and receives all 61
+messages with zero MIDI and UART drops. The emulator reports 51 XRuns and
+4,317 missing periods at a render p99 of 1.940 ms. The verifier flags 6,125
+of 7,711 recorded periods, 4,053 of them silent, and 34 discontinuities on
+the capture clock. Live qualification remains open.
+
+The verifier accepts a contiguous reference capture of 7,800 periods and
+flags one differing period after flipping one sample bit. All 13 CTest
+checks pass, including firmware boot and memory DMA.

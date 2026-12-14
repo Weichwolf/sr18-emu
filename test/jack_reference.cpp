@@ -28,7 +28,7 @@ namespace {
 constexpr std::uint64_t core_rate = 400'000'000;
 constexpr std::uint64_t boot = 2 * core_rate;
 using host::jack::MidiTiming;
-constexpr auto limit = 2 * periods * period;
+constexpr auto limit = capture_frame_limit;
 
 std::uint64_t cycle(std::uint64_t frame) {
   return boot + (frame * core_rate / rate);
@@ -68,6 +68,34 @@ schedule(const std::filesystem::path &path, unsigned origin, MidiTiming timing) 
   }
   if (!(file >> std::ws).eof()) { throw std::runtime_error("Unexpected extra JACK events"); }
   return wire;
+}
+
+std::vector<MidiByte>
+schedule_recorded(const std::filesystem::path &path, unsigned origin, MidiTiming timing) {
+  host::jack::MidiClock clock;
+  std::vector<MidiByte> wire;
+  unsigned previous{};
+  for (const auto &row : read_midi_rows(path)) {
+    const auto frame = row.frame - origin;
+    if (frame < previous || frame >= limit) { throw std::runtime_error("Invalid JACK event time"); }
+    previous = frame;
+    const auto packet = clock.schedule(cycle(frame + 1U), row.message, timing);
+    auto cursor = packet.first;
+    for (const auto byte : row.message) {
+      wire.push_back({.cycle = cursor, .value = byte});
+      cursor += packet.spacing;
+    }
+  }
+  return wire;
+}
+
+std::size_t recorded_periods(const std::filesystem::path &path) {
+  const auto bytes = std::filesystem::file_size(path);
+  const auto blocks = bytes / sizeof(Block);
+  if (blocks == 0 || blocks > limit / period || bytes % sizeof(Block) != 0) {
+    throw std::runtime_error("Invalid capture size");
+  }
+  return static_cast<std::size_t>(blocks);
 }
 
 struct Output {
@@ -201,12 +229,15 @@ bool compare(std::span<const float> samples, std::span<const Block> audio, unsig
 }
 
 int main(int argc, char **argv) try {
-  const bool packets = argc > 7 && std::string_view(argv[7]) == "--jack-packets";
-  const int option = packets ? 8 : 7;
+  int option = 7;
+  const bool packets = argc > option && std::string_view(argv[option]) == "--jack-packets";
+  if (packets) { ++option; }
+  const bool stamped = argc > option && std::string_view(argv[option]) == "--stamped-midi";
+  if (stamped) { ++option; }
   const bool profiling = argc == option + 2 && std::string_view(argv[option]) == "--profile";
   if (argc != option && !profiling) {
     throw std::runtime_error("Usage: sr18-jack-reference FIRMWARE ROM CACHE FIRST_FRAME EVENTS "
-                             "CAPTURE [--jack-packets] [--profile NEW_DIRECTORY]");
+                             "CAPTURE [--jack-packets] [--stamped-midi] [--profile NEW_DIRECTORY]");
   }
   unsigned origin{};
   const std::string text(argv[4]);
@@ -216,9 +247,11 @@ int main(int argc, char **argv) try {
     throw std::runtime_error("Invalid JACK first frame");
   }
   using sr18::host::jack::MidiTiming;
-  const auto input =
-      sr18::probe::schedule(argv[5], origin, packets ? MidiTiming::packets : MidiTiming::din);
-  std::vector<sr18::probe::Block> audio(sr18::probe::periods);
+  const auto timing = packets ? MidiTiming::packets : MidiTiming::din;
+  const auto input = stamped ? sr18::probe::schedule_recorded(argv[5], origin, timing)
+                             : sr18::probe::schedule(argv[5], origin, timing);
+  const auto periods = stamped ? sr18::probe::recorded_periods(argv[6]) : sr18::probe::periods;
+  std::vector<sr18::probe::Block> audio(periods);
   auto bytes = std::as_writable_bytes(std::span(audio));
   std::ifstream capture(argv[6], std::ios::binary);
   if (!capture.read(reinterpret_cast<char *>(bytes.data()),

@@ -187,6 +187,36 @@ The UART timeline can also be passed to `--jack-prepare`. Compare the
 timestamped SPORT output before using a performance result from a changed
 renderer.
 
+To compare the two-kit replay at the JACK ports, start the emulator at
+44.1 kHz and 64 frames with `--jack-prepare` and the generated UART
+timeline. Build `sr18-jack-probe` and `sr18-jack-reference`, then capture
+the replay with the generated JACK event file.
+
+```sh
+RUN=build/local/live-replay
+build/release/sr18-jack-probe "$RUN/stereo.bin" \
+  --stimulus "$RUN/jack-events.txt" > "$RUN/stamped-midi.txt"
+```
+
+Stop the emulator and take `FIRST_FRAME` from its JACK summary. Use
+the same firmware, sound ROM, native cache and MIDI timing mode for
+the comparison. Add `--jack-packets` before `--stamped-midi` if the
+emulator used packet timing.
+
+```sh
+FIRMWARE=build/local/firmware/sr18-v1.02.ldr
+ROM=build/local/preview/pads.rom
+CACHE=build/local/sr18-aot
+build/release/sr18-jack-reference "$FIRMWARE" "$ROM" "$CACHE" "$FIRST_FRAME" \
+  "$RUN/stamped-midi.txt" "$RUN/stereo.bin" --stamped-midi
+```
+
+The verifier compares stereo float samples bit for bit at the recorded
+JACK frame numbers and checks that the capture clock is continuous. Check
+that the probe sent 61 messages and that the emulator received all 61
+with zero XRuns, missing audio periods, lost MIDI events and dropped UART
+bytes.
+
 On Linux the rendering thread requests `SCHED_RR` priority 1. Building with
 the libsystemd development package enables a RealtimeKit fallback for the
 renderer and for the JACK callback if JACK cannot promote it. The startup
