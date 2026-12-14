@@ -17837,3 +17837,56 @@ The preview package records the firmware and ROM hashes and the checksums
 of the MIDI streams, expected voice windows and observed voice logs. This
 replay qualifies MIDI response across the preview bank. The hardware audio
 comparison and 64-frame JACK playback have their own acceptance results.
+
+### Native block transfers and mapped stack frames
+
+In a 1,997 Hz user-cycle profile of the warm two-kit replay, `Core` block
+dispatch accounts for 13.6% of sampled cycles. The SR-18 lookup callback
+accounts for another 8.3%. The most frequent edges enter arithmetic
+routines, scan voice state, or move between stages of voice processing.
+
+Each trial matches the full timestamped SPORT stream and ends at the same
+guest cycle and PC. Thread CPU time is grouped with the controls for each
+trial. All runs load 3,562 artifacts without new compilation.
+
+| Trial | Control CPU time (s) | Trial CPU time (s) | Trial host instructions (billions) |
+| --- | ---: | ---: | ---: |
+| Recent-entry cache keyed by board epoch | 13.92–14.17 | 14.21–14.36 | 115.786 |
+| Packed address and variant key in Blackfin's primary block lookup | 14.08–14.39 | 14.04–14.16 | 116.181 |
+| Shared scalar register-read fallback, 256 hot objects | 13.98–14.41 | 13.68–13.95 | 115.352 |
+| Full-page flag in indexed RAM accesses | 13.21–13.48 | 14.98–15.64 | 119.738 |
+| Single mapped span for the two words in `LINK` and `UNLINK` | 13.21–13.48 | 13.04–13.28 | 114.503 |
+
+The unchanged control retires 115.547 billion host instructions. The
+scalar register-read trial shrinks the selected artifacts by 2.7%. A
+second trial also outlines guarded register reads and retires 116.075
+billion instructions while other compilation jobs are active. The branch
+uses the shared stack mapping check for `LINK` and `UNLINK`. It retains
+word order for mapped accesses and the scalar path for partial faults,
+device accesses and observed writes. The change reduces the replay's
+retired instruction count by 0.90%.
+
+At 44.1 kHz and 64 frames, a separate instrumented run of the control records
+wall and thread CPU time for 7,705 renders. The wall and CPU p99 are
+1.909 ms and 1.911 ms, respectively. CPU p99 is 1.787 ms in the DarkKit2
+section and 2.048 ms in the Rock14 section. The CPU alone spends more than
+the nominal 1.451 ms period in 928 renders. This run receives all 61 MIDI
+events and records 313 client XRuns and 4,775 missing audio periods.
+CPU p99 is 1.915 ms for renders within 30 ms of a scheduled MIDI event
+and 1.909 ms for the other renders.
+
+A separately linked control and the integrated stack build use 13.066 s
+and 12.710 s of thread CPU time in the warm replay, respectively. Both
+produce the reference SPORT stream and load 3,562 cached artifacts.
+In the following consecutive JACK runs, both clients receive all 61 MIDI
+events at 44.1 kHz and 64 frames. Render and callback run with `SCHED_RR`
+priorities 1 and 20.
+
+| Build | Render p99 (ms) | Client XRuns | Missing audio periods |
+| --- | ---: | ---: | ---: |
+| Control | 2.020 | 533 | 4,425 |
+| Mapped stack frames | 1.897 | 386 | 4,471 |
+
+An earlier integrated run received 60 of 61 sent events during 362 client
+XRuns. The paired runs still miss audio periods and exceed the reserve
+target of about 0.73 ms. Live qualification remains open.
