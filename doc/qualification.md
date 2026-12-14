@@ -16431,6 +16431,12 @@ as calibration. This changes only the two PCM planes of
 factory assignments and the related sound on program 11
 at multiple velocities and with effects bypassed. All
 32 captures are usable with zero XRuns and dropped MIDI.
+The level trial passes all 20 effect-pair takes. The ten
+takes on programs 63 and 70 now pass, and the ten on
+program 48 retain their passes. Across 63 and 70 the
+largest note, dominant-band and tail errors are 0.032,
+0.1421 and 0.536 dB, rounded up. The independent
+32-strike replay is in progress.
 
 Full ROM `ca78cef0` combines the compact `S203V080`
 and `JF` trials. Both records match their separate
@@ -16468,6 +16474,12 @@ The effective fitted rates are 32,063 and 32,501 Hz, with p95
 residuals of 43.5 and 5.4 capture frames. Velocity 1 remains below
 the match threshold. Record a longer reference at velocity 100
 to include the earliest accessible portion of the lower source.
+Four held takes at each of velocities 100 and 127 are all usable.
+In the 50 ms block from 5,400 ms, correlations between two means
+of independent repeats are 0.55 for the lower layer and 0.87 for
+the upper layer, averaged across channels. The upper layer is
+still near −70.7 dBFS at sensitivity 75 in that block. These
+captures extend beyond the existing source records.
 
 Trial `77910a1b` shares a single stereo source across the three
 standard velocities of 389. Combine eight held takes at their
