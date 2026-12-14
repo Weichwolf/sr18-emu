@@ -18752,3 +18752,45 @@ records five client XRuns, 3,481 missing periods and a 1.666 ms render
 p99. The comparator reports 3,334 differences in 7,576 stereo periods.
 All differing periods are silent in the capture. The capture has three
 clock discontinuities. The live gate remains open.
+
+### Blackfin accumulator bounds and vector MAC loops
+
+Compare Blackfin `ee6a5d0` with `7e6c5df` in alternating Release
+pairs on logical CPU 3. Both builds load all 3,562 prepared firmware
+artifacts without compiling during replay. All four runs stop at guest
+cycle 5,400,000,008 at `0xffa0a184`. The entire timestamped SPORT
+stream matches byte for byte.
+
+| Build | Thread CPU time (s) | Host instructions (billions) |
+| --- | ---: | ---: |
+| Control | 11.521 | 105.170 |
+| Accumulator bounds and vector MAC | 11.441 | 103.687 |
+| Accumulator bounds and vector MAC repeat | 11.298 | 103.687 |
+| Control repeat | 11.531 | 105.170 |
+
+The mean thread CPU time and retired host instructions fall by 1.4%.
+The same instruction-count reduction occurs in the accumulator-bound
+trial without vector reduction. The larger FIR speedup is measured
+in the standalone Blackfin benchmarks.
+
+Repeat the replay through JACK at 44.1 kHz and 64 frames with the
+same rehearsal. The renderer uses `SCHED_RR` priority 1 and the
+callback uses priority 20. Every run receives all 61 MIDI events
+without MIDI input or UART drops and compiles no blocks during JACK
+playback.
+
+Compare captures against the original core's offline stereo reference.
+Use the recorded MIDI timestamps and the emulator's first JACK frame
+in each run.
+
+| Build | Client XRuns | Missing periods | Render p99 (ms) | Differing periods | Silent differences | Capture clock discontinuities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 22 | 3,651 | 1.702 | 3,477 / 7,567 | 3,474 | 24 |
+| Accumulator bounds and vector MAC | 70 | 2,631 | 1.750 | 2,699 / 7,537 | 2,569 | 64 |
+| Accumulator bounds and vector MAC repeat | 12 | 3,173 | 1.670 | 4,367 / 7,575 | 3,037 | 16 |
+| Control repeat | 22 | 3,440 | 1.753 | 6,316 / 7,572 | 3,278 | 21 |
+
+The revised runs miss fewer periods and their render p99 overlaps
+the control range. Client XRuns, missing periods and stereo
+differences leave live qualification open. The JACK engine returns
+to its original CPU affinity after the runs.
