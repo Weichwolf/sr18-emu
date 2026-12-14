@@ -280,6 +280,79 @@ bool check_dma_and_midi_deadlines() {
   return !board.execution_deadline(std::nullopt);
 }
 
+bool check_deferred_dma_memory(bool writes_sdram) {
+  sr18::Board board({});
+  const auto io = board.io();
+  blackfin::Core core(board.memory_binding(), &io);
+  board.set_core(core);
+  constexpr auto entry = 0x1000U;
+  constexpr auto sdram = 0x00901200U;
+  constexpr auto sram = 0xff804900U;
+  const auto source = writes_sdram ? sram : sdram;
+  const auto destination = writes_sdram ? sdram : sram;
+  constexpr std::array<std::byte, 128> nops{};
+  const std::array spans{blackfin::CodeSpan{.address = entry, .bytes = nops}};
+  const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
+  const auto image = blackfin::Core::compile({.identity = "deferred-dma", .variants = variants});
+  if (!image) { return false; }
+  core.install(*image, 0);
+
+  constexpr auto halfword = blackfin::MemoryWidth::halfword;
+  const auto write = [&](auto address, auto value) {
+    return io.write(io.owner, address, halfword, value);
+  };
+  const auto reads = [&](auto address, auto expected) {
+    std::uint32_t value{};
+    return io.read(io.owner, address, halfword, value) && value == expected;
+  };
+  constexpr auto source_register = 0xffc00e40U;
+  constexpr auto destination_register = 0xffc00e00U;
+  constexpr auto address_offset = 4U;
+  constexpr auto increment_offset = 0x14U;
+  constexpr auto word = blackfin::MemoryWidth::word;
+  constexpr std::array samples{0x1111U, 0x2222U, 0x3333U, 0x4444U};
+  constexpr auto changed_second = 0xaaaaU;
+  constexpr auto changed_third = 0xbbbbU;
+  constexpr auto second_beat = 30U;
+  constexpr auto third_beat = 35U;
+  constexpr auto completion = 40U;
+  for (std::uint32_t index = 0; index < samples.size(); ++index) {
+    if (!write(source + (2 * index), samples[index])) { return false; }
+  }
+  if (!io.write(io.owner, source_register + address_offset, word, source) ||
+      !io.write(io.owner, destination_register + address_offset, word, destination) ||
+      !write(source_register + increment_offset, 2U) ||
+      !write(destination_register + increment_offset, 2U) || !write(source_count, 4U) ||
+      !write(destination_count, 4U) || !write(source_config, 5U) ||
+      !write(destination_config, 7U)) {
+    return false;
+  }
+
+  core.reset(entry);
+  if (board.execution_deadline(std::nullopt) != completion) { return false; }
+  if (core.run_until(second_beat).execution != blackfin::ExecutionState::yielded ||
+      !write(source + 2, changed_second) || !write(source + 4, changed_third) ||
+      !reads(destination, samples[0]) || !reads(destination + 2, samples[1]) ||
+      !reads(destination + 4, 0U) || board.execution_deadline(std::nullopt) != completion) {
+    return false;
+  }
+  if (writes_sdram) {
+    if (!board.deferred_dma_writes(destination, destination + 8)) { return false; }
+    board.prepare_instruction_fetch(destination, destination + 8);
+    if (board.execution_deadline(std::nullopt) != third_beat ||
+        board.deferred_dma_writes(destination, destination + 8) ||
+        core.run_until(third_beat).execution != blackfin::ExecutionState::yielded) {
+      return false;
+    }
+    board.advance_peripherals();
+    if (!reads(destination + 4, changed_third) || !reads(destination + 6, 0U)) { return false; }
+  }
+  if (core.run_until(completion).execution != blackfin::ExecutionState::yielded) { return false; }
+  board.advance_peripherals();
+  return reads(destination + 4, changed_third) && reads(destination + 6, samples.back()) &&
+         !board.execution_deadline(std::nullopt);
+}
+
 }
 
 int main() {
@@ -307,6 +380,10 @@ int main() {
   }
   if (!check_dma_and_midi_deadlines()) {
     std::cerr << "Memory DMA lost a coincident or pending MIDI deadline\n";
+    return EXIT_FAILURE;
+  }
+  if (!check_deferred_dma_memory(false) || !check_deferred_dma_memory(true)) {
+    std::cerr << "Deferred memory DMA did not preserve reads and writes between beats\n";
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

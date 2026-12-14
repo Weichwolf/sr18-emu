@@ -17669,3 +17669,29 @@ and all 61 MIDI events arrived. The run recorded 78 client XRuns, eight
 frame discontinuities and 7,024 missing audio periods. This measurement
 also used different host CPU affinity from the baseline. The live
 playback and reserve targets remain open.
+
+### DMA synchronization through mapped RAM
+
+The branch adds a Blackfin RAM observer that synchronizes due DMA bytes
+before overlapping guest loads and stores. On the board, linear SDRAM
+and L1 data SRAM transfers can run up to their completion deadline. An
+instruction fetch into a pending SDRAM destination restores per-beat
+execution for the transfer. The board test verifies visibility after
+each of two writes to the source between beats, and exercises the return
+to per-beat execution before code fetch.
+
+Both directions preserve the reference timestamped SPORT stream and stop
+at the same guest cycle and PC. In an A/B/B/A sequence with warm native
+caches and other profiling work on separate physical cores, the `main`
+binary used 15.10–15.55 s of thread CPU time. The bidirectional build used
+13.64–13.70 s. Retired host instructions decreased from 140.58 to 117.87
+billion and host cycles from 56.03–57.66 to 50.48–50.72 billion. An earlier
+pair of runs shared the CPU core with a linter and was discarded.
+
+At 44.1 kHz and 64 frames, both JACK runs used the same CPU placement and
+the same 3,562-entry warm-up set. Render p99 fell from 2.277 to 1.872 ms.
+The control reported 68 client XRuns and 7,248 missing audio periods, and
+the trial reported 65 client XRuns and 6,946 missing audio periods. The
+sender transmitted all 61 MIDI events in each run. The control received
+61 and the trial received 60. Both live qualification and the 0.73 ms
+reserve target remain open.

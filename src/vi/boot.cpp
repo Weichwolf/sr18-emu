@@ -369,7 +369,9 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
   const auto current = core.progress().cycles;
   // Check for writes since this block was last verified.
   auto *block = blocks.find_entry(pc);
+  if (block != nullptr) { board.prepare_instruction_fetch(block->address, block->window_end); }
   if (block == nullptr || !block->matches()) {
+    board.prepare_instruction_fetch(pc, Board::instruction_window_end(pc, block_bytes));
     const auto code = board.instructions(pc);
     if (code.empty()) {
       return BootResult{.stop = BootStop::diagnostic,
@@ -406,6 +408,7 @@ blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcep
   auto *&hint = recent[(pc / halfword_size) % recent.size()];
   const auto *block = hint;
   if (block != nullptr && block->address == pc && block->version_matches()) {
+    if (board.deferred_dma_writes(pc, block->window_end)) { return {}; }
     board.watch_instructions(pc, block->window_end);
     return {.image = &block->image, .variant = 0};
   }
@@ -420,7 +423,9 @@ blackfin::NativeTarget Application::Impl::resolve_block(std::uint32_t pc,
     if (block == nullptr) { return {}; }
     if (block->address == pc) { hint = block; }
   }
-  if (!block->matches()) { return {}; }
+  if (board.deferred_dma_writes(block->address, block->window_end) || !block->matches()) {
+    return {};
+  }
   board.watch_instructions(block->address, block->window_end);
   return {.image = &block->image, .variant = 0};
 }

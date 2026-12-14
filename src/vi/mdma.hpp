@@ -20,8 +20,24 @@ public:
              blackfin::MemoryWidth width,
              std::uint32_t value,
              PeripheralClock clock) noexcept;
+
+  struct RamCopy {
+    std::uint32_t source;
+    std::uint32_t destination;
+    std::size_t bytes;
+  };
+
+  struct LinearTransfer {
+    RamCopy copy;
+    std::uint64_t completion;
+  };
+
+  // A contiguous transfer without observable row boundaries or competing streams.
+  [[nodiscard]] std::optional<LinearTransfer> linear_transfer(PeripheralClock clock) const noexcept;
+  using CopyRam = bool (*)(void *, RamCopy) noexcept;
   // Returns true when a completed transfer or an error can assert an interrupt.
-  [[nodiscard]] bool advance(PeripheralClock clock, const blackfin::Io &memory) noexcept;
+  [[nodiscard]] bool
+  advance(PeripheralClock clock, const blackfin::Io &memory, CopyRam copy = nullptr) noexcept;
   [[nodiscard]] std::optional<std::uint64_t> deadline(PeripheralClock clock) const noexcept;
   [[nodiscard]] std::uint32_t interrupts() const noexcept;
 
@@ -66,6 +82,13 @@ private:
     std::uint64_t cycle;
   };
 
+  struct LinearBeats {
+    std::uint32_t count;
+    std::uint32_t bytes;
+    std::uint64_t interval;
+  };
+
+  [[nodiscard]] std::optional<LinearBeats> linear_beats(std::size_t index) const noexcept;
   [[nodiscard]] std::optional<Scheduled> next_stream() const noexcept;
 
   std::array<Stream, 2> streams_{};
