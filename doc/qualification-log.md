@@ -17893,3 +17893,28 @@ and live compilation periods, plus 65 missing audio periods and a
 15.865 ms render p99. The client reports failure at shutdown because of
 the missing periods. The 64-frame JACK playback criteria remain tracked
 in [issue #518](https://github.com/Weichwolf/sr18-emu/issues/518).
+
+### Cached general-purpose timer deadlines
+
+Cache the earliest timer event across unrelated device service. The
+timer test checks that disabling and clearing the status of the earlier
+of two timers leaves the later timer's deadline available. A timer-only
+test calls advance and reads the deadline at 15 million intervals of
+4,608 guest cycles. Both implementations produce the same deadline
+checksum. The alternating control runs take 0.173 and 0.161 seconds.
+The cached runs take 0.024 and 0.024 seconds.
+
+All twelve warm runs of the original dense MIDI score preserve all six
+comparison artifacts. The builds use the same Blackfin compiler and
+twelve linked regions, with zero native compilations during timing.
+Values are means for each pair on the shared reference host.
+
+| Order | Control wall | Cached wall | Control CPU | Cached CPU | Control render p99 | Cached render p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A/B/B/A | 4.834 s | 5.541 s | 4.738 s | 5.320 s | 1.638 ms | 1.960 ms |
+| B/A/A/B | 6.600 s | 6.653 s | 6.152 s | 5.738 s | 2.745 ms | 4.136 ms |
+| A/B/B/A | 4.622 s | 4.138 s | 4.580 s | 4.129 s | 1.441 ms | 1.383 ms |
+
+The full-score runs show mixed timing. The 48-frame CoreAudio test with
+cached deadlines delivers all 1,054 MIDI packets with zero drops or
+underruns at a 0.920 ms render p99.

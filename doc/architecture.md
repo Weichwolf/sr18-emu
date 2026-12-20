@@ -82,6 +82,9 @@ keeps the next device deadline between CPU slices and advances the timed
 devices when that deadline is reached. Device accesses that can change a
 schedule, service of a due event, a new MIDI input batch, and a PLL divider
 change invalidate the cached deadline.
+The general-purpose timers cache their earliest transition until a timer
+starts, stops or reaches a scheduled event. This preserves the board's
+device service order when deadlines coincide.
 `Application::restart` loads a fresh board and CPU from the supplied inputs
 and retains the native block cache when the stop address stays the same.
 Prepared-only execution returns the missing PC and current cycle before

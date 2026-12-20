@@ -60,17 +60,16 @@ std::uint64_t Timers::Timer::next_tick() const noexcept {
   return period_start + interval();
 }
 
-std::optional<std::uint64_t> Timers::deadline() const noexcept {
-  std::optional<std::uint64_t> earliest;
+void Timers::update_deadline() noexcept {
+  deadline_.reset();
   for (const auto &timer : timers_) {
     if (!timer.running || (timer.config & (mode_mask | external_clock)) != pwm_mode ||
         timer.interval() == 0) {
       continue;
     }
     const auto event = timer.started.cycles + timer.started.core_cycles(timer.next_tick());
-    if (!earliest || event < *earliest) { earliest = event; }
+    if (!deadline_ || event < *deadline_) { deadline_ = event; }
   }
-  return earliest;
 }
 
 std::uint32_t Timers::interrupts() const noexcept {
@@ -115,9 +114,11 @@ void Timers::advance_timer(Timer &timer, unsigned index, PeripheralClock clock) 
 }
 
 void Timers::advance(PeripheralClock clock) noexcept {
+  if (!deadline_ || clock.cycles < *deadline_) { return; }
   for (unsigned index = 0; index < timers_.size(); ++index) {
     advance_timer(timers_[index], index, clock);
   }
+  update_deadline();
 }
 
 void Timers::control(bool enable, std::uint32_t mask, PeripheralClock clock) noexcept {
@@ -147,6 +148,7 @@ void Timers::control(bool enable, std::uint32_t mask, PeripheralClock clock) noe
       if ((timer.config & irq_enable) != 0) { status_ |= bit; }
     }
   }
+  update_deadline();
 }
 
 std::optional<std::uint32_t>
@@ -183,6 +185,7 @@ void Timers::clear_status(std::uint32_t value, PeripheralClock clock) noexcept {
       timer.running = false;
     }
   }
+  update_deadline();
 }
 
 bool Timers::write(std::uint32_t address,
@@ -201,6 +204,9 @@ bool Timers::write(std::uint32_t address,
   const auto offset = address - base;
   if (offset / stride >= timers_.size()) { return false; }
   auto &timer = timers_[offset / stride];
+  // Configuration writes while stopped and buffered period/width writes
+  // leave the current event unchanged. Starting or reloading a timer
+  // updates the cached deadline.
   if (offset % stride == 0 && width == MemoryWidth::halfword) {
     if (!timer.running) {
       timer.config = (timer.config & error_type_mask) | (value & ~error_type_mask);

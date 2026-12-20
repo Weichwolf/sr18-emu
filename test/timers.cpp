@@ -73,10 +73,44 @@ bool check_periodic_timer() {
   return !timers.deadline() && timers.read(status, halfword, clock(third)) == timer2;
 }
 
+bool check_next_deadline_after_stopping_a_timer() {
+  sr18::Timers timers;
+  constexpr auto halfword = MemoryWidth::halfword;
+  constexpr auto word = MemoryWidth::word;
+  constexpr auto timer0_config = 0xffc00600U;
+  constexpr auto timer0_period = 0xffc00608U;
+  constexpr auto timer0 = 1U;
+  constexpr auto timer0_sic = 1U << 16U;
+  constexpr auto pwm_period_interrupt = 0x19U;
+  constexpr auto fast_period = 10U;
+  constexpr auto slow_period = 20U;
+  constexpr auto start = 100U;
+  constexpr auto stop = start + 1U;
+  constexpr auto fast_deadline = start + (3U * (3U + fast_period));
+  constexpr auto slow_deadline = start + (3U * (3U + slow_period));
+
+  if (!timers.write(timer0_config, halfword, pwm_period_interrupt, clock(start)) ||
+      !timers.write(timer0_period, word, slow_period, clock(start)) ||
+      !timers.write(timer2_config, halfword, pwm_period_interrupt, clock(start)) ||
+      !timers.write(timer2_period, word, fast_period, clock(start)) ||
+      !timers.write(enable, halfword, timer0 | timer2, clock(start)) ||
+      timers.deadline() != fast_deadline || !timers.write(disable, halfword, timer2, clock(stop)) ||
+      timers.deadline() != fast_deadline ||
+      !timers.write(status, halfword, timer2_running, clock(stop)) ||
+      timers.deadline() != slow_deadline) {
+    return false;
+  }
+  timers.advance(clock(fast_deadline));
+  if (timers.interrupts() != 0) { return false; }
+  timers.advance(clock(slow_deadline));
+  return timers.interrupts() == timer0_sic &&
+         timers.deadline() == slow_deadline + (3U * slow_period);
+}
+
 }
 
 int main() {
-  if (!check_periodic_timer()) {
+  if (!check_periodic_timer() || !check_next_deadline_after_stopping_a_timer()) {
     std::cerr << "Incorrect BF531 timer period, interrupt, or rollover state\n";
     return EXIT_FAILURE;
   }
