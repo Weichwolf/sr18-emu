@@ -280,8 +280,15 @@ bool check_dma_and_midi_deadlines() {
   return !board.execution_deadline(std::nullopt);
 }
 
-bool check_deferred_dma_memory(bool writes_sdram) {
-  sr18::Board board({});
+enum class DeferredDma { to_sdram, to_sram, with_sport };
+
+bool check_deferred_dma_memory(DeferredDma scenario) {
+  const bool writes_sdram = scenario == DeferredDma::to_sdram;
+  const bool with_sport = scenario == DeferredDma::with_sport;
+  Capture capture;
+  sr18::BootOptions options{};
+  options.sport_output = capture.destination();
+  sr18::Board board(options);
   const auto io = board.io();
   blackfin::Core core(board.memory_binding(), &io);
   board.set_core(core);
@@ -328,10 +335,32 @@ bool check_deferred_dma_memory(bool writes_sdram) {
     return false;
   }
 
+  if (with_sport) {
+    constexpr auto sport_base = 0xffc00800U;
+    constexpr auto transmit_clock_divider = sport_base + 8U;
+    constexpr auto transmit_data = sport_base + 0x10U;
+    // One bit at this divider completes at cycle 30, before the coalesced
+    // completion and on the same cycle as the second physical DMA beat.
+    if (!write(transmit_clock_divider, 2U) || !write(sport_base, 3U) || !write(transmit_data, 1U)) {
+      return false;
+    }
+  }
   core.reset(entry);
-  if (board.execution_deadline(std::nullopt) != completion) { return false; }
-  if (core.run_until(second_beat).execution != blackfin::ExecutionState::yielded ||
-      !write(source + 2, changed_second) || !write(source + 4, changed_third) ||
+  if (board.execution_deadline(std::nullopt) != (with_sport ? second_beat : completion) ||
+      core.run_until(second_beat).execution != blackfin::ExecutionState::yielded ||
+      core.progress().cycles != second_beat) {
+    return false;
+  }
+  if (with_sport) {
+    board.advance_peripherals();
+    // Inspect the bytes without an alias read that would service DMA itself.
+    const auto copied = board.loader_memory(destination + 2U, sizeof(std::uint16_t));
+    if (capture.count != 1 || capture.words.front().cycle != second_beat ||
+        capture.words.front().primary != 1U || sr18::read_little(copied) != samples[1]) {
+      return false;
+    }
+  }
+  if (!write(source + 2, changed_second) || !write(source + 4, changed_third) ||
       !reads(destination, samples[0]) || !reads(destination + 2, samples[1]) ||
       !reads(destination + 4, 0U) || board.execution_deadline(std::nullopt) != completion) {
     return false;
@@ -382,8 +411,13 @@ int main() {
     std::cerr << "Memory DMA lost a coincident or pending MIDI deadline\n";
     return EXIT_FAILURE;
   }
-  if (!check_deferred_dma_memory(false) || !check_deferred_dma_memory(true)) {
+  if (!check_deferred_dma_memory(DeferredDma::to_sram) ||
+      !check_deferred_dma_memory(DeferredDma::to_sdram)) {
     std::cerr << "Deferred memory DMA did not preserve reads and writes between beats\n";
+    return EXIT_FAILURE;
+  }
+  if (!check_deferred_dma_memory(DeferredDma::with_sport)) {
+    std::cerr << "A SPORT deadline lost a pending beat of coalesced memory DMA\n";
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

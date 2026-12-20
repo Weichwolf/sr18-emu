@@ -18061,3 +18061,30 @@ CoreMIDI Note On to digital PCM onset at −60 dBFS.
 
 The best earlier exact run on this host took 2.418 seconds. The 4× target
 requires at most 1.500 seconds for this replay and remains open.
+
+### Servicing SPORT at an isolated deadline
+
+The trial skips timer, UART and memory DMA service when only SPORT is
+due. It still uses the first physical DMA beat at a shared deadline,
+including transfers whose execution deadline was deferred to completion.
+The board regression covers a SPORT word due at cycle 30 during a DMA
+transfer scheduled to complete at cycle 40. It inspects the destination
+bytes immediately after service, before a guest read could advance DMA.
+
+Twelve warm runs on the same MacBook Neo use the original firmware,
+released sample bank, dense six-second score and twelve linked regions.
+All runs reproduce bit-identical stereo PCM, SPORT timestamps, guest and
+core checkpoints, final RAM and flash. No replay compiles native code
+during measurement. Other workloads were active on the Mac. Each entry
+is the mean of two runs per build in that order.
+
+| Order | Control wall | Trial wall | Control CPU | Trial CPU | Control render p99 | Trial render p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A/B/B/A | 4.347 s | 4.544 s | 4.334 s | 4.504 s | 1.493 ms | 1.544 ms |
+| B/A/A/B | 5.131 s | 4.487 s | 5.083 s | 4.457 s | 1.710 ms | 1.550 ms |
+| A/B/B/A | 5.004 s | 5.453 s | 4.959 s | 5.366 s | 1.662 ms | 1.810 ms |
+
+CoreAudio grants 48 frames at 48 kHz. The trial receives all 1,054 MIDI
+packets with zero drops, underruns, clock discontinuities and live
+preparation periods. Render p99 is 0.887 ms. Keep the existing board
+service path because wall time and p99 rose in two of the three orders.
