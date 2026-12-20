@@ -17918,3 +17918,23 @@ Values are means for each pair on the shared reference host.
 The full-score runs show mixed timing. The 48-frame CoreAudio test with
 cached deadlines delivers all 1,054 MIDI packets with zero drops or
 underruns at a 0.920 ms render p99.
+
+### Expanded linked region capacity
+
+Allow 24 spans per linked native region during preparation. The dense
+score groups 150 spans into ten regions with the larger limit, compared
+with 105 spans in twelve regions at the production limit of twelve spans.
+The paired runs use the same binary and compiler with each plan in its
+own warm AOT cache. All eight replays reproduce PCM, SPORT timestamps,
+guest and core checkpoints, final RAM and flash byte for byte with zero
+native compilations during timing.
+
+| Order | Control wall | Expanded wall | Control CPU | Expanded CPU | Control render p99 | Expanded render p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A/B/B/A | 3.706 s | 3.918 s | 3.704 s | 3.916 s | 1.237 ms | 1.364 ms |
+| B/A/A/B | 3.411 s | 3.760 s | 3.407 s | 3.749 s | 0.896 ms | 1.294 ms |
+
+The expanded plan receives all 1,054 MIDI packets at the 48-frame
+CoreAudio grant with zero drops or underruns and a 0.713 ms render p99.
+Keep the twelve-span limit given the wall-time increase in both warm
+offline pairs.
