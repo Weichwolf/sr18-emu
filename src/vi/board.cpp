@@ -88,6 +88,10 @@ constexpr bool in_instruction_ram(std::uint32_t address) noexcept {
   return address - application_entry < l1_bank_size || address - instruction_bank_b < l1_bank_size;
 }
 
+bool overlaps(blackfin::MappedRange range, std::uint32_t address, std::uint64_t end) noexcept {
+  return address < end && range.first < range.end && address < range.end && range.first < end;
+}
+
 enum class FlagWrite : std::uint8_t { assign, clear, set, toggle };
 
 struct FlagRegister {
@@ -182,8 +186,13 @@ Board::Board(const BootOptions &options)
     // disjoint RAM windows on native loads and stores.
     if (region.data) {
       // Only the SDRAM data window can overlap the instruction write watch.
-      ram_.push_back(
-          {.first = region.base, .bytes = region.bytes, .notify_writes = region.base < sdram_size});
+      const blackfin::MappedRange *range{};
+      if (region.base == data_sram) { range = &dma_sram_; }
+      if (region.base == 0) { range = &dma_sdram_; }
+      ram_.push_back({.first = region.base,
+                      .bytes = region.bytes,
+                      .notify_writes = region.base < sdram_size,
+                      .access_range = range});
     }
   }
 }
@@ -225,6 +234,18 @@ const std::uint64_t *Board::instruction_bank_version(std::uint32_t address,
                                                      std::size_t size) const noexcept {
   if (address < code_prefix && size <= code_prefix - address) { return &sdram_version_; }
   return in_instruction_ram(address) ? &instruction_bank_version_ : nullptr;
+}
+
+bool Board::deferred_dma_writes(std::uint32_t address, std::uint64_t end) const noexcept {
+  return overlaps(deferred_code_write_, address, end);
+}
+
+void Board::prepare_instruction_fetch(std::uint32_t address, std::uint64_t end) {
+  if (!deferred_dma_writes(address, end)) { return; }
+  // Apply each due write before the caller checks or compiles instruction bytes.
+  // Restore the per-beat schedule while the core can fetch from the destination.
+  advance_mdma();
+  exact_code_dma_ = true;
 }
 
 void Board::invalidate_instructions() noexcept {
@@ -310,7 +331,29 @@ std::optional<std::uint64_t> Board::peripheral_deadline() noexcept {
 
 void Board::update_mdma_deadline() noexcept {
   next_peripheral_ = next_non_mdma_;
-  const auto dma = mdma_.deadline(peripheral_clock());
+  const auto clock = peripheral_clock();
+  auto dma = mdma_.deadline(clock);
+  dma_first_beat_.reset();
+  dma_sdram_ = {};
+  dma_sram_ = {};
+  deferred_code_write_ = {};
+  if (trace_ == nullptr && dma) {
+    const auto transfer = mdma_.linear_transfer(clock);
+    if (transfer && can_copy_dma(transfer->copy)) {
+      const auto [from, to, bytes] = transfer->copy;
+      const blackfin::MappedRange source{.first = from, .end = from + bytes};
+      const blackfin::MappedRange destination{.first = to, .end = to + bytes};
+      const bool writes_sdram = to < sdram_size;
+      if (!writes_sdram || (!exact_code_dma_ &&
+                            !overlaps(instruction_window_, destination.first, destination.end))) {
+        dma_first_beat_ = dma;
+        dma_sdram_ = writes_sdram ? destination : source;
+        dma_sram_ = writes_sdram ? source : destination;
+        if (writes_sdram) { deferred_code_write_ = destination; }
+        dma = transfer->completion;
+      }
+    }
+  }
   if (dma && (!next_peripheral_ || *dma < *next_peripheral_)) { next_peripheral_ = dma; }
   peripheral_deadline_dirty_ = false;
 }
@@ -353,6 +396,7 @@ void Board::pump_audio(PeripheralClock clock) {
     }
     const auto next = dma2_.next_read();
     if (!next) { break; }
+    sync_dma_memory(next->address, next->width);
     const auto size = static_cast<std::size_t>(next->width);
     const auto bytes = memory({.address = next->address, .size = size}, false);
     if (next->address % size != 0 || bytes.empty()) {
@@ -420,6 +464,31 @@ std::span<std::byte> Board::dma_memory(std::uint32_t address, MemoryWidth width)
   return memory({.address = address, .size = static_cast<std::size_t>(width)}, true);
 }
 
+bool Board::can_copy_dma(Mdma::RamCopy copy) noexcept {
+  const auto [source, destination, bytes] = copy;
+  const auto in_sram = [bytes](std::uint32_t at) {
+    return at >= data_sram && std::uint64_t{at} + bytes <= data_sram + l1_bank_size;
+  };
+  // The SDRAM code prefix uses bank-version invalidation for each write.
+  return (std::uint64_t{source} + bytes <= sdram_size && in_sram(destination)) ||
+         (in_sram(source) && destination >= code_prefix &&
+          std::uint64_t{destination} + bytes <= sdram_size);
+}
+
+void Board::sync_dma_memory(std::uint32_t address, MemoryWidth width) {
+  const auto now = core_->progress().cycles;
+  if (dma_first_beat_ && *dma_first_beat_ <= now &&
+      (dma_sdram_.overlaps(address, width) || dma_sram_.overlaps(address, width))) {
+    const bool was_dirty = peripheral_deadline_dirty_;
+    advance_mdma();
+    dma_first_beat_ = mdma_.deadline(peripheral_clock());
+    if (dma_first_beat_ && next_peripheral_ && now < *next_peripheral_) {
+      // A prefix leaves the scheduled completion and other deadlines intact.
+      peripheral_deadline_dirty_ = was_dirty;
+    }
+  }
+}
+
 void Board::advance_mdma() {
   peripheral_deadline_dirty_ = true;
   const auto clock = peripheral_clock();
@@ -445,7 +514,21 @@ void Board::advance_mdma() {
                                   return true;
                                 }};
   // Only completion and error events can add an interrupt during a transfer.
-  if (mdma_.advance(clock, access)) { forward_peripheral_interrupts(); }
+  const auto copy = [](void *owner, Mdma::RamCopy transfer) noexcept {
+    if (!can_copy_dma(transfer)) { return false; }
+    const auto [source, destination, bytes] = transfer;
+    auto &board = *static_cast<Board *>(owner);
+    if (overlaps(board.instruction_window_, destination, std::uint64_t{destination} + bytes)) {
+      return false;
+    }
+    const auto from = board.memory({.address = source, .size = bytes}, false);
+    const auto to = board.memory({.address = destination, .size = bytes}, false);
+    std::ranges::copy(from, to.begin());
+    return true;
+  };
+  if (mdma_.advance(clock, access, dma_first_beat_ ? +copy : nullptr)) {
+    forward_peripheral_interrupts();
+  }
 }
 
 void Board::advance_audio() {
@@ -504,6 +587,7 @@ bool Board::write_mdma(MemoryWidth width, std::uint32_t address, std::uint32_t v
   advance_mdma();
   const auto clock = peripheral_clock();
   if (!mdma_.write(address, width, value, clock)) { return false; }
+  exact_code_dma_ = false;
   forward_peripheral_interrupts();
   if (mdma_.deadline(clock)) { core_->request_yield(); }
   trace_access('W', width, address, value);
@@ -567,6 +651,7 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
   } else if (auto bytes =
                  memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
              !bytes.empty()) {
+    sync_dma_memory(address, width);
     value = read_little(bytes);
   } else if (address == panel_inputs && width == MemoryWidth::byte) {
     value = read_panel_columns();
@@ -605,6 +690,7 @@ bool Board::read(MemoryWidth width, std::uint32_t address, std::uint32_t &value)
 
 void Board::write_register(Register &reg, std::uint32_t value) {
   const auto previous = reg.value;
+  if (reg.address == pll_divider && previous != value && dma_first_beat_) { advance_mdma(); }
   reg.value = value;
   if (reg.address == pll_control && ((previous ^ value) & pll_clock_selection) != 0) {
     pll_pending_ = true;
@@ -618,6 +704,7 @@ void Board::write_register(Register &reg, std::uint32_t value) {
 bool Board::write(MemoryWidth width, std::uint32_t address, std::uint32_t value) {
   if (auto bytes = memory({.address = address, .size = static_cast<std::size_t>(width)}, false);
       !bytes.empty()) {
+    sync_dma_memory(address, width);
     write_little(bytes, value);
     observe_instruction_write(width, address);
   } else if (const auto flag = flag_register(address, width)) {
@@ -684,7 +771,11 @@ blackfin::Io Board::io() noexcept {
                 static_cast<Board *>(owner)->observe_instruction_write(width, address);
               },
           .register_reads = trace_ == nullptr ? views : std::array<blackfin::RegisterRead, 3>{},
-          .mapped_write_range = &watched_};
+          .mapped_write_range = &watched_,
+          .before_mapped_access =
+              [](void *owner, auto address, auto width) noexcept {
+                static_cast<Board *>(owner)->sync_dma_memory(address, width);
+              }};
 }
 
 void Board::set_core(blackfin::Core &core) noexcept {

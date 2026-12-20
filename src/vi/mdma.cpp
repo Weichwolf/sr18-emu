@@ -3,6 +3,7 @@
 
 #include "peripheral_clock.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <blackfin/memory.hpp>
@@ -334,12 +335,66 @@ std::optional<Mdma::Scheduled> Mdma::next_stream() const noexcept {
   return next;
 }
 
-bool Mdma::advance(PeripheralClock clock, const blackfin::Io &memory) noexcept {
+std::optional<Mdma::LinearBeats> Mdma::linear_beats(std::size_t index) const noexcept {
+  const auto &[destination, source] = streams_[index].channels;
+  const auto width = source.width();
+  const auto bytes = static_cast<std::uint32_t>(width);
+  if (streams_[1 - index].next_cycle || source.fetching || destination.fetching ||
+      source.rows != 1 || destination.rows != 1 || destination.width() != width ||
+      source.x_modify != bytes || destination.x_modify != bytes ||
+      (source.address | destination.address) % bytes != 0) {
+    return std::nullopt;
+  }
+  return LinearBeats{.count = std::min(source.columns, destination.columns),
+                     .bytes = bytes,
+                     .interval = width == MemoryWidth::word ? 2U : 1U};
+}
+
+std::optional<Mdma::LinearTransfer> Mdma::linear_transfer(PeripheralClock clock) const noexcept {
+  const auto next = next_stream();
+  if (!next) { return std::nullopt; }
+  const auto beats = linear_beats(next->stream);
+  if (!beats || beats->count < 2) { return std::nullopt; }
+  const auto &[destination, source] = streams_[next->stream].channels;
+  return LinearTransfer{
+      .copy = {.source = source.address,
+               .destination = destination.address,
+               .bytes = static_cast<std::size_t>(beats->count) * beats->bytes},
+      .completion = clock.core_cycles(next->cycle + ((beats->count - 1) * beats->interval))};
+}
+
+bool Mdma::advance(PeripheralClock clock, const blackfin::Io &memory, CopyRam copy) noexcept {
   const auto now = clock.system_cycles(clock.cycles);
   bool signals_interrupt{};
   while (const auto next = next_stream()) {
     if (next->cycle > now) { break; }
-    const auto signaled = streams_[next->stream].step(memory, next->cycle);
+    auto &stream = streams_[next->stream];
+    if (const auto beats = copy == nullptr ? std::nullopt : linear_beats(next->stream)) {
+      const auto ready = static_cast<std::uint32_t>(
+          std::min<std::uint64_t>(beats->count, ((now - next->cycle) / beats->interval) + 1));
+      auto &[destination, source] = stream.channels;
+      if (ready > 1 && copy(memory.owner,
+                            {.source = source.address,
+                             .destination = destination.address,
+                             .bytes = static_cast<std::size_t>(ready) * beats->bytes})) {
+        const auto move_prefix = [&](Channel &channel) {
+          channel.address += (ready - 1) * beats->bytes;
+          channel.columns -= ready - 1;
+        };
+        move_prefix(source);
+        move_prefix(destination);
+        const auto source_done = source.consume();
+        const auto destination_done = destination.consume();
+        signals_interrupt = signals_interrupt || source_done || destination_done;
+        if (source.running && destination.running) {
+          stream.next_cycle = next->cycle + (ready * beats->interval);
+        } else {
+          stream.next_cycle.reset();
+        }
+        continue;
+      }
+    }
+    const auto signaled = stream.step(memory, next->cycle);
     signals_interrupt = signals_interrupt || signaled;
   }
   return signals_interrupt;

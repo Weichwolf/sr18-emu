@@ -56,6 +56,9 @@ public:
     watched_.end = std::max<std::uint64_t>(code_prefix, instruction_window_.end);
   }
 
+  [[nodiscard]] bool deferred_dma_writes(std::uint32_t address, std::uint64_t end) const noexcept;
+  void prepare_instruction_fetch(std::uint32_t address, std::uint64_t end);
+
   [[nodiscard]] bool deadline_is_current() const noexcept {
     return !peripheral_deadline_dirty_ && !instruction_write_;
   }
@@ -109,6 +112,8 @@ private:
   void advance_uart();
   void advance_audio();
   void advance_mdma();
+  void sync_dma_memory(std::uint32_t address, blackfin::MemoryWidth width);
+  [[nodiscard]] static bool can_copy_dma(Mdma::RamCopy copy) noexcept;
   void advance_timers();
   void pump_audio(PeripheralClock clock);
   [[nodiscard]] std::uint32_t peripheral_interrupts() const noexcept;
@@ -161,6 +166,10 @@ private:
   static constexpr std::uint32_t code_prefix = 128 * 1024;
   blackfin::MappedWriteRange watched_{.end = code_prefix};
   blackfin::MappedWriteRange instruction_window_{};
+  blackfin::MappedRange dma_sdram_{};
+  blackfin::MappedRange dma_sram_{};
+  blackfin::MappedRange deferred_code_write_{};
+  std::optional<std::uint64_t> dma_first_beat_;
   // A wrap disables version reuse for the lifetime of this board.
   std::uint64_t instruction_bank_version_{1};
   std::uint64_t sdram_version_{1};
@@ -168,6 +177,7 @@ private:
   std::optional<std::uint64_t> next_non_mdma_;
   // Device access and service invalidate the deadline before modifying their state.
   bool peripheral_deadline_dirty_{true};
+  bool exact_code_dma_{};
   bool pll_pending_{};
   bool instruction_write_{};
 };
