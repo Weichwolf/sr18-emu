@@ -18021,3 +18021,18 @@ or underruns and measures 24 hi-hat strikes to digital PCM onset.
 Keep the three-period lead. The five-period lead adds about 2 ms to
 median latency and both settings play the reference without underruns in
 this comparison.
+
+### 64-frame JACK smoke on macOS
+
+Use the shared profile with the original firmware, released sample bank
+and twelve warm linked regions on the CoreAudio-enabled build with
+Blackfin `3d45028`. A named non-realtime dummy JACK server runs at
+44.1 kHz and 64 frames. The checked-in `sr18-jack-probe` connects to the
+MIDI input and both PCM outputs. The emulator receives all 132 test
+messages with zero JACK or UART MIDI drops and zero live preparation
+periods. The sink records 23,000 stereo callbacks. Both channels exceed
+−60 dBFS within 250 ms in 54 of the 64 strike windows.
+
+The renderer reports 23 XRuns, 4,397 missing audio periods, 12 clock
+discontinuities and a 1.833 ms render p99. The 64-frame playback target
+remains open in [issue #518](https://github.com/Weichwolf/sr18-emu/issues/518).
