@@ -17810,3 +17810,24 @@ The values are process CPU seconds followed by render p99 in milliseconds.
 The second set reduces render p99, while the mean process CPU time is
 within one percent of the control and the first set takes longer. Keep
 the existing scalar ROM path pending a repeatable throughput gain.
+
+### Indexed native RAM windows on Apple A18 Pro
+
+Evaluate Blackfin's page-indexed RAM lookup for both standalone blocks
+and twelve linked regions. The candidate uses separate cache files for
+its RAM lookup mode. Both warm A/B/B/A sets compare the same dense score,
+firmware, bank and linked plan. All eight replays match PCM, SPORT and
+full CPU checkpoints, final RAM and flash. No replay compiles new native
+code during measurement. Values are process CPU seconds and render p99
+in milliseconds.
+
+| Set | Control A1 | Candidate B1 | Candidate B2 | Control A2 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 3.632 / 0.870 | 3.749 / 1.074 | 3.488 / 1.198 | 3.807 / 1.488 |
+| 2 | 3.563 / 1.160 | 3.715 / 1.168 | 3.497 / 1.043 | 3.757 / 1.246 |
+
+Mean CPU time falls by 2.7 and 1.5 percent. The two candidate CoreAudio
+runs at the 48-frame grant each deliver all 1,054 MIDI packets with zero
+drops and two underruns. Their render p99 values are 0.764 and 0.670 ms.
+Keep the current linear lookup for SR-18 pending a larger throughput
+gain and a clean live comparison.
