@@ -17788,3 +17788,25 @@ native artifacts without compiling during render.
 | Core state at every render boundary | `c9e78a68bd8569c6a89a7834824c12ca12771771b54bc7cbcb81de92cf59a016` |
 | Final RAM | `3dc6a3415eecc152643b9a32aef7442942910483ea1f375f8a274cced8ad41a9` |
 | Final serial flash | `f5fb04aa5b882706b9309e885f19477261336ef76a150c3b4d3489dfac3953ec` |
+
+### Sample ROM DMA trial
+
+Sample the linked warm dense replay on the same MacBook Neo. Of 3,185
+render-loop stacks, 2,575 include generated native code and 225 enter
+`Board::advance_peripherals`. The board samples include scalar MDMA beats.
+
+Test a deferred copy of contiguous sample ROM array reads into eligible
+SRAM or SDRAM. A bank or CFI mode change first commits the beats due from
+the old ROM view. The stream and MDMA tests pass, including bank selection
+and CFI entry between beats. Both alternating sets below match all six
+benchmark files and compile zero native artifacts during rendering.
+The values are process CPU seconds followed by render p99 in milliseconds.
+
+| Set | Control A1 | Candidate B1 | Candidate B2 | Control A2 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 4.753 / 1.567 | 5.208 / 1.796 | 4.163 / 1.031 | 3.791 / 1.143 |
+| 2 | 3.628 / 1.229 | 3.771 / 0.870 | 3.548 / 0.883 | 3.721 / 1.234 |
+
+The second set reduces render p99, while the mean process CPU time is
+within one percent of the control and the first set takes longer. Keep
+the existing scalar ROM path pending a repeatable throughput gain.
