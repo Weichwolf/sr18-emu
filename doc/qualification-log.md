@@ -17831,3 +17831,27 @@ runs at the 48-frame grant each deliver all 1,054 MIDI packets with zero
 drops and two underruns. Their render p99 values are 0.764 and 0.670 ms.
 Keep the current linear lookup for SR-18 pending a larger throughput
 gain and a clean live comparison.
+
+### CoreAudio producer budget at 48 frames
+
+Compare the Mach computation requests of one-half and three-quarters of
+a period. Use the same warm dense score at 48 kHz with the 48-frame grant
+and reverse the order for the second alternating set. All eight dense
+runs receive all 1,054 MIDI packets with zero drops, underruns, clock
+discontinuities and live compilations.
+
+| Order | Half-period request | Late packets | Render p99 | Three-quarter-period request | Late packets | Render p99 |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| A/B/B/A | A1 | 288 | 0.712 ms | B1 | 74 | 0.686 ms |
+| A/B/B/A | A2 | 156 | 0.692 ms | B2 | 52 | 0.709 ms |
+| B/A/A/B | A3 | 98 | 0.671 ms | B3 | 74 | 0.679 ms |
+| B/A/A/B | A4 | 133 | 0.678 ms | B4 | 46 | 0.658 ms |
+
+Both half-period hi-hat controls complete without drops or underruns.
+They record medians of 13.176 and 17.196 ms and p99 of 20.887 and
+20.307 ms to digital PCM. The three-quarter-period request also completes
+two hi-hat runs without drops or underruns. Their medians are 19.058 and
+13.116 ms and their p99 values are 20.612 and 20.525 ms. Two further
+candidate hi-hat runs receive every packet and report one and seven
+underruns. Keep the half-period request until a candidate reproduces
+clean playback across both workloads.
