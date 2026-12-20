@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
-#include "host/linux/jack/midi_clock.hpp"
+#include "host/midi_clock.hpp"
 #include "jack_stimulus.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
@@ -27,7 +27,7 @@ namespace sr18::probe {
 namespace {
 constexpr std::uint64_t core_rate = 400'000'000;
 constexpr std::uint64_t boot = 2 * core_rate;
-using host::jack::MidiTiming;
+using host::MidiTiming;
 constexpr auto limit = 2 * periods * period;
 
 std::uint64_t cycle(std::uint64_t frame) {
@@ -48,7 +48,7 @@ std::vector<MidiByte>
 schedule(const std::filesystem::path &path, unsigned origin, MidiTiming timing) {
   std::ifstream file(path);
   std::vector<MidiByte> wire;
-  host::jack::MidiClock clock;
+  host::MidiClock clock;
   for (const auto &event : stimulus()) {
     unsigned stamp{};
     unsigned offset{};
@@ -215,7 +215,7 @@ int main(int argc, char **argv) try {
   if (parsed.ec != std::errc{} || parsed.ptr != last) {
     throw std::runtime_error("Invalid JACK first frame");
   }
-  using sr18::host::jack::MidiTiming;
+  using sr18::host::MidiTiming;
   const auto input =
       sr18::probe::schedule(argv[5], origin, packets ? MidiTiming::packets : MidiTiming::din);
   std::vector<sr18::probe::Block> audio(sr18::probe::periods);

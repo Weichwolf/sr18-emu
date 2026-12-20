@@ -9,6 +9,7 @@ The project follows the source boundaries used by `blofeld-emu`.
 | `src/host/aot/` | Optional private disk storage for native Blackfin blocks. |
 | `src/host/audio/` | SPORT0-to-PCM conversion and stereo WAV output. |
 | `src/host/linux/jack/` | MIDI input and stereo PCM output against the JACK clock. |
+| `src/host/macos/` | CoreMIDI input and stereo CoreAudio output against the default device clock. |
 | `tools/` | Development tools for acquiring and verifying inputs. |
 
 The SR-18 service parts list identifies the ADSP-BF531. The [firmware notes](firmware.md)
@@ -165,6 +166,16 @@ in double precision. A trace with N complete stereo frames produces
 Use `tools/render_sport.py --resampler live` to reproduce this path offline.
 Regenerate the coefficients with
 `python3 tools/design_live_filter.py > src/host/audio/live_filter.inc` using NumPy.
+
+On macOS the default output Audio Unit receives interleaved stereo at the
+device's 44.1 or 48 kHz rate. At 48 kHz each frame advances the same SPORT
+resampler by 3125/3456 of an input frame. CoreAudio requests 48 frames by
+default and passes the actual device grant to the renderer. The callback
+copies timestamped PCM blocks from a preallocated queue, fills uncovered
+frames with silence and publishes the sample and host clock position.
+Firmware runs outside the callback and renders three device periods ahead.
+CoreMIDI packet timestamps share the host clock and map to guest UART bytes
+at DIN spacing. The device buffer handling follows blofeld-emu.
 
 The board provides the SIC mask and three assignment registers with their
 hardware reset values. The firmware later installs its IVG7–IVG14 handlers

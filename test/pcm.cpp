@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -102,6 +103,28 @@ bool rejects_broken_cadence() {
   return !stream->process() && !stream->finish() && !stream->error().empty() && capture.used == 0;
 }
 
+bool live_48k() {
+  Capture capture;
+  auto stream = PcmStream::create(capture.output(), PcmMode::live, sr18::host::audio::pcm_rate_48k);
+  if (!stream) { return false; }
+  constexpr std::size_t native_frames = 1200;
+  constexpr auto output_frames = (native_frames * 3456 + 3124) / 3125;
+  const auto input = stream->input();
+  for (std::size_t index = 0; index < native_frames; ++index) {
+    const auto cycle = cadence * (2 * index + 1);
+    input.emit(input.owner, {.cycle = cycle, .primary = 0x40000000U, .secondary = {}});
+    input.emit(input.owner, {.cycle = cycle + cadence, .primary = 0xc0000000U, .secondary = {}});
+    if (index % 47 == 0 && !stream->process()) { return false; }
+  }
+  if (!stream->finish() || capture.used != output_frames * pcm_channels) { return false; }
+  for (std::size_t index = 256; index < output_frames; ++index) {
+    const auto left = capture.samples[index * pcm_channels];
+    const auto right = capture.samples[index * pcm_channels + 1];
+    if (!(std::abs(left - 0.5F) <= 1e-5F && std::abs(right + 0.5F) <= 1e-5F)) { return false; }
+  }
+  return true;
+}
+
 }
 
 int main() {
@@ -121,7 +144,8 @@ int main() {
       !matches_reference(words, irregular_cut) || !matches_reference(words, words.size()) ||
       !matches_reference(words, 1, PcmMode::live) ||
       !matches_reference(words, irregular_cut, PcmMode::live) ||
-      !matches_reference(words, words.size(), PcmMode::live) || !rejects_broken_cadence()) {
+      !matches_reference(words, words.size(), PcmMode::live) || !rejects_broken_cadence() ||
+      !live_48k()) {
     std::cerr << "Streaming SPORT0 PCM differs from the offline reference\n";
     return EXIT_FAILURE;
   }

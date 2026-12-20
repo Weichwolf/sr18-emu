@@ -54,7 +54,8 @@ void write_header(std::ostream &file, std::uint32_t payload) {
 }
 
 struct WavOutput::Impl {
-  explicit Impl(const char *path) : file(path, std::ios::binary | std::ios::noreplace) {}
+  Impl(const char *path, std::uint64_t first)
+      : file(path, std::ios::binary | std::ios::noreplace), first_cycle(first) {}
 
   bool write(std::span<const float> samples) noexcept;
 
@@ -62,6 +63,8 @@ struct WavOutput::Impl {
   SportOutput pcm_input;
   WavRenderStats stats;
   std::uint32_t payload{};
+  std::uint64_t first_cycle;
+  bool second_slot{};
 };
 
 bool WavOutput::Impl::write(std::span<const float> samples) noexcept {
@@ -90,8 +93,9 @@ bool WavOutput::Impl::write(std::span<const float> samples) noexcept {
   return true;
 }
 
-std::expected<WavOutput, std::string> WavOutput::create(const char *path) {
-  auto impl = std::make_unique<Impl>(path);
+std::expected<WavOutput, std::string> WavOutput::create(const char *path,
+                                                        std::uint64_t first_cycle) {
+  auto impl = std::make_unique<Impl>(path, first_cycle);
   if (!impl->file) { return std::unexpected("Cannot create WAV"); }
   auto pcm = PcmStream::create(
       {.owner = impl.get(), .write = [](void *owner, std::span<const float> samples) noexcept {
@@ -114,6 +118,11 @@ SportOutput WavOutput::input() noexcept {
   impl_->pcm_input = pcm_.input();
   return {.owner = impl_.get(), .emit = [](void *owner, SportWord word) noexcept {
             auto &impl = *static_cast<Impl *>(owner);
+            const bool starts_frame = !impl.second_slot;
+            impl.second_slot = !impl.second_slot;
+            if (impl.stats.sport_words == 0 && (!starts_frame || word.cycle < impl.first_cycle)) {
+              return;
+            }
             if (impl.stats.sport_words++ == 0) { impl.stats.first_word_cycle = word.cycle; }
             impl.pcm_input.emit(impl.pcm_input.owner, word);
           }};

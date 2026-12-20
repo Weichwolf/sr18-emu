@@ -151,6 +151,7 @@ private:
   std::ostream *trace_;
   std::ostream *sport_out_;
   std::ostream *midi_out_;
+  MidiOutput midi_output_;
   SportOutput sport_output_;
   blackfin::Core *core_{};
   // The application selects EBIU_SDBCTL.EBSZ = 0, which addresses a 16 MiB window.

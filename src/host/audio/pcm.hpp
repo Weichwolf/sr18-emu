@@ -14,6 +14,7 @@
 namespace sr18::host::audio {
 
 inline constexpr auto pcm_rate = 44'100U;
+inline constexpr auto pcm_rate_48k = 48'000U;
 inline constexpr std::size_t pcm_channels = 2;
 
 struct PcmOutput {
@@ -26,8 +27,8 @@ enum class PcmMode : std::uint8_t { offline, live };
 
 class PcmStream {
 public:
-  static std::expected<PcmStream, std::string> create(PcmOutput output,
-                                                      PcmMode mode = PcmMode::offline);
+  static std::expected<PcmStream, std::string>
+  create(PcmOutput output, PcmMode mode = PcmMode::offline, unsigned rate = pcm_rate);
   PcmStream(PcmStream &&) noexcept;
   PcmStream &operator=(PcmStream &&) noexcept;
   ~PcmStream();

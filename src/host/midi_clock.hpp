@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <span>
 
-namespace sr18::host::jack {
+namespace sr18::host {
 
 enum class MidiTiming : std::uint8_t { din, packets };
 
