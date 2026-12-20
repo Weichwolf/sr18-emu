@@ -220,7 +220,10 @@ build/release/sr18-score-bench build/local/sr18.profile \
 The benchmark times guest execution and live PCM conversion in 48-frame
 steps at 48 kHz after boot and cache loading. It requires a warm native cache.
 Run the candidate with the same score and assets, then compare `stereo.f32`,
-`sport.txt` and `guest.txt` with `cmp`. Each run needs a fresh output directory.
+`sport.txt`, `guest.txt`, `core.txt`, `ram.bin` and `flash.bin` with `cmp`.
+`core.txt` contains the complete Blackfin state at each render boundary.
+`ram.bin` and `flash.bin` contain the final guest memory after the timed
+replay. Each run needs a fresh output directory under `build/local/`.
 Append `--link-spans` to measure the prepared linked regions. If the cache
 has no region plan, the benchmark first rehearses the score and prepares
 the regions before measuring a warm run.

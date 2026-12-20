@@ -459,6 +459,14 @@ ExecutionSample Application::execution_sample() const noexcept {
           .ipend = state.events.active};
 }
 
+const blackfin::State &Application::core_state() const noexcept {
+  return impl_->core.state();
+}
+
+void Application::write_memory_snapshot(std::ostream &output) {
+  impl_->board.write_memory_snapshot(output);
+}
+
 std::uint64_t Application::dropped_midi_bytes() const noexcept {
   return impl_->board.dropped_midi_bytes();
 }

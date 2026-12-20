@@ -9,6 +9,7 @@
 #include "vi/boot.hpp"
 
 #include <algorithm>
+#include <blackfin/core.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -50,7 +51,7 @@ struct Capture {
   sr18::SportOutput pcm_input;
   std::vector<sr18::SportWord> words;
   std::vector<float> samples;
-  std::vector<sr18::ExecutionSample> guest;
+  std::vector<blackfin::State> guest;
   bool active{};
   bool overflow{};
 
@@ -79,7 +80,7 @@ struct Capture {
             }};
   }
 
-  void write(const std::filesystem::path &directory) const {
+  void write(const std::filesystem::path &directory, sr18::Application &application) const {
     if (!std::filesystem::create_directory(directory)) {
       throw std::runtime_error("Benchmark output directory must be new");
     }
@@ -94,14 +95,37 @@ struct Capture {
       sport << '\n';
     }
     std::ofstream progress(directory / "guest.txt");
-    for (const auto &sample : guest) {
-      progress << sample.cycles << ' ' << sample.instructions << ' ' << sample.pc << ' '
-               << sample.imask << ' ' << sample.ilat << ' ' << sample.ipend << '\n';
+    std::ofstream core(directory / "core.txt");
+    for (const auto &state : guest) {
+      const auto &events = state.events;
+      const auto &registers = state.registers;
+      const auto &timer = state.timer;
+      progress << state.progress.cycles << ' ' << state.progress.instructions << ' ' << registers.pc
+               << ' ' << events.mask << ' ' << events.latched << ' ' << events.active << '\n';
+      core << state.progress.cycles << ' ' << state.progress.instructions << ' ' << registers.pc
+           << ' ' << registers.cycles_high;
+      for (const auto value : registers.values) { core << ' ' << value; }
+      for (const auto vector : events.vectors) { core << ' ' << vector; }
+      core << ' ' << events.override_to_reset << ' ' << events.mask << ' ' << events.active << ' '
+           << events.latched << ' ' << events.supervisor_sp << ' '
+           << static_cast<unsigned>(state.execution) << ' '
+           << static_cast<unsigned>(state.fault.reason) << ' ' << state.fault.address << ' '
+           << timer.deadline << ' ' << timer.control << ' ' << timer.period << ' ' << timer.count
+           << ' ' << static_cast<unsigned>(timer.scale) << ' ' << timer.initialized << '\n';
     }
+    std::ofstream memory(directory / "ram.bin", std::ios::binary);
+    application.write_memory_snapshot(memory);
+    std::ofstream flash(directory / "flash.bin", std::ios::binary);
+    const auto contents = application.flash_contents();
+    flash.write(reinterpret_cast<const char *>(contents.data()),
+                static_cast<std::streamsize>(contents.size()));
     audio.close();
     sport.close();
     progress.close();
-    if (!audio || !sport || !progress) {
+    core.close();
+    memory.close();
+    flash.close();
+    if (!audio || !sport || !progress || !core || !memory || !flash) {
       throw std::runtime_error("Cannot write benchmark comparison files");
     }
   }
@@ -199,14 +223,14 @@ void replay(const sr18::app::Profile &profile,
     const auto elapsed = Clock::now() - begin;
     work += elapsed;
     if (stop == expected) { timing.record(0, elapsed, budget); }
-    capture.guest.push_back(app->execution_sample());
+    capture.guest.push_back(app->core_state());
   }
   const auto cpu_end = std::clock();
   if (!pending.empty() || app->dropped_midi_bytes() != 0 ||
       std::ranges::none_of(capture.samples, [](float value) { return value != 0.0F; })) {
     throw std::runtime_error("Emulator dropped MIDI bytes or rendered silence");
   }
-  capture.write(directory);
+  capture.write(directory, *app);
   const auto stats = timing.summary();
   const auto bound = stats.p99_us == RenderTiming::overflow_us ? ">=" : "";
   const auto elapsed = std::chrono::duration<double>(work).count();
