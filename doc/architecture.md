@@ -215,6 +215,13 @@ The board schedules 1D and 2D stop and descriptor-array transfers from SCLK
 and exposes completion and error status to the SIC. Transfer timing models
 the documented startup delays and nominal bandwidth. FIFO overlap and
 contention between buses are approximated.
+For a single linear transfer between SDRAM and L1 data SRAM, the board can
+schedule its completion and copy the beats that are due as a contiguous
+prefix. CPU or SPORT DMA accesses that overlap the pending ranges expose
+the due bytes before the access proceeds. MDMA register accesses, competing
+streams and instruction fetches synchronize the transfer at the applicable
+cycle. Instruction writes retain per-beat visibility and invalidation
+while the core can fetch from the destination.
 [BF533 hardware reference, memory DMA and descriptor arrays](https://www.analog.com/media/en/dsp-documentation/processor-manuals/ADSP-BF533_hwr_rev3.6.pdf#page=404)
 
 The UART models the receive buffer, transmit holding and shift registers,

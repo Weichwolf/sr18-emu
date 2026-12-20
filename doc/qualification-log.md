@@ -17704,3 +17704,26 @@ The CoreAudio load test on the same host granted and called back with
 CoreMIDI and UART drops, zero underruns and zero clock discontinuities.
 It counted 116 late packets and recorded 1.016 ms render p99. Keep
 MIDI-to-PCM latency and the 4× throughput target open.
+
+### Coalesced memory DMA on the dense score
+
+Adapt the linear transfer and boundary tests from draft PR #520. On the
+same MacBook Neo, alternate the baseline and the candidate in A/B/B/A order
+with the warm cache and the same dense six-second score.
+
+| Run | Render seconds | Real-time factor | Render p99 | Periods over 1 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline 1 | 4.976 | 1.206× | 1.478 ms | 275 |
+| Coalesced MDMA 1 | 4.375 | 1.371× | 1.232 ms | 195 |
+| Coalesced MDMA 2 | 4.358 | 1.377× | 1.403 ms | 240 |
+| Baseline 2 | 5.145 | 1.166× | 1.554 ms | 341 |
+
+All four runs reproduce the baseline stereo PCM, timestamped SPORT words
+and 6,000 guest samples exactly. They record zero native compilations and
+zero UART drops. The mean warm render time falls from 5.060 to 4.366 seconds,
+a reduction of 13.7 percent.
+
+Two candidate CoreAudio runs used the 48-frame grant and received all
+1,054 MIDI packets, with zero MIDI drops and zero native compilations.
+Each run reported two underruns. The first also reported a clock
+discontinuity and a render p99 of 0.802 ms.
