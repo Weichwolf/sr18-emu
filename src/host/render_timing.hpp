@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace sr18::host::jack {
+namespace sr18::host {
 
 struct RenderStats {
   std::uint64_t periods{};

@@ -60,6 +60,11 @@ struct SportOutput {
   void (*emit)(void *owner, SportWord word) noexcept {};
 };
 
+struct MidiOutput {
+  void *owner{};
+  void (*emit)(void *owner, MidiByte byte) noexcept {};
+};
+
 struct NativePreparation {
   using Prepare = std::expected<blackfin::NativeImage, blackfin::PreparationError> (*)(
       void *owner, const blackfin::CodeImage &image, const blackfin::CompileOptions &options);
@@ -77,6 +82,7 @@ struct BootOptions {
   std::ostream *trace{};
   std::ostream *sport_out{};
   std::ostream *midi_out{};
+  MidiOutput midi_output;
   std::span<const MidiByte> midi_input;
   // Seed the serial flash and receive its contents at a requested stop.
   std::span<std::byte> flash_image;

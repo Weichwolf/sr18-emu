@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include "host/linux/jack/midi_clock.hpp"
-#include "host/linux/jack/render_timing.hpp"
+#include "host/midi_clock.hpp"
+#include "host/render_timing.hpp"
 #include "vi/boot.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -34,6 +35,7 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
                                          BootOptions options,
                                          aot::Cache *cache,
                                          std::span<const MidiByte> rehearsal,
-                                         MidiTiming midi_timing);
+                                         MidiTiming midi_timing,
+                                         std::chrono::seconds startup_watchdog);
 
 }

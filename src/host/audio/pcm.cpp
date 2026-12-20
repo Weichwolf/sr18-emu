@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <samplerate.h>
 #include <span>
@@ -28,12 +29,10 @@ constexpr std::size_t output_frames = 512;
 constexpr auto full_scale = 0x1p31F;
 using Converter = std::unique_ptr<SRC_STATE, decltype(&src_delete)>;
 
-// One output frame advances the source clock by exactly 15625/15876.
-constexpr std::size_t phases = 15876;
-constexpr std::size_t advance = 15625;
+constexpr std::uint64_t clock_rate = 400'000'000;
+constexpr std::uint64_t frame_cycles = word_cycles * pcm_channels;
 constexpr std::size_t taps = 128;
 constexpr std::size_t terms = 10;
-static_assert(ratio == static_cast<double>(phases) / advance);
 static_assert(input_frames * 2 <= output_frames);
 constexpr std::array<std::array<double, terms>, taps> polynomial{{
 #include "host/audio/live_filter.inc"
@@ -43,10 +42,14 @@ struct LiveFilter {
   using Frame = std::array<float, pcm_channels>;
   using Row = std::array<float, taps>;
 
-  LiveFilter() : table(phases) {
+  explicit LiveFilter(unsigned rate)
+      : divisor(std::gcd(clock_rate, rate * frame_cycles)),
+        phases(rate * frame_cycles / divisor),
+        advance(clock_rate / divisor),
+        table(phases) {
     // Expand once before activation. No floating-point clock or interpolation in the worker.
     for (std::size_t index = 0; index < phases; ++index) {
-      const auto x = (static_cast<double>(index) * (2.0 / phases)) - 1.0;
+      const auto x = (static_cast<double>(index) * (2.0 / static_cast<double>(phases))) - 1.0;
       for (std::size_t tap = 0; tap < taps; ++tap) {
         double value{};
         for (auto term = terms; term > 0; --term) { value = value * x + polynomial[tap][term - 1]; }
@@ -80,6 +83,9 @@ struct LiveFilter {
     return count;
   }
 
+  const std::uint64_t divisor;
+  const std::size_t phases;
+  const std::size_t advance;
   std::vector<Row> table;
   std::array<Frame, taps * 2> history{};
   std::size_t cursor{};
@@ -199,13 +205,18 @@ bool PcmStream::Impl::finish() noexcept {
   return true;
 }
 
-std::expected<PcmStream, std::string> PcmStream::create(PcmOutput output, PcmMode mode) {
+std::expected<PcmStream, std::string>
+PcmStream::create(PcmOutput output, PcmMode mode, unsigned rate) {
   if (output.write == nullptr) { return std::unexpected("Missing PCM destination"); }
   if (mode == PcmMode::live) {
+    if (rate != pcm_rate && rate != pcm_rate_48k) {
+      return std::unexpected("Live PCM requires 44.1 or 48 kHz");
+    }
     auto impl = std::make_unique<Impl>(Converter(nullptr, src_delete), output);
-    impl->live = std::make_unique<LiveFilter>();
+    impl->live = std::make_unique<LiveFilter>(rate);
     return PcmStream(std::move(impl));
   }
+  if (rate != pcm_rate) { return std::unexpected("Offline PCM requires 44.1 kHz"); }
   int status{};
   Converter converter(src_new(SRC_SINC_BEST_QUALITY, static_cast<int>(pcm_channels), &status),
                       src_delete);

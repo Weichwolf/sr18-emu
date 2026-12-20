@@ -2,6 +2,11 @@
 cmake_minimum_required(VERSION 3.25)
 project(sr18_emu VERSION 0.1.0 LANGUAGES CXX)
 
+if(APPLE)
+  # Homebrew's LLVM package checks libedit with a C source file.
+  enable_language(C)
+endif()
+
 include(CTest)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(SR18_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
@@ -19,6 +24,10 @@ if(SR18_BLACKFIN_SOURCE_DIR AND EXISTS "${SR18_BLACKFIN_SOURCE_DIR}/CMakeLists.t
     set(BLACKFIN_SANITIZERS ${SR18_SANITIZERS})
   endif()
   add_subdirectory("${SR18_BLACKFIN_SOURCE_DIR}" blackfin)
+  if(APPLE)
+    # LLVM 19's public headers instantiate libc++ types deprecated in C++23.
+    target_compile_options(blackfin_core PRIVATE -Wno-error=deprecated-declarations)
+  endif()
 else()
   find_package(blackfin CONFIG REQUIRED)
 endif()
@@ -34,13 +43,17 @@ add_library(sr18_vi STATIC
   src/vi/sport.cpp
   src/vi/timers.cpp
   src/vi/uart.cpp)
-add_executable(sr18-emu src/app/main.cpp src/host/aot/cache.cpp)
+add_library(sr18_midi STATIC src/host/midi/smf.cpp src/host/midi/time.cpp src/host/midi/ump.cpp)
+target_compile_features(sr18_midi PUBLIC cxx_std_23)
+target_include_directories(sr18_midi PUBLIC src)
+add_executable(sr18-emu
+  src/app/main.cpp src/app/midi_file.cpp src/app/profile.cpp src/host/aot/cache.cpp)
 target_compile_features(sr18_vi PUBLIC cxx_std_23)
-set_target_properties(sr18_vi sr18-emu PROPERTIES CXX_EXTENSIONS OFF)
+set_target_properties(sr18_vi sr18_midi sr18-emu PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_definitions(sr18-emu PRIVATE SR18_EMU_VERSION="${PROJECT_VERSION}")
 target_include_directories(sr18_vi PUBLIC src)
 target_link_libraries(sr18_vi PUBLIC blackfin::core)
-target_link_libraries(sr18-emu PRIVATE sr18_vi)
+target_link_libraries(sr18-emu PRIVATE sr18_vi sr18_midi)
 
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
@@ -50,7 +63,7 @@ if(PkgConfig_FOUND)
     pkg_check_modules(SYSTEMD QUIET IMPORTED_TARGET libsystemd)
   endif()
 endif()
-set(sr18_targets sr18_vi sr18-emu)
+set(sr18_targets sr18_vi sr18_midi sr18-emu)
 if(TARGET PkgConfig::SAMPLERATE)
   add_library(sr18_audio STATIC src/host/audio/pcm.cpp src/host/audio/wav.cpp)
   target_compile_features(sr18_audio PUBLIC cxx_std_23)
@@ -63,6 +76,27 @@ if(TARGET PkgConfig::SAMPLERATE)
   set_target_properties(sr18-pattern-bench PROPERTIES CXX_EXTENSIONS OFF)
   target_link_libraries(sr18-pattern-bench PRIVATE sr18_vi sr18_audio)
   list(APPEND sr18_targets sr18_audio sr18-pattern-bench)
+endif()
+if(APPLE AND TARGET sr18_audio)
+  find_package(Threads REQUIRED)
+  find_library(SR18_AUDIO_TOOLBOX AudioToolbox REQUIRED)
+  find_library(SR18_CORE_AUDIO CoreAudio REQUIRED)
+  find_library(SR18_CORE_FOUNDATION CoreFoundation REQUIRED)
+  find_library(SR18_CORE_MIDI CoreMIDI REQUIRED)
+  target_sources(sr18-emu PRIVATE
+    src/host/macos/audio.cpp
+    src/host/macos/midi.cpp
+    src/host/macos/runtime.cpp)
+  set_source_files_properties(src/host/macos/midi.cpp PROPERTIES COMPILE_OPTIONS -fblocks)
+  target_link_libraries(sr18-emu PRIVATE
+    "${SR18_AUDIO_TOOLBOX}" "${SR18_CORE_AUDIO}" "${SR18_CORE_FOUNDATION}" "${SR18_CORE_MIDI}"
+    Threads::Threads)
+  target_compile_definitions(sr18-emu PRIVATE SR18_HAS_COREAUDIO)
+  add_executable(sr18-coremidi-replay EXCLUDE_FROM_ALL test/coremidi_replay.cpp)
+  set_target_properties(sr18-coremidi-replay PROPERTIES CXX_EXTENSIONS OFF)
+  target_link_libraries(sr18-coremidi-replay PRIVATE sr18_midi Threads::Threads
+    "${SR18_CORE_FOUNDATION}" "${SR18_CORE_MIDI}")
+  list(APPEND sr18_targets sr18-coremidi-replay)
 endif()
 if(TARGET sr18_audio AND TARGET PkgConfig::JACK)
   find_package(Threads REQUIRED)
@@ -92,6 +126,7 @@ foreach(target IN LISTS sr18_targets)
 endforeach()
 if(SR18_SANITIZERS)
   target_link_options(sr18_vi INTERFACE -fsanitize=address,undefined)
+  target_link_options(sr18_midi INTERFACE -fsanitize=address,undefined)
   if(TARGET sr18-jack-probe)
     target_link_options(sr18-jack-probe PRIVATE -fsanitize=address,undefined)
   endif()

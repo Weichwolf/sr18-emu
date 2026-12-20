@@ -20,7 +20,8 @@ struct WavRenderStats {
 
 class WavOutput {
 public:
-  static std::expected<WavOutput, std::string> create(const char *path);
+  static std::expected<WavOutput, std::string> create(const char *path,
+                                                      std::uint64_t first_cycle = 0);
   WavOutput(WavOutput &&) noexcept;
   WavOutput &operator=(WavOutput &&) noexcept;
   ~WavOutput();

@@ -19,6 +19,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <span>
 #include <string>
 #include <string_view>

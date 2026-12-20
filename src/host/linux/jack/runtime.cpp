@@ -3,10 +3,11 @@
 
 #include "host/aot/cache.hpp"
 #include "host/audio/pcm.hpp"
-#include "host/linux/jack/midi_clock.hpp"
+#include "host/guest_clock.hpp"
 #include "host/linux/jack/period_clock.hpp"
 #include "host/linux/jack/preparation.hpp"
-#include "host/linux/jack/render_timing.hpp"
+#include "host/midi_clock.hpp"
+#include "host/render_timing.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
 
@@ -27,6 +28,7 @@
 #include <jack/types.h>
 #include <memory>
 #include <optional>
+#include <pthread.h>
 #include <sched.h>
 #include <span>
 #include <string>
@@ -47,8 +49,6 @@ namespace sr18::host::jack {
 namespace {
 
 constexpr jack_nframes_t max_period_frames = 512;
-constexpr std::uint64_t core_rate = 400'000'000;
-constexpr std::uint64_t boot_cycles = 2 * core_rate;
 constexpr std::size_t midi_capacity = 4096;
 constexpr std::size_t audio_capacity = 16;
 #ifdef SCHED_RESET_ON_FORK
@@ -59,12 +59,6 @@ constexpr int reset_on_fork = 0;
 static_assert(std::atomic<std::uint64_t>::is_always_lock_free);
 static_assert(std::atomic<int>::is_always_lock_free);
 static_assert(std::atomic<bool>::is_always_lock_free);
-
-std::uint64_t guest_cycles(std::uint64_t frame) noexcept {
-  const auto whole_seconds = frame / audio::pcm_rate;
-  const auto remaining_frames = frame % audio::pcm_rate;
-  return (whole_seconds * core_rate) + (remaining_frames * core_rate / audio::pcm_rate);
-}
 
 volatile std::sig_atomic_t interrupted{};
 
@@ -89,26 +83,22 @@ struct Signals {
 
 class RenderPriority {
 public:
-  RenderPriority()
-      : original_policy_(::sched_getscheduler(0)), minimum_(::sched_get_priority_min(SCHED_RR)) {
-    if (original_policy_ >= 0 && minimum_ >= 0 && ::sched_getparam(0, &original_) == 0) {
-      promote();
-    }
+  RenderPriority() : minimum_(::sched_get_priority_min(SCHED_RR)) {
+    original_policy_ = scheduler(0, original_);
+    if (original_policy_ >= 0 && minimum_ >= 0) { promote(); }
   }
 
   ~RenderPriority() { lower(); }
 
   void lower() {
-    if (promoted_ && ::sched_setscheduler(0, original_policy_, &original_) == 0) {
-      promoted_ = false;
-    }
+    if (promoted_ && apply(original_policy_, original_)) { promoted_ = false; }
   }
 
   void promote() {
     if ((original_policy_ & ~reset_on_fork) != SCHED_OTHER || minimum_ < 0 || promoted_) { return; }
-    const sched_param request{.sched_priority = minimum_};
-    promoted_ =
-        ::sched_setscheduler(0, SCHED_RR | (original_policy_ & reset_on_fork), &request) == 0;
+    sched_param request{};
+    request.sched_priority = minimum_;
+    promoted_ = apply(SCHED_RR | (original_policy_ & reset_on_fork), request);
 #ifdef SR18_HAS_RTKIT
     if (!promoted_) {
       promoted_ = apply_rtkit(::gettid(), minimum_);
@@ -130,10 +120,10 @@ public:
 
   static void report(const char *thread, int tid = 0) {
     sched_param actual{};
-    const auto scheduler = ::sched_getscheduler(tid);
-    if (scheduler < 0 || ::sched_getparam(tid, &actual) != 0) { return; }
+    const auto policy = scheduler(tid, actual);
+    if (policy < 0) { return; }
     const char *name = "other";
-    switch (scheduler & ~reset_on_fork) {
+    switch (policy & ~reset_on_fork) {
       case SCHED_RR: name = "SCHED_RR"; break;
       case SCHED_FIFO: name = "SCHED_FIFO"; break;
       case SCHED_OTHER: name = "SCHED_OTHER"; break;
@@ -155,6 +145,25 @@ public:
 #endif
 
 private:
+  static int scheduler(int tid, sched_param &parameters) noexcept {
+#ifdef __linux__
+    const auto policy = ::sched_getscheduler(tid);
+    return policy >= 0 && ::sched_getparam(tid, &parameters) == 0 ? policy : -1;
+#else
+    int policy{};
+    return tid == 0 && pthread_getschedparam(pthread_self(), &policy, &parameters) == 0 ? policy
+                                                                                        : -1;
+#endif
+  }
+
+  static bool apply(int policy, const sched_param &parameters) noexcept {
+#ifdef __linux__
+    return ::sched_setscheduler(0, policy, &parameters) == 0;
+#else
+    return pthread_setschedparam(pthread_self(), policy, &parameters) == 0;
+#endif
+  }
+
 #ifdef SR18_HAS_RTKIT
   bool apply_rtkit(int tid, int priority) {
     constexpr auto service = "org.freedesktop.RealtimeKit1";
@@ -205,7 +214,7 @@ private:
   std::unique_ptr<sd_bus, decltype(&sd_bus_unref)> bus_{nullptr, sd_bus_unref};
   std::int32_t rtkit_priority_limit_{};
 #endif
-  int original_policy_;
+  int original_policy_{-1};
   const int minimum_;
   sched_param original_{};
   bool promoted_{};
@@ -307,7 +316,8 @@ void Runtime::receive_midi(jack_nframes_t frames) noexcept {
     ++stats.midi_events;
     // JACK supplies the assembled message. Start within one sample of its timestamp so
     // a guest instruction that crossed the previous deadline cannot overtake the byte.
-    const auto first_byte = boot_cycles + guest_cycles(period_start + event.time + 1);
+    const auto first_byte =
+        boot_cycles + guest_cycles(period_start + event.time + 1, audio::pcm_rate);
     const auto message = std::span(event.buffer, event.size);
     const auto schedule = midi_clock.schedule(first_byte, message, midi_timing);
     auto cycle = schedule.first;
@@ -392,10 +402,10 @@ std::expected<void, std::string> Runtime::render(Application &application,
                                                  RenderPriority &priority) {
   const auto measured_from = std::chrono::steady_clock::now();
   rendered_frames += period_frames;
-  const auto deadline = boot_cycles + guest_cycles(rendered_frames);
+  const auto deadline = boot_cycles + guest_cycles(rendered_frames, audio::pcm_rate);
   // Admit the next sample's worth of serial completions as well, since the guest may
   // cross the deadline by the duration of its last instruction.
-  const auto input_deadline = boot_cycles + guest_cycles(rendered_frames + 1);
+  const auto input_deadline = boot_cycles + guest_cycles(rendered_frames + 1, audio::pcm_rate);
   pending.clear();
   while (midi.available() != 0) {
     MidiByte byte{};
@@ -497,7 +507,9 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
                                          BootOptions options,
                                          aot::Cache *cache,
                                          std::span<const MidiByte> rehearsal,
-                                         MidiTiming midi_timing) {
+                                         MidiTiming midi_timing,
+                                         std::chrono::seconds startup_watchdog) {
+  const auto startup = std::chrono::steady_clock::now();
   std::optional<Runtime> runtime;
   std::unique_ptr<jack_client_t, decltype(&jack_client_close)> client(
       jack_client_open("sr18-emu", JackNoStartServer, nullptr), jack_client_close);
@@ -529,9 +541,16 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   if (!rehearsal.empty()) {
     std::cerr << std::format("Prepared {} MIDI bytes before live boot\n", rehearsal.size());
   }
-  const auto boot = application->run_until(boot_cycles);
-  if (boot.stop != BootStop::requested_cycle) {
-    return std::unexpected(std::format("Live boot stopped at 0x{:08x} ({})", boot.pc, boot.detail));
+  constexpr auto boot_slice = core_rate / 20;
+  for (auto cycle = boot_slice; cycle <= boot_cycles; cycle += boot_slice) {
+    if (std::chrono::steady_clock::now() - startup >= startup_watchdog) {
+      return std::unexpected("JACK startup watchdog expired");
+    }
+    const auto boot = application->run_until(cycle);
+    if (boot.stop != BootStop::requested_cycle) {
+      return std::unexpected(
+          std::format("Live boot stopped at 0x{:08x} ({})", boot.pc, boot.detail));
+    }
   }
   if (!pcm->process()) { return std::unexpected(std::string(pcm->error())); }
   if (!state.pcm_ready) { return std::unexpected("Firmware did not initialize SPORT0 audio"); }
@@ -542,7 +561,7 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
   }
   application->index_prepared_entries();
   state.collecting = true;
-  state.pending.reserve((guest_cycles(period_frames + 1) / MidiClock::packet) + 1);
+  state.pending.reserve((guest_cycles(period_frames + 1, audio::pcm_rate) / MidiClock::packet) + 1);
   interrupted = 0;
   const Signals signals;
   RenderPriority priority;

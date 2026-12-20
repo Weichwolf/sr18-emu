@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "host/linux/jack/render_timing.hpp"
+#include "host/render_timing.hpp"
 
-#include "host/linux/jack/midi_clock.hpp"
 #include "host/linux/jack/period_clock.hpp"
+#include "host/midi_clock.hpp"
 
 #include <array>
 #include <atomic>
@@ -15,14 +15,14 @@
 
 namespace {
 
-using sr18::host::jack::RenderTiming;
+using sr18::host::RenderTiming;
 using std::chrono::microseconds;
 using std::chrono::nanoseconds;
 constexpr auto budget = std::chrono::duration<double>(64.0 / 44'100.0);
 
 bool check_midi_clock() {
-  using sr18::host::jack::MidiClock;
-  using sr18::host::jack::MidiTiming;
+  using sr18::host::MidiClock;
+  using sr18::host::MidiTiming;
   constexpr auto note = std::to_array<std::uint8_t>({0x99, 36, 100});
   constexpr auto program = std::to_array<std::uint8_t>({0xc9, 10});
   constexpr auto sysex = std::to_array<std::uint8_t>({0xf0, 1, 0xf7});
@@ -65,7 +65,7 @@ bool check_period_clock() {
   constexpr std::uint64_t count = 1024;
   std::atomic<std::uint64_t> consumed{};
   std::uint64_t payload{};
-  const std::jthread callback([&] {
+  std::thread callback([&] {
     for (std::uint64_t i = 0; i < count; ++i) {
       while (consumed.load(std::memory_order_acquire) != i) { std::this_thread::yield(); }
       payload = i + 1;
@@ -79,6 +79,7 @@ bool check_period_clock() {
     valid = valid && clock.frames() == previous + frames && payload == i + 1;
     consumed.store(i + 1, std::memory_order_release);
   }
+  callback.join();
   return valid;
 }
 

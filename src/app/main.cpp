@@ -3,12 +3,18 @@
 #include "host/audio/wav.hpp"
 #endif
 #ifdef SR18_HAS_JACK
-#include "host/linux/jack/midi_clock.hpp"
-#include "host/linux/jack/render_timing.hpp"
 #include "host/linux/jack/runtime.hpp"
+#include "host/midi_clock.hpp"
+#include "host/render_timing.hpp"
+#endif
+#ifdef SR18_HAS_COREAUDIO
+#include "host/macos/runtime.hpp"
 #endif
 
+#include "app/midi_file.hpp"
+#include "app/profile.hpp"
 #include "host/aot/cache.hpp"
+#include "host/guest_clock.hpp"
 #include "vi/boot.hpp"
 #include "vi/midi.hpp"
 #include "vi/panel.hpp"
@@ -18,13 +24,16 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <exception>
 #include <expected>
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <span>
 #include <sstream>
@@ -141,7 +150,14 @@ bool save_flash_image(const char *path, std::span<const std::byte> image) {
   return static_cast<bool>(output);
 }
 
+constexpr auto standard_tail_seconds = 5U;
+constexpr auto default_watchdog_seconds = 600U;
+
 struct FilePaths {
+  const char *profile{};
+  const char *firmware{};
+  const char *midi_file{};
+  const char *wav{};
   const char *aot_cache{};
   const char *sound_rom{};
   const char *midi_input{};
@@ -154,6 +170,14 @@ struct FilePaths {
   const char *flash_output{};
   bool jack{};
   bool jack_packets{};
+  bool coreaudio{};
+  bool prepare{};
+  std::optional<unsigned> audio_buffer;
+  std::optional<unsigned> tail_seconds;
+  std::optional<unsigned> startup_watchdog;
+  std::optional<std::int32_t> midi_source;
+  std::optional<std::int32_t> midi_destination;
+  std::optional<unsigned> midi_group;
 };
 
 std::expected<std::vector<std::byte>, std::string> load_application(const char *path) {
@@ -189,15 +213,47 @@ bool close_output(std::ofstream &stream, const char *path, std::string_view name
   return static_cast<bool>(stream);
 }
 
+#ifdef SR18_HAS_WAV
+std::expected<sr18::BootResult, std::string> run_score(std::span<const std::byte> loader,
+                                                       const sr18::BootOptions &options,
+                                                       std::chrono::seconds startup_watchdog) {
+  const auto startup = std::chrono::steady_clock::now();
+  auto application = sr18::Application::create(loader, options);
+  if (!application) { return std::unexpected(application.error()); }
+  constexpr auto slice = sr18::host::core_rate / 20;
+  for (auto cycle = slice; cycle <= sr18::host::boot_cycles; cycle += slice) {
+    if (std::chrono::steady_clock::now() - startup >= startup_watchdog) {
+      return std::unexpected("Offline startup watchdog expired");
+    }
+    const auto boot = application->run_until(cycle);
+    if (boot.stop != sr18::BootStop::requested_cycle) { return boot; }
+  }
+  const auto result = application->run_until(options.stop_cycle);
+  if (!options.flash_image.empty() && requested_stop(result.stop)) {
+    std::ranges::copy(application->flash_contents(), options.flash_image.begin());
+  }
+  if (application->dropped_midi_bytes() != 0) {
+    return std::unexpected("Firmware dropped MIDI bytes during offline score replay");
+  }
+  return result;
+}
+#endif
+
 std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std::byte> loader,
                                                              sr18::BootOptions options,
-                                                             const char *wav_path) {
+                                                             const FilePaths &files) {
+  const auto *const wav_path = files.wav_output;
   if (wav_path == nullptr) { return sr18::run_application(loader, options); }
 #ifdef SR18_HAS_WAV
-  auto wav = sr18::host::audio::WavOutput::create(wav_path);
+  const bool score = files.midi_file != nullptr;
+  auto wav = sr18::host::audio::WavOutput::create(wav_path, score ? sr18::host::boot_cycles : 0);
   if (!wav) { return std::unexpected(std::format("{} ({})", wav.error(), wav_path)); }
   options.sport_output = wav->input();
-  auto result = sr18::run_application(loader, options);
+  auto result = score ? run_score(loader,
+                                  options,
+                                  std::chrono::seconds(
+                                      files.startup_watchdog.value_or(default_watchdog_seconds)))
+                      : sr18::run_application(loader, options);
   const auto status = wav->finish();
   if (result && requested_stop(result->stop)) {
     if (!status) { return std::unexpected(std::format("{} ({})", status.error(), wav_path)); }
@@ -215,7 +271,7 @@ std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std
 #endif
 }
 
-int execute_live(std::span<const std::byte> loader,
+int execute_jack(std::span<const std::byte> loader,
                  sr18::BootOptions options,
                  const FilePaths &files,
                  sr18::host::aot::Cache *cache) {
@@ -229,9 +285,15 @@ int execute_live(std::span<const std::byte> loader,
     }
     rehearsal = std::move(*events);
   }
-  using sr18::host::jack::MidiTiming;
+  using sr18::host::MidiTiming;
   const auto timing = files.jack_packets ? MidiTiming::packets : MidiTiming::din;
-  const auto result = sr18::host::jack::run(loader, options, cache, rehearsal, timing);
+  const auto result = sr18::host::jack::run(
+      loader,
+      options,
+      cache,
+      rehearsal,
+      timing,
+      std::chrono::seconds(files.startup_watchdog.value_or(default_watchdog_seconds)));
   if (!result) {
     std::cerr << result.error() << '\n';
     return EXIT_FAILURE;
@@ -255,8 +317,7 @@ int execute_live(std::span<const std::byte> loader,
                            result->dropped_midi_bytes);
   const auto &render = result->render;
   if (render.periods != 0) {
-    const auto *const bound =
-        render.p99_us == sr18::host::jack::RenderTiming::overflow_us ? ">=" : "";
+    const auto *const bound = render.p99_us == sr18::host::RenderTiming::overflow_us ? ">=" : "";
     std::cerr << std::format(
         "JACK renders: {}; late starts: {}; max backlog: {} periods; p99 render: {}{} us\n",
         render.periods,
@@ -283,6 +344,103 @@ int execute_live(std::span<const std::byte> loader,
 #endif
 }
 
+int execute_coreaudio(std::span<const std::byte> loader,
+                      sr18::BootOptions options,
+                      const FilePaths &files,
+                      sr18::host::aot::Cache *cache) {
+#ifdef SR18_HAS_COREAUDIO
+  using namespace sr18::host;
+  const auto result =
+      macos::run(loader,
+                 options,
+                 cache,
+                 files.audio_buffer.value_or(macos::default_audio_frames),
+                 {.source = files.midi_source,
+                  .destination = files.midi_destination,
+                  .group = static_cast<std::uint8_t>(files.midi_group.value_or(0))},
+                 std::chrono::seconds(files.startup_watchdog.value_or(default_watchdog_seconds)));
+  if (!result) {
+    std::cerr << result.error() << '\n';
+    return EXIT_FAILURE;
+  }
+  std::cerr << std::format(
+      "CoreAudio largest callback: {} frames, underruns: {}, MIDI packets: {}, late: {}, "
+      "dropped: {}, dropped UART bytes: {}, dropped MIDI output: {}, preparation periods: {}, "
+      "clock discontinuities: {}\n",
+      result->largest_callback,
+      result->underruns,
+      result->midi_packets,
+      result->late_midi_packets,
+      result->dropped_midi_packets,
+      result->dropped_midi_bytes,
+      result->dropped_midi_output,
+      result->preparation_periods,
+      result->clock_discontinuities);
+  const auto &render = result->render;
+  if (render.periods != 0) {
+    const auto *const bound = render.p99_us == RenderTiming::overflow_us ? ">=" : "";
+    std::cerr << std::format("CoreAudio renders: {}, over budget: {}, p99 render: {}{} us\n",
+                             render.periods,
+                             render.over_budget,
+                             bound,
+                             render.p99_us);
+  }
+  if (files.flash_output != nullptr && !save_flash_image(files.flash_output, options.flash_image)) {
+    return EXIT_FAILURE;
+  }
+  return result->underruns == 0 && result->dropped_midi_packets == 0 &&
+                 result->dropped_midi_bytes == 0 && result->dropped_midi_output == 0 &&
+                 result->clock_discontinuities == 0
+             ? EXIT_SUCCESS
+             : EXIT_FAILURE;
+#else
+  static_cast<void>(loader);
+  static_cast<void>(options);
+  static_cast<void>(files);
+  static_cast<void>(cache);
+  std::cerr << "--coreaudio requires macOS and a build with libsamplerate\n";
+  return EXIT_FAILURE;
+#endif
+}
+
+int prepare_firmware(std::span<const std::byte> loader,
+                     const sr18::BootOptions &options,
+                     const FilePaths &files,
+                     const sr18::host::aot::Cache &cache) {
+  using namespace sr18::host;
+  const auto started = std::chrono::steady_clock::now();
+  const auto timeout =
+      std::chrono::seconds(files.startup_watchdog.value_or(default_watchdog_seconds));
+  auto application = sr18::Application::create(loader, options);
+  if (!application) {
+    std::cerr << application.error() << '\n';
+    return EXIT_FAILURE;
+  }
+  const auto end = options.stop_cycle.value_or(boot_cycles);
+  constexpr auto slice = core_rate / 20;
+  while (application->cycles() < end) {
+    if (std::chrono::steady_clock::now() - started >= timeout) {
+      std::cerr << "AOT preparation watchdog expired\n";
+      return EXIT_FAILURE;
+    }
+    const auto deadline = application->cycles() + std::min(slice, end - application->cycles());
+    const auto result = application->run_until(deadline);
+    if (result.stop != sr18::BootStop::requested_cycle) {
+      std::cerr << std::format(
+          "AOT preparation stopped at 0x{:08x} ({})\n", result.pc, result.detail);
+      return EXIT_FAILURE;
+    }
+  }
+  const auto stats = cache.stats();
+  if (stats.write_failures != 0) {
+    std::cerr << std::format("AOT preparation had {} cache write failures\n", stats.write_failures);
+    return EXIT_FAILURE;
+  }
+  std::cerr << std::format(
+      "AOT preparation complete. {} loaded, {} compiled\n", stats.loaded, stats.compiled);
+  return EXIT_SUCCESS;
+}
+
 int execute_firmware(std::span<const std::byte> loader,
                      sr18::BootOptions options,
                      const FilePaths &files) {
@@ -300,8 +458,12 @@ int execute_firmware(std::span<const std::byte> loader,
         }};
   }
 
+  if (files.prepare) { return prepare_firmware(loader, options, files, *aot_cache); }
   if (files.jack) {
-    return execute_live(loader, options, files, aot_cache ? &*aot_cache : nullptr);
+    return execute_jack(loader, options, files, aot_cache ? &*aot_cache : nullptr);
+  }
+  if (files.coreaudio) {
+    return execute_coreaudio(loader, options, files, aot_cache ? &*aot_cache : nullptr);
   }
 
   std::ofstream sport_output;
@@ -312,7 +474,7 @@ int execute_firmware(std::span<const std::byte> loader,
   }
   if (sport_output.is_open()) { options.sport_out = &sport_output; }
   if (midi_output.is_open()) { options.midi_out = &midi_output; }
-  const auto result = launch_firmware(loader, options, files.wav_output);
+  const auto result = launch_firmware(loader, options, files);
   if (aot_cache) {
     const auto stats = aot_cache->stats();
     std::cerr << std::format("AOT cache: {} loaded, {} compiled, {} write failures\n",
@@ -377,7 +539,13 @@ int run_firmware(const char *path, sr18::BootOptions options, const FilePaths &f
   }
   options.flash_image = flash;
   std::vector<sr18::MidiByte> midi_input;
-  if (files.midi_input != nullptr) {
+  if (files.midi_file != nullptr) {
+    auto midi = sr18::app::load_midi_file(files.midi_file,
+                                          files.tail_seconds.value_or(standard_tail_seconds));
+    midi_input = std::move(midi.events);
+    options.midi_input = midi_input;
+    options.stop_cycle = midi.end_cycle;
+  } else if (files.midi_input != nullptr) {
     auto events = load_midi_input(files.midi_input);
     if (!events) {
       std::cerr << events.error() << '\n';
@@ -410,9 +578,32 @@ int invalid_arguments() {
   return EXIT_FAILURE;
 }
 
-bool valid_jack_options(const sr18::BootOptions &options, const FilePaths &files) {
-  if (!files.jack) { return files.jack_prepare == nullptr && !files.jack_packets; }
-  return (files.sound_rom != nullptr && files.midi_input == nullptr &&
+bool valid_live_options(const sr18::BootOptions &options, const FilePaths &files) {
+  if (files.jack && files.coreaudio) { return false; }
+  if (!files.jack && (files.jack_prepare != nullptr || files.jack_packets)) { return false; }
+  if (!files.coreaudio &&
+      (files.audio_buffer || files.midi_source || files.midi_destination || files.midi_group)) {
+    return false;
+  }
+  if (files.startup_watchdog && !files.coreaudio && !files.jack && !files.prepare &&
+      files.midi_file == nullptr) {
+    return false;
+  }
+  if (files.tail_seconds && files.midi_file == nullptr) { return false; }
+  if (files.midi_file != nullptr &&
+      (files.midi_input != nullptr || options.stop_cycle || options.stop_before ||
+       (!files.prepare && files.wav == nullptr))) {
+    return false;
+  }
+  if (files.wav != nullptr && (files.midi_file == nullptr || files.prepare)) { return false; }
+  if (files.prepare) {
+    return files.aot_cache != nullptr && !files.jack && !files.coreaudio &&
+           files.wav_output == nullptr && files.sport_output == nullptr &&
+           files.midi_output == nullptr && files.flash_output == nullptr && !options.stop_before &&
+           options.trace == nullptr;
+  }
+  if (!files.jack && !files.coreaudio) { return true; }
+  return (files.sound_rom != nullptr && files.midi_input == nullptr && files.midi_file == nullptr &&
           files.midi_output == nullptr && files.panel_input == nullptr &&
           files.sport_output == nullptr && files.wav_output == nullptr && !options.stop_before &&
           !options.stop_cycle && options.trace == nullptr);
@@ -425,6 +616,10 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
   };
 
   constexpr std::array file_options{
+      FileOption{.name = "--profile", .path = &FilePaths::profile},
+      FileOption{.name = "--firmware", .path = &FilePaths::firmware},
+      FileOption{.name = "--midi", .path = &FilePaths::midi_file},
+      FileOption{.name = "--wav", .path = &FilePaths::wav},
       FileOption{.name = "--aot-cache", .path = &FilePaths::aot_cache},
       FileOption{.name = "--sound-rom", .path = &FilePaths::sound_rom},
       FileOption{.name = "--jack-prepare", .path = &FilePaths::jack_prepare},
@@ -436,6 +631,21 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
       FileOption{.name = "--sport-out", .path = &FilePaths::sport_output},
       FileOption{.name = "--wav-out", .path = &FilePaths::wav_output},
   };
+
+  struct NumberOption {
+    std::string_view name;
+    std::optional<unsigned> FilePaths::*value;
+    unsigned minimum;
+    unsigned maximum;
+  };
+
+  using Limits = std::numeric_limits<unsigned>;
+  constexpr std::array number_options{
+      NumberOption{"--audio-buffer", &FilePaths::audio_buffer, 1, Limits::max()},
+      NumberOption{"--tail", &FilePaths::tail_seconds, 0, Limits::max()},
+      NumberOption{"--startup-watchdog", &FilePaths::startup_watchdog, 1, Limits::max()},
+      NumberOption{"--midi-group", &FilePaths::midi_group, 0, 15},
+  };
   for (std::size_t index = 0; index < args.size(); ++index) {
     const std::string_view argument = args[index];
     if (argument == "--trace" && options.trace == nullptr) {
@@ -444,6 +654,22 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
       files.jack = true;
     } else if (argument == "--jack-packets" && !files.jack_packets) {
       files.jack_packets = true;
+    } else if (argument == "--coreaudio" && !files.coreaudio) {
+      files.coreaudio = true;
+    } else if (argument == "--prepare" && !files.prepare) {
+      files.prepare = true;
+    } else if (argument == "--midi-source" || argument == "--midi-destination") {
+      auto &endpoint = argument == "--midi-source" ? files.midi_source : files.midi_destination;
+      if (endpoint || index + 1 >= args.size()) { return false; }
+      endpoint = integer<std::int32_t>(args[++index]);
+      if (!endpoint) { return false; }
+    } else if (const auto *const number =
+                   std::ranges::find(number_options, argument, &NumberOption::name);
+               number != number_options.end()) {
+      auto &value = files.*number->value;
+      if (value || index + 1 >= args.size()) { return false; }
+      value = integer<unsigned>(args[++index]);
+      if (!value || *value < number->minimum || *value > number->maximum) { return false; }
     } else if (const auto *const file =
                    std::ranges::find(file_options, argument, &FileOption::name);
                file != file_options.end()) {
@@ -460,16 +686,21 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
       return false;
     }
   }
-  return valid_jack_options(options, files);
+  return true;
 }
 
 }
 
-int main(int argc, char *argv[]) {
+int main(int argc, char *argv[]) try {
   const std::string_view option = argc == 2 ? argv[1] : "";
   if (argc == 1 || option == "--help" || option == "-h") {
     std::cout
         << "Usage: sr18-emu [--help | --version]\n"
+           "       sr18-emu --profile FILE [--startup-watchdog SECONDS]\n"
+           "                [--midi-source ID] [--midi-destination ID] [--midi-group 0..15]\n"
+           "                [--audio-buffer FRAMES (default 48 on macOS)]\n"
+           "       sr18-emu --profile FILE --prepare [--midi FILE.mid] [--tail SECONDS]\n"
+           "       sr18-emu --profile FILE --midi FILE.mid --wav NEW_FILE [--tail SECONDS]\n"
            "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"
            "                [--aot-cache DIRECTORY]\n"
            "                [--stop-at ADDRESS] [--stop-cycle CYCLE] [--panel-in FILE]\n"
@@ -479,6 +710,9 @@ int main(int argc, char *argv[]) {
            "       sr18-emu --firmware FILE.ldr --sound-rom FILE.rom --jack [--jack-packets]\n"
            "                [--jack-prepare MIDI_FILE] [--aot-cache DIRECTORY]\n"
            "                [--flash-in FILE] [--flash-out NEW_FILE]\n"
+           "       sr18-emu --firmware FILE.ldr --sound-rom FILE.rom --coreaudio\n"
+           "                [--audio-buffer FRAMES (default 48)] [--aot-cache DIRECTORY]\n"
+           "                [--flash-in FILE] [--flash-out NEW_FILE]\n"
            "Load and run the original SR-18 application.\n";
     return EXIT_SUCCESS;
   }
@@ -486,10 +720,43 @@ int main(int argc, char *argv[]) {
     std::cout << "sr18-emu " SR18_EMU_VERSION "\n";
     return EXIT_SUCCESS;
   }
-  if (argc < 3 || std::string_view(argv[1]) != "--firmware") { return invalid_arguments(); }
   sr18::BootOptions options{};
   FilePaths files;
-  const auto arguments = std::span(argv, static_cast<std::size_t>(argc)).subspan<3>();
-  if (!parse_run_options(arguments, options, files)) { return invalid_arguments(); }
-  return run_firmware(argv[2], options, files);
+  const auto arguments = std::span(argv, static_cast<std::size_t>(argc)).subspan<1>();
+  if (!parse_run_options(arguments, options, files) ||
+      (files.firmware == nullptr && files.profile == nullptr)) {
+    return invalid_arguments();
+  }
+
+  sr18::app::Profile profile;
+  if (files.profile != nullptr) {
+    profile = sr18::app::load_profile(files.profile);
+    if (files.firmware == nullptr) { files.firmware = profile.firmware.c_str(); }
+    if (files.sound_rom == nullptr) { files.sound_rom = profile.sound_rom.c_str(); }
+    if (files.flash_input == nullptr && !profile.device_state.empty()) {
+      files.flash_input = profile.device_state.c_str();
+    }
+    if (files.aot_cache == nullptr) { files.aot_cache = profile.aot_cache.c_str(); }
+    if (!files.prepare && !files.jack && !files.coreaudio && !options.stop_before &&
+        !options.stop_cycle && options.trace == nullptr && files.midi_input == nullptr &&
+        files.midi_file == nullptr && files.wav_output == nullptr && files.wav == nullptr &&
+        files.sport_output == nullptr && files.midi_output == nullptr &&
+        files.panel_input == nullptr) {
+#if defined(__APPLE__)
+      files.coreaudio = true;
+#else
+      files.jack = true;
+#endif
+    }
+  }
+  if (!valid_live_options(options, files)) { return invalid_arguments(); }
+  if (files.wav != nullptr) {
+    if (files.wav_output != nullptr) { return invalid_arguments(); }
+    files.wav_output = files.wav;
+  }
+  return run_firmware(files.firmware, options, files);
+} catch (const std::exception &error) {
+
+  std::cerr << error.what() << '\n';
+  return EXIT_FAILURE;
 }

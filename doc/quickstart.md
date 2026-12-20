@@ -19,8 +19,9 @@ build/strict/sr18-emu --version
 Use `release` in place of `strict` for the optimized build. Release uses
 link-time optimization when supported by the compiler and linker.
 Install the `libsamplerate` development package and `pkg-config` to enable
-direct WAV export. Install the JACK development package as well to enable
-`--jack`.
+direct WAV export and CoreAudio on macOS. With Homebrew, pass
+`-DLLVM_DIR="$(brew --prefix llvm@19)/lib/cmake/llvm"` if CMake needs the LLVM
+package location. Install the JACK development package to enable `--jack`.
 
 ## Local references
 
@@ -128,6 +129,69 @@ amplitude for offline comparison. The SR-18 output clock and the 44.1 kHz
 hardware capture rate are documented in [sound-rom.md](sound-rom.md).
 `--wav-out` writes 24-bit stereo PCM at 44.1 kHz with unity gain and the
 original slot order and polarity. The two output options can be used independently.
+
+## CoreAudio live input and output on macOS
+
+Select a stereo output at 44.1 or 48 kHz in Audio MIDI Setup. Start playback
+with the application loader and the [v0.1 sample bank](https://github.com/Weichwolf/sr18-emu/releases/tag/sample-bank-v0.1).
+For profile-based startup, save these paths in `build/local/sr18.profile`.
+Profile paths are relative to the profile. An optional `device-state` field
+supplies a serial flash seed for the run.
+
+```text
+firmware "firmware/sr18-v1.02.ldr"
+sound-rom "preview/pads.rom"
+aot-cache "sr18-aot"
+```
+
+```sh
+build/release/sr18-emu --profile build/local/sr18.profile --prepare
+build/release/sr18-emu --profile build/local/sr18.profile
+```
+
+Send MIDI 1.0 to `SR-18 MIDI In` in your CoreMIDI sequencer or router. The
+options `--midi-source ID` and `--midi-destination ID` select signed native
+CoreMIDI endpoint IDs. With a selected source the emulator connects directly
+to that source. `--midi-group` selects the UMP group from 0 to 15 and
+defaults to 0.
+
+The emulator plays stereo through the default CoreAudio output and requests a
+48-frame device buffer. Use `--audio-buffer FRAMES` to override the request.
+The host limits the request to the device's supported range, uses the current
+size on devices with fixed buffers and prints the actual device size. It
+restores the previous size when playback ends if the setting still matches
+the requested size.
+
+Use Ctrl+C to stop and see render times, underruns and MIDI drops. Restart
+the emulator after changing the default output or its sample rate or buffer
+size. The initial AOT preparation can take several minutes. The
+`--startup-watchdog SECONDS` option defaults to 600 seconds. Pass the
+same SMF to `--prepare --midi FILE` and the live replay to cache the firmware
+paths exercised by that score.
+
+## Profile-based score playback and load tests
+
+The same profile starts the platform's live backend. On Linux it selects
+JACK. For an offline render, supply `--midi FILE.mid` and `--wav NEW_FILE`.
+The 44.1 kHz WAV begins with the score after the firmware boot interval.
+`--tail SECONDS` controls the time after the last SMF track ends or its last
+UART byte completes, whichever comes later. The default tail is five seconds.
+
+```sh
+python3 tools/midi_bench_inputs.py --output build/local/load-scores
+build/release/sr18-emu --profile build/local/sr18.profile \
+  --midi build/local/load-scores/two-kit.mid --wav build/local/two-kit.wav --tail 0
+cmake --build --preset release --target sr18-emu sr18-coremidi-replay
+python3 test/coreaudio_load.py build/release build/local/sr18.profile \
+  build/local/load-scores/dense-midi-six.mid
+```
+
+The macOS test prepares the cache with the chosen score, verifies a non-silent
+offline stereo render, then sends the same score over CoreMIDI at the device
+clock. It records the actual frame grant, accepted packets, drops, underruns and
+render timing in `build/local/`. Use `smoke.mid` to check the setup before
+running `two-kit.mid` or `dense-midi-six.mid`. Use `--live-only` for repeated
+measurements with an already prepared score.
 
 ## JACK live input and output
 
