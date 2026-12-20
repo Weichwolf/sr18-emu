@@ -17938,3 +17938,22 @@ The expanded plan receives all 1,054 MIDI packets at the 48-frame
 CoreAudio grant with zero drops or underruns and a 0.713 ms render p99.
 Keep the twelve-span limit given the wall-time increase in both warm
 offline pairs.
+
+### AArch64 stereo resampler accumulation
+
+Accumulate left and right in two lanes while preserving tap order within
+each channel. Both the fused and separate multiply and add trials produce
+bit-identical PCM from the reference SPORT stream at 44.1 and 48 kHz.
+The separate multiply and add trial also preserves all six artifacts in
+eight warm dense renders with the production region plan and zero new
+native compilations. Values are means for each pair.
+
+| Order | Control wall | Stereo lanes wall | Control CPU | Stereo lanes CPU | Control render p99 | Stereo lanes render p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A/B/B/A | 3.544 s | 3.699 s | 3.543 s | 3.698 s | 1.139 ms | 1.225 ms |
+| B/A/A/B | 3.313 s | 3.281 s | 3.309 s | 3.279 s | 1.102 ms | 0.710 ms |
+
+The 48-frame CoreAudio comparison build receives all 1,054 MIDI packets
+with zero drops, three underruns and a 0.908 ms render p99. All 34 Release
+tests pass. Keep the existing resampler accumulation for the shared JACK
+and CoreAudio path given the mixed full-replay results.
