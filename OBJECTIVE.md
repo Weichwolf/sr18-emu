@@ -21,3 +21,14 @@ the comparison protocol and results. [Qualification tables](doc/qualification.md
   44,100 Hz for the whole qualification workflow.
 - Allow an earlier MIDI-to-audio response than the physical unit. Calibrate the
   two paths separately when comparing relative note and sequencer timing.
+
+## Performance
+
+Reach at least 4× real-time in the dense six-second SR-18 score replay on the
+same reference host, using unchanged firmware, the same sample bank and a
+warm native cache. Require bit-identical stereo PCM, identical timestamped SPORT
+words and matching guest progress samples. Also verify CoreAudio playback at
+48 device frames with zero underruns and MIDI losses. Record offline
+throughput, render p99 and MIDI-to-PCM latency. Evaluate linked native
+firmware spans, coalesced memory DMA, and improvements to Blackfin's hottest
+mixer and interpolation paths against that replay.
