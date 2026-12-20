@@ -17855,3 +17855,24 @@ two hi-hat runs without drops or underruns. Their medians are 19.058 and
 candidate hi-hat runs receive every packet and report one and seven
 underruns. Keep the half-period request until a candidate reproduces
 clean playback across both workloads.
+
+### Enclosing native spans at live hardware-loop tops
+
+Try selecting an enclosing, version-verified span when execution returns
+to the top of a live hardware loop. This allows its native code to retain
+the decoded `LSETUP` even if an independent artifact already covers the
+exact PC. The two builds use the same experimental Blackfin compiler and
+warm linked plan. All comparison runs preserve the six replay artifacts
+with zero compilations during render.
+
+| Run | Existing lookup CPU seconds | Enclosing entry CPU seconds |
+| --- | ---: | ---: |
+| First alternating comparison, run 1 | 3.408 | 3.606 |
+| First alternating comparison, run 2 | 3.469 | 3.568 |
+| Combined compiler and board comparison, run 1 | 3.351 | 3.387 |
+| Combined compiler and board comparison, run 2 | 4.508 | 3.426 |
+
+The production compiler with the existing lookup used 3.274 and 3.477
+CPU seconds in the combined comparison. The host load varies between runs.
+The enclosing-entry lookup gives no repeatable throughput gain on this
+score, so retain the existing cache order.
