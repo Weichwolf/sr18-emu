@@ -17993,3 +17993,31 @@ original twelve-span plan. Two repeats with the merged build receive all
 51 packets with zero drops and three underruns each. The first repeat
 also records two clock discontinuities. The latency test rejects those
 two captures.
+
+### CoreAudio render lead at 48 frames
+
+Compare a three-period render lead with a five-period lead using the
+same warm Blackfin `4133fc8` build and twelve linked regions. All dense
+runs use a 48-frame grant at 48 kHz and deliver all 1,054 MIDI packets
+with zero drops, underruns, clock discontinuities and live compilations.
+
+| Run | Render lead | Dense render p99 | Late packets |
+| --- | ---: | ---: | ---: |
+| A1 | 3 periods | 0.657 ms | 62 |
+| B1 | 5 periods | 0.669 ms | 71 |
+| B2 | 5 periods | 0.674 ms | 92 |
+| A2 | 3 periods | 0.680 ms | 317 |
+
+Each isolated latency run receives all 51 MIDI packets with zero drops
+or underruns and measures 24 hi-hat strikes to digital PCM onset.
+
+| Run | Render lead | MIDI-to-PCM median | MIDI-to-PCM p99 |
+| --- | ---: | ---: | ---: |
+| A1 | 3 periods | 13.124 ms | 13.218 ms |
+| B1 | 5 periods | 15.108 ms | 15.218 ms |
+| B2 | 5 periods | 15.145 ms | 20.648 ms |
+| A2 | 3 periods | 13.167 ms | 20.613 ms |
+
+Keep the three-period lead. The five-period lead adds about 2 ms to
+median latency and both settings play the reference without underruns in
+this comparison.
