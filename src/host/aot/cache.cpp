@@ -3,6 +3,7 @@
 
 #include "vi/boot.hpp"
 
+#include <algorithm>
 #include <blackfin/core.hpp>
 #include <cerrno>
 #include <charconv>
@@ -17,6 +18,7 @@
 #include <ios>
 #include <set>
 #include <span>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <unistd.h>
@@ -39,7 +41,7 @@ std::vector<std::byte> read_artifact(const std::filesystem::path &path) {
   if (!std::filesystem::is_regular_file(path, error)) { return {}; }
   std::ifstream file(path, std::ios::binary | std::ios::ate);
   const auto size = file.tellg();
-  // A cached file contains the native object for one firmware block.
+  // A cached file contains the native object for one firmware block or region.
   constexpr std::streamsize limit = 4L * 1024L * 1024L;
   if (size <= 0 || size > limit) { return {}; }
   std::vector<std::byte> artifact(static_cast<std::size_t>(size));
@@ -121,16 +123,65 @@ std::size_t Cache::preload(Application &application) {
   return loaded;
 }
 
+NativeRegionPlan Cache::load_region_plan(std::span<const std::byte> loader) const {
+  const auto file = directory_ / std::format("regions-{:016x}.txt", locator(loader));
+  const auto bytes = read_artifact(file);
+  constexpr std::size_t maximum_plan_bytes = 4096;
+  if (bytes.empty() || bytes.size() > maximum_plan_bytes) { return {}; }
+  const std::string text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+  std::istringstream lines(text);
+  NativeRegionPlan plan;
+  std::string line;
+  while (std::getline(lines, line)) {
+    if (plan.size() == native_region_limit) { return {}; }
+    std::istringstream fields(line);
+    auto &addresses = plan.emplace_back();
+    std::uint32_t address{};
+    while (fields >> address) {
+      if (addresses.size() == native_region_span_limit || (address & 1U) != 0 ||
+          (!addresses.empty() && addresses.back() >= address)) {
+        return {};
+      }
+      addresses.push_back(address);
+    }
+    if (!fields.eof() || addresses.size() < 2) { return {}; }
+  }
+  return plan;
+}
+
+bool Cache::save_region_plan(std::span<const std::byte> loader, const NativeRegionPlan &plan) {
+  std::ostringstream text;
+  for (const auto &region : plan) {
+    for (const auto address : region) { text << address << ' '; }
+    text << '\n';
+  }
+  const auto data = std::move(text).str();
+  const auto file = directory_ / std::format("regions-{:016x}.txt", locator(loader));
+  return write_artifact(file, std::as_bytes(std::span(data)));
+}
+
 std::expected<blackfin::NativeImage, blackfin::PreparationError> Cache::resolve(
     const blackfin::CodeImage &image, blackfin::CompileOptions options, bool compile_missing) {
   const auto span = image.variants.front().spans.front();
+  auto code_key = locator(span.bytes);
+  if (options.link_spans) {
+    constexpr auto prime = 1099511628211ULL;
+    for (const auto &variant : image.variants) {
+      code_key = (code_key ^ variant.id) * prime;
+      for (const auto &part : variant.spans) {
+        code_key = (code_key ^ part.address) * prime;
+        code_key = (code_key ^ locator(part.bytes)) * prime;
+      }
+    }
+  }
   const auto stop = options.stop_before ? std::format("{:08x}", *options.stop_before) : "none";
-  const auto path = directory_ / std::format("{:08x}-{:016x}-{:x}-{:x}-{}.bfa",
+  const auto path = directory_ / std::format("{:08x}-{:016x}-{:x}-{:x}-{}.{}",
                                              span.address,
-                                             locator(span.bytes),
+                                             code_key,
                                              static_cast<unsigned>(options.selection),
                                              options.block_instruction_limit,
-                                             stop);
+                                             stop,
+                                             options.link_spans ? "bfr" : "bfa");
   // The filename locates a candidate. Blackfin validates its full identity and contents.
   if (const auto artifact = read_artifact(path); !artifact.empty()) {
     if (auto loaded = blackfin::Core::load(image, options, artifact)) {

@@ -12,6 +12,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace blackfin {
 class NativeImage;
@@ -70,9 +71,13 @@ struct NativePreparation {
       void *owner, const blackfin::CodeImage &image, const blackfin::CompileOptions &options);
 
   void *owner{};
-  // Called for a single firmware block during on-demand preparation.
+  // Called for a firmware block or a region of linked blocks.
   Prepare prepare{};
 };
+
+using NativeRegionPlan = std::vector<std::vector<std::uint32_t>>;
+inline constexpr std::size_t native_region_limit = 12;
+inline constexpr std::size_t native_region_span_limit = 12;
 
 struct BootOptions {
   std::optional<std::uint32_t> stop_before;
@@ -89,6 +94,7 @@ struct BootOptions {
   std::span<const PanelContact> panel_input;
   SportOutput sport_output;
   NativePreparation native_preparation;
+  bool profile_transfers{};
 };
 
 class Application {
@@ -103,6 +109,10 @@ public:
 
   // Populate a free slot without installing the image or advancing the board.
   [[nodiscard]] bool preload(std::uint32_t pc, NativePreparation load);
+  // Select frequently traversed blocks from the measured execution.
+  [[nodiscard]] NativeRegionPlan native_region_plan() const;
+  // Link matching resident blocks with versioned instruction storage.
+  [[nodiscard]] std::size_t prepare_native_regions(const NativeRegionPlan &plan);
   // Index decoded continuation PCs before starting a live render.
   void index_prepared_entries();
   [[nodiscard]] std::uint64_t dropped_midi_bytes() const noexcept;

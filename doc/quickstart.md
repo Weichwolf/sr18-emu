@@ -167,7 +167,8 @@ the emulator after changing the default output or its sample rate or buffer
 size. The initial AOT preparation can take several minutes. The
 `--startup-watchdog SECONDS` option defaults to 600 seconds. Pass the
 same SMF to `--prepare --midi FILE` and the live replay to cache the firmware
-paths exercised by that score.
+paths exercised by that score. Preparation also records frequently traversed
+blocks so CoreAudio and JACK can load the same linked native regions.
 
 ## Profile-based score playback and load tests
 
@@ -205,6 +206,9 @@ The benchmark times guest execution and live PCM conversion in 48-frame
 steps at 48 kHz after boot and cache loading. It requires a warm native cache.
 Run the candidate with the same score and assets, then compare `stereo.f32`,
 `sport.txt` and `guest.txt` with `cmp`. Each run needs a fresh output directory.
+Append `--link-spans` to measure the prepared linked regions. If the cache
+has no region plan, the benchmark first rehearses the score and prepares
+the regions before measuring a warm run.
 
 ## JACK live input and output
 
