@@ -20,7 +20,9 @@ public:
              std::uint32_t value,
              PeripheralClock clock) noexcept;
   void advance(PeripheralClock clock) noexcept;
-  [[nodiscard]] std::optional<std::uint64_t> deadline() const noexcept;
+
+  [[nodiscard]] std::optional<std::uint64_t> deadline() const noexcept { return deadline_; }
+
   [[nodiscard]] std::uint32_t interrupts() const noexcept;
 
 private:
@@ -45,9 +47,11 @@ private:
   void clear_status(std::uint32_t value, PeripheralClock clock) noexcept;
   void control(bool enable, std::uint32_t mask, PeripheralClock clock) noexcept;
   void advance_timer(Timer &timer, unsigned index, PeripheralClock clock) noexcept;
+  void update_deadline() noexcept;
 
   static constexpr auto timer_count = 3U;
   std::array<Timer, timer_count> timers_{};
+  std::optional<std::uint64_t> deadline_;
   std::uint32_t status_{};
 };
 
