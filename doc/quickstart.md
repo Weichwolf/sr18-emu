@@ -194,6 +194,21 @@ render timing in `build/local/`. Use `smoke.mid` to check the setup before
 running `two-kit.mid` or `dense-midi-six.mid`. Use `--live-only` for repeated
 measurements with an already prepared score.
 
+Run the isolated hi-hat score with `--latency` to measure the interval
+from each scheduled CoreMIDI Note On to its stereo PCM attack at a
+48-frame CoreAudio grant.
+
+```sh
+python3 test/coreaudio_load.py build/release build/local/sr18.profile \
+  build/local/load-scores/latency-hi-hat.mid --latency
+```
+
+The test stores the first 12 seconds of callback samples and their host
+timestamps. It measures the first frame to reach −60 dBFS on either
+channel and reports median, nearest-rank p99 and maximum. These times
+end at the CoreAudio callback's PCM timestamp, before the physical output
+path. Run the dense score separately to check for underruns and MIDI loss.
+
 For throughput comparisons, use the same prepared score and profile.
 
 ```sh

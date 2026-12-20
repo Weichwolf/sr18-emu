@@ -162,6 +162,7 @@ struct FilePaths {
   const char *sound_rom{};
   const char *midi_input{};
   const char *jack_prepare{};
+  const char *coreaudio_capture{};
   const char *midi_output{};
   const char *panel_input{};
   const char *sport_output{};
@@ -367,7 +368,8 @@ int execute_coreaudio(std::span<const std::byte> loader,
                  {.source = files.midi_source,
                   .destination = files.midi_destination,
                   .group = static_cast<std::uint8_t>(files.midi_group.value_or(0))},
-                 std::chrono::seconds(files.startup_watchdog.value_or(default_watchdog_seconds)));
+                 std::chrono::seconds(files.startup_watchdog.value_or(default_watchdog_seconds)),
+                 files.coreaudio_capture);
   if (!result) {
     std::cerr << result.error() << '\n';
     return EXIT_FAILURE;
@@ -600,8 +602,8 @@ int invalid_arguments() {
 bool valid_live_options(const sr18::BootOptions &options, const FilePaths &files) {
   if (files.jack && files.coreaudio) { return false; }
   if (!files.jack && (files.jack_prepare != nullptr || files.jack_packets)) { return false; }
-  if (!files.coreaudio &&
-      (files.audio_buffer || files.midi_source || files.midi_destination || files.midi_group)) {
+  if (!files.coreaudio && (files.audio_buffer || files.midi_source || files.midi_destination ||
+                           files.midi_group || files.coreaudio_capture != nullptr)) {
     return false;
   }
   if (files.startup_watchdog && !files.coreaudio && !files.jack && !files.prepare &&
@@ -642,6 +644,7 @@ bool parse_run_options(std::span<char *const> args, sr18::BootOptions &options, 
       FileOption{.name = "--aot-cache", .path = &FilePaths::aot_cache},
       FileOption{.name = "--sound-rom", .path = &FilePaths::sound_rom},
       FileOption{.name = "--jack-prepare", .path = &FilePaths::jack_prepare},
+      FileOption{.name = "--coreaudio-capture", .path = &FilePaths::coreaudio_capture},
       FileOption{.name = "--midi-in", .path = &FilePaths::midi_input},
       FileOption{.name = "--midi-out", .path = &FilePaths::midi_output},
       FileOption{.name = "--panel-in", .path = &FilePaths::panel_input},
@@ -718,6 +721,7 @@ int main(int argc, char *argv[]) try {
            "       sr18-emu --profile FILE [--startup-watchdog SECONDS]\n"
            "                [--midi-source ID] [--midi-destination ID] [--midi-group 0..15]\n"
            "                [--audio-buffer FRAMES (default 48 on macOS)]\n"
+           "                [--coreaudio-capture NEW_FILE]\n"
            "       sr18-emu --profile FILE --prepare [--midi FILE.mid] [--tail SECONDS]\n"
            "       sr18-emu --profile FILE --midi FILE.mid --wav NEW_FILE [--tail SECONDS]\n"
            "       sr18-emu --firmware FILE.ldr [--sound-rom FILE.rom]\n"

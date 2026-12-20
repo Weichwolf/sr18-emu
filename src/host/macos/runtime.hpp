@@ -44,6 +44,7 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
                                          aot::Cache *cache,
                                          unsigned frames,
                                          MidiRoutes routes,
-                                         std::chrono::seconds startup_watchdog);
+                                         std::chrono::seconds startup_watchdog,
+                                         const char *capture_path);
 
 }
