@@ -17773,3 +17773,18 @@ A separate warm dense replay granted and called back with 48 frames at
 48 kHz. All 1,054 MIDI packets arrived, with 89 late packets and zero
 MIDI drops, underruns, clock discontinuities and live compilations.
 Render p99 was 0.775 ms.
+
+### Complete processor checkpoints and final board memory
+
+Replay the same warm dense score with individual blocks and with twelve
+linked regions. Both runs produce identical stereo PCM, timestamped SPORT
+words and guest progress. The three files also match the original dense
+baseline. The new comparison covers 6,000 complete Blackfin states, all
+five board RAM regions and the 1 MiB serial flash image. Each run loads
+native artifacts without compiling during render.
+
+| Additional artifact | SHA-256 |
+| --- | --- |
+| Core state at every render boundary | `c9e78a68bd8569c6a89a7834824c12ca12771771b54bc7cbcb81de92cf59a016` |
+| Final RAM | `3dc6a3415eecc152643b9a32aef7442942910483ea1f375f8a274cced8ad41a9` |
+| Final serial flash | `f5fb04aa5b882706b9309e885f19477261336ef76a150c3b4d3489dfac3953ec` |

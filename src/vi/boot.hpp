@@ -19,6 +19,7 @@ class NativeImage;
 struct CodeImage;
 struct CompileOptions;
 struct PreparationError;
+struct State;
 }
 
 namespace sr18 {
@@ -119,6 +120,9 @@ public:
   [[nodiscard]] std::uint64_t cycles() const noexcept;
   // Non-mutating diagnostic sample between calls to run_until.
   [[nodiscard]] ExecutionSample execution_sample() const noexcept;
+  [[nodiscard]] const blackfin::State &core_state() const noexcept;
+  // Materialize the final due DMA writes and write the board's RAM regions.
+  void write_memory_snapshot(std::ostream &output);
   // Replace the CPU and board state, retaining matching prepared blocks.
   std::expected<void, std::string> restart(std::span<const std::byte> loader,
                                            const BootOptions &options = {});

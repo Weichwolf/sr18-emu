@@ -201,6 +201,19 @@ std::span<const std::byte> Board::flash_image() noexcept {
   return spi_.flash_image(peripheral_clock());
 }
 
+void Board::write_memory_snapshot(std::ostream &output) {
+  if (dma_first_beat_) { advance_mdma(); }
+  for (const auto &region : memory_) {
+    std::array<std::byte, 8> header;
+    write_little(std::span(header).first<4>(), region.base);
+    write_little(std::span(header).last<4>(), static_cast<std::uint32_t>(region.bytes.size()));
+    output.write(reinterpret_cast<const char *>(header.data()),
+                 static_cast<std::streamsize>(header.size()));
+    output.write(reinterpret_cast<const char *>(region.bytes.data()),
+                 static_cast<std::streamsize>(region.bytes.size()));
+  }
+}
+
 std::span<std::byte> Board::memory(AccessRange range, bool loader) {
   for (auto &region : memory_) {
     const auto offset = static_cast<std::size_t>(range.address - region.base);

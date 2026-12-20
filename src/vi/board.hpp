@@ -79,6 +79,7 @@ public:
   void advance_peripherals();
   bool wake_from_idle();
   [[nodiscard]] std::span<const std::byte> flash_image() noexcept;
+  void write_memory_snapshot(std::ostream &output);
 
 private:
   struct Region {
