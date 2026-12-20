@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mach/mach_time.h>
+#include <ostream>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -237,6 +238,41 @@ void Audio::check() const {
   }
 }
 
+void Audio::prepare_capture() {
+  constexpr auto capture_seconds = 12U;
+  const auto frames = rate_ * capture_seconds;
+  captured_samples_.resize(std::size_t{frames} * channels);
+  captured_slices_.resize(frames);
+}
+
+void Audio::capture(std::uint64_t ticks, std::span<const float> samples) noexcept {
+  auto destination = std::span(captured_samples_).subspan(capture_samples_);
+  const auto count = std::min(destination.size(), samples.size());
+  if (count == 0) { return; }
+  std::ranges::copy(samples.first(count), destination.begin());
+  captured_slices_[capture_slices_++] = {.ticks = ticks,
+                                         .frames = static_cast<std::uint32_t>(count / channels)};
+  capture_samples_ += count;
+}
+
+void Audio::save_capture(std::ostream &stream) const {
+  mach_timebase_info_data_t timebase{};
+  require(mach_timebase_info(&timebase), "Read capture clock timebase");
+  stream << rate_ << ' ' << timebase.numer << ' ' << timebase.denom << '\n';
+  const auto write = [&stream](auto data) {
+    const auto bytes = std::as_bytes(data);
+    stream.write(reinterpret_cast<const char *>(bytes.data()),
+                 static_cast<std::streamsize>(bytes.size()));
+  };
+  std::size_t offset{};
+  for (const auto &slice : std::span(captured_slices_).first(capture_slices_)) {
+    write(std::span(&slice.ticks, 1));
+    write(std::span(&slice.frames, 1));
+    write(std::span(captured_samples_).subspan(offset, std::size_t{slice.frames} * channels));
+    offset += std::size_t{slice.frames} * channels;
+  }
+}
+
 bool Audio::write(std::uint64_t first, std::span<const float> samples) noexcept {
   return audio_.produce([&](Block &block) noexcept {
     block.first = first;
@@ -324,6 +360,7 @@ bool Audio::play(const AudioTimeStamp &time, std::span<float> samples) noexcept 
   };
   for (std::size_t slot = 0; slot < queue_slots && audio_.consume(copy); ++slot) {}
   if (covered < frames) { underruns_.fetch_add(1, std::memory_order_relaxed); }
+  if (!captured_samples_.empty()) { capture(time.mHostTime, samples); }
   // If the renderer is stalled, the next callback after it catches up publishes
   // a fresh position. Frame labels keep the queued PCM aligned through the gap.
   static_cast<void>(clocks_.push(

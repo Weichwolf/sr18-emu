@@ -24,6 +24,7 @@
 #include <exception>
 #include <expected>
 #include <format>
+#include <fstream>
 #include <iostream>
 #include <latch>
 #include <mach/mach_time.h>
@@ -364,9 +365,16 @@ RunStats play(std::span<const std::byte> loader,
               aot::Cache *cache,
               unsigned frames,
               MidiRoutes routes,
-              std::chrono::seconds startup_watchdog) {
+              std::chrono::seconds startup_watchdog,
+              const char *capture_path) {
   Audio output;
   output.open(frames);
+  std::ofstream capture;
+  if (capture_path != nullptr) {
+    capture.exceptions(std::ios::badbit | std::ios::failbit);
+    capture.open(capture_path, std::ios::binary | std::ios::noreplace);
+    output.prepare_capture();
+  }
   Renderer renderer(output);
   Midi midi(routes);
   RenderPriority priority(output);
@@ -473,6 +481,10 @@ RunStats play(std::span<const std::byte> loader,
   producer.join();
   if (failure) { std::rethrow_exception(failure); }
   output.stop();
+  if (capture.is_open()) {
+    output.save_capture(capture);
+    capture.close();
+  }
   if (!options.flash_image.empty()) {
     std::ranges::copy(application->flash_contents(), options.flash_image.begin());
   }
@@ -492,10 +504,11 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
                                          aot::Cache *cache,
                                          unsigned frames,
                                          MidiRoutes routes,
-                                         std::chrono::seconds startup_watchdog) {
+                                         std::chrono::seconds startup_watchdog,
+                                         const char *capture_path) {
   try {
     const Signals signals;
-    return play(loader, options, cache, frames, routes, startup_watchdog);
+    return play(loader, options, cache, frames, routes, startup_watchdog, capture_path);
   } catch (const std::exception &error) { return std::unexpected(error.what()); }
 }
 

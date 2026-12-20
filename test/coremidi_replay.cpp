@@ -13,6 +13,7 @@
 #include <limits>
 #include <mach/mach_time.h>
 #include <stdexcept>
+#include <string_view>
 #include <thread>
 
 namespace {
@@ -70,7 +71,10 @@ private:
 }
 
 int main(int argc, char **argv) try {
-  if (argc != 2) { throw std::runtime_error("Usage: sr18-coremidi-replay SCORE.mid"); }
+  const bool report_notes = argc == 3 && std::string_view(argv[2]) == "--note-timestamps";
+  if (argc != 2 && !report_notes) {
+    throw std::runtime_error("Usage: sr18-coremidi-replay SCORE.mid [--note-timestamps]");
+  }
   using namespace std::chrono_literals;
   using sr18::host::midi::Smf;
 
@@ -106,7 +110,13 @@ int main(int argc, char **argv) try {
       auto words = batch.data();
       while (!words.empty()) {
         const auto size = (words.front() >> 28U) == 3U ? 2U : 1U;
-        if (decoder.decode(words.first(size), origin + ticks)) { ++packets; }
+        if (const auto packet = decoder.decode(words.first(size), origin + ticks)) {
+          ++packets;
+          if (report_notes && packet->size == 3 && (packet->bytes[0] & 0xf0U) == 0x90U &&
+              packet->bytes[2] != 0) {
+            std::cout << "Note On host ticks: " << packet->timestamp << '\n';
+          }
+        }
         words = words.subspan(size);
       }
     }

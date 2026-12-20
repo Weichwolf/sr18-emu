@@ -17751,3 +17751,25 @@ CoreAudio loaded all twelve regions from that plan. The 48-frame dense
 run received all 1,054 MIDI packets, reported zero drops, underruns,
 clock discontinuities and live compilations, and measured a 0.779 ms
 render p99. It reported 94 late packets.
+
+### CoreMIDI Note On to PCM at 48 frames
+
+Use `latency-hi-hat.mid` with SHA-256
+`976da41378dea4bfa49e0d3f2b79ac8be15c8bda74d773379da73ec76199b803`
+and the same original firmware, released sample bank and MacBook Neo.
+At a 48 kHz, 48-frame grant, compare each scheduled CoreMIDI Note On's
+host timestamp with the first output sample at or above −60 dBFS. The
+first PCM frame of each callback has its own CoreAudio host timestamp.
+The reported interval ends at the digital output, before device and
+acoustic delays.
+
+The warm run measured 24 attacks with a 13.154 ms median and a 20.784 ms
+nearest-rank p99 and maximum. Render p99 was 0.650 ms. All 51 MIDI
+packets arrived with zero drops, underruns, clock discontinuities and
+live compilations. The preceding run on the busier host reported seven
+underruns with all 51 packets delivered.
+
+A separate warm dense replay granted and called back with 48 frames at
+48 kHz. All 1,054 MIDI packets arrived, with 89 late packets and zero
+MIDI drops, underruns, clock discontinuities and live compilations.
+Render p99 was 0.775 ms.

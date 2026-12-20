@@ -83,6 +83,14 @@ def dense():
     return events
 
 
+def latency():
+    events = smoke()[:2]
+    for strike in range(24):
+        start = 650 + strike * 400
+        events.extend(((start, b"\x99\x2a\x60"), (start + 80, b"\x89\x2a\x00")))
+    return events
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
@@ -92,6 +100,7 @@ def main():
         write_case(args.output, "smoke", 1100, smoke()),
         write_case(args.output, "two-kit", 11500, schedule()),
         write_case(args.output, "dense-midi-six", 6000, dense()),
+        write_case(args.output, "latency-hi-hat", 10300, latency()),
     ]
     (args.output / "manifest.json").write_text(json.dumps({"cases": cases}, indent=2) + "\n",
                                               encoding="utf-8")

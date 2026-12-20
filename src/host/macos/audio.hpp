@@ -7,6 +7,7 @@
 #include <CoreAudio/AudioHardware.h>
 #include <atomic>
 #include <cstdint>
+#include <iosfwd>
 #include <optional>
 #include <span>
 #include <vector>
@@ -31,6 +32,8 @@ public:
   void start();
   void stop() noexcept;
   void check() const;
+  void prepare_capture();
+  void save_capture(std::ostream &stream) const;
 
   [[nodiscard]] unsigned rate() const noexcept { return rate_; }
 
@@ -63,6 +66,11 @@ private:
     std::vector<float> samples;
   };
 
+  struct CaptureSlice {
+    std::uint64_t ticks;
+    std::uint32_t frames;
+  };
+
   static constexpr std::size_t queue_slots = 16;
 
   static OSStatus callback(void *context,
@@ -72,6 +80,7 @@ private:
                            UInt32 frames,
                            AudioBufferList *buffers) noexcept [[clang::nonblocking]];
   bool play(const AudioTimeStamp &time, std::span<float> samples) noexcept;
+  void capture(std::uint64_t ticks, std::span<const float> samples) noexcept;
   void request_buffer(unsigned frames);
   void restore_buffer() noexcept;
 
@@ -91,6 +100,10 @@ private:
   std::uint64_t last_ticks_{};
   SpscQueue<AudioClock, 128> clocks_;
   SpscQueue<Block, queue_slots> audio_;
+  std::vector<float> captured_samples_;
+  std::vector<CaptureSlice> captured_slices_;
+  std::size_t capture_samples_{};
+  std::size_t capture_slices_{};
   std::atomic<const char *> error_;
   std::atomic<unsigned> underruns_;
   std::atomic<unsigned> largest_callback_;
