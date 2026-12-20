@@ -17727,3 +17727,27 @@ Two candidate CoreAudio runs used the 48-frame grant and received all
 1,054 MIDI packets, with zero MIDI drops and zero native compilations.
 Each run reported two underruns. The first also reported a clock
 discontinuity and a render p99 of 0.802 ms.
+
+### Linked native regions on the dense score
+
+Prepare the same dense score under `--prepare --midi` and load its
+persisted plan with `sr18-score-bench --link-spans`. The control and
+candidate use the same binary and MDMA implementation. Alternate A/B/B/A
+on the same MacBook Neo with a warm cache.
+
+| Run | Render seconds | Process CPU seconds | Render p99 | Periods over 1 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Individual blocks 1 | 6.129 | 6.016 | 1.957 ms | 2,500 |
+| 12 linked regions 1 | 5.274 | 5.223 | 1.663 ms | 2,083 |
+| 12 linked regions 2 | 5.659 | 5.486 | 1.944 ms | 2,485 |
+| Individual blocks 2 | 6.202 | 6.039 | 2.144 ms | 2,447 |
+
+The four output sets match the baseline stereo PCM, timestamped SPORT
+words and guest samples exactly. They record zero native compilations
+and UART drops. Linked regions reduce mean wall render time by 11.3
+percent and mean process CPU time by 11.2 percent in this comparison.
+
+CoreAudio loaded all twelve regions from that plan. The 48-frame dense
+run received all 1,054 MIDI packets, reported zero drops, underruns,
+clock discontinuities and live compilations, and measured a 0.779 ms
+render p99. It reported 94 late packets.

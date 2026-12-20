@@ -7,6 +7,7 @@
 #include "panel.hpp"
 #include "serial_flash.hpp"
 #include "sound_rom.hpp"
+#include "transfer_profile.hpp"
 
 #include <algorithm>
 #include <array>
@@ -40,6 +41,38 @@ constexpr std::uint64_t instruction_budget = 4096;
 constexpr std::size_t block_instruction_limit = 96;
 constexpr std::size_t max_instruction_bytes = 8;
 constexpr auto block_bytes = block_instruction_limit * max_instruction_bytes;
+constexpr auto steady_execution = 800'000'000U;
+
+struct NativeRegion {
+  struct Source {
+    std::span<const std::byte> memory;
+    std::vector<std::byte> bytes;
+  };
+
+  [[nodiscard]] bool matches() noexcept {
+    if (invalidated) { return false; }
+    for (std::size_t index = 0; index < versions.size(); ++index) {
+      const auto *version = versions[index];
+      if (version == nullptr || *version == verified[index]) { continue; }
+      if (*version == 0 || std::ranges::any_of(sources, [](const Source &source) {
+            return !std::ranges::equal(source.memory, source.bytes);
+          })) {
+        invalidated = true;
+        return false;
+      }
+      verified[index] = *version;
+    }
+    return true;
+  }
+
+  blackfin::NativeImage image;
+  std::vector<Source> sources;
+  std::array<const std::uint64_t *, 2> versions{};
+  std::array<std::uint64_t, 2> verified{};
+  std::uint32_t first{};
+  std::uint32_t end{};
+  bool invalidated{};
+};
 
 struct CachedBlock {
   std::span<const std::byte> source;
@@ -49,6 +82,20 @@ struct CachedBlock {
   std::uint32_t window_end{};
   blackfin::NativeImage image;
   std::vector<std::byte> bytes;
+  NativeRegion *region{};
+
+  [[nodiscard]] const blackfin::NativeImage &select_image(Board &board,
+                                                          std::uint32_t pc) const noexcept {
+    if (region != nullptr &&
+        (pc == address || region->image.accepts_entry({.variant = 0, .address = pc})) &&
+        region->matches()) {
+      // Versioned spans are below the deferred SDRAM write range or in L1.
+      board.watch_instructions(region->first, region->end);
+      return region->image;
+    }
+    board.watch_instructions(address, window_end);
+    return image;
+  }
 
   [[nodiscard]] bool version_matches() const noexcept {
     // Only spans with a bank counter receive a nonzero verified version.
@@ -86,6 +133,7 @@ struct CachedBlock {
     bank_version = board.instruction_bank_version(pc, source.size());
     verified_version = bank_version != nullptr ? *bank_version : 0;
     image = std::move(*prepared);
+    region = nullptr;
     return {};
   }
 };
@@ -147,6 +195,7 @@ public:
         block.window_end = Board::instruction_window_end(block.address, block.source.size());
         block.bank_version = board.instruction_bank_version(block.address, size);
         block.verified_version = 0;
+        block.region = nullptr;
       }
     }
   }
@@ -285,7 +334,8 @@ struct Application::Impl {
         io(board.io()),
         core(board.memory_binding(), &io),
         stop_before(options.stop_before),
-        native_preparation(options.native_preparation) {
+        native_preparation(options.native_preparation),
+        profile(options.profile_transfers ? std::make_unique<TransferProfile>() : nullptr) {
     board.set_core(core);
   }
 
@@ -294,8 +344,9 @@ struct Application::Impl {
   // Keep the full cache search and byte comparison off the frequent transfer path.
   [[gnu::noinline]] blackfin::NativeTarget resolve_block(std::uint32_t pc,
                                                          CachedBlock *&hint) noexcept;
-  blackfin::NativeTarget lookup_block(std::uint32_t pc) noexcept;
+  template <bool Linked> blackfin::NativeTarget lookup_block(std::uint32_t pc) noexcept;
   blackfin::RunResult run_slice(std::optional<std::uint64_t> stop_cycle);
+  void prepare_region(const TransferProfile::Region &addresses);
 
   Board board;
   const blackfin::Io io;
@@ -305,6 +356,8 @@ struct Application::Impl {
   std::array<CachedBlock *, recent_count> recent{};
   const std::optional<std::uint32_t> stop_before;
   const NativePreparation native_preparation;
+  std::unique_ptr<TransferProfile> profile;
+  std::vector<std::unique_ptr<NativeRegion>> regions;
   bool resume_block{};
 };
 
@@ -329,6 +382,67 @@ bool Application::preload(std::uint32_t pc, NativePreparation load) {
                 impl_->stop_before,
                 load)
       .has_value();
+}
+
+NativeRegionPlan Application::native_region_plan() const {
+  return impl_->profile ? impl_->profile->regions() : NativeRegionPlan{};
+}
+
+std::size_t Application::prepare_native_regions(const NativeRegionPlan &plan) {
+  if (!impl_->stop_before && impl_->regions.empty()) {
+    for (const auto &region : plan) { impl_->prepare_region(region); }
+  }
+  return impl_->regions.size();
+}
+
+void Application::Impl::prepare_region(const TransferProfile::Region &addresses) {
+  std::vector<blackfin::CodeSpan> spans;
+  std::vector<CachedBlock *> entries;
+  for (std::size_t index = 0; index < addresses.size(); ++index) {
+    const auto address = addresses[index];
+    auto *block = blocks.find(address);
+    if (block == nullptr || block->bank_version == nullptr || *block->bank_version == 0 ||
+        !block->matches()) {
+      continue;
+    }
+    auto bytes = block->source;
+    if (index + 1 < addresses.size()) {
+      bytes = bytes.first(std::min<std::size_t>(bytes.size(), addresses[index + 1] - address));
+    }
+    spans.push_back({.address = address, .bytes = bytes});
+    entries.push_back(block);
+  }
+  if (spans.size() < 2) { return; }
+  const std::array variants{blackfin::CodeVariant{.id = 0, .spans = spans}};
+  const blackfin::CodeImage code{.identity = "sr18-application-region", .variants = variants};
+  const blackfin::CompileOptions options{.selection = blackfin::CodeSelection::extended_blocks,
+                                         .block_instruction_limit = block_instruction_limit,
+                                         .stop_before = std::nullopt,
+                                         .link_spans = true};
+  auto image = native_preparation.prepare == nullptr
+                   ? blackfin::Core::compile(code, options)
+                   : native_preparation.prepare(native_preparation.owner, code, options);
+  if (!image) { return; }
+
+  auto region = std::make_unique<NativeRegion>();
+  for (std::size_t index = 0; index < spans.size(); ++index) {
+    const auto &span = spans[index];
+    const auto size = image->prepared_span_size({.variant = 0, .address = span.address});
+    if (size == 0 || size > span.bytes.size()) { return; }
+    const auto end = Board::instruction_window_end(span.address, size);
+    if (end != 0) {
+      region->first = region->end == 0 ? span.address : std::min(region->first, span.address);
+      region->end = std::max(region->end, end);
+    }
+    const auto bank = end == 0 ? 1U : 0U;
+    region->versions[bank] = entries[index]->bank_version;
+    region->verified[bank] = *region->versions[bank];
+    const auto bytes = span.bytes.first(size);
+    region->sources.push_back({.memory = bytes, .bytes = {bytes.begin(), bytes.end()}});
+  }
+  region->image = std::move(*image);
+  for (auto *block : entries) { block->region = region.get(); }
+  regions.push_back(std::move(region));
 }
 
 void Application::index_prepared_entries() {
@@ -397,19 +511,24 @@ std::optional<BootResult> Application::Impl::install_block(CodePreparation prepa
                         .cycles = current};
     }
   }
-  board.watch_instructions(block->address, block->window_end);
-  core.install(block->image, 0);
+  if (profile && current >= steady_execution) { profile->enter(block->address); }
+  core.install(block->select_image(board, pc), 0);
   return std::nullopt;
 }
 
+template <bool Linked>
 blackfin::NativeTarget Application::Impl::lookup_block(std::uint32_t pc) noexcept {
   if (stop_before == pc || !board.deadline_is_current()) { return {}; }
   // Slots stay in place but may be reused. Only remember exact entry points
   // so a replacement can be detected from its address.
   auto *&hint = recent[(pc / halfword_size) % recent.size()];
-  const auto *block = hint;
+  auto *block = hint;
   if (block != nullptr && block->address == pc && block->version_matches()) {
-    if (board.deferred_dma_writes(pc, block->window_end)) { return {}; }
+    if constexpr (Linked) {
+      if (block->region != nullptr) {
+        return {.image = &block->select_image(board, pc), .variant = 0};
+      }
+    }
     board.watch_instructions(pc, block->window_end);
     return {.image = &block->image, .variant = 0};
   }
@@ -427,19 +546,28 @@ blackfin::NativeTarget Application::Impl::resolve_block(std::uint32_t pc,
   if (board.deferred_dma_writes(block->address, block->window_end) || !block->matches()) {
     return {};
   }
-  board.watch_instructions(block->address, block->window_end);
-  return {.image = &block->image, .variant = 0};
+  return {.image = &block->select_image(board, pc), .variant = 0};
 }
 
 blackfin::RunResult Application::Impl::run_slice(std::optional<std::uint64_t> stop_cycle) {
   blackfin::RunResult result;
   if (const auto deadline = board.execution_deadline(stop_cycle)) {
-    const blackfin::NativeLookup lookup{.owner = this,
-                                        .find =
-                                            [](void *owner, std::uint32_t pc) noexcept {
-                                              return static_cast<Impl *>(owner)->lookup_block(pc);
-                                            },
-                                        .images_stable_for_run = true};
+    auto find = +[](void *owner, std::uint32_t pc) noexcept {
+      return static_cast<Impl *>(owner)->lookup_block<false>(pc);
+    };
+    if (profile && core.progress().cycles >= steady_execution) {
+      find = +[](void *owner, std::uint32_t pc) noexcept {
+        auto &impl = *static_cast<Impl *>(owner);
+        const auto target = impl.lookup_block<false>(pc);
+        if (target.image != nullptr) { impl.profile->enter(pc); }
+        return target;
+      };
+    } else if (!regions.empty()) {
+      find = +[](void *owner, std::uint32_t pc) noexcept {
+        return static_cast<Impl *>(owner)->lookup_block<true>(pc);
+      };
+    }
+    const blackfin::NativeLookup lookup{.owner = this, .find = find, .images_stable_for_run = true};
     result = *deadline > core.progress().cycles
                  ? core.run_until(*deadline, instruction_budget, lookup)
                  : core.run(1);

@@ -558,6 +558,8 @@ std::expected<RunStats, std::string> run(std::span<const std::byte> loader,
     const auto loaded = cache->preload(*application);
     std::cerr << std::format("Preloaded {} additional native blocks before JACK activation\n",
                              loaded);
+    const auto linked = application->prepare_native_regions(cache->load_region_plan(loader));
+    if (linked != 0) { std::cerr << std::format("Prepared {} linked native regions\n", linked); }
   }
   application->index_prepared_entries();
   state.collecting = true;

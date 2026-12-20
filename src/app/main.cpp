@@ -216,7 +216,8 @@ bool close_output(std::ofstream &stream, const char *path, std::string_view name
 #ifdef SR18_HAS_WAV
 std::expected<sr18::BootResult, std::string> run_score(std::span<const std::byte> loader,
                                                        const sr18::BootOptions &options,
-                                                       std::chrono::seconds startup_watchdog) {
+                                                       std::chrono::seconds startup_watchdog,
+                                                       sr18::host::aot::Cache *cache) {
   const auto startup = std::chrono::steady_clock::now();
   auto application = sr18::Application::create(loader, options);
   if (!application) { return std::unexpected(application.error()); }
@@ -227,6 +228,11 @@ std::expected<sr18::BootResult, std::string> run_score(std::span<const std::byte
     }
     const auto boot = application->run_until(cycle);
     if (boot.stop != sr18::BootStop::requested_cycle) { return boot; }
+  }
+  if (cache != nullptr) {
+    static_cast<void>(cache->preload(*application));
+    static_cast<void>(application->prepare_native_regions(cache->load_region_plan(loader)));
+    application->index_prepared_entries();
   }
   const auto result = application->run_until(options.stop_cycle);
   if (!options.flash_image.empty() && requested_stop(result.stop)) {
@@ -241,7 +247,8 @@ std::expected<sr18::BootResult, std::string> run_score(std::span<const std::byte
 
 std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std::byte> loader,
                                                              sr18::BootOptions options,
-                                                             const FilePaths &files) {
+                                                             const FilePaths &files,
+                                                             sr18::host::aot::Cache *cache) {
   const auto *const wav_path = files.wav_output;
   if (wav_path == nullptr) { return sr18::run_application(loader, options); }
 #ifdef SR18_HAS_WAV
@@ -252,7 +259,8 @@ std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std
   auto result = score ? run_score(loader,
                                   options,
                                   std::chrono::seconds(
-                                      files.startup_watchdog.value_or(default_watchdog_seconds)))
+                                      files.startup_watchdog.value_or(default_watchdog_seconds)),
+                                  cache)
                       : sr18::run_application(loader, options);
   const auto status = wav->finish();
   if (result && requested_stop(result->stop)) {
@@ -267,6 +275,7 @@ std::expected<sr18::BootResult, std::string> launch_firmware(std::span<const std
   }
   return result;
 #else
+  static_cast<void>(cache);
   return std::unexpected("--wav-out requires a build with libsamplerate");
 #endif
 }
@@ -404,13 +413,14 @@ int execute_coreaudio(std::span<const std::byte> loader,
 }
 
 int prepare_firmware(std::span<const std::byte> loader,
-                     const sr18::BootOptions &options,
+                     sr18::BootOptions options,
                      const FilePaths &files,
-                     const sr18::host::aot::Cache &cache) {
+                     sr18::host::aot::Cache &cache) {
   using namespace sr18::host;
   const auto started = std::chrono::steady_clock::now();
   const auto timeout =
       std::chrono::seconds(files.startup_watchdog.value_or(default_watchdog_seconds));
+  options.profile_transfers = files.midi_file != nullptr;
   auto application = sr18::Application::create(loader, options);
   if (!application) {
     std::cerr << application.error() << '\n';
@@ -430,6 +440,15 @@ int prepare_firmware(std::span<const std::byte> loader,
           "AOT preparation stopped at 0x{:08x} ({})\n", result.pc, result.detail);
       return EXIT_FAILURE;
     }
+  }
+  const auto plan = application->native_region_plan();
+  if (!plan.empty()) {
+    const auto regions = application->prepare_native_regions(plan);
+    if (!cache.save_region_plan(loader, plan)) {
+      std::cerr << "Cannot save the native region plan\n";
+      return EXIT_FAILURE;
+    }
+    std::cerr << std::format("Prepared {} linked native regions\n", regions);
   }
   const auto stats = cache.stats();
   if (stats.write_failures != 0) {
@@ -474,7 +493,7 @@ int execute_firmware(std::span<const std::byte> loader,
   }
   if (sport_output.is_open()) { options.sport_out = &sport_output; }
   if (midi_output.is_open()) { options.midi_out = &midi_output; }
-  const auto result = launch_firmware(loader, options, files);
+  const auto result = launch_firmware(loader, options, files, aot_cache ? &*aot_cache : nullptr);
   if (aot_cache) {
     const auto stats = aot_cache->stats();
     std::cerr << std::format("AOT cache: {} loaded, {} compiled, {} write failures\n",

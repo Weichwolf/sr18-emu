@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -108,7 +109,8 @@ struct Capture {
 
 void replay(const sr18::app::Profile &profile,
             const sr18::app::MidiFile &score,
-            const std::filesystem::path &directory) {
+            const std::filesystem::path &directory,
+            bool linked) {
   using namespace sr18::host;
   const auto loader = read(profile.firmware);
   const auto rom = read(profile.sound_rom);
@@ -127,18 +129,40 @@ void replay(const sr18::app::Profile &profile,
       }};
   options.sound_rom = rom;
   options.flash_image = flash;
-  options.sport_output = capture.sport();
+  auto plan = linked ? cache->load_region_plan(loader) : sr18::NativeRegionPlan{};
+  const bool needs_rehearsal = linked && plan.empty();
+  options.profile_transfers = needs_rehearsal;
+  if (!needs_rehearsal) { options.sport_output = capture.sport(); }
   auto app = sr18::Application::create(loader, options);
   if (!app) { throw std::runtime_error(app.error()); }
+  if (needs_rehearsal) {
+    if (!app->queue_midi(score.events) ||
+        app->run_until(score.end_cycle).stop != sr18::BootStop::requested_cycle ||
+        app->dropped_midi_bytes() != 0) {
+      throw std::runtime_error("Linked playback rehearsal failed");
+    }
+    plan = app->native_region_plan();
+    options.profile_transfers = false;
+    options.sport_output = capture.sport();
+    if (auto reset = app->restart(loader, options); !reset) {
+      throw std::runtime_error(reset.error());
+    }
+  }
   const auto initialized = app->run_until(boot);
   if (initialized.stop != sr18::BootStop::requested_cycle) {
     throw std::runtime_error("Firmware did not reach the replay origin");
   }
   if (!pcm->process()) { throw std::runtime_error(std::string(pcm->error())); }
   static_cast<void>(cache->preload(*app));
+  const auto installed = linked ? app->prepare_native_regions(plan) : 0U;
+  if (linked && installed == 0) { throw std::runtime_error("No native spans linked"); }
   app->index_prepared_entries();
-  if (cache->stats().compiled != 0) {
-    throw std::runtime_error("Benchmark cache was cold. Prepare the same score before measuring.");
+  const auto preparation_count = cache->stats().compiled;
+  if (preparation_count != 0) {
+    throw std::runtime_error(std::format("Prepared {} native regions and compiled {} objects. "
+                                         "Repeat with this warm cache.",
+                                         installed,
+                                         preparation_count));
   }
 
   const auto duration_cycles = score.end_cycle - boot;
@@ -154,6 +178,7 @@ void replay(const sr18::app::Profile &profile,
   std::span<const sr18::MidiByte> pending = score.events;
   RenderTiming timing;
   Clock::duration work{};
+  const auto cpu_start = std::clock();
   for (std::uint64_t frame = period; app->cycles() < score.end_cycle; frame += period) {
     const auto expected = boot + guest_cycles(frame, rate);
     const auto stop = std::min(score.end_cycle, expected);
@@ -176,6 +201,7 @@ void replay(const sr18::app::Profile &profile,
     if (stop == expected) { timing.record(0, elapsed, budget); }
     capture.guest.push_back(app->execution_sample());
   }
+  const auto cpu_end = std::clock();
   if (!pending.empty() || app->dropped_midi_bytes() != 0 ||
       std::ranges::none_of(capture.samples, [](float value) { return value != 0.0F; })) {
     throw std::runtime_error("Emulator dropped MIDI bytes or rendered silence");
@@ -185,12 +211,13 @@ void replay(const sr18::app::Profile &profile,
   const auto bound = stats.p99_us == RenderTiming::overflow_us ? ">=" : "";
   const auto elapsed = std::chrono::duration<double>(work).count();
   std::cout << std::format(
-      "score_seconds={:.6f} render_seconds={:.6f} realtime_factor={:.3f} "
+      "score_seconds={:.6f} render_seconds={:.6f} realtime_factor={:.3f} cpu_seconds={:.6f} "
       "full_periods={} over_budget={} p99_us={}{} max_us={} pcm_frames={} sport_words={} "
-      "guest_samples={} native_compilations={} uart_drops={}\n",
+      "guest_samples={} native_compilations={} uart_drops={} linked_regions={}\n",
       duration.count(),
       elapsed,
       duration.count() / elapsed,
+      double(cpu_end - cpu_start) / CLOCKS_PER_SEC,
       stats.periods,
       stats.over_budget,
       bound,
@@ -200,16 +227,19 @@ void replay(const sr18::app::Profile &profile,
       capture.words.size(),
       capture.guest.size(),
       cache->stats().compiled,
-      app->dropped_midi_bytes());
+      app->dropped_midi_bytes(),
+      installed);
 }
 
 }
 
 int main(int argc, char **argv) try {
-  if (argc != 4) {
-    throw std::runtime_error("Usage: sr18-score-bench PROFILE SCORE.mid NEW_OUTPUT_DIRECTORY");
+  const bool linked = argc == 5 && std::string_view(argv[4]) == "--link-spans";
+  if (argc != 4 && !linked) {
+    throw std::runtime_error(
+        "Usage: sr18-score-bench PROFILE SCORE.mid NEW_OUTPUT_DIRECTORY [--link-spans]");
   }
-  replay(sr18::app::load_profile(argv[1]), sr18::app::load_midi_file(argv[2], 0), argv[3]);
+  replay(sr18::app::load_profile(argv[1]), sr18::app::load_midi_file(argv[2], 0), argv[3], linked);
   return EXIT_SUCCESS;
 } catch (const std::exception &error) {
 

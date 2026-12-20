@@ -100,6 +100,16 @@ this with `--aot-cache`. The host calls `Core::load` for a candidate and uses
 completed temporary file in the same directory. Prepared-only execution
 uses the session's in-memory native blocks.
 
+A score rehearsal under `--prepare --midi` counts transfers between
+native blocks during playback and groups the most frequent connected
+targets into regions. The AOT cache stores the plan for the loader and
+selects matching native artifacts from the current instruction bytes.
+Both live hosts install the linked regions before opening playback.
+A linked artifact can enter another covered block without returning
+through the host lookup. Every span uses versioned instruction storage.
+The runner validates the source bytes on a version change and falls back
+to the original blocks if any linked span changed.
+
 With `--jack-prepare`, a separate boot first processes a host MIDI
 schedule through the emulated UART. The board uses the same loader,
 sound ROM, serial flash seed and native preparation callback as the
