@@ -18036,3 +18036,28 @@ periods. The sink records 23,000 stereo callbacks. Both channels exceed
 The renderer reports 23 XRuns, 4,397 missing audio periods, 12 clock
 discontinuities and a 1.833 ms render p99. The 64-frame playback target
 remains open in [issue #518](https://github.com/Weichwolf/sr18-emu/issues/518).
+
+### Integrated production check
+
+Rebuild SR-18 `56ebdad` and Blackfin `828c58d` in Release mode on the same
+Apple A18 Pro reference host. All 34 tests pass. With the original v1.02
+loader, released v0.1 sample bank, dense six-second score and twelve warm
+linked regions, all three offline runs reproduce the same stereo PCM,
+timestamped SPORT words, guest and core checkpoints, final RAM and flash.
+No run compiles native code during measurement.
+
+| Render seconds | Real-time factor | Render p99 |
+| ---: | ---: | ---: |
+| 3.331 | 1.801× | 1.180 ms |
+| 3.568 | 1.682× | 1.233 ms |
+| 3.671 | 1.634× | 1.299 ms |
+
+The dense CoreAudio run receives all 1,054 MIDI packets at the 48-frame,
+48 kHz grant with zero drops, underruns, clock discontinuities and live
+preparation periods. Render p99 is 0.719 ms and 101 packets are late and
+delivered in subsequent guest frames. The separate clean 24-strike hi-hat
+capture measures 13.173 ms median and 20.676 ms p99 from scheduled
+CoreMIDI Note On to digital PCM onset at −60 dBFS.
+
+The best earlier exact run on this host took 2.418 seconds. The 4× target
+requires at most 1.500 seconds for this replay and remains open.
