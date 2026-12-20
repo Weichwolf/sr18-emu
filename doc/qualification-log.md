@@ -17876,3 +17876,20 @@ The production compiler with the existing lookup used 3.274 and 3.477
 CPU seconds in the combined comparison. The host load varies between runs.
 The enclosing-entry lookup gives no repeatable throughput gain on this
 score, so retain the existing cache order.
+
+### JACK on the CoreAudio-enabled macOS build
+
+The Apple A18 Pro Release binary links CoreAudio, CoreMIDI and JACK
+1.9.22. Start with the same original firmware, sample bank and warm AOT
+profile used for CoreAudio and select `--jack` explicitly. A named dummy
+JACK server at 44.1 kHz and 512 frames exposes one MIDI input and two
+audio outputs. It receives all eight messages in a two-strike smoke
+replay with zero JACK or UART MIDI drops. A JACK sink records 320
+consecutive stereo callbacks. Both Note Ons produce nonzero samples on
+both channels within 250 ms.
+
+Across the session the renderer records zero XRuns, clock discontinuities
+and live compilation periods, plus 65 missing audio periods and a
+15.865 ms render p99. The client reports failure at shutdown because of
+the missing periods. The 64-frame JACK playback criteria remain tracked
+in [issue #518](https://github.com/Weichwolf/sr18-emu/issues/518).

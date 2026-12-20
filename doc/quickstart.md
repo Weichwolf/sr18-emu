@@ -172,8 +172,10 @@ blocks so CoreAudio and JACK can load the same linked native regions.
 
 ## Profile-based score playback and load tests
 
-The same profile starts the platform's live backend. On Linux it selects
-JACK. For an offline render, supply `--midi FILE.mid` and `--wav NEW_FILE`.
+The same profile starts the platform's live backend. On macOS it selects
+CoreAudio and on Linux it selects JACK. To use JACK on a macOS build with
+JACK installed, run `build/release/sr18-emu --profile build/local/sr18.profile --jack`.
+For an offline render, supply `--midi FILE.mid` and `--wav NEW_FILE`.
 The 44.1 kHz WAV begins with the score after the firmware boot interval.
 `--tail SECONDS` controls the time after the last SMF track ends or its last
 UART byte completes, whichever comes later. The default tail is five seconds.
