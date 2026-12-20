@@ -17669,3 +17669,38 @@ and all 61 MIDI events arrived. The run recorded 78 client XRuns, eight
 frame discontinuities and 7,024 missing audio periods. This measurement
 also used different host CPU affinity from the baseline. The live
 playback and reserve targets remain open.
+
+## Dense 48-frame performance baseline
+
+Run `dense-midi-six.mid` from `tools/midi_bench_inputs.py` on MacBook Neo
+with macOS 27.2.1, the original v1.02 loader and the released v0.1 sample
+bank. The score SHA-256 is
+`5f62a1dbd72af1ac4555e4f40a54aeb6c7dc6696561db86663abd541fadd3352`.
+The loader and bank hashes match the v0.1 preview above. The score is six
+seconds long and includes 520 note attacks across two factory kits.
+
+Time 6,000 48-frame renders after boot with the warm AOT cache. Three runs
+retire the same guest state at each deadline, deliver the same 520,834
+timestamped SPORT words and produce 288,000 bit-identical stereo frames.
+Each run has zero native compilations and zero dropped UART bytes. Other
+workloads were active on the host.
+
+| Run | Render seconds | Real-time factor | Render p99 | Periods over 1 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 5.025 | 1.194× | 1.469 ms | 288 |
+| 2 | 8.096 | 0.741× | 3.748 ms | 3,756 |
+| 3 | 6.953 | 0.863× | 1.893 ms | 3,495 |
+
+The comparison hashes are
+`40b649793f3ac7ce4ec9ddbd0d2441363a57587c8da225245be72ee42809ca61`
+for interleaved float PCM,
+`7b9efde86ef4ace8363c7351f9fde121a8e26552aa1ceebae915b50fde75d23d`
+for timestamped SPORT, and
+`47d91d6d6df7ceb078423b2ad33236c56d82fe73341532f68ec01c8b29358f40`
+for guest progress.
+
+The CoreAudio load test on the same host granted and called back with
+48 frames at 48 kHz. It received all 1,054 CoreMIDI packets with zero
+CoreMIDI and UART drops, zero underruns and zero clock discontinuities.
+It counted 116 late packets and recorded 1.016 ms render p99. Keep
+MIDI-to-PCM latency and the 4× throughput target open.

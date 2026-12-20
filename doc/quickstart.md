@@ -193,6 +193,19 @@ render timing in `build/local/`. Use `smoke.mid` to check the setup before
 running `two-kit.mid` or `dense-midi-six.mid`. Use `--live-only` for repeated
 measurements with an already prepared score.
 
+For throughput comparisons, use the same prepared score and profile.
+
+```sh
+cmake --build --preset release --target sr18-score-bench
+build/release/sr18-score-bench build/local/sr18.profile \
+  build/local/load-scores/dense-midi-six.mid build/local/baseline
+```
+
+The benchmark times guest execution and live PCM conversion in 48-frame
+steps at 48 kHz after boot and cache loading. It requires a warm native cache.
+Run the candidate with the same score and assets, then compare `stereo.f32`,
+`sport.txt` and `guest.txt` with `cmp`. Each run needs a fresh output directory.
+
 ## JACK live input and output
 
 Run JACK at 44.1 kHz. Live mode uses the server's current period, up to
