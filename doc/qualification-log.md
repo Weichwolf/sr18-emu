@@ -17957,3 +17957,39 @@ The 48-frame CoreAudio comparison build receives all 1,054 MIDI packets
 with zero drops, three underruns and a 0.908 ms render p99. All 34 Release
 tests pass. Keep the existing resampler accumulation for the shared JACK
 and CoreAudio path given the mixed full-replay results.
+
+### Reference replay on the merged build
+
+Build SR-18 `8b8924b` and Blackfin `e9f45bc` in Release mode on the Apple
+A18 Pro reference host. Use the original v1.02 firmware, the released v0.1
+sample bank, the six-second dense score and the warm twelve-region plan.
+Each offline run reproduces 288,000 stereo PCM frames, 520,834 timestamped
+SPORT words, 6,000 guest and core checkpoints, final RAM and flash byte for
+byte. There are zero native compilations and zero dropped UART bytes.
+
+| Render seconds | Real-time factor | Render p99 |
+| ---: | ---: | ---: |
+| 3.617 | 1.659× | 1.196 ms |
+| 3.753 | 1.599× | 1.260 ms |
+| 3.711 | 1.617× | 1.227 ms |
+
+The host runs other workloads during these measurements. The fastest
+earlier exact replay on this host took 2.418 seconds (2.481× real time)
+with a 0.540 ms render p99. The 4× target requires at most 1.500 seconds.
+
+The same build exposes JACK and CoreAudio. In the first dense CoreAudio
+run at 48 kHz and 48 granted frames, all 1,054 MIDI packets arrive with
+zero drops, three underruns and a 0.783 ms render p99. The second run also
+receives all packets with zero drops and records zero underruns and a
+0.520 ms render p99. The second run counts 580 packets that arrive after
+their requested audio frame has already been rendered. Those packets are
+scheduled into the next available guest frames.
+
+A separate clean 48-frame capture on the same twelve-region plan measures
+24 hi-hat strikes from scheduled CoreMIDI Note On to digital PCM onset at
+−60 dBFS. The median is 13.157 ms and p99 is 19.148 ms. In that capture
+the build accepts region plans up to 24 spans per region and loads the
+original twelve-span plan. Two repeats with the merged build receive all
+51 packets with zero drops and three underruns each. The first repeat
+also records two clock discontinuities. The latency test rejects those
+two captures.
